@@ -450,9 +450,28 @@
     "originHeight": 1,
     "bossSizeScale": 0.5,
     "hitStopPlayerScale": 0,
-    "hitStopWorldScale": 0.1,
-    "hitShakePerSecond": 0.6,
-    "hitShakeTail": 0.08
+    "hitStopWorldScale": 0.10000000149011612,
+    "hitShakePerSecond": 0.60000002384185791,
+    "hitShakeTail": 0.079999998211860657,
+    "bladeTrail": {
+      "lifetime": 0.11999999731779099,
+      "intensity": 2,
+      "alpha": 0.85000002384185791,
+      "fadePower": 1.5,
+      "edgeSharpness": 6,
+      "innerAlpha": 0.20000000298023224,
+      "minSpeed": 4,
+      "fullSpeed": 14,
+      "bloomScale": 0.80000001192092896
+    },
+    "bladeWave": {
+      "prefab": "PlayerBladeWave",
+      "damageScale": 1.5,
+      "speed": 60,
+      "distance": 40,
+      "rail": true,
+      "boss": true
+    }
   },
   "justDodge": {
     "slowWorld": 0.20000000298023224,
@@ -499,13 +518,155 @@
       1,
       0.44999998807907104
     ],
-    "clonePreviewSpeed": 0.2,
+    "clonePreviewSpeed": 0.20000000298023224,
     "clonePreviewEnd": [
       0.5,
       0.5,
       0.5,
       0.5
-    ]
+    ],
+    "presentation": "camera",
+    "meleeWorldScale": 0,
+    "menu": {
+      "flashSeconds": 0.15000000596046448,
+      "flashColor": [
+        0.85000002384185791,
+        0.94999998807907104,
+        1,
+        0.60000002384185791
+      ],
+      "justSeconds": 0.60000002384185791,
+      "justPopSeconds": 0.11999999731779099,
+      "justFadeSeconds": 0.20000000298023224,
+      "justStartScale": 1.7999999523162842,
+      "justTextScale": 3,
+      "justOffset": [
+        0,
+        -170
+      ],
+      "justColor": [
+        1,
+        0.81999999284744263,
+        0.34999999403953552,
+        1
+      ],
+      "justOutlineColor": [
+        0.15000000596046448,
+        0.40000000596046448,
+        1,
+        1
+      ],
+      "justOutline": 3,
+      "seElectric": "se_player_thunder_charge",
+      "menuDelay": 0.079999998211860657,
+      "menuOpenSeconds": 0.11999999731779099,
+      "itemRadius": 78,
+      "itemSize": 60,
+      "itemBorder": 4,
+      "itemFrameColor": [
+        1,
+        0.81999999284744263,
+        0.34999999403953552,
+        0.94999998807907104
+      ],
+      "itemFillColor": [
+        0.039999999105930328,
+        0.079999998211860657,
+        0.20000000298023224,
+        0.80000001192092896
+      ],
+      "buttonSize": 34,
+      "buttonTextScale": 0.75,
+      "plateHeight": 26,
+      "platePadding": 8,
+      "plateColor": [
+        0.89999997615814209,
+        0.93000000715255737,
+        1,
+        0.94999998807907104
+      ],
+      "plateTextColor": [
+        0.05000000074505806,
+        0.079999998211860657,
+        0.20000000298023224,
+        1
+      ],
+      "roundTextColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "labelTextScale": 0.80000001192092896,
+      "labelGap": 14,
+      "labelColor": [
+        1,
+        1,
+        1,
+        1
+      ],
+      "labelOutlineColor": [
+        0.05000000074505806,
+        0.10000000149011612,
+        0.30000001192092896,
+        1
+      ],
+      "labelOutline": 2,
+      "labels": [
+        "強斬り",
+        "斬り",
+        "回避",
+        "回復"
+      ],
+      "screenCenterOffset": [
+        0,
+        40
+      ],
+      "closeSeconds": 0.20000000298023224,
+      "chosenScaleAdd": 0.5,
+      "ringRadius": 150,
+      "ringDotSize": 7,
+      "ringOnColor": [
+        0.60000002384185791,
+        0.85000002384185791,
+        1,
+        0.94999998807907104
+      ],
+      "ringOffColor": [
+        0.60000002384185791,
+        0.85000002384185791,
+        1,
+        0.15000000596046448
+      ],
+      "lineThickness": 2.5,
+      "lineGlowThickness": 9,
+      "lineJitterPx": 10,
+      "lineJitterInterval": 0.05000000074505806,
+      "lineCoreColor": [
+        0.85000002384185791,
+        0.94999998807907104,
+        1,
+        1
+      ],
+      "lineGlowColor": [
+        0.34999999403953552,
+        0.64999997615814209,
+        1,
+        0.34999999403953552
+      ]
+    },
+    "camera": {
+      "fadeIn": 0.20000000298023224,
+      "fadeOut": 0.30000001192092896,
+      "back": 5,
+      "side": 2.5999999046325684,
+      "height": 1.6000000238418579,
+      "lookRatio": 0.34999999403953552,
+      "lookMaxDistance": 8,
+      "lookHeight": 1.2000000476837158,
+      "fovAdd": 0,
+      "fallbackDistance": 30
+    }
   },
   "heal": {
     "amount": 5,
@@ -550,7 +711,7 @@
     "shatterlineFragSatBoost": 1.6000000238418579,
     "shatterlineFragSpin": 6,
     "shatterlineFragMinScale": 0.75,
-    "shatterlineFractureSeed": 4038206492,
+    "shatterlineFractureSeed": 151173081,
     "shatterlineFractureSeedLock": false,
     "shatterlineCellCount": 512,
     "shatterlineBreakFreeze": 0,
@@ -562,6 +723,12 @@
     "shatterlineWeldWidth": 0.059999998658895493,
     "shatterlineWeldNoiseScale": 6,
     "shatterlineWeldNoiseAmplitude": 0.019999999552965164,
+    "shatterlineSliceSlideRatio": 0.34999999403953552,
+    "shatterlineSliceSeparateRatio": 0.079999998211860657,
+    "shatterlineSliceFaceCameraDeg": 15,
+    "shatterlineSliceMoveTime": 0.34999999403953552,
+    "shatterlineWeldCoolTime": 1,
+    "shatterlineSliceBloomScale": 1,
     "shatterlineWeldColor": [
       4,
       1.2000000476837158,

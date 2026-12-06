@@ -58,6 +58,9 @@
     <Filter Include="DirectXGame\Game\Scene\Special">
       <UniqueIdentifier>{9d661c28-a2df-4000-a88b-860a244bd7b5}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DirectXGame\Game\Scene\JustDodge">
+      <UniqueIdentifier>{0d37107f-7dbe-433e-a67c-a1d40487cef1}</UniqueIdentifier>
+    </Filter>
     <Filter Include="DirectXGame\Game\Scene\Melee">
       <UniqueIdentifier>{c6501e82-3007-4ade-a4f9-bc967685ac9b}</UniqueIdentifier>
     </Filter>
@@ -236,6 +239,12 @@
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\Scene\Beam\PlayerBeamPart.cpp">
       <Filter>DirectXGame\Game\Scene\Beam</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Scene\JustDodge\JustDodgeMenuPart.cpp">
+      <Filter>DirectXGame\Game\Scene\JustDodge</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Scene\JustDodge\JustDodgeCameraPart.cpp">
+      <Filter>DirectXGame\Game\Scene\JustDodge</Filter>
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\Scene\Melee\MeleeComboPart.cpp">
       <Filter>DirectXGame\Game\Scene\Melee</Filter>
@@ -604,6 +613,12 @@
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\Melee\IMeleeComboHost.h">
       <Filter>DirectXGame\Game\Scene\Melee</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Scene\JustDodge\JustDodgeMenuPart.h">
+      <Filter>DirectXGame\Game\Scene\JustDodge</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Scene\JustDodge\JustDodgeCameraPart.h">
+      <Filter>DirectXGame\Game\Scene\JustDodge</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\Melee\MeleeComboPart.h">
       <Filter>DirectXGame\Game\Scene\Melee</Filter>

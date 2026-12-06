@@ -314,7 +314,7 @@ Y1〜Y4（ユーザーのスケッチ）のために足した。技ごとに `Me
 - 同日：STG でビームがレールに置いていかれた（ユーザー）。溜め・ビーム・収束を毎フレーム今の刃の根元とレティクルに付け直すようにした（`AimMeleeLaunch`、ビームは `PlayerBeamPart::SetPose`、エフェクトは `SetPosition`。収束のエフェクトが消えるまで `meleeLaunches_` に残す）。
 - 同日（ユーザー）：近接の判定のプリミティブ（プレハブの半透明の球）は全部の技で出さない。判定はコライダーのワイヤーフレーム（デバッグ表示）だけで見る（`GameScene::SpawnPlayerMelee` で色を透明に）。
 
-## 16. ジャスト回避の作り直し：案 A と案 B を作って比べる（2026-12-06 ユーザー決定。**未実装**）
+## 16. ジャスト回避の作り直し：案 A と案 B を作って比べる（2026-12-06 ユーザー決定。**コードまで・ビルド・実機未確認**）
 
 先生のフィードバック：「ジャスト回避が分かりづらい」「そのあと何ができるか分からない」。
 ユーザーの方針：案 A・案 B を**両方作り、コードを残したまま切り替えて比べ**、良い方に決める（または良いところを合わせる）。比べた経緯そのものをアクションのこだわりとして発表で話す。
@@ -357,4 +357,43 @@ Y1〜Y4（ユーザーのスケッチ）のために足した。技ごとに `Me
 5. 良い方に決める、または良いところを合わせる（例：ボス戦だけ案 B のカメラ）
 
 ### 16.6 比べた結果（実装後に書く）
-- （未記入）
+- 2026-12-06 ユーザーが実機で確認：個人的には B の方が良い感じ。いろいろな人に遊んでもらって良い方に決める。**月次提出は B**（既定を `camera` にした）。
+- （他の人に遊んでもらった結果は未記入）
+
+### 16.7 実装したもの（2026-12-06。**ビルド・実機未確認**）
+§16.5 の 1〜3 と切り替えまで。比べる（4・5）のはユーザー。
+
+**クラス**（`Game/Scene/JustDodge/`、`CG2_0_1.vcxproj`・`.filters` に登録済み）
+- `JustDodgeMenuPart`（両案共通の UI）：成功の閃光（`TextRenderer::DrawRect` で画面全体）・`JUST`（金の文字に青い縁、大きい所から縮む）・電気の音（`se_just_dodge` に重ねる）、ひし形 4 項目（45 度回した四角の枠＋ボタン表示＋外側に項目名）、残り時間の輪（点 48 個が残りの分だけ明るい）、案 A の電気の線（項目→分身の胸、6 折れのぎざぎざを 0.05 秒ごとに引き直す）。選んだ項目は大きくなって消え、他は早く消える。
+  ボタン表示は `InputActionMap::GetActionPrompt` を出した時と `IsLastDeviceChanged` の時に引き直す（パッド＝色付きの丸、キーボード＝キー名の幅の板）。テクスチャは `white1x1.dds`・`circle.dds` だけ。
+- `JustDodgeCameraPart`（案 B のカメラ）：自機→相手の向きの後ろ `back`・右 `side`・上 `height` に置き、自機と相手の間（`lookRatio`、上限 `lookMaxDistance`）を見る＝自機が左・相手が右。入る時は今のカメラから `fadeIn`、出る時は最後の構図からその時のカメラ（通常・近接派生のカメラ）へ `fadeOut` で補間。相手は STG＝回避した攻撃の持ち主、ボス戦＝`CounterFocusEntity`（ボス戦は向きを水平にそろえる）。
+- `StagePlayScene` に足したのは呼び出しと小さな関数だけ：`StartJdStance`／`UpdateJdStance`／`EndJdStance`（案 B の構え）、`ComputeBossWarpGoal`（前からのワープ先の計算を切り出した物）、`RefreshJdMeleeGoal`、`UpdateJustDodgeMenu`（UI の中心・分身を画面へ写す。カメラが決まった後）、`ApplyJustDodgeCameraB`（近接派生のカメラの後に重ねる）。
+
+**見せ方の違い**
+- 案 A `clones`：今までどおり分身（§11）。ひし形の中心は自機の元の位置を画面へ写した所。カメラの引き（`camPullback`）もそのまま。
+- 案 B `camera`：分身を出さない。自機がその場で上の分身と同じ構え（`MeleeChargeHoldAfterY4`）を `clonePreviewSpeed` のスローで流し、`clonePreviewEnd[0]` のコマで止める。カメラの引きは使わない。選んだら上は構えの続きから、他は頭から・その場で（STG で分身の位置へ動かさない）。構えの間はコンボの受付が切れても `RestoreComboPose` で構えを止めない。
+
+**`meleeWorldScale`**：近接派生で `SetTimeScale(World, meleeWorldScale)`。0＝前と同じく止める。0 より大きい時：
+- 無敵は前からのジャスト回避中の無敵（`justDodgeActive_` が派生の終わりまで続く）をそのまま使う。
+- STG は詰め寄りの行き先を「敵の今の位置＋最初に決めた向き × `meleeApproachDist`」で毎フレーム取り直し、戻り先も今のレールのカメラで置き直す（`RefreshJdMeleeGoal`）。
+- ボス戦はワープの瞬間のボスの位置・向きでワープ先を決め直す（`ComputeBossWarpGoal`）。
+- 回避した攻撃の持ち主が消えたら外す（`UpdateJustDodgeEffect` の頭で `IsSpecialTargetAlive`）。
+
+**JSON**（`StagePlay.json` の `justDodge`。読み書き両方）
+- `presentation`：`"clones"`／`"camera"`（既定。2026-12-06 ユーザー決定で月次提出は案 B。キーが無い時も B）
+- `meleeWorldScale`：既定 0
+- `menu`：`flashSeconds` `flashColor` `justSeconds` `justPopSeconds` `justFadeSeconds` `justStartScale` `justTextScale` `justOffset` `justColor` `justOutlineColor` `justOutline` `seElectric`（既定 `se_player_thunder_charge`、空で鳴らさない） `menuDelay` `menuOpenSeconds` `itemRadius` `itemSize` `itemBorder` `itemFrameColor` `itemFillColor` `buttonSize` `buttonTextScale` `plateHeight` `platePadding` `plateColor` `plateTextColor` `roundTextColor` `labelTextScale` `labelGap` `labelColor` `labelOutlineColor` `labelOutline` `labels`（上・右・下・左、既定「強斬り／斬り／回避／回復」） `screenCenterOffset`（案 B のひし形の中心） `closeSeconds` `chosenScaleAdd` `ringRadius` `ringDotSize` `ringOnColor` `ringOffColor` `lineThickness` `lineGlowThickness` `lineJitterPx` `lineJitterInterval` `lineCoreColor` `lineGlowColor`
+- `camera`：`fadeIn` `fadeOut` `back` `side` `height` `lookRatio` `lookMaxDistance` `lookHeight` `fovAdd` `fallbackDistance`
+- まだ JSON に書いていないキーはコードの既定値で動く。ImGui で値を変えると書き出される。
+
+**ImGui**：StagePlay Tuning →「Just Dodge (24 16)」（Presentation の切り替え・Melee World Scale・Menu・Camera (B)）。見せ方の切り替えは次のジャスト回避から効く。
+
+**未確認の点**
+- ビルド・実機とも未確認。
+- 閃光は `TextRenderer::DrawRect` の画面全体の四角で出している。スコア表示と同じ `Flush` なので、文字の層の上に重なる。
+- `JUST`・ボタン名の縦位置は「フォント 32px × 倍率」で中央に寄せている。実際の字面とずれたら直す。
+- `GetActionPrompt` が返す色（パッドの A/B/X/Y）を丸のスプライトの色に、文字は白で重ねている。黄色い Y の上の白い文字が読めるか要確認。
+- 案 B のカメラは STG で相手が遠い（数十 m）と、相手が画面の中央寄りに小さく写る。`side`・`lookMaxDistance` で詰める。カメラの補間は位置と角度の線形（球面でない）。
+- `meleeWorldScale` > 0 の時、STG の詰め寄りは始点を派生開始の位置のまま補間する（レールが進んだ分の始点のずれは見ていない）。ボス戦はワープした後はボスが動いても追わない（攻撃は 1 発なので今は追わない）。
+- 案 B の構えの間、上以外を選ぶとクリップが頭から始まるので、構えからの切り替わりが一瞬跳ぶかもしれない。
+- 電気の線・輪・項目はスプライト 112 個（項目 16・輪 48・線 48。毎フレーム `Update`）。重ければ PEPPER で見て減らす。
