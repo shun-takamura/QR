@@ -12,6 +12,7 @@ class SRVManager;
 class RenderTexture;
 class JsonValue;
 class LaunchChecklist;
+class InputActionMap;
 struct ID3D12GraphicsCommandList;
 
 /// <summary>
@@ -82,6 +83,9 @@ public:
 	/// <summary>表示板を出しているかを返す</summary>
 	/// <returns>出していれば true</returns>
 	bool IsShown() const { return checklist_ && appearTime_ >= 0.0f; }
+	/// <summary>行の案内に出すキーを引く入力アクションを渡す（最後に使った機器に合わせて表示が変わる）</summary>
+	/// <param name="actions">入力アクション（nullptr ならキーボード・マウスの案内）</param>
+	void SetActionMap(const InputActionMap* actions) { actions_ = actions; }
 
 	/// <summary>
 	/// 三人称のパネルを、カメラの画面の anchor に見える向きへ distance 進んだ所に置く。
@@ -164,6 +168,7 @@ private:
 	std::unique_ptr<Object3DInstance> board_;   // 一人称：宙に浮く板
 	std::unique_ptr<Object3DInstance> panel_;   // 三人称：カタパルトに立てたパネル
 	const LaunchChecklist* checklist_ = nullptr;
+	const InputActionMap* actions_ = nullptr;   // 案内のキーの名前と最後に使った機器を引く（持ち主は InputManager）
 	Status status_ = Status::Checking;
 	float statusTime_ = 0.0f;
 	float appearTime_ = -1.0f;

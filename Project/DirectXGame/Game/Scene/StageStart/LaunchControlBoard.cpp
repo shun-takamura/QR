@@ -9,6 +9,8 @@
 #include "RenderTexture.h"
 #include "TextureManager.h"
 #include "TextRenderer.h"
+#include "InputAction.h"
+#include "Config/GameActions.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
@@ -22,6 +24,20 @@
 #endif
 
 namespace {
+	// 照準の行の説明とキーの枠（キーボード・マウス / パッド）
+	constexpr const char* kAimHelpKeyboard = "マウスで照準を動かす";
+	constexpr const char* kAimHelpGamepad = "右スティックで照準を動かす";
+	constexpr const char* kAimKeyKeyboard = "MOUSE";
+	constexpr const char* kAimKeyGamepad = "R STICK";
+	// スラスターの行の説明（キーボード・マウス / パッド）
+	constexpr const char* kThrusterHelpKeyboard = "W A S D で 4 方向";
+	constexpr const char* kThrusterHelpGamepad = "左スティックで 4 方向";
+	// スラスターの 4 つのランプの文字（前・左・後ろ・右の順。LaunchChecklist の向きの順）
+	constexpr const char* kThrusterLampsKeyboard[LaunchChecklist::kThrusterDirCount] = { "W", "A", "S", "D" };
+	constexpr const char* kThrusterLampsGamepad[LaunchChecklist::kThrusterDirCount] = { "↑", "←", "↓", "→" };
+	// 武装の行の説明（射撃のキーの名前の後ろに続ける）
+	constexpr const char* kWeaponHelpSuffix = " で射撃";
+
 	// 点滅の明るさの真ん中
 	constexpr float kBlinkMid = 0.75f;
 	// 点滅の明るさの振れ幅
@@ -495,13 +511,16 @@ void LaunchControlBoard::DrawContents() {
 		// 行の区切り（点線）
 		for (float x = kPad; x < right; x += kDashPitch) Rect(x, y + kRowHeight - kRowSeparatorInset, kDashLength, kThinFrameThickness, dimGreen_);
 	};
-	auto keyHint = [&](const char* key, float x, float y, float size = kKeyHintScale) {
+	// キーの枠。文字の色は textColor（パッドの A/B/X/Y はボタンの色を渡す）
+	auto keyHint = [&](std::string_view key, float x, float y, float size = kKeyHintScale, const Vector4* textColor = nullptr) {
 		const float w = TextRenderer::GetInstance()->MeasureWidth(key, size) + kKeyHintPaddingX;
 		const float h = kGlyphHeight * size + kKeyHintPaddingY;
 		Frame(x, y, w, h, kThinFrameThickness, yellow_);
-		Text(key, x + kKeyHintTextOffsetX, y + kKeyHintTextOffsetY, size, yellow_);
+		Text(key, x + kKeyHintTextOffsetX, y + kKeyHintTextOffsetY, size, textColor ? *textColor : yellow_);
 		return w;
 	};
+	// 案内は最後に使った機器に合わせる（照準とスラスターは軸の入力で割り当ての表示名が無いので、機器で文を選ぶ）
+	const bool gamepad = actions_ && actions_->GetLastDevice() == InputDeviceKind::Gamepad;
 	const float statusX = right - kStatusW;
 	auto statusY = [&](int row) { return rowY(row) + (kRowHeight - kRowSeparatorInset - kStatusH) * 0.5f; };
 
@@ -524,8 +543,8 @@ void LaunchControlBoard::DrawContents() {
 	// 1. 照準
 	{
 		const float y = rowY(1);
-		rowFrame(1, "01", "AIM CONTROL", "マウス / 右スティックで照準を動かす");
-		keyHint("MOUSE", kWidgetX, y + kAimHintOffsetY);
+		rowFrame(1, "01", "AIM CONTROL", gamepad ? kAimHelpGamepad : kAimHelpKeyboard);
+		keyHint(gamepad ? kAimKeyGamepad : kAimKeyKeyboard, kWidgetX, y + kAimHintOffsetY);
 		const float barW = kAimBarWidth;
 		Frame(kWidgetX, y + kAimBarOffsetY, barW, kAimBarHeight, kThinFrameThickness, dimGreen_);
 		Rect(kWidgetX + kAimFillInset, y + kAimFillOffsetY, (barW - kAimFillWidthTrim) * c.GetAimProgress(), kAimFillHeight, green_);
@@ -536,8 +555,8 @@ void LaunchControlBoard::DrawContents() {
 	// 2. スラスター（W A S D の 4 つのランプ）
 	{
 		const float y = rowY(2);
-		rowFrame(2, "02", "THRUSTER", "W A S D / 左スティックで 4 方向");
-		static const char* kKeys[LaunchChecklist::kThrusterDirCount] = { "W", "A", "S", "D" };
+		rowFrame(2, "02", "THRUSTER", gamepad ? kThrusterHelpGamepad : kThrusterHelpKeyboard);
+		const char* const* kKeys = gamepad ? kThrusterLampsGamepad : kThrusterLampsKeyboard;
 		for (int i = 0; i < LaunchChecklist::kThrusterDirCount; ++i) {
 			const float x = kWidgetX + static_cast<float>(i) * kThrusterLampPitch;
 			const float by = y + kLampOffsetY;
@@ -560,11 +579,14 @@ void LaunchControlBoard::DrawContents() {
 	// 3. 武装（射撃の回数）
 	{
 		const float y = rowY(3);
-		rowFrame(3, "03", "WEAPON", "左クリック / RT で射撃");
-		// L-CLICK を大きくし、撃った数のランプはその右に横に並べる（2026-10-19 ユーザー：縦に並べると小さくて読めない）
+		// Fire に割り当てたキー（最後に使った機器）
+		const InputPromptLabel fire = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::Fire)) : InputPromptLabel{};
+		const std::string fireHelp = fire.text + kWeaponHelpSuffix;
+		rowFrame(3, "03", "WEAPON", fireHelp.c_str());
+		// キーを大きくし、撃った数のランプはその右に横に並べる（2026-10-19 ユーザー：縦に並べると小さくて読めない）
 		constexpr float kHintSize = 0.8f;
 		const float hintY = y + kLampOffsetY;
-		const float hintW = keyHint("L-CLICK", kWidgetX, hintY, kHintSize);
+		const float hintW = keyHint(fire.text, kWidgetX, hintY, kHintSize, fire.hasColor ? &fire.color : nullptr);
 		const float lampSize = kGlyphHeight * kHintSize + kKeyHintPaddingY;
 		for (int i = 0; i < c.GetWeaponShots(); ++i) {
 			const float x = kWidgetX + hintW + kShotLampGap + static_cast<float>(i) * (lampSize + kShotLampSpacing);

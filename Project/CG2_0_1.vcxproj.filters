@@ -336,6 +336,9 @@
     <ClCompile Include="DirectXGame\Game\Scene\BossClearSequence.cpp">
       <Filter>DirectXGame\Game\Scene</Filter>
     </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Scene\BossIntroPart.cpp">
+      <Filter>DirectXGame\Game\Scene</Filter>
+    </ClCompile>
     <ClCompile Include="DirectXGame\Game\Scene\BossArenaWater.cpp">
       <Filter>DirectXGame\Game\Scene</Filter>
     </ClCompile>
@@ -708,6 +711,9 @@
       <Filter>DirectXGame\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\BossClearSequence.h">
+      <Filter>DirectXGame\Game\Scene</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Scene\BossIntroPart.h">
       <Filter>DirectXGame\Game\Scene</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\BossArenaWater.h">

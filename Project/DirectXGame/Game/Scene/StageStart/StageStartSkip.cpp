@@ -1,6 +1,8 @@
 #include "StageStartSkip.h"
 
 #include "TextRenderer.h"
+#include "InputAction.h"
+#include "Config/GameActions.h"
 #include "MathUtility.h"
 #include "Json/JsonParser.h"
 #include "Json/JsonWriter.h"
@@ -126,7 +128,10 @@ void StageStartSkip::Draw(float screenWidth, float alpha) const {
 	const float boxH = textH + kBoxPaddingY;
 	// 右端にそろえる：全体の幅（キーの枠 or 円形のゲージ ＋ 間 ＋ SKIP）を先に測る
 	const bool showKey = !pressed_ && GetProgress() <= 0.0f;
-	const float leadW = showKey ? tr->MeasureWidth("LSHIFT", textScale_) + kKeyBoxPaddingX : (ringRadius_ + ringDot_) * 2.0f;
+	// SkipIntro に割り当てたキー（最後に使った機器）。パッドの A/B/X/Y はボタンの色、それ以外は白
+	const InputPromptLabel keyLabel = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::SkipIntro)) : InputPromptLabel{};
+	const std::string& key = keyLabel.text;
+	const float leadW = showKey ? tr->MeasureWidth(key, textScale_) + kKeyBoxPaddingX : (ringRadius_ + ringDot_) * 2.0f;
 	const float totalW = leadW + kItemGap + tr->MeasureWidth("SKIP", textScale_);
 	float x = screenWidth - margin_.x - totalW;
 	const float y = margin_.y;
@@ -138,15 +143,15 @@ void StageStartSkip::Draw(float screenWidth, float alpha) const {
 	};
 
 	if (showKey) {
-		// [LSHIFT] SKIP：キーの枠
-		const char* key = "LSHIFT";
+		// [キー] SKIP：キーの枠
 		const float keyW = tr->MeasureWidth(key, textScale_) + kKeyBoxPaddingX;
 		constexpr float kLine = 2.0f;
 		rect(x, y, keyW, kLine);
 		rect(x, y + boxH - kLine, keyW, kLine);
 		rect(x, y, kLine, boxH);
 		rect(x + keyW - kLine, y, kLine, boxH);
-		tr->DrawText(key, { x + kKeyTextOffsetX, y + kTextOffsetY }, textScale_, color, outline_, outline);
+		const Vector4 keyColor = keyLabel.hasColor ? WithAlpha(keyLabel.color, alpha) : color;
+		tr->DrawText(key, { x + kKeyTextOffsetX, y + kTextOffsetY }, textScale_, keyColor, outline_, outline);
 		x += keyW + kItemGap;
 	} else {
 		// 円形のゲージ：上から時計回りに埋まる。まだの所は薄く

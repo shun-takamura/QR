@@ -310,6 +310,47 @@ namespace {
 	constexpr float kHintBottomOffset = 66.0f;
 	// 右下の操作の案内の不透明度
 	constexpr float kHintAlpha = 0.6f;
+	// 右下の操作の案内の文（キーの名前のあいだに挟む）
+	constexpr const char* kHintSeparator = " / ";
+	constexpr const char* kHintTab = "：タブ   ";
+	constexpr const char* kHintSelect = "：選択   ";
+	constexpr const char* kHintEquip = "：装備   ";
+	constexpr const char* kHintLevel = "：段階   ";
+	constexpr const char* kHintBack = "：戻る   ";
+	constexpr const char* kHintRotateKeyboard = "ドラッグ：回転";
+	constexpr const char* kHintRotateGamepad = "右スティック：回転";
+
+	/// <summary>右下の操作の案内の 1 区切り（キーの名前か文）</summary>
+	struct HintSegment {
+		std::string text;
+		Vector4 color;
+	};
+
+	// 飛行ユニットの技のキーの名前に続ける文
+	constexpr const char* kSkillLabelSuffix = " の技";
+	constexpr const char* kSkillNoneSuffix = " の技なし";
+	constexpr const char* kSkillNameSeparator = "：";
+	// 説明文（Hub.json）に書かれた技のキー。表示のときに今の機器のキーの名前へ置き換える
+	constexpr const char* kSkillKeyInText = "RB";
+	// 入力アクションをまだ受け取っていないときの技のキーの名前（パッドの既定の割り当て）
+	constexpr const char* kFlightSkillFallbackKey = "RB";
+
+	/// <summary>文字列の中の from をすべて to に置き換える</summary>
+	/// <param name="text">元の文字列</param>
+	/// <param name="from">探す文字列</param>
+	/// <param name="to">置き換える文字列</param>
+	/// <returns>置き換えた文字列</returns>
+	std::string ReplaceAll(std::string text, std::string_view from, const std::string& to) {
+		if (from.empty()) {
+			return text;
+		}
+		size_t pos = 0;
+		while ((pos = text.find(from, pos)) != std::string::npos) {
+			text.replace(pos, from.size(), to);
+			pos += to.size();
+		}
+		return text;
+	}
 
 	// 基準の値が読めないときの値（player.json の既定と同じ）
 	constexpr int kFallbackAttack = 10;
@@ -495,7 +536,7 @@ std::string LoadoutScreen::ItemSummary(int tab, int index, const FlightUnitPart*
 	case kTabUnit:
 		if (index >= 0 && index < static_cast<int>(unitTexts_.size())) {
 			const std::string& skill = unitTexts_[index].skillName;
-			return skill.empty() ? std::string("RB の技なし") : "RB：" + skill;
+			return skill.empty() ? FlightSkillKeyName() + kSkillNoneSuffix : FlightSkillKeyName() + kSkillNameSeparator + skill;
 		}
 		break;
 	default:
@@ -606,7 +647,7 @@ std::vector<LoadoutScreen::StatLine> LoadoutScreen::ItemStats(int tab, int index
 		const FlightUnitKind kind = UnitKindAt(index);
 		const FlightUnitSkill* skill = unit ? unit->GetSkill(kind) : nullptr;
 		if (kind == FlightUnitKind::Wings || !skill) {
-			lines.push_back({ "RB の技", "なし" });
+			lines.push_back({ FlightSkillKeyName() + kSkillLabelSuffix, "なし" });
 			break;
 		}
 		lines.push_back({ "段階", Format("Lv %d / %d", gameSession_->GetLoadoutState()->GetFlightUnitLevel(kind),
@@ -625,7 +666,7 @@ std::vector<LoadoutScreen::StatLine> LoadoutScreen::ItemStats(int tab, int index
 		if (kind == FlightUnitKind::Mobility) {
 			lines.push_back({ "ジャスト回避の受付", Format("%+.3f 秒", skill->GetJustDodgeWindowBonus()) });
 		}
-		lines.push_back({ "RB の技", unitTexts_[index].skillName });
+		lines.push_back({ FlightSkillKeyName() + kSkillLabelSuffix, unitTexts_[index].skillName });
 		lines.push_back({ "クールタイム", Format("%.0f 秒", skill->GetCooldown()) });
 		break;
 	}
@@ -649,7 +690,8 @@ std::string LoadoutScreen::ItemDescription(int tab, int index) const {
 		break;
 	case kTabUnit:
 		if (index >= 0 && index < static_cast<int>(unitTexts_.size())) {
-			return unitTexts_[index].description;
+			// 説明文（Hub.json）の RB は、技のキーの名前（最後に使った機器）に置き換えて出す
+			return ReplaceAll(unitTexts_[index].description, kSkillKeyInText, FlightSkillKeyName());
 		}
 		break;
 	default:
@@ -703,6 +745,8 @@ LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer
 	bool inputEnabled) {
 	hoverArrow_ = 0;
 	hoverBack_ = false;
+	// 操作の案内と技のキーの名前は、最後に使った機器に合わせて Draw で引く
+	actions_ = input ? input->GetActionMap() : nullptr;
 	if (!inputEnabled || !input) {
 		return Result::None;
 	}
@@ -1195,11 +1239,54 @@ void LoadoutScreen::DrawFooter(const Vector2& screen, float appear) {
 	Text("戻る", { back.x + kBackLabelOffsetX, back.y + (back.height - kFontPixelHeight * kLabelScale) * 0.5f }, kLabelScale,
 		WithAlpha(color_, appear), hoverBack_ ? textGlow_ * kBackLabelGlowRatio : 0.0f);
 
-	// 操作の案内（右下）
-	const char* hint = "LB/RB：タブ   ↑↓：選択   A：装備   ←→：段階   B：戻る   右スティック/ドラッグ：回転";
+	// 操作の案内（右下）。キーは割り当てを最後に使った機器で引く（パッドの A/B/X/Y はボタンの色、それ以外は UI の色）
+	const bool gamepad = actions_ && actions_->GetLastDevice() == InputDeviceKind::Gamepad;
+	const Vector4 textColor = WithAlpha(color_, kHintAlpha * appear);
+	std::vector<HintSegment> hint;
+	auto addLabel = [&](const InputPromptLabel& label) {
+		hint.push_back({ label.text, label.hasColor ? WithAlpha(label.color, appear) : textColor });
+	};
+	auto addKey = [&](Action action) {
+		if (actions_) {
+			addLabel(actions_->GetActionPrompt(static_cast<int>(action)));
+		}
+	};
+	auto addText = [&](const char* text) { hint.push_back({ text, textColor }); };
+	// タブはアクションではなく直接読むボタン・キー（Update）なので、割り当て 1 つ分の表示名を引く
+	addLabel(PhysicalBinding::GetPromptLabel(gamepad ? PhysicalBinding::Gamepad(XINPUT_GAMEPAD_LEFT_SHOULDER) : PhysicalBinding::Keyboard(DIK_Q)));
+	addText(kHintSeparator);
+	addLabel(PhysicalBinding::GetPromptLabel(gamepad ? PhysicalBinding::Gamepad(XINPUT_GAMEPAD_RIGHT_SHOULDER) : PhysicalBinding::Keyboard(DIK_E)));
+	addText(kHintTab);
+	addKey(Action::MenuUp);
+	addText(kHintSeparator);
+	addKey(Action::MenuDown);
+	addText(kHintSelect);
+	addKey(Action::MenuConfirm);
+	addText(kHintEquip);
+	addKey(Action::MenuLeft);
+	addText(kHintSeparator);
+	addKey(Action::MenuRight);
+	addText(kHintLevel);
+	addKey(Action::MenuCancel);
+	addText(kHintBack);
+	addText(gamepad ? kHintRotateGamepad : kHintRotateKeyboard);
 	const float scale = kHintScale;
-	const float w = tr->MeasureWidth(hint, scale);
-	Text(hint, { screen.x - marginX_ - w, screen.y - kHintBottomOffset }, scale, WithAlpha(color_, kHintAlpha * appear), 0.0f);
+	float w = 0.0f;
+	for (const HintSegment& segment : hint) {
+		w += tr->MeasureWidth(segment.text, scale);
+	}
+	float x = screen.x - marginX_ - w;
+	for (const HintSegment& segment : hint) {
+		Text(segment.text, { x, screen.y - kHintBottomOffset }, scale, segment.color, 0.0f);
+		x += tr->MeasureWidth(segment.text, scale);
+	}
+}
+
+std::string LoadoutScreen::FlightSkillKeyName() const {
+	if (!actions_) {
+		return kFlightSkillFallbackKey;
+	}
+	return actions_->GetActionDisplayName(static_cast<int>(Action::FlightSkill));
 }
 
 //==================== 調整値 ====================

@@ -1,10 +1,12 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
 class InputActionMap;
 struct UIPointer;
+enum class InputDeviceKind : uint8_t;
 
 /// <summary>
 /// ポーズ画面から開く操作ガイド（文字だけ・ページ送り）。文面は Resources/Json/UI/ControlGuide.json。
@@ -55,10 +57,14 @@ private:
 	/// <summary>ページを送る（端は反対側へ回る）。1 ページ以下なら何もしない</summary>
 	/// <param name="step">送る数（+1 で次、-1 で前）</param>
 	void TurnPage(int step);
+	/// <summary>表示を合わせる機器（最後に入力があった機器）を返す</summary>
+	/// <returns>入力アクションをまだ受け取っていなければ KeyboardMouse</returns>
+	InputDeviceKind GetDevice() const;
 
 	std::string title_ = "操作ガイド";
 	std::vector<std::string> columns_{ "動作", "キーボード・マウス", "ゲームパッド" };
 	std::vector<Page> pages_;
 	int pageIndex_ = 0;
 	bool open_ = false;
+	const InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
 };

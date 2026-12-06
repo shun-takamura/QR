@@ -2,11 +2,13 @@
 #include "Vector2.h"
 #include "Vector4.h"
 
+class InputActionMap;
+
 /// <summary>
 /// スタート演出のスキップ（16_StageStart.md、F5）。2026-10-19 ユーザー決定：
 ///   HUB のリフトの降下中と、StagePlay の降下・機体確認の間に、LSHIFT（入力アクション SkipIntro）を 1.5 秒長押しすると
 ///   雲の上（S4、F6）へ飛ぶ。途中で離すと戻る。飛ぶときは白フェードを挟む。
-///   UI は画面の右上（2026-10-19 ユーザー：左上から変更）に白い文字＋黒の縁取り：押していないときは [LSHIFT] SKIP、押している間は円形のゲージ＋ SKIP
+///   UI は画面の右上（2026-10-19 ユーザー：左上から変更）に白い文字＋黒の縁取り：押していないときは [キー] SKIP（キーは SkipIntro の割り当てを最後に使った機器で引く）、押している間は円形のゲージ＋ SKIP
 ///   （TextRenderer は傾いた四角を描けないので、小さい四角を円に並べて時計回りに埋める）。
 /// HUB（HubScene）と StagePlay（StageStartPart）の両方から使うので、調整値は専用の JSON（kPath）に持つ。
 /// </summary>
@@ -34,6 +36,9 @@ public:
 	/// <summary>長押しが済んだかを返す</summary>
 	/// <returns>済んでいれば true</returns>
 	bool IsDone() const { return done_; }
+	/// <summary>案内に出すキーを引く入力アクションを渡す（最後に使った機器に合わせて表示が変わる）</summary>
+	/// <param name="actions">入力アクション（nullptr ならキーの名前を出さない）</param>
+	void SetActionMap(const InputActionMap* actions) { actions_ = actions; }
 
 	/// <summary>画面の右上に UI を積む（TextRenderer。Flush はシーン）</summary>
 	/// <param name="screenWidth">画面の幅 [px]</param>
@@ -46,6 +51,7 @@ private:
 	float held_ = 0.0f;
 	bool done_ = false;
 	bool pressed_ = false;   // 今押している（UI の切り替え）
+	const InputActionMap* actions_ = nullptr;   // 案内のキーの名前を引く（持ち主は InputManager）
 
 	// 調整値
 	float holdSeconds_ = 1.5f;

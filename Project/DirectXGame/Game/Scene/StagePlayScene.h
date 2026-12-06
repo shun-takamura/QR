@@ -11,6 +11,7 @@
 #include "RailStagePart.h"
 #include "BossStagePart.h"
 #include "BossClearSequence.h"
+#include "BossIntroPart.h"
 #include "StageStart/StageStartPart.h"
 #include "StageStart/MechThrusters.h"
 #include "PlayerDeath/PlayerDeathPart.h"
@@ -179,6 +180,9 @@ private:
 	void OnStagePhaseChanged();
 	/// <summary>ボス戦の毎フレーム（ボス AI・HP バー・撃破 → STAGE CLEAR の段取り）</summary>
 	void UpdateBossBattle();
+	/// <summary>ボスの登場ムービーを進め、咆哮の音を鳴らす（再生中でなければ何もしない）</summary>
+	/// <param name="actions">入力アクション（スキップの長押しを読む。入力を止める前の本物）</param>
+	void UpdateBossIntro(class InputActionMap* actions);
 	/// <summary>自機を置く前の基準カメラ（精密射撃の FOV・カメラ行列・デバッグカメラ）</summary>
 	/// <param name="actions">アクションの入力</param>
 	void UpdateBaseCamera(class InputActionMap* actions);
@@ -692,6 +696,7 @@ private:
 	std::unique_ptr<BossStagePart> bossStage_;
 	// ボス撃破からリザルトまでの段取り（ヒットストップ→スロー→寄るカメラ→崩壊→STAGE CLEAR。23_StageClear.md §4 B）
 	BossClearSequence clearSeq_;
+	BossIntroPart bossIntro_;   // ボス戦の始まりの登場ムービー（普段の流れもリトライも Phase::Boss に入った時に始める）
 	/// <summary>撃破の瞬間の 1 枚が撮れたら、名前を付けて登録し直してリザルトへ渡す（StageClearRecord::SetCapture）</summary>
 	void UpdateStageClearCapture();
 	// ボス戦の床（石畳＋薄い水）。Boss フェーズ中だけ更新・描画する
