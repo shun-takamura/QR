@@ -9,6 +9,8 @@
 #include "RenderTexture.h"
 #include "TextureManager.h"
 #include "TextRenderer.h"
+#include "InputAction.h"
+#include "Config/GameActions.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
@@ -145,6 +147,16 @@ namespace {
 	constexpr float kHintScale = 0.5f;
 	// 操作の案内の不透明度
 	constexpr float kHintAlpha = 0.8f;
+	// 下の段の HOLD の文字（後ろに Launch のキーの札を並べる）
+	constexpr const char* kHoldLabel = "HOLD";
+	// 操作の案内のキーの後ろに続ける文
+	constexpr const char* kHoldHintSuffix = " 長押しで出力を上げる";
+	// HOLD とキーの札のあいだ [px]
+	constexpr float kKeyBadgeGap = 14.0f;
+	// キーの札の文字の左右の余白 [px]
+	constexpr float kKeyBadgePaddingX = 12.0f;
+	// キーの札を下の段の上下からどれだけ内側に置くか [px]
+	constexpr float kKeyBadgeInsetY = 8.0f;
 
 	// 板ポリ（幅 2 × 高さ 1、表が -Z）。確認パネル・タイトルのロゴ・HatchSign と共有
 	constexpr const char* kBoardModelDir = "Resources/Models/TitleLogo";
@@ -438,8 +450,24 @@ void LaunchTachometer::DrawContents() {
 		const float on = CockpitReveal::Flicker(modeTime_, kReadyFlickerSeconds);
 		const float blink = thrust_ > 0.0f ? 1.0f : Blink(time_, kReadyBlinkHz);
 		Rect(kPad, boxY, boxW, boxH, WithAlpha(yellow_, on * blink));
-		TextCentered("HOLD [SPACE]", kCenterX, boxY + (boxH - kGlyphHeight * kPromptTextScale) * 0.5f, kPromptTextScale, WithAlpha(kInk, on));
-		Text("SPACE 長押しで出力を上げる", kPad, boxY - kHintOffsetY, kHintScale, WithAlpha(green_, on * kHintAlpha));
+		// Launch に割り当てたキー（最後に使った機器）。パッドの A/B/X/Y はボタンの色、それ以外は黄
+		const InputPromptLabel key = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::Launch)) : InputPromptLabel{};
+		const Vector4 keyColor = key.hasColor ? key.color : yellow_;
+		// HOLD と、キーを入れた暗い札を中央にそろえて並べる（黄地の上でもボタンの色が読めるように）
+		TextRenderer* tr = TextRenderer::GetInstance();
+		const float holdW = tr->MeasureWidth(kHoldLabel, kPromptTextScale);
+		const float badgeW = tr->MeasureWidth(key.text, kPromptTextScale) + kKeyBadgePaddingX * 2.0f;
+		const float left = kCenterX - (holdW + kKeyBadgeGap + badgeW) * 0.5f;
+		const float textY = boxY + (boxH - kGlyphHeight * kPromptTextScale) * 0.5f;
+		Text(kHoldLabel, left, textY, kPromptTextScale, WithAlpha(kInk, on));
+		const float badgeX = left + holdW + kKeyBadgeGap;
+		Rect(badgeX, boxY + kKeyBadgeInsetY, badgeW, boxH - kKeyBadgeInsetY * 2.0f, WithAlpha(kInk, on));
+		Text(key.text, badgeX + kKeyBadgePaddingX, textY, kPromptTextScale, WithAlpha(keyColor, on));
+		// 操作の案内：キーの名前だけボタンの色にする
+		const float hintY = boxY - kHintOffsetY;
+		const Vector4 hintKeyColor = key.hasColor ? key.color : green_;
+		Text(key.text, kPad, hintY, kHintScale, WithAlpha(hintKeyColor, on * kHintAlpha));
+		Text(kHoldHintSuffix, kPad + tr->MeasureWidth(key.text, kHintScale), hintY, kHintScale, WithAlpha(green_, on * kHintAlpha));
 		break;
 	}
 	case Mode::Launch: {

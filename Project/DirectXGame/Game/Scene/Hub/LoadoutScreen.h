@@ -11,6 +11,7 @@
 class Camera;
 class FlightUnitPart;
 class InputManager;
+class InputActionMap;
 class JsonValue;
 class GameSession;
 struct CraftCost;
@@ -252,7 +253,11 @@ private:
 	/// <param name="maxWidth">1 行の最大の幅 [px]</param>
 	/// <returns>行の一覧</returns>
 	std::vector<std::string> Wrap(std::string_view text, float scale, float maxWidth) const;
+	/// <summary>飛行ユニットの技（FlightSkill）に割り当てたキーの名前を、最後に使った機器で返す</summary>
+	/// <returns>キーの名前（入力アクションをまだ受け取っていなければパッドの名前）</returns>
+	std::string FlightSkillKeyName() const;
 
+	const InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
 	int tab_ = kTabMain;
 	std::array<int, kTabCount> cursor_{};
 	int hoverArrow_ = 0;          // マウスが段階の ◀(-1) ▶(+1) の上

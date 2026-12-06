@@ -632,8 +632,12 @@ void HubScene::UpdateDescending(float dt) {
 	// デモモードは降下を LSHIFT の長押しのスキップで飛ばす（押し続けている扱い。2026-10-27 ユーザー）。skipDescent が false なら降下を見せる
 	const AttractMode* attract = AttractMode::GetInstance();
 	const bool attractSkip = attract->IsEnabled() && attract->GetSettings().skipDescent;
+	auto* actions = GetInput() ? GetInput()->GetActionMap() : nullptr;
+	if (skip_) {
+		// スキップの案内は最後に使った機器のキーを出す
+		skip_->SetActionMap(actions);
+	}
 	if (!leaving_ && skip_ && (!attract->IsEnabled() || attractSkip)) {
-		auto* actions = GetInput() ? GetInput()->GetActionMap() : nullptr;
 		const bool held = attractSkip || (actions && actions->IsPressed(static_cast<int>(Action::SkipIntro)));
 		if (skip_->Update(dt, held)) {
 			// 雲の上から始めるよう印を付けて、白フェードで StagePlay へ（2026-10-19 ユーザー）

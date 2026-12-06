@@ -739,6 +739,10 @@ void StageStartPart::Update(InputManager* input, float deltaTime, const Vector2&
 	}
 	stateTime_ += deltaTime;
 	InputActionMap* actions = input ? input->GetActionMap() : nullptr;
+	// 操作の案内（スキップ・表示板・タコメーター）は最後に使った機器のキーを出す
+	skip_->SetActionMap(actions);
+	board_->SetActionMap(actions);
+	tachometer_->SetActionMap(actions);
 
 	// スキップ：降下と機体確認の間、LSHIFT の長押しで白フェード → 雲の上（UpdateOverlay で飛ぶ）
 	if (skipFadeTime_ < 0.0f && (state_ == State::Descent || state_ == State::Inspection) && !AttractMode::GetInstance()->IsEnabled()) {

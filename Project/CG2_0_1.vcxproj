@@ -211,6 +211,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClCompile Include="DirectXGame\Game\Scene\SceneSerializer.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\BossStagePart.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\BossClearSequence.cpp" />
+    <ClCompile Include="DirectXGame\Game\Scene\BossIntroPart.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\BossArenaWater.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\RiverWater.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\StageStreaming.cpp" />
@@ -339,6 +340,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Scene\SceneSerializer.h" />
     <ClInclude Include="DirectXGame\Game\Scene\BossStagePart.h" />
     <ClInclude Include="DirectXGame\Game\Scene\BossClearSequence.h" />
+    <ClInclude Include="DirectXGame\Game\Scene\BossIntroPart.h" />
     <ClInclude Include="DirectXGame\Game\Scene\BossArenaWater.h" />
     <ClInclude Include="DirectXGame\Game\Scene\RiverWater.h" />
     <ClInclude Include="DirectXGame\Game\Scene\StageStreaming.h" />

@@ -25,6 +25,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -119,6 +120,18 @@ namespace {
 	constexpr float kHintColorGreen = 0.64f;
 	// 操作の案内の文字の青
 	constexpr float kHintColorBlue = 0.68f;
+	// 操作の案内の文（キーの名前のあいだに挟む）
+	constexpr const char* kHintSeparator = " / ";
+	constexpr const char* kHintAltSeparator = "・";
+	constexpr const char* kHintSelect = "：純度を選ぶ　　";
+	constexpr const char* kHintConfirm = "：賭ける　　";
+	constexpr const char* kHintCancel = "：戻る";
+
+	/// <summary>操作の案内の 1 区切り（キーの名前か文）</summary>
+	struct HintSegment {
+		std::string text;
+		Vector4 color;
+	};
 
 	// 器の間の見た目（背景・水面・器）とカメラの既定はゲームオーバー画面と同じ値を読む
 	constexpr const char* kGameOverTuningPath = "Resources/Json/Tuning/GameOver.json";
@@ -275,6 +288,8 @@ void HubEtherBet::Confirm() {
 HubEtherBet::Result HubEtherBet::Update(float deltaTime, InputManager* input, bool inputEnabled, bool attract) {
 	Result result = Result::None;
 	InputActionMap* actions = input ? input->GetActionMap() : nullptr;
+	// 操作の案内のキーの名前と、最後に使った機器を Draw で引く
+	actions_ = actions;
 	KeyboardInput* keyboard = input ? input->GetKeyboard() : nullptr;
 	const UIPointer pointerValue = UIPointer::FromInput(input);
 	const UIPointer* pointer = &pointerValue;
@@ -590,11 +605,42 @@ void HubEtherBet::DrawUi() {
 		if (step_ == Step::Adjust) {
 			DrawArrow({ screenW * 0.5f - arrowSpread_, cy }, arrowSize_, false, a, hoverArrow_ < 0 || heldDirection_ < 0);
 			DrawArrow({ screenW * 0.5f + arrowSpread_, cy }, arrowSize_, true, a, hoverArrow_ > 0 || heldDirection_ > 0);
-			// 操作の案内（小さく）
-			constexpr const char* kHint = "左右・A/D：純度を選ぶ　　決定：賭ける　　キャンセル：戻る";
-			const float hintW = tr->MeasureWidth(kHint, hintScale_);
-			tr->DrawText(kHint, { screenW * 0.5f - hintW * 0.5f, cy + bandHeight_ * 0.5f + kHintOffsetY }, hintScale_,
-				{ kHintColorRed, kHintColorGreen, kHintColorBlue, a }, 1.0f, { 0.0f, 0.0f, 0.0f, a * kOutlineAlpha });
+			// 操作の案内（小さく）。キーは割り当てを最後に使った機器で引く（パッドの A/B/X/Y はボタンの色、それ以外は白）
+			const Vector4 hintColor{ kHintColorRed, kHintColorGreen, kHintColorBlue, a };
+			std::vector<HintSegment> hint;
+			auto addKey = [&](Action action) {
+				if (!actions_) {
+					return;
+				}
+				const InputPromptLabel label = actions_->GetActionPrompt(static_cast<int>(action));
+				hint.push_back({ label.text, label.hasColor ? Vector4{ label.color.x, label.color.y, label.color.z, a } : Vector4{ 1.0f, 1.0f, 1.0f, a } });
+			};
+			auto addText = [&](const char* text) { hint.push_back({ text, hintColor }); };
+			addKey(Action::MenuLeft);
+			addText(kHintSeparator);
+			addKey(Action::MenuRight);
+			if (actions_ && actions_->GetLastDevice() == InputDeviceKind::KeyboardMouse) {
+				// A/D はアクションの割り当てではなくここで直接読むキーなので、キー 1 つ分の表示名を引く
+				addText(kHintAltSeparator);
+				hint.push_back({ PhysicalBinding::GetDisplayName(PhysicalBinding::Keyboard(DIK_A)), { 1.0f, 1.0f, 1.0f, a } });
+				addText(kHintSeparator);
+				hint.push_back({ PhysicalBinding::GetDisplayName(PhysicalBinding::Keyboard(DIK_D)), { 1.0f, 1.0f, 1.0f, a } });
+			}
+			addText(kHintSelect);
+			addKey(Action::MenuConfirm);
+			addText(kHintConfirm);
+			addKey(Action::MenuCancel);
+			addText(kHintCancel);
+			float hintW = 0.0f;
+			for (const HintSegment& segment : hint) {
+				hintW += tr->MeasureWidth(segment.text, hintScale_);
+			}
+			float hintX = screenW * 0.5f - hintW * 0.5f;
+			for (const HintSegment& segment : hint) {
+				tr->DrawText(segment.text, { hintX, cy + bandHeight_ * 0.5f + kHintOffsetY }, hintScale_,
+					segment.color, 1.0f, { 0.0f, 0.0f, 0.0f, a * kOutlineAlpha });
+				hintX += tr->MeasureWidth(segment.text, hintScale_);
+			}
 		}
 	}
 	tr->Flush();

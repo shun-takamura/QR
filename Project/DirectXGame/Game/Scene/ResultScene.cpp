@@ -1393,9 +1393,79 @@ void ResultScene::DrawStageSelectButton(const PanelLayout& layout, float uiAlpha
 
 // ----- 下：操作の案内 -----
 
+namespace {
+	// 操作の案内のキーの名前のあいだ・項目のあいだに挟む文
+	constexpr const char* kHintKeySeparator = " / ";
+	constexpr const char* kHintItemSeparator = "　　";
+	// パッドの十字キーをまとめて呼ぶ名前（4 方向の表示名を並べると長すぎるため）
+	constexpr const char* kPadDpadAll = "十字キー";
+	constexpr const char* kPadDpadUpDown = "十字キー上下";
+	constexpr const char* kPadDpadLeftRight = "十字キー左右";
+
+	/// <summary>操作の案内の 1 項目（キーと、その後ろの文）</summary>
+	struct HintItem {
+		std::vector<Action> keys;              // 割り当てを引くアクション（複数なら " / " でつなぐ）
+		const char* label = "";                // キーの後ろに続ける文（「：売る」など）
+		const char* padKeys = nullptr;         // パッドのときにキーの代わりに出す名前（nullptr なら割り当てを引く）
+	};
+
+	/// <summary>
+	/// 操作の案内を、キーは割り当てを最後に使った機器で引いて横の中央にそろえて積む。
+	/// パッドの A/B/X/Y はボタンの色、それ以外のキーと文は textColor
+	/// </summary>
+	/// <param name="actions">入力アクション（nullptr ならキーを出さない）</param>
+	/// <param name="items">項目の並び</param>
+	/// <param name="centerX">中央の x [px]</param>
+	/// <param name="y">上端 [px]</param>
+	/// <param name="scale">文字の大きさの倍率</param>
+	/// <param name="textColor">文の色</param>
+	/// <param name="outlineColor">縁取りの色</param>
+	/// <param name="outline">縁取りの太さ [px]</param>
+	void DrawPromptHint(const InputActionMap* actions, const std::vector<HintItem>& items, float centerX, float y, float scale,
+		const Vector4& textColor, const Vector4& outlineColor, float outline) {
+		struct Segment {
+			std::string text;
+			Vector4 color;
+		};
+		const bool gamepad = actions && actions->GetLastDevice() == InputDeviceKind::Gamepad;
+		std::vector<Segment> segments;
+		for (size_t i = 0; i < items.size(); ++i) {
+			const HintItem& item = items[i];
+			if (i > 0) {
+				segments.push_back({ kHintItemSeparator, textColor });
+			}
+			if (gamepad && item.padKeys) {
+				segments.push_back({ item.padKeys, textColor });
+			} else if (actions) {
+				for (size_t k = 0; k < item.keys.size(); ++k) {
+					if (k > 0) {
+						segments.push_back({ kHintKeySeparator, textColor });
+					}
+					const InputPromptLabel label = actions->GetActionPrompt(static_cast<int>(item.keys[k]));
+					const Vector4 color = label.hasColor ? Vector4{ label.color.x, label.color.y, label.color.z, textColor.w } : textColor;
+					segments.push_back({ label.text, color });
+				}
+			}
+			segments.push_back({ item.label, textColor });
+		}
+		TextRenderer* tr = TextRenderer::GetInstance();
+		float width = 0.0f;
+		for (const Segment& segment : segments) {
+			width += tr->MeasureWidth(segment.text, scale);
+		}
+		float x = centerX - width * 0.5f;
+		for (const Segment& segment : segments) {
+			tr->DrawText(segment.text, { x, y }, scale, segment.color, outline, outlineColor);
+			x += tr->MeasureWidth(segment.text, scale);
+		}
+	}
+}
+
 void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const float hs = 0.55f;
+	// キーは割り当てを最後に使った機器で引く
+	const InputActionMap* actions = GetInput() ? GetInput()->GetActionMap() : nullptr;
 
 	if (backgroundOnly_) {
 		// 背景を見ている間：戻り方だけ少しの間出して消す
@@ -1403,10 +1473,8 @@ void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 		if (a <= 0.0f) {
 			return;
 		}
-		const char* hint = "キャンセル：戻る";
-		const float hw = tr->MeasureWidth(hint, hs);
-		tr->DrawText(hint, { (screenW - hw) * 0.5f, screenH - kBgHintBottom }, hs, { 1.0f, 1.0f, 1.0f, kBgHintAlpha * a }, kTextOutline,
-			{ 0.0f, 0.0f, 0.0f, a });
+		DrawPromptHint(actions, std::vector<HintItem>{ HintItem{ { Action::MenuCancel }, "：戻る" } }, screenW * 0.5f, screenH - kBgHintBottom, hs,
+			{ 1.0f, 1.0f, 1.0f, kBgHintAlpha * a }, { 0.0f, 0.0f, 0.0f, a }, kTextOutline);
 		return;
 	}
 
@@ -1414,20 +1482,26 @@ void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 	if (appear <= 0.0f) {
 		return;
 	}
-	const char* hint = nullptr;
+	const HintItem selectMaterial{ { Action::MenuUp, Action::MenuDown, Action::MenuLeft, Action::MenuRight }, "：素材を選ぶ", kPadDpadAll };
+	std::vector<HintItem> hint;
 	if (IsCounting()) {
-		hint = "決定：スキップ　　キャンセル：背景を見る";
+		hint = { { { Action::MenuConfirm }, "：スキップ" }, { { Action::MenuCancel }, "：背景を見る" } };
 	} else if (sellOpen_) {
-		hint = "↑↓：売る数　　←→：売る／やめる　　決定：選んだほう　　キャンセル：やめる";
+		hint = {
+			{ { Action::MenuUp, Action::MenuDown }, "：売る数", kPadDpadUpDown },
+			{ { Action::MenuLeft, Action::MenuRight }, "：売る／やめる", kPadDpadLeftRight },
+			{ { Action::MenuConfirm }, "：選んだほう" },
+			{ { Action::MenuCancel }, "：やめる" },
+		};
 	} else if (selected_ == ButtonIndex()) {
-		hint = "十字キー：素材を選ぶ　　決定：ステージ選択へ　　キャンセル：背景を見る";
+		hint = { selectMaterial, { { Action::MenuConfirm }, "：ステージ選択へ" }, { { Action::MenuCancel }, "：背景を見る" } };
 	} else {
-		hint = "十字キー：素材を選ぶ　　決定：売る　　キャンセル：背景を見る　　Esc：ステージ選択へ";
+		hint = { selectMaterial, { { Action::MenuConfirm }, "：売る" }, { { Action::MenuCancel }, "：背景を見る" },
+			{ { Action::Pause }, "：ステージ選択へ" } };
 	}
-	const float hw = tr->MeasureWidth(hint, hs);
 	tr->DrawRect({ 0.0f, screenH - kHintBarTop }, { screenW, kHintBarH }, { 0.0f, 0.0f, 0.0f, kHintBarAlpha * appear });
-	tr->DrawText(hint, { (screenW - hw) * 0.5f, screenH - kHintTextBottom }, hs, { 1.0f, 1.0f, 1.0f, kHintTextAlpha * appear }, kTextOutline,
-		{ 0.0f, 0.0f, 0.0f, appear });
+	DrawPromptHint(actions, hint, screenW * 0.5f, screenH - kHintTextBottom, hs, { 1.0f, 1.0f, 1.0f, kHintTextAlpha * appear },
+		{ 0.0f, 0.0f, 0.0f, appear }, kTextOutline);
 }
 
 void ResultScene::DrawFrame(const Vector2& pos, const Vector2& size, float thickness, const Vector4& color) {

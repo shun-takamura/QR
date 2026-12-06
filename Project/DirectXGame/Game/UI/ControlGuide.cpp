@@ -81,6 +81,27 @@ namespace {
 	const Vector4 kPanelColor{ 0.04f, 0.06f, 0.10f, 0.88f };
 	// 列見出しの下の線の色
 	const Vector4 kHeaderRuleColor{ 1.0f, 1.0f, 1.0f, 0.35f };
+	// 今使っていない機器の列（見出しとキー）の色
+	const Vector4 kInactiveColor{ 0.72f, 0.74f, 0.78f, 0.45f };
+
+	// 表の列の番号（操作・キーボード・パッド）
+	constexpr int kActionColumn = 0;
+	constexpr int kKeyboardColumn = 1;
+	constexpr int kPadColumn = 2;
+
+	// 操作の案内の文字の倍率
+	constexpr float kFooterScale = 0.66f;
+	// 操作の案内の文（キーの名前のあいだに挟む）
+	constexpr const char* kFooterSeparator = " / ";
+	constexpr const char* kFooterAltSeparator = "・";
+	constexpr const char* kFooterTurnPage = "：ページ送り　　";
+	constexpr const char* kFooterBackToPause = "：ポーズに戻る";
+
+	/// <summary>操作の案内の 1 区切り（キーの名前か文）</summary>
+	struct FooterSegment {
+		std::string text;
+		Vector4 color;
+	};
 
 	// UTF-8 の 1 バイト文字の上限（これ未満なら 1 バイト）
 	constexpr int kUtf8SingleByteLimit = 0x80;
@@ -212,6 +233,8 @@ void ControlGuide::TurnPage(int step) {
 }
 
 ControlGuide::Result ControlGuide::Update(InputActionMap* actions, const UIPointer* pointer) {
+	// 表示の切り替え（最後に使った機器）と案内のキーの名前に使う
+	actions_ = actions;
 	if (!open_ || !actions) {
 		return Result::None;
 	}
@@ -265,10 +288,25 @@ void ControlGuide::Draw(float screenW, float screenH) const {
 
 	float y = kBodyTopY;
 
+	// 今使っている機器の列（最後に入力があった機器）。列は消さず、こちらを目立たせてもう片方を薄くする
+	const int activeColumn = GetDevice() == InputDeviceKind::Gamepad ? kPadColumn : kKeyboardColumn;
+	auto headerColor = [&](int c) {
+		if (c == kActionColumn) {
+			return kGray;
+		}
+		return c == activeColumn ? kAccent : kInactiveColor;
+	};
+	auto cellColor = [&](int c) {
+		if (c == kActionColumn) {
+			return kWhite;
+		}
+		return c == activeColumn ? kKeyColor : kInactiveColor;
+	};
+
 	// 表
 	if (!page.rows.empty()) {
 		for (int c = 0; c < kColumnCount; ++c) {
-			tr->DrawText(columns_[static_cast<size_t>(c)], at(kColumnX[c], y), kHeaderScale, kGray, kOutlineThickness, kBlack);
+			tr->DrawText(columns_[static_cast<size_t>(c)], at(kColumnX[c], y), kHeaderScale, headerColor(c), kOutlineThickness, kBlack);
 		}
 		y += kHeaderHeight;
 		tr->DrawRect(at(kContentLeft, y), { kContentWidth, kHeaderRuleThickness }, kHeaderRuleColor);
@@ -279,7 +317,7 @@ void ControlGuide::Draw(float screenW, float screenH) const {
 			size_t lineCount = 1;
 			for (int c = 0; c < kColumnCount; ++c) {
 				const std::vector<std::string> lines = Wrap(tr, *cells[c], kCellScale, kColumnWidth[c]);
-				const Vector4& color = (c == 0) ? kWhite : kKeyColor;
+				const Vector4 color = cellColor(c);
 				for (size_t l = 0; l < lines.size(); ++l) {
 					tr->DrawText(lines[l], at(kColumnX[c], y + kCellLineHeight * static_cast<float>(l)), kCellScale, color, kOutlineThickness, kBlack);
 				}
@@ -306,9 +344,40 @@ void ControlGuide::Draw(float screenW, float screenH) const {
 		y += kParagraphGap;
 	}
 
-	// 操作の案内
-	const char* footer = "← → / 十字キー左右・左クリック：ページ送り　　Esc / BackSpace / B：ポーズに戻る";
-	const float footerScale = 0.66f;
-	const float footerW = tr->MeasureWidth(footer, footerScale);
-	tr->DrawText(footer, at((kLayoutWidth - footerW) * 0.5f, kPanelBottom - kFooterBottomOffset), footerScale, kGray, kOutlineThickness, kBlack);
+	// 操作の案内（キーは割り当てを最後に使った機器で引く。パッドの A/B/X/Y はボタンの色、それ以外は表のキーの色）
+	std::vector<FooterSegment> footer;
+	auto addKey = [&](Action action) {
+		if (!actions_) {
+			return;
+		}
+		const InputPromptLabel label = actions_->GetActionPrompt(static_cast<int>(action));
+		footer.push_back({ label.text, label.hasColor ? label.color : kKeyColor });
+	};
+	auto addText = [&](const char* text) { footer.push_back({ text, kGray }); };
+	addKey(Action::MenuLeft);
+	addText(kFooterSeparator);
+	addKey(Action::MenuRight);
+	if (GetDevice() == InputDeviceKind::KeyboardMouse) {
+		// 左クリックでも次のページへ送れる（クリックはアクションではないので、割り当て 1 つ分の表示名を引く）
+		addText(kFooterAltSeparator);
+		footer.push_back({ PhysicalBinding::GetDisplayName(PhysicalBinding::Mouse(MouseCode::Left)), kKeyColor });
+	}
+	addText(kFooterTurnPage);
+	addKey(Action::MenuCancel);
+	addText(kFooterSeparator);
+	addKey(Action::Pause);
+	addText(kFooterBackToPause);
+	float footerW = 0.0f;
+	for (const FooterSegment& segment : footer) {
+		footerW += tr->MeasureWidth(segment.text, kFooterScale);
+	}
+	float footerX = (kLayoutWidth - footerW) * 0.5f;
+	for (const FooterSegment& segment : footer) {
+		tr->DrawText(segment.text, at(footerX, kPanelBottom - kFooterBottomOffset), kFooterScale, segment.color, kOutlineThickness, kBlack);
+		footerX += tr->MeasureWidth(segment.text, kFooterScale);
+	}
+}
+
+InputDeviceKind ControlGuide::GetDevice() const {
+	return actions_ ? actions_->GetLastDevice() : InputDeviceKind::KeyboardMouse;
 }

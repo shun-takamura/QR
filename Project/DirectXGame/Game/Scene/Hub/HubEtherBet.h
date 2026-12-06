@@ -10,6 +10,7 @@ class SRVManager;
 class Object3DManager;
 class SpriteManager;
 class InputManager;
+class InputActionMap;
 class JsonValue;
 class EtherVesselRoom;
 class GameSession;
@@ -159,6 +160,7 @@ private:
 	float attractTimer_ = 0.0f;
 	float attractStepTimer_ = 0.0f;
 	float confirmedCost_ = 0.0f;
+	const InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
 
 	// ----- 調整値（Hub.json の "etherBet"） -----
 	Vector3 cameraPos_{ 0.0f, 3.801f, 2.801f };     // 器の原点から（既定は GameOver.json の camera.farPos）

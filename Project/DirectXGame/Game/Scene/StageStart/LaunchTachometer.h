@@ -10,6 +10,7 @@ class Object3DManager;
 class DirectXCore;
 class SRVManager;
 class RenderTexture;
+class InputActionMap;
 class JsonValue;
 struct ID3D12GraphicsCommandList;
 
@@ -78,6 +79,9 @@ public:
 	/// <summary>メーターを出しているかを返す</summary>
 	/// <returns>出していれば true</returns>
 	bool IsShown() const { return appearTime_ >= 0.0f; }
+	/// <summary>操作の案内に出すキーを引く入力アクションを渡す（最後に使った機器に合わせて表示が変わる）</summary>
+	/// <param name="actions">入力アクション（nullptr ならキーの名前を出さない）</param>
+	void SetActionMap(const InputActionMap* actions) { actions_ = actions; }
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "tachometer"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
@@ -129,6 +133,7 @@ private:
 	void BindTexture(Object3DInstance& target);
 
 	float alpha_ = 1.0f;
+	const InputActionMap* actions_ = nullptr;   // 案内のキーの名前を引く（持ち主は InputManager）
 	std::unique_ptr<RenderTexture> texture_;
 	std::unique_ptr<Object3DInstance> board_;   // 一人称：宙に浮く板
 	std::unique_ptr<Object3DInstance> panel_;   // 三人称：画面の右下に見えるパネル

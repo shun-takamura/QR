@@ -2885,6 +2885,11 @@ void StagePlayScene::OnImGuiTuning() {
 	if (ImGui::CollapsingHeader("Stage Clear (23 B)")) { // 撃破の段取り・STAGE CLEAR
 		clearSeq_.OnImGui();
 	}
+	if (ImGui::CollapsingHeader("Boss Intro")) { // ボスの登場ムービー（Replay はボス戦の間だけ）
+		if (bossIntro_.OnImGui() && phase_ == Phase::Boss && bossStage_) {
+			bossIntro_.Begin(bossStage_->GetBossStartPos(), bossStage_->GetPlayerStartPos(), bossStage_->GetGroundY());
+		}
+	}
 	if (bossWater_ && ImGui::CollapsingHeader("Boss Water")) {
 		bossWater_->OnImGui();
 	}
@@ -3603,6 +3608,7 @@ void StagePlayScene::Initialize() {
 	// ボス戦からのリトライでもここを通るので、タイムはその回の分だけになる
 	GetGameSession()->GetStageClearRecord()->ResetForNewRun();
 	clearSeq_.Reset();
+	bossIntro_.Reset();
 
 	// ゲームオーバー画面の「ボス戦からリトライ」要求とスナップショットを読み出す。
 	// このアタリで再取得されるまではチェックポイントを無効化しておく
@@ -4463,9 +4469,11 @@ void StagePlayScene::Update() {
 	GetGameSession()->GetStageClearRecord()->AddPlayTime(GetScaledDeltaTime(TimeGroup::UI));
 	// 雲の上の回り込みの間は操作を受け付けない（16 番 §1。レールは t=0 から進める）。バインドの無い入力マップ＝何も押されていない
 	static InputActionMap kNoInput;
-	// 着陸（谷の出口 → 闘技場）と、撃破 → STAGE CLEAR の間も同じ
+	// ボスの登場ムービー。スキップの長押しは下で入力を止める前の本物の入力で読む（終わったフレームから操作できる）
+	UpdateBossIntro(actions);
+	// 着陸（谷の出口 → 闘技場）と、ボスの登場ムービー・撃破 → STAGE CLEAR の間も同じ
 	if (IsCloudTopIntroActive() || IsPlayerDying() || phase_ == Phase::Landing
-		|| (phase_ == Phase::Boss && clearSeq_.IsActive())) {
+		|| (phase_ == Phase::Boss && (clearSeq_.IsActive() || bossIntro_.IsActive()))) {
 		actions = &kNoInput;
 	}
 
@@ -4750,6 +4758,10 @@ void StagePlayScene::OnStagePhaseChanged() {
 		if (playerWings_) {
 			playerWings_->Stow();
 		}
+		// 登場ムービー（着陸の後もボス戦からのリトライも、ここから始まる。終わるまでボスの AI と操作は止める）
+		if (bossStage_) {
+			bossIntro_.Begin(bossStage_->GetBossStartPos(), bossStage_->GetPlayerStartPos(), bossStage_->GetGroundY());
+		}
 		SoundManager::GetInstance()->Stop2DSound("bgm_stage");
 		SoundManager::GetInstance()->Play2DSoundLooped("bgm_boss", kBgmVolume);
 		bossHpRatio_ = 1.0f;
@@ -4772,6 +4784,7 @@ void StagePlayScene::OnStagePhaseChanged() {
 			SetTimeScale(TimeGroup::World, 1.0f);
 		}
 		clearSeq_.Reset();
+		bossIntro_.Reset();
 		ApplyPlayerPose();
 	}
 	prevPhase_ = phase_;
@@ -4784,7 +4797,8 @@ void StagePlayScene::UpdateBossBattle() {
 		return;
 	}
 	// 自機の死亡演出の間、ボスは今の攻撃を終えたら次の行動を選ばない（19 番 G3。プレビューが終われば戻る）
-	bossStage_->SetBossStandDown(IsPlayerDying());
+	// 登場ムービーの間も同じく何もしない（最初の行動は終わってから選ぶ）
+	bossStage_->SetBossStandDown(IsPlayerDying() || bossIntro_.IsActive());
 	bossStage_->Update(GetScaledDeltaTime(TimeGroup::World));
 	// ボスの弾は闘技場から出たら消す（遠くまで残ると Storm Lock の雷がそちらへ吸われていた。2026-11-30 ユーザー）
 	{
@@ -4858,6 +4872,21 @@ void StagePlayScene::UpdateBossBattle() {
 	}
 }
 
+// ボスの登場ムービー（実時間）。咆哮の音を鳴らす。入力・カメラ・HUD・ボスの AI を止めるのは IsActive を見ている所
+void StagePlayScene::UpdateBossIntro(InputActionMap* actions) {
+	if (!bossIntro_.IsActive()) {
+		return;
+	}
+	bossIntro_.Update(GetScaledDeltaTime(TimeGroup::UI), actions);
+	if (bossIntro_.ConsumeRoar()) {
+		SoundManager::GetInstance()->Play2DSound("se_shockwave");
+	}
+	if (bossIntro_.ConsumeFinished() && bossStage_) {
+		// 戦闘開始：カメラの向きは登場ムービーの戻り先（操作カメラ）のまま続ける
+		bossStage_->StopGroundVelocity();
+	}
+}
+
 // 自機を置く前の基準カメラ（精密射撃の FOV・カメラ行列・デバッグカメラ）
 void StagePlayScene::UpdateBaseCamera(InputActionMap* actions) {
 	// 精密射撃モード（FOV ズーム・感度・演出）。FOV を camera_->Update() の前に反映する
@@ -4881,7 +4910,7 @@ void StagePlayScene::UpdatePlayerMovement(InputActionMap* actions) {
 
 	Vector2 moveDelta = ReadMoveInput();
 	// 必殺技発動中・雲の上の回り込み・死亡演出の間は入力ロック（移動・慣性をゼロ化）
-	if (specialActive_ || IsCloudTopIntroActive() || IsPlayerDying()) {
+	if (specialActive_ || IsCloudTopIntroActive() || IsPlayerDying() || (phase_ == Phase::Boss && bossIntro_.IsActive())) {
 		moveDelta = { 0.0f, 0.0f };
 		playerVelocity_ = { 0.0f, 0.0f };
 	}
@@ -5170,7 +5199,7 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 	// 死亡演出の間はカメラを動かさない（右スティック・マウス・ボタンは actions を通らないのでここで切る。19 番 G3）。
 	// Shatterline の発動中も固定する（右スティック・マウスはレティクルで線を選ぶのに使う。UpdateReticle）。
 	// ただし狙っている間だけは、上で読んだ左スティックでカメラを回せる
-	if (IsPlayerDying() || clearSeq_.IsActive() || (IsShatterlineActive() && !shatterlineAiming)) {
+	if (IsPlayerDying() || clearSeq_.IsActive() || bossIntro_.IsActive() || (IsShatterlineActive() && !shatterlineAiming)) {
 		camStickX = camStickY = camMouseDx = camMouseDy = 0.0f;
 		camBtn = false;
 	}
@@ -5209,6 +5238,10 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 		// 撃破の段取り：その場 → ボスの斜め前へ寄る → 崩壊で少し引く（いちばん最後に上書きする）
 		if (clearSeq_.IsActive()) {
 			clearSeq_.ApplyCamera(*camera_);
+		}
+		// 登場ムービー：ボスの足元から見上げる → 終わりに上で決まった操作カメラへ戻る（いちばん最後に上書きする）
+		if (bossIntro_.IsActive()) {
+			bossIntro_.ApplyCamera(*camera_);
 		}
 	}
 }
@@ -7914,7 +7947,7 @@ void StagePlayScene::DrawUI() {
 	// スプライト
 	// HUD を描かない間：撃破の段取り（映画のような画面。最初のフレームはこのまま撮ってリザルトの背景にする）・
 	// 自機の死亡演出・雲の上でレールのカメラへつながるまで（始まる前）
-	const bool hideHud = clearSeq_.IsHudHidden() || IsPlayerDying() || IsCloudTopIntroActive();
+	const bool hideHud = clearSeq_.IsHudHidden() || bossIntro_.IsHudHidden() || IsPlayerDying() || IsCloudTopIntroActive();
 	GetSpriteManager()->DrawSetting();
 	if (!hideHud) {
 		DrawDynamicSprites();
@@ -7937,6 +7970,10 @@ void StagePlayScene::DrawUI() {
 	// 撃破の段取りの白いフラッシュと STAGE CLEAR（文字は下のスコア表示と同じ Flush でまとめて描く）
 	if (clearSeq_.IsActive()) {
 		clearSeq_.DrawOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
+	}
+	// ボスの登場ムービーの黒帯・白いフラッシュ・ボスの名前・スキップの案内（文字は下のスコア表示と同じ Flush でまとめて描く）
+	if (bossIntro_.IsActive()) {
+		bossIntro_.DrawOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
 	}
 	// ボスの必殺技 GravityOrb の閃光（放つ瞬間・着地・爆発で画面を白く覆う）
 	if (gravityOrb_ && phase_ == Phase::Boss) {
