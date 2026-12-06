@@ -21,6 +21,8 @@
 #include "Enemy/Rig/EnemyRigPart.h"
 #include "Enemy/Rig/IEnemyRigHost.h"
 #include "Melee/MeleeComboPart.h"
+#include "JustDodge/JustDodgeMenuPart.h"
+#include "JustDodge/JustDodgeCameraPart.h"
 #include "PlayerAnim/PlayerAnimPart.h"
 #include "Special/ISpecialMoveHost.h"
 #include "Special/ShatterlinePart.h"
@@ -1068,6 +1070,44 @@ private:
 	float   jdMergeTimer_      = 0.0f;            // 集合アニメ経過
 	float   jdMergeDuration_   = 0.2f;            // 集合アニメ時間（秒）
 	float   jdSelectThreshold_ = 0.5f;            // (未使用・互換のため温存) 方向確定に必要な入力量
+
+	// ----- ジャスト回避の見せ方（24 番 §16）-----
+	// 案 A＝分身（clones）／案 B＝分身なし・カメラで自機左／UI 中央／敵右（camera）。StagePlay.json の justDodge.presentation
+	enum class JdPresentation { Clones, Camera };
+	// 既定は案 B（2026-12-06 ユーザー決定：月次提出は B。どちらにするかは他の人に遊んでもらって決める）
+	JdPresentation jdPresentation_ = JdPresentation::Camera;
+	// 近接派生中の世界の速さ。0＝止める（前からの動き）／0 より大きい＝止めずに進める（自機はジャスト回避中の無敵のまま）。
+	// 止めない時は詰め寄り・ワープの行き先を毎フレームの敵の位置で取り直す
+	float   jdMeleeWorldScale_ = 0.0f;
+	Vector3 jdApproachDir_{ 0.0f, 0.0f, 0.0f };   // STG の詰め寄り：敵から見た詰め寄る先の向き（行き先を取り直す時に使う）
+	JustDodgeMenuPart   jdMenu_;                  // ひし形・残り時間の輪・ボタン表示・成功の文字（両案共通）
+	JustDodgeCameraPart jdCameraPart_;            // 案 B のカメラ
+	bool    jdStanceActive_   = false;            // 案 B：自機がその場で構えのクリップをスローで流しているか
+	float   jdStanceHoldTime_ = 0.0f;             // 案 B：構えを止めるコマの時刻 [秒]
+
+	/// <summary>案 B（カメラ）の見せ方か</summary>
+	/// <returns>camera なら true</returns>
+	bool IsJdCameraPresentation() const { return jdPresentation_ == JdPresentation::Camera; }
+	/// <summary>案 B：自機に上の分身と同じ構え（Y4 の後の溜めの構え）をスローで流し始める</summary>
+	void StartJdStance();
+	/// <summary>案 B：構えを止めるコマまで来たら止める</summary>
+	void UpdateJdStance();
+	/// <summary>案 B：構えをやめる（選ばずに時間切れ・リトライ）</summary>
+	void EndJdStance();
+	/// <summary>ボス戦の近接派生のワープ先（ボスの本体の向きの後ろ・高さは自機の地面のまま）</summary>
+	/// <param name="from">今の自機の位置</param>
+	/// <param name="outGoal">ワープ先</param>
+	/// <returns>ボスの本体が取れたら true</returns>
+	bool ComputeBossWarpGoal(const Vector3& from, Vector3& outGoal) const;
+	/// <summary>STG の近接派生：世界を止めない時、詰め寄りの行き先と戻り先を今の敵・カメラの位置で取り直す</summary>
+	void RefreshJdMeleeGoal();
+	/// <summary>ジャスト回避の UI の中心・分身の位置を画面へ写し、時間を進める（カメラが決まった後に呼ぶ）</summary>
+	/// <param name="actions">入力（ボタン表示）</param>
+	/// <param name="dt">経過時間 [秒]（UI の時間）</param>
+	void UpdateJustDodgeMenu(class InputActionMap* actions, float dt);
+	/// <summary>案 B のカメラを重ねる（近接派生のカメラの後に呼ぶ）</summary>
+	/// <param name="playerWorldPos">自機のワールド位置</param>
+	void ApplyJustDodgeCameraB(const Vector3& playerWorldPos);
 
 	// カメラ引き（ジャスト回避中。精密カメラより優先）
 	float jdCamPullback_     = 8.0f;   // forward 逆方向への後退量（units、引き）

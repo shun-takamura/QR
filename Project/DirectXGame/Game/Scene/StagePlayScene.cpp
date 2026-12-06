@@ -123,6 +123,11 @@ namespace {
 	constexpr size_t kJdCloneCountSize = 4;
 	// 分身の数（上・右・下・左）
 	constexpr int kJdCloneCount = 4;
+	// justDodge.presentation の値（24 番 §16.3）
+	constexpr const char* kJdPresentationClones = "clones";
+	constexpr const char* kJdPresentationCamera = "camera";
+	// 案 B：自機が構えのクリップへ移るフェード [秒]
+	constexpr float kJdStanceFade = 0.1f;
 	// 調整値の JSON を書き出すときの字下げ [スペースの数]
 	constexpr int kTuningJsonIndentWidth = 2;
 	// 演出の強さがこれ以下なら掛けない
@@ -620,6 +625,13 @@ void StagePlayScene::LoadTuningFromJson() {
 				jdClonePreviewEnd_[i] = std::clamp(static_cast<float>(peArr[i].AsDouble(jdClonePreviewEnd_[i])), 0.0f, 1.0f);
 			}
 		}
+		// 見せ方の切り替え（24 番 §16）：clones＝案 A／camera＝案 B
+		// キーが無い時は案 B（既定）
+		jdPresentation_ = (jd["presentation"].AsString(kJdPresentationCamera) == kJdPresentationClones)
+			? JdPresentation::Clones : JdPresentation::Camera;
+		jdMeleeWorldScale_ = (std::max)(0.0f, static_cast<float>(jd["meleeWorldScale"].AsDouble(jdMeleeWorldScale_)));
+		jdMenu_.LoadFromJson(jd["menu"]);
+		jdCameraPart_.LoadFromJson(jd["camera"]);
 	}
 
 	// ----- heal（回復）-----
@@ -1008,6 +1020,10 @@ void StagePlayScene::SaveTuningToJson() const {
 		}
 		jdObj["clonePreviewEnd"] = std::move(peArr);
 	}
+	jdObj["presentation"]    = JsonValue(std::string(IsJdCameraPresentation() ? kJdPresentationCamera : kJdPresentationClones));
+	jdObj["meleeWorldScale"] = static_cast<double>(jdMeleeWorldScale_);
+	jdObj["menu"]            = jdMenu_.ToJson();
+	jdObj["camera"]          = jdCameraPart_.ToJson();
 	root["justDodge"] = std::move(jdObj);
 
 	JsonValue healObj = JsonValue::MakeObject();
@@ -1198,13 +1214,22 @@ void StagePlayScene::TriggerJustDodge(IImGuiEditable* attacker)
 	// 現状ボス戦での選択確定は TriggerCloneCounterAction 側で「UIを閉じるだけ」に留める
 	// （実効果を進行させると誰も EndJustDodgeCounterAction を呼ばずワールド停止で固まるため）。
 	jdSelecting_ = true;
-	SpawnJustDodgeClones();
+	// 成功の閃光・JUST・電気の音と、次の行動のひし形（両案共通。案 A は分身へ電気の線を引く）
+	jdMenu_.Begin(GetInput()->GetActionMap(), !IsJdCameraPresentation());
+	if (IsJdCameraPresentation()) {
+		// 案 B：分身は出さず、自機がその場で構えをスローで流す。カメラは自機左／UI 中央／敵右へ回る
+		StartJdStance();
+		jdCameraPart_.Begin();
+	} else {
+		SpawnJustDodgeClones();
+	}
 }
 
 void StagePlayScene::ApplyJustDodgeCamera(const Vector3& playerWorldPos)
 {
 	(void)playerWorldPos; // Phase3 の端寄せ構図補正で使用予定
-	if (!camera_) {
+	// 案 B は後ろへ引かず、JustDodgeCameraPart の構図を使う
+	if (!camera_ || IsJdCameraPresentation()) {
 		return;
 	}
 	const float b = jdEffectIntensity_;
@@ -1518,6 +1543,14 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 		clonePos = chosen->GetTranslate();
 		hasClonePos = true;
 	}
+	// 案 B：分身はいない。構えと同じ行動（上）は自機の構えの続きから、他は頭から鳴らす。位置はその場のまま
+	if (IsJdCameraPresentation()) {
+		cloneClipTime = (dir == CounterDir::Up && jdStanceActive_ && player_) ? player_->GetAnimationTime() : 0.0f;
+		EndJdStance();
+	}
+	// ひし形を閉じ（選んだ項目が光る）、案 B のカメラを戻し始める（近接は近接派生のカメラへつながる）
+	jdMenu_.Close(chosenIndex);
+	jdCameraPart_.Release();
 	// 近接は詰め寄り・ワープの間も構えの続きを鳴らし、溜めもその分進んだ所から始める
 	jdChargeStartTime_ = 0.0f;
 	if (dir == CounterDir::Up || dir == CounterDir::Right) {
@@ -1616,26 +1649,7 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 				// 「背後」はボスの向きの後ろ（自機から見た反対側だと、突進がすれ違った後はボスの進む先になり、
 				// ワープした所へ突っ込んできた）。ボスの向きが取れなければ自機から見た反対側
 				jdApproachWorldGoal_ = jdApproachWorldStart_;
-				{
-					IImGuiEditable* center = CounterFocusEntity();
-					if (const Vector3* tp = center ? center->GetEditableTranslate() : nullptr) {
-						float dx = jdApproachWorldStart_.x - tp->x;
-						float dz = jdApproachWorldStart_.z - tp->z;
-						if (const Vector3* br = center->GetEditableRotate()) {
-							dx = std::sin(br->y);
-							dz = std::cos(br->y);
-						}
-						const float dl = std::sqrt(dx * dx + dz * dz);
-						if (dl > kNearZero) {
-							dx /= dl; dz /= dl;
-							jdApproachWorldGoal_ = {
-								tp->x - dx * jdMeleeApproachDist_,
-								jdApproachWorldStart_.y,
-								tp->z - dz * jdMeleeApproachDist_,
-							};
-						}
-					}
-				}
+				ComputeBossWarpGoal(jdApproachWorldStart_, jdApproachWorldGoal_);
 				// Approach はここでは「ワープ待ち」の意味で流用（jdBossWarpDelay_ 経過で
 				// UpdateJustDodgeCounterAction が実際のワープ＋攻撃発生を行う）。
 				jdActionPhase_       = JdActionPhase::Approach;
@@ -1644,7 +1658,8 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 				if (bossStage_) { // 残留速度が派生後に持ち越されないように
 					bossStage_->StopGroundVelocity();
 				}
-				SetTimeScale(TimeGroup::World, 0.0f);
+				// 0＝世界を止める／0 より大きい＝止めずに進める（ワープ先はワープの瞬間のボスの位置で決め直す。24 番 §16.2）
+				SetTimeScale(TimeGroup::World, jdMeleeWorldScale_);
 				justDodgeCounterActive_ = true; // UpdateJustDodgeCounterAction に進行を委ねる
 				LogBuffer::GetInstance()->Add(
 					std::string("JustDodge derive (Boss): ") + ((dir == CounterDir::Up) ? "Up(近接強)" : "Right(近接弱)"),
@@ -1661,8 +1676,8 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 	// 復帰用に「派生開始時の playerInputOffset_」を保存（近接派生の元位置復帰で使う）。
 	jdReturnOffset_ = playerInputOffset_;
 
-	// プレイヤーを選択された分身位置へテレポート（視覚的に分身→プレイヤーへ切替）。
-	switch (dir) {
+	// プレイヤーを選択された分身位置へテレポート（視覚的に分身→プレイヤーへ切替）。案 B は分身がいないのでその場
+	switch (IsJdCameraPresentation() ? CounterDir::None : dir) {
 		case CounterDir::Up:    playerInputOffset_.y += jdCloneOffset_; break;
 		case CounterDir::Right: playerInputOffset_.x += jdCloneOffset_; break;
 		case CounterDir::Down:  playerInputOffset_.y -= jdCloneOffset_; break;
@@ -1700,6 +1715,7 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 			}
 			// 詰め寄り終点 = 敵から「プレイヤー方向」へ jdMeleeApproachDist_ 離した位置
 			jdApproachWorldGoal_ = jdApproachWorldStart_;
+			jdApproachDir_ = { 0.0f, 0.0f, 0.0f };
 			if (jdCounterTarget_) {
 				if (Vector3* tp = jdCounterTarget_->GetEditableTranslate()) {
 					Vector3 epos = *tp;
@@ -1709,6 +1725,7 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 					float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 					if (dl > kNearZero) {
 						d.x /= dl; d.y /= dl; d.z /= dl;
+						jdApproachDir_ = d; // 世界を止めない時は、この向きのまま行き先を毎フレーム取り直す
 						jdApproachWorldGoal_ = {
 							epos.x + d.x * jdMeleeApproachDist_,
 							epos.y + d.y * jdMeleeApproachDist_,
@@ -1722,9 +1739,10 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 			jdActionPhaseTimer_  = 0.0f;
 			jdMeleeCameraActive_ = true; // 近接派生中は専用カメラに切替
 
-			// 近接派生中はワールド時間を完全停止（敵がずれて当たらない事故を防ぐ）。
+			// 近接派生中のワールド時間：0＝完全停止（敵がずれて当たらない事故を防ぐ）／0 より大きい＝止めずに進め、
+			// 行き先を毎フレーム取り直す（RefreshJdMeleeGoal。24 番 §16.2）。
 			// Player グループは等倍のままなので、プレイヤーの詰め寄り/攻撃は動く。
-			SetTimeScale(TimeGroup::World, 0.0f);
+			SetTimeScale(TimeGroup::World, jdMeleeWorldScale_);
 		} break;
 
 		case CounterDir::Down: {
@@ -1806,12 +1824,20 @@ void StagePlayScene::UpdateJustDodgeCounterAction(float dt)
 			// Approach → Active（溜め攻撃 1 発の発生〜スキ待ち） → Return → 終了
 			// ワールド位置の補間は描画直前の SetTranslate 上書きで行う（ここではフェーズ管理だけ）。
 			// 4 段の自動連撃はテンポが悪いので、上＝Y4 の後・右＝B4 の後の溜め攻撃の最後の段階を溜めずにすぐ放つ
+			// 世界を止めない時（meleeWorldScale > 0）は、STG の行き先・戻り先を今の敵・カメラで取り直す
+			if (jdMeleeWorldScale_ > 0.0f && phase_ != Phase::Boss) {
+				RefreshJdMeleeGoal();
+			}
 
 			if (jdActionPhase_ == JdActionPhase::Approach) {
 				// ボスはここを「ワープ待ち」として使う（詰め寄りダッシュの移動補間はしない）。
 				const float waitDur = (phase_ == Phase::Boss) ? jdBossWarpDelay_ : jdMeleeApproachDuration_;
 				if (jdActionPhaseTimer_ >= waitDur) {
 					if (phase_ == Phase::Boss && player_) {
+						// 世界を止めない時は、ボスが動いているのでワープ先をこの瞬間のボスの位置で決め直す
+						if (jdMeleeWorldScale_ > 0.0f) {
+							ComputeBossWarpGoal(player_->GetTranslate(), jdApproachWorldGoal_);
+						}
 						// ワープ実行：位置は瞬間移動、カメラはここから最短経路で寄せ始める
 						// （直前のカメラ実位置をスイング開始状態として採取）。
 						// カメラを寄せる中心は ApplyJustDodgeMeleeCamera と同じ（ボスの本体・自機の高さ）
@@ -1966,10 +1992,151 @@ void StagePlayScene::UpdateJustDodgeClones(InputActionMap* actions, const Vector
 		return;
 	}
 
+	// 案 B：自機の構えを止めるコマで止める
+	UpdateJdStance();
+
 	// 選択中のみアクションボタンで方向確定（MeleeStrong=Up / MeleeWeak=Right / Dodge=Down / Heal=Left）
 	if (jdSelecting_) {
 		TrySelectCloneByAction(actions, moveDelta);
 	}
+}
+
+void StagePlayScene::StartJdStance()
+{
+	jdStanceActive_ = false;
+	if (!player_) {
+		return;
+	}
+	// 上の分身と同じ構え（Y4 の後の溜めの構え）を、分身と同じ速さ・同じ止めるコマで流す
+	std::string clip;
+	float speed = 1.0f;
+	if (!GetJdCloneClip(CounterDir::Up, clip, speed)) {
+		return;
+	}
+	StopDodgeAnim();
+	playerAnim_.PlayMelee(clip, speed * jdClonePreviewSpeed_, kJdStanceFade, false);
+	const auto anim = AnimatedMeshCache::GetInstance()->GetAnimation(clip);
+	jdStanceHoldTime_ = (anim ? anim->duration : 0.0f) * jdClonePreviewEnd_[0];
+	jdStanceActive_ = true;
+}
+
+void StagePlayScene::UpdateJdStance()
+{
+	if (!jdStanceActive_ || !player_) {
+		return;
+	}
+	if (player_->GetAnimationTime() >= jdStanceHoldTime_) {
+		player_->SetAnimationTime(jdStanceHoldTime_);
+		player_->SetPlaybackSpeed(0.0f);
+	}
+}
+
+void StagePlayScene::EndJdStance()
+{
+	if (!jdStanceActive_) {
+		return;
+	}
+	jdStanceActive_ = false;
+	playerAnim_.EndMelee();
+}
+
+bool StagePlayScene::ComputeBossWarpGoal(const Vector3& from, Vector3& outGoal) const
+{
+	// 回避した攻撃の持ち主（腕・拳など）ではなくボスの本体を基準に、水平だけで決める
+	// （手足の後ろや宙に出て、判定がボスに届かないことがあった）。高さは今の地面のまま。
+	// 「背後」はボスの向きの後ろ（自機から見た反対側だと、突進がすれ違った後はボスの進む先になり、
+	// ワープした所へ突っ込んできた）。ボスの向きが取れなければ自機から見た反対側
+	IImGuiEditable* center = CounterFocusEntity();
+	const Vector3* tp = center ? center->GetEditableTranslate() : nullptr;
+	if (!tp) {
+		return false;
+	}
+	float dx = from.x - tp->x;
+	float dz = from.z - tp->z;
+	if (const Vector3* br = center->GetEditableRotate()) {
+		dx = std::sin(br->y);
+		dz = std::cos(br->y);
+	}
+	const float dl = std::sqrt(dx * dx + dz * dz);
+	if (dl <= kNearZero) {
+		return false;
+	}
+	dx /= dl;
+	dz /= dl;
+	outGoal = { tp->x - dx * jdMeleeApproachDist_, from.y, tp->z - dz * jdMeleeApproachDist_ };
+	return true;
+}
+
+void StagePlayScene::RefreshJdMeleeGoal()
+{
+	// 詰め寄り・攻撃中：敵の今の位置から、最初に決めた向きへ jdMeleeApproachDist_ 離した所
+	const bool towardEnemy = jdActionPhase_ == JdActionPhase::Approach || jdActionPhase_ == JdActionPhase::Active;
+	const float dirLenSq = jdApproachDir_.x * jdApproachDir_.x + jdApproachDir_.y * jdApproachDir_.y + jdApproachDir_.z * jdApproachDir_.z;
+	if (towardEnemy && dirLenSq > kSquaredEpsilon && jdCounterTarget_ && IsSpecialTargetAlive(jdCounterTarget_)) {
+		if (const Vector3* tp = jdCounterTarget_->GetEditableTranslate()) {
+			jdApproachWorldGoal_ = {
+				tp->x + jdApproachDir_.x * jdMeleeApproachDist_,
+				tp->y + jdApproachDir_.y * jdMeleeApproachDist_,
+				tp->z + jdApproachDir_.z * jdMeleeApproachDist_,
+			};
+		}
+	}
+	// 戻り先：レールのカメラが進んでいるので、派生前の画面上の位置を今のカメラで置き直す
+	if (camera_) {
+		jdReturnWorldPos_ = TransformCoordinate(
+			{ playerLocalOffset_.x + jdReturnOffset_.x,
+			  playerLocalOffset_.y + jdReturnOffset_.y,
+			  playerLocalOffset_.z }, camera_->GetWorldMatrix());
+	}
+}
+
+void StagePlayScene::UpdateJustDodgeMenu(InputActionMap* actions, float dt)
+{
+	PEPPER_SCOPE("StagePlayScene::UpdateJustDodgeMenu");
+	jdCameraPart_.Update(dt);
+	// 受付の残り（選んだ後・時間切れの後はひし形が閉じていくだけ）
+	const float remain = (justDodgeActive_ && jdSelecting_ && justDodgeReceiptWindow_ > kTinyEpsilon)
+		? 1.0f - justDodgeTimer_ / justDodgeReceiptWindow_ : 0.0f;
+
+	// ひし形の中心：案 A は自機の元の位置（分身の真ん中）、案 B は画面の中央寄り
+	Vector2 center = jdMenu_.GetScreenCenter();
+	const Vector3 bodyOffset = player_ ? Gameplay::Of(player_).GetCollider().offset : Vector3{ 0.0f, 0.0f, 0.0f };
+	if (!IsJdCameraPresentation() && player_ && camera_) {
+		const Vector3 p = player_->GetTranslate();
+		Vector2 px;
+		if (JustDodgeMenuPart::ProjectToScreen({ p.x + bodyOffset.x, p.y + bodyOffset.y, p.z + bodyOffset.z }, camera_.get(), px)) {
+			center = px;
+		}
+	}
+	jdMenu_.SetCenter(center);
+	// 電気の線の行き先：各分身の胸のあたり（案 A だけ。分身がいなければ引かない）
+	for (int i = 0; i < JustDodgeMenuPart::kItemCount; ++i) {
+		const bool hasClone = i < static_cast<int>(jdClones_.size()) && jdClones_[i] && camera_;
+		Vector2 px;
+		if (hasClone) {
+			const Vector3* cp = jdClones_[i]->GetEditableTranslate();
+			if (cp && JustDodgeMenuPart::ProjectToScreen({ cp->x + bodyOffset.x, cp->y + bodyOffset.y, cp->z + bodyOffset.z }, camera_.get(), px)) {
+				jdMenu_.SetCloneTarget(i, &px);
+				continue;
+			}
+		}
+		jdMenu_.SetCloneTarget(i, nullptr);
+	}
+	jdMenu_.Update(dt, actions, remain);
+}
+
+void StagePlayScene::ApplyJustDodgeCameraB(const Vector3& playerWorldPos)
+{
+	if (!camera_ || !jdCameraPart_.IsActive()) {
+		return;
+	}
+	// 右に置く相手：STG＝回避した攻撃の持ち主、ボス戦＝ボスの本体（消えていたらカメラの前の遠く）
+	IImGuiEditable* focus = CounterFocusEntity();
+	if (focus && phase_ != Phase::Boss && !IsSpecialTargetAlive(focus)) {
+		focus = nullptr;
+	}
+	const Vector3* tp = focus ? focus->GetEditableTranslate() : nullptr;
+	jdCameraPart_.Apply(camera_.get(), playerWorldPos, tp, phase_ == Phase::Boss);
 }
 
 void StagePlayScene::UpdateDodge(InputActionMap* actions, const Vector2& moveDelta, float dt)
@@ -2049,6 +2216,10 @@ void StagePlayScene::ResetDodgeState()
 	jdDodgeReturning_    = false;
 	jdDodgeMarginTimer_  = 0.0f;
 	ClearJustDodgeClones();
+	// ジャスト回避の UI・案 B のカメラと構え（24 番 §16）
+	jdMenu_.Reset();
+	jdCameraPart_.Reset();
+	EndJdStance();
 
 	if (justDodgeActive_) {
 		justDodgeActive_        = false;
@@ -2363,6 +2534,10 @@ void StagePlayScene::PlayComboClip(const std::string& clip, float speed, float f
 
 void StagePlayScene::RestoreComboPose()
 {
+	// 案 B の構えを流している間は、コンボの受付が切れても構えを止めない（構えは EndJdStance が止める）
+	if (jdStanceActive_) {
+		return;
+	}
 	playerAnim_.EndMelee();
 }
 
@@ -2370,6 +2545,11 @@ void StagePlayScene::UpdateJustDodgeEffect(float dt)
 {
 	PEPPER_SCOPE("StagePlayScene::UpdateJustDodgeEffect");
 	if (!justDodgeActive_) { jdEffectIntensity_ = 0.0f; return; }
+
+	// 回避した攻撃の持ち主が消えたら外す（世界を止めない近接派生・案 B のカメラが消えた物を読まないように）
+	if (jdCounterTarget_ && !IsSpecialTargetAlive(jdCounterTarget_)) {
+		jdCounterTarget_ = nullptr;
+	}
 
 	justDodgeTimer_ += dt;
 
@@ -2393,6 +2573,10 @@ void StagePlayScene::UpdateJustDodgeEffect(float dt)
 				jdSelecting_  = false;
 				jdMerging_    = true;
 				jdMergeTimer_ = 0.0f;
+				// 選ばずに時間切れ：ひし形を閉じ、案 B は構えをやめてカメラを戻す
+				jdMenu_.Close(-1);
+				jdCameraPart_.Release();
+				EndJdStance();
 			}
 		}
 		justDodgeFadeOutTimer_ += dt;
@@ -3375,6 +3559,25 @@ void StagePlayScene::OnImGuiTuning() {
 		changed |= ImGui::DragFloat("Preview Speed", &jdClonePreviewSpeed_, 0.01f, 0.0f, 1.0f, "%.2f");
 		changed |= ImGui::SliderFloat4("Preview End (U/R/D/L)", jdClonePreviewEnd_, 0.0f, 1.0f, "%.2f");
 	}
+	// ジャスト回避の作り直し（24 番 §16）：案 A（分身）／案 B（カメラ）の切り替え・近接派生中の世界の速さ・UI とカメラの値。
+	// 見せ方の切り替えは次のジャスト回避から効く
+	if (ImGui::CollapsingHeader("Just Dodge (24 16)")) {
+		const char* presentationItems[] = { "clones (A)", "camera (B)" };
+		int presentation = IsJdCameraPresentation() ? 1 : 0;
+		if (ImGui::Combo("Presentation", &presentation, presentationItems, IM_ARRAYSIZE(presentationItems))) {
+			jdPresentation_ = (presentation == 1) ? JdPresentation::Camera : JdPresentation::Clones;
+			changed = true;
+		}
+		changed |= ImGui::DragFloat("Melee World Scale (0=stop)", &jdMeleeWorldScale_, 0.01f, 0.0f, 1.0f, "%.2f");
+		if (ImGui::TreeNode("Menu##JustDodge")) {
+			changed |= jdMenu_.OnImGui();
+			ImGui::TreePop();
+		}
+		if (ImGui::TreeNode("Camera (B)##JustDodge")) {
+			changed |= jdCameraPart_.OnImGui();
+			ImGui::TreePop();
+		}
+	}
 	// 自機のアニメ（25 番）：今の状態・JSON の読み直し・試し鳴らし
 	if (ImGui::CollapsingHeader("Player Anim (25)")) {
 		playerAnim_.OnImGui();
@@ -3593,6 +3796,10 @@ void StagePlayScene::Initialize() {
 			pauseDimSprite_->Update();
 		}
 		CreateBossHpBarUI();
+		// ジャスト回避の UI（ひし形の並び：上＝Y 強斬り／右＝B 斬り／下＝A 回避／左＝X 回復。24 番 §16.2）
+		jdMenu_.Initialize(GetSpriteManager(), {
+			static_cast<int>(Action::MeleeStrong), static_cast<int>(Action::MeleeWeak),
+			static_cast<int>(Action::Dodge), static_cast<int>(Action::Heal) });
 		return true;
 	} });
 	// レティクル（UI と合わせると 1 フレームで 13 ms かかっていたので分ける）
@@ -4325,6 +4532,8 @@ void StagePlayScene::Update() {
 	UpdateAimTarget();
 	// カメラが決まった後で写す（1 フレーム遅れて付いてこないように）。ボス戦の外でも回して、離れた時に黙って消しておく
 	UpdateBossLockOnMarker(GetScaledDeltaTime(TimeGroup::UI));
+	// ジャスト回避の UI（ひし形・残り時間の輪・電気の線）。同じくカメラが決まった後で写す
+	UpdateJustDodgeMenu(actions, GetScaledDeltaTime(TimeGroup::UI));
 
 	// ゲーム時間が止まっている時はゲームロジック（射撃／弾の進行）をスキップ。
 	// TimeScale=0（"Pause" ボタン等）でシーンに敵を配置するときに弾が湧き続けないようにする。
@@ -4990,6 +5199,7 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 		ApplyPrecisionCamera(playerPos);  // 以降は各 state が立っている時だけ上書き
 		ApplyJustDodgeCamera(playerPos);
 		ApplyJustDodgeMeleeCamera(playerPos);
+		ApplyJustDodgeCameraB(playerPos);
 		ApplySpecialCamera(playerPos);
 		// 死亡演出（19 番 G3）：ボスのカメラの位置から自機の斜め前・低めへ回り込み、ほどけ始めから見上げる
 		if (IsPlayerDying()) {
@@ -5293,6 +5503,8 @@ void StagePlayScene::ApplyRailOverrideCameras(const Vector3& worldPos) {
 		ApplyJustDodgeCamera(worldPos);
 		// 近接派生中はさらに上書き（プレイヤー左斜め後ろからのカメラに切替）
 		ApplyJustDodgeMeleeCamera(worldPos);
+		// 案 B：自機左／UI 中央／敵右の構図（出る時は近接派生のカメラ・通常のカメラへ補間して戻す）
+		ApplyJustDodgeCameraB(worldPos);
 		// 必殺技発動中の引き（最優先）
 		ApplySpecialCamera(worldPos);
 	}
@@ -7716,6 +7928,8 @@ void StagePlayScene::DrawUI() {
 		if (bossLockOnMarker_ && phase_ == Phase::Boss) {
 			bossLockOnMarker_->Draw();
 		}
+		// ジャスト回避のひし形・輪・電気の線（文字と閃光は下のスコア表示と同じ Flush でまとめて描く）
+		jdMenu_.DrawSprites();
 
 		DrawBossHpBarUI();
 	}
@@ -7739,6 +7953,9 @@ void StagePlayScene::DrawUI() {
 		TextRenderer* tr = TextRenderer::GetInstance();
 		if (tr->IsInitialized()) {
 			// 操作ガイドの下地（右下まで広い）に重ならないよう、ガイドを開いている間は出さない
+			if (!hideHud && !paused_) {
+				jdMenu_.DrawTexts();
+			}
 			if (!controlGuide_.IsOpen() && !hideHud) {
 				lootLog_.Draw(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
 			}
