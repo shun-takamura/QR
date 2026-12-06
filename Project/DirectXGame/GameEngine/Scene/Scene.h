@@ -60,6 +60,13 @@ public:
 	virtual void DrawAfterPostEffect(struct ID3D12GraphicsCommandList* commandList) {}
 
 	/// <summary>
+	/// UI パス：PostEffect と DrawAfterPostEffect の後に、最終 RT へ UI（スプライト・文字）を描く。デフォルトは no-op。
+	/// ポストエフェクト（白黒・ブラー・歪みなど）がかからず、出力解像度で描かれる。深度バッファはつながっていないので、
+	/// SpriteManager / TextRenderer は呼び出し側（Game）が UI パス用（深度なし）に切り替えてある
+	/// </summary>
+	virtual void DrawUI() {}
+
+	/// <summary>
 	/// シーン内オブジェクト数・読み込み済みリソース数を P.E.P.P.E.R. ゲージへ報告する。
 	/// 毎フレーム SceneManager::Update から呼ぶ（USE_PEPPER 未定義時は中身が空展開）。
 	/// </summary>

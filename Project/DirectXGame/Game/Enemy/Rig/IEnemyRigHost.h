@@ -43,6 +43,14 @@ public:
 	/// <summary>カメラの位置（後ろへ抜けた球を消す判定に使う）</summary>
 	/// <returns>ワールド位置</returns>
 	virtual Vector3 GetRigCameraPos() const = 0;
+	/// <summary>カメラの前方向（後ろへ抜けた球を消す判定に使う）</summary>
+	/// <returns>ワールドの単位ベクトル</returns>
+	virtual Vector3 GetRigCameraForward() const = 0;
+	/// <summary>自機の近接（1 段目）が届く範囲の球。レティクルの「近接で届く」表示と同じもの</summary>
+	/// <param name="outCenter">球の中心（ワールド）</param>
+	/// <param name="outRadius">球の半径 [m]</param>
+	/// <returns>求められたら true</returns>
+	virtual bool GetRigPlayerMeleeReach(Vector3& outCenter, float& outRadius) const = 0;
 	/// <summary>出ている自機の近接の判定を 1 つずつ渡す</summary>
 	/// <param name="fn">判定ごとに呼ぶ関数</param>
 	virtual void ForEachRigPlayerMelee(const std::function<void(IImGuiEditable* melee)>& fn) = 0;

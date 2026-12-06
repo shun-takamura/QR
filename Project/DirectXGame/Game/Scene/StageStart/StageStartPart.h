@@ -299,6 +299,7 @@ private:
 	InspectionStep inspectionStep_ = InspectionStep::Checking;
 	float powerUpStartTime_ = 0.0f;   // ネオンの点け直し（＝カタパルトの充電）を始めた stateTime_（タコメーターが出る時刻）
 	float inspectionStepTime_ = 0.0f;
+	int checklistClearedCount_ = 0;   // 前のフレームまでに CLEAR になった機体確認の項目の数（増えたら音を鳴らす）
 	StageStartHandoff handoff_;
 	std::string currentIblPath_;
 	float lcdScroll_ = 0.0f;

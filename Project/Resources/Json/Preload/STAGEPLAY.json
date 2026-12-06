@@ -487,6 +487,26 @@
     {
       "path": "Resources/Models/Enemy/Hover/Export/Hover_NormalMap.dds",
       "linear": true
+    },
+    {
+      "path": "Resources/Textures/circle.dds",
+      "linear": false
+    },
+    {
+      "path": "Resources/Models/Enemy/CreateBall/Export/CreateBallBody_BaseColor.dds",
+      "linear": false
+    },
+    {
+      "path": "Resources/Models/Enemy/CreateBall/Export/CreateBallBody_NormalMap.dds",
+      "linear": true
+    },
+    {
+      "path": "Resources/Textures/lockon_chevron.dds",
+      "linear": false
+    },
+    {
+      "path": "Resources/Textures/lockon_ring.dds",
+      "linear": false
     }
   ],
   "models": [
@@ -649,6 +669,10 @@
     {
       "dir": "Resources/Models/Enemy/Hover/Export",
       "file": "Hover.mesh"
+    },
+    {
+      "dir": "Resources/Models/Enemy/CreateBall/Export",
+      "file": "CreateBallBody.mesh"
     }
   ],
   "animatedModels": [

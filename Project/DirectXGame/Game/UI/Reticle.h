@@ -155,6 +155,12 @@ public:
 	void StartChargeAnimation(float startRadius, float endRadius, float duration);
 
 	/// <summary>
+	/// チャージ 2 段階目に入る：1 段階目で出ていない対角の 2 つ（左上・右下）を外から寄せてそろえ、回る速さを変える
+	/// </summary>
+	/// <param name="degreesPerSec">2 段階目の回る速さ [度/秒]</param>
+	void BeginChargeStage2(float degreesPerSec);
+
+	/// <summary>
 	/// チャージアニメーション終了（外側パーツを非表示）
 	/// </summary>
 	void EndChargeAnimation();
@@ -181,7 +187,7 @@ private:
 	std::array<std::unique_ptr<SpriteInstance>, 4> outerParticles_;
 	Vector2 position_{ 0.0f, 0.0f };  // クライアント領域内（pixels）
 	float stickSpeed_ = 1200.0f;       // 右スティック最大時の 1 秒あたり移動ピクセル
-	float sizePx_ = 64.0f;             // 通常時の表示サイズ（正方形）
+	float sizePx_ = 44.0f;             // 通常時の表示サイズ（正方形）。大きいと敵が見えにくいので小さめ
 
 	// 内側レティクルのテクスチャ差し替え（通常 ↔ 近接）
 	std::string normalTexturePath_;                                       // Initialize 時のテクスチャ（通常）
@@ -193,8 +199,8 @@ private:
 	Vector4 normalColor_{ 0.3f, 1.0f, 0.4f, 1.0f };   // 非ロック：緑（パルテナ準拠）
 	Vector4 lockOnColor_{ 1.0f, 0.25f, 0.25f, 1.0f }; // ロック中：赤
 	float lockOnTargetSizePx_ = 96.0f; // 敵の見かけサイズに応じて毎フレ外部から更新される
-	float lockOnMinPx_ = 64.0f;        // クランプ下限（敵が遠すぎて小さくなり過ぎないように）
-	float lockOnMaxPx_ = 128.0f;       // クランプ上限（敵が近すぎて画面を覆わないように）
+	float lockOnMinPx_ = 44.0f;        // クランプ下限（敵が遠すぎて小さくなり過ぎないように）
+	float lockOnMaxPx_ = 80.0f;        // クランプ上限（敵が近すぎて画面を覆わないように）
 	float lockOnMinPxOutside_ = 32.0f;        // 外側パーツのオフセット下限（中心からの距離）
 	float lockOnMaxPxOutside_ = 64.0f;        // 外側パーツのオフセット上限（中心からの距離）
 	float outerSizeMinPx_ = 32.0f;            // 外側パーツのスプライトサイズ下限
@@ -208,9 +214,16 @@ private:
 	float outerRadius_ = 0.0f;         // 現在の外側パーツ半径
 	float outerRadiusTarget_ = 0.0f;   // 目標半径
 	float outerRotation_ = 0.0f;       // 外側パーツ共通回転角度（度）
-	float outerRotationSpeed_ = 360.0f; // 回転速度（度/秒）
+	float outerRotationSpeed_ = 90.0f;  // 回転速度（度/秒）。速いとチカチカするので遅め
 	float outerChargeEasingDuration_ = 0.3f; // チャージアニメ時間（秒）
 	float outerChargeEasingElapsed_ = 0.0f;  // 経過時間（秒）
 	float outerChargeEasingStart_ = 0.0f;    // 補間開始値
 	float outerChargeEasingEnd_ = 0.0f;      // 補間終了値
+	bool  outerSecondPair_ = false;          // 2 段階目：もう一方の対角の 2 つ（左上・右下）も出す
+	float outerSecondEasingElapsed_ = 0.0f;  // 2 段階目の 2 つが寄ってくる経過時間（秒）
+
+	/// <summary>外側パーツを、回転と寄ってくる広がりを付けて置く（1 段階目の対角＝右上・左下 / 2 段階目の対角＝右下・左上）</summary>
+	/// <param name="spreadFirst">1 段階目の 2 つの追加の広がり [px]</param>
+	/// <param name="spreadSecond">2 段階目の 2 つの追加の広がり [px]</param>
+	void PlaceOuterParts(float spreadFirst, float spreadSecond);
 };

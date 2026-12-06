@@ -111,6 +111,12 @@ private:
 	/// <summary>ポストエフェクト合成後に重ねる物を viewportRT に描く（Debug はビューポート表示用 RT へ出力するため）</summary>
 	/// <param name="scene">今のシーン</param>
 	void DrawOverlayOnViewportTexture(Scene* scene);
+	/// <summary>
+	/// UI パス：今バインドされている最終 RT（Release は Swapchain、Debug はビューポート用 RT）へ、シーンの UI を深度なしで描く。
+	/// シーン切り替えの演出（墨・羽根）はシーンの絵の最前面に描くので、その間は UI を描かない（演出より手前に出さない）
+	/// </summary>
+	/// <param name="scene">今のシーン</param>
+	void RenderUIPass(Scene* scene);
 
 	// Debug ビルド専用: ImGui ViewportWindow に表示する PostEffect 適用後の最終出力
 	std::unique_ptr<RenderTexture> viewportRenderTexture_;

@@ -401,10 +401,10 @@
     "assistPixelScale": 1.3999999761581421,
     "reticleOverlapRate": 0.5,
     "convergePx": 160,
-    "reticleOuterMinPx": 16,
-    "reticleOuterMaxPx": 32,
-    "reticleOuterSizeMinPx": 32,
-    "reticleOuterSizeMaxPx": 64
+    "reticleOuterMinPx": 11,
+    "reticleOuterMaxPx": 22,
+    "reticleOuterSizeMinPx": 22,
+    "reticleOuterSizeMaxPx": 44
   },
   "idleSway": {
     "enabled": true,
@@ -772,10 +772,11 @@
     }
   },
   "reticle": {
-    "outerChargeStartRadius": 72,
+    "outerChargeStartRadius": 50,
     "outerChargeEndRadius": 60,
     "outerChargeEasingDuration": 0.20000000298023224,
-    "outerRotationSpeed": 360
+    "outerRotationSpeed": 90,
+    "outerRotationSpeedStage2": 120
   },
   "precision": {
     "fovY": 0.30000001192092896,

@@ -16,7 +16,7 @@ void SpriteManager::DrawSetting()
 {
     dxCore_->GetCommandList()->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     dxCore_->GetCommandList()->SetGraphicsRootSignature(rootSignature_.Get());
-    dxCore_->GetCommandList()->SetPipelineState(pipelineState_.Get());
+    dxCore_->GetCommandList()->SetPipelineState(overlayPass_ ? overlayPipelineState_.Get() : pipelineState_.Get());
 }
 
 void SpriteManager::SetBlendMode(BlendMode blendMode)
@@ -212,6 +212,13 @@ void SpriteManager::CreateGraphicsPipelineState(BlendMode blendMode)
 
     HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState_));
     assert(SUCCEEDED(hr));
+
+    // UI パス用：PostEffect の後は深度バッファをつながないので、深度を使わず DSV もなしにする（描いた順に重なる）
+    desc.DepthStencilState.DepthEnable = false;
+    desc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+    desc.DSVFormat = DXGI_FORMAT_UNKNOWN;
+    hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&overlayPipelineState_));
+    assert(SUCCEEDED(hr));
 }
 
 DirectX::ScratchImage SpriteManager::LoadTexture(const std::string& filePath)
@@ -235,6 +242,7 @@ SpriteManager::~SpriteManager()
 {
     rootSignature_.Reset();
     pipelineState_.Reset();
+    overlayPipelineState_.Reset();
     for (auto& p : pipelineStates_) {
         p.Reset();
     }

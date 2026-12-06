@@ -182,6 +182,9 @@ public:
 	/// <summary>カメラがロックオンのモードか</summary>
 	/// <returns>LockOn なら true</returns>
 	bool IsLockOn() const { return camMode_ == BossCamMode::LockOn; }
+	/// <summary>ボスにエイムが合っているか（ロックオン中は常に。フリーは画面中央の視線がボスの体に乗っている時）</summary>
+	/// <returns>合っていれば true</returns>
+	bool IsAimingAtBoss() const;
 	/// <summary>床（BossArenaWater の石畳）を合わせるための接地高さ</summary>
 	/// <returns>プレイヤー原点（足元）の接地高さ [m]</returns>
 	float GetGroundY() const { return groundY_; }
@@ -256,6 +259,19 @@ private:
 	float   guardPushTimer_     = 0.0f;    // ガードの後退の経過時間 [s]（guardPushDuration_ に達したら終わり）
 	float   guardPushDuration_  = 0.0f;    // 今回の後退の全長 [s]（0 なら後退していない）
 	Vector2 guardPushOffset_    = { 0.0f, 0.0f }; // 今回の後退の移動量（ワールドXZ）[m]
+	// 扇状の移動（エイムが合っている間、横の入力でボスとの距離を保ったまま回り込む）
+	bool    orbitMoveEnabled_ = true;      // false で今までの直線の移動だけ
+	float   orbitMinRadius_   = 1.5f;      // ボスにこれより近い時は回り込まない（向きが決まらない）[m]
+	float   aimOnBossRadius_  = 3.5f;      // フリーの時、視線がボスの中心からこの距離以内なら「乗っている」[m]
+
+	/// <summary>
+	/// 扇状の移動の 1 フレーム分：地上速度を「ボスから離れる向き」と「ボスの周り」に分けて、距離は前者、角度は後者で進める。
+	/// 回った角度だけ速度の向きとカメラの yaw も回す（エイムがずれない）
+	/// </summary>
+	/// <param name="pos">自機の位置（書き換える）</param>
+	/// <param name="bossPos">ボスの中心</param>
+	/// <param name="dt">経過時間 [秒]</param>
+	void IntegrateOrbitMove(Vector3& pos, const Vector3& bossPos, float dt);
 
 	// ボス配置
 	float   bossHeight_  = 3.4f;   // ボス中心の接地高さ（脚の分だけ高い。BossRig の bodyHeight_ と同じ）

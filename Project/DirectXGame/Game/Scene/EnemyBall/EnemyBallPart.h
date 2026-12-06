@@ -60,6 +60,21 @@ public:
 	/// <summary>当たった・避けられた・守られた球を砕いて消す</summary>
 	/// <param name="id">球の番号</param>
 	void ConsumeHit(BallId id);
+	/// <summary>
+	/// 自機のビーム（太さのある線分）が投げた球に重なっていたら、効かないことを見せる火花を出す（球は消えない）。
+	/// 同じ球には guardSparkInterval_ おきにしか出さない
+	/// </summary>
+	/// <param name="from">線分の始点（ワールド）</param>
+	/// <param name="to">線分の終点（ワールド）</param>
+	/// <param name="radius">線分の太さ（半径）[m]</param>
+	void SparkOnSegment(const Vector3& from, const Vector3& to, float radius);
+	/// <summary>投げた球（打ち返す前）のうち、この球の判定に届く一番近いものを探す（近接のレティクルの切り替え）</summary>
+	/// <param name="center">判定の球の中心</param>
+	/// <param name="reach">判定の球の半径 [m]</param>
+	/// <param name="outPos">見つけた球の位置（nullptr なら書かない）</param>
+	/// <param name="outRadius">見つけた球の当たりの半径 [m]（nullptr なら書かない）</param>
+	/// <returns>届く球があれば true</returns>
+	bool FindThrownBallInReach(const Vector3& center, float reach, Vector3* outPos, float* outRadius) const;
 
 	/// <summary>調整値を JSON から読む</summary>
 	/// <returns>読めたら true（ファイルが無ければ既定値のまま false）</returns>
@@ -82,6 +97,7 @@ private:
 		float life = 0.0f;
 		float scale = 1.0f;
 		Vector3 spin{ 0.0f, 0.0f, 0.0f };  // 見た目の回転（オイラー角）[ラジアン]
+		float guardSparkTimer = 0.0f;      // ビームの火花を次に出せるまで [秒]
 		bool dead = false;
 	};
 
@@ -89,6 +105,9 @@ private:
 	/// <param name="b">球</param>
 	/// <param name="effect">出すエフェクト名（空なら出さない）</param>
 	void Break(Ball& b, const std::string& effect);
+	/// <summary>投げた敵に「球が残っていない」と伝え、抱え直しを始めさせる</summary>
+	/// <param name="b">消える球</param>
+	void ReleaseOwner(Ball& b);
 	/// <summary>近接の判定が球に重なっているか</summary>
 	/// <param name="b">球</param>
 	/// <returns>重なっていれば true</returns>
@@ -99,11 +118,15 @@ private:
 	std::vector<Ball> balls_;
 	std::unordered_set<const IImGuiEditable*> entities_;
 	BallId nextId_ = 1;
+	Vector3 prevCamPos_ = { 0.0f, 0.0f, 0.0f }; // 前のフレームのカメラの位置（カメラが進んだ分を求める）
+	bool hasPrevCamPos_ = false;
 
 	// ----- 調整値（Tuning/EnemyBall.json）-----
 	std::string ballPrefab_ = "createball_ball";
-	float speed_ = 14.0f;            // 投げた球の速さ [m/秒]
-	float turnRate_ = 0.9f;          // 投げた球が自機へ曲がる速さ [rad/秒]（ゆっくり）
+	float speed_ = 7.0f;             // 投げた球の速さ [m/秒]（followCamera_ なら画面の中で自機へ迫る速さ）
+	bool followCamera_ = true;       // 投げた球をカメラ（レールの前進）と一緒に動かす。false だと前進の速さが迫る速さに足される
+	float turnRate_ = 1.8f;          // 投げた球が自機へ曲がる速さ [rad/秒]（動けば避けられる程度）
+	float behindCameraMargin_ = 2.0f; // 投げた球がカメラの後ろへこれだけ抜けたら消す [m]
 	float radius_ = 0.6f;            // 当たりの半径 [m]（見た目の大きさに掛ける）
 	int damage_ = 15;                // 自機に当たった時のダメージ
 	float life_ = 12.0f;             // 寿命 [秒]
@@ -115,4 +138,6 @@ private:
 	std::string reflectEffect_ = "MeleeHit_Heavy"; // 打ち返した瞬間
 	std::string hitEnemyEffect_ = "Explosion_00";  // 打ち返した球が敵に当たった時
 	std::string breakEffect_ = "Hit_Small";        // 自機に当たった・寿命で消えた時
+	std::string guardEffect_ = "GuardSpark";       // ビームが当たっても効かない時（弾の時はプレハブの "guard" スロット）
+	float guardSparkInterval_ = 0.25f;             // ビームの火花を同じ球に出す間隔 [秒]
 };

@@ -73,20 +73,6 @@
     },
     {
       "enemy_type": "Drone",
-      "prefab": "drone",
-      "trigger_sec": 90.0,
-      "retreat_sec": 104.0,
-      "traverse_sec": 14.0,
-      "spline_id": "EnemyPath_Low_A",
-      "count": 1,
-      "shoot_interval_sec": 3.75,
-      "spawn_interval_sec": 5,
-      "spawn_limit": 4,
-      "child_prefab": "",
-      "child_spline_id": ""
-    },
-    {
-      "enemy_type": "Drone",
       "prefab": "HoverEnemy",
       "trigger_sec": 10.75,
       "retreat_sec": -1,
@@ -430,56 +416,14 @@
       ]
     },
     {
-      "enemy_type": "Drone",
-      "prefab": "drone",
+      "enemy_type": "CreateBall",
+      "prefab": "createball",
       "trigger_sec": 84.0,
-      "retreat_sec": 92.0,
-      "traverse_sec": 8.0,
-      "spline_id": "EnemyPath_0840_VL",
-      "count": 1,
-      "shoot_interval_sec": 5.0,
-      "spawn_interval_sec": 5,
-      "spawn_limit": 4,
-      "child_prefab": "",
-      "child_spline_id": ""
-    },
-    {
-      "enemy_type": "Drone",
-      "prefab": "drone",
-      "trigger_sec": 84.0,
-      "retreat_sec": 92.0,
-      "traverse_sec": 8.0,
+      "retreat_sec": 96.0,
+      "traverse_sec": 12.0,
       "spline_id": "EnemyPath_0840_VC",
       "count": 1,
-      "shoot_interval_sec": 5.0,
-      "spawn_interval_sec": 5,
-      "spawn_limit": 4,
-      "child_prefab": "",
-      "child_spline_id": ""
-    },
-    {
-      "enemy_type": "Drone",
-      "prefab": "drone",
-      "trigger_sec": 84.0,
-      "retreat_sec": 92.0,
-      "traverse_sec": 8.0,
-      "spline_id": "EnemyPath_0840_VR",
-      "count": 1,
-      "shoot_interval_sec": 5.0,
-      "spawn_interval_sec": 5,
-      "spawn_limit": 4,
-      "child_prefab": "",
-      "child_spline_id": ""
-    },
-    {
-      "enemy_type": "Rusher",
-      "prefab": "rusher",
-      "trigger_sec": 88.0,
-      "retreat_sec": -1.0,
-      "traverse_sec": 3.75,
-      "spline_id": "EnemyPath_0880_R",
-      "count": 1,
-      "shoot_interval_sec": 5.0,
+      "shoot_interval_sec": 3.0,
       "spawn_interval_sec": 5,
       "spawn_limit": 4,
       "child_prefab": "",
@@ -528,9 +472,9 @@
       "child_spline_id": "",
       "positions": [
         [
-          -46.171,
-          37.0,
-          2179.357
+          258.396,
+          2.0,
+          2143.105
         ]
       ]
     },
@@ -549,9 +493,9 @@
       "child_spline_id": "",
       "positions": [
         [
-          -38.733,
-          36.0,
-          2202.083
+          269.29,
+          2.0,
+          2143.379
         ]
       ]
     },
@@ -570,9 +514,9 @@
       "child_spline_id": "",
       "positions": [
         [
-          -29.898,
-          37.0,
-          2223.606
+          261.519,
+          2.0,
+          2135.739
         ]
       ]
     },
@@ -605,28 +549,14 @@
       "child_spline_id": ""
     },
     {
-      "enemy_type": "Drone",
-      "prefab": "drone",
+      "enemy_type": "CreateBall",
+      "prefab": "createball",
       "trigger_sec": 108.0,
       "retreat_sec": 118.0,
       "traverse_sec": 10.0,
       "spline_id": "EnemyPath_1080_B",
       "count": 1,
-      "shoot_interval_sec": 5.0,
-      "spawn_interval_sec": 5,
-      "spawn_limit": 4,
-      "child_prefab": "",
-      "child_spline_id": ""
-    },
-    {
-      "enemy_type": "Drone",
-      "prefab": "drone",
-      "trigger_sec": 108.0,
-      "retreat_sec": 118.0,
-      "traverse_sec": 10.0,
-      "spline_id": "EnemyPath_1080_C",
-      "count": 1,
-      "shoot_interval_sec": 5.0,
+      "shoot_interval_sec": 3.0,
       "spawn_interval_sec": 5,
       "spawn_limit": 4,
       "child_prefab": "",

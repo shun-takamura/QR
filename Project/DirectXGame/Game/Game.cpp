@@ -710,8 +710,29 @@ void Game::RenderPostEffectAndOverlay() {
 	if (scene) {
 		GetSRVManager()->PreDraw();
 		scene->DrawAfterPostEffect(cmd);
+		RenderUIPass(scene);
 	}
 #endif
+}
+
+void Game::RenderUIPass(Scene* scene) {
+	if (!scene || TransitionManager::GetInstance()->IsTransitioning()) {
+		return;
+	}
+	PEPPER_SCOPE("Game::UIPass");
+	SpriteManager* spriteManager = SceneManager::GetInstance()->GetSpriteManager();
+	TextRenderer* textRenderer = TextRenderer::GetInstance();
+	// 深度バッファはつながっていないので、深度なしの描画設定に切り替えてから描き、終わったら戻す
+	if (spriteManager) {
+		spriteManager->SetOverlayPass(true);
+	}
+	textRenderer->SetOverlayPass(true);
+	GetSRVManager()->PreDraw();
+	scene->DrawUI();
+	textRenderer->SetOverlayPass(false);
+	if (spriteManager) {
+		spriteManager->SetOverlayPass(false);
+	}
 }
 
 #ifdef _DEBUG
@@ -739,6 +760,7 @@ void Game::DrawOverlayOnViewportTexture(Scene* scene) {
 	cmd->RSSetScissorRects(1, &sc);
 	GetSRVManager()->PreDraw();
 	scene->DrawAfterPostEffect(cmd);
+	RenderUIPass(scene);
 
 	std::swap(barrier.Transition.StateBefore, barrier.Transition.StateAfter);
 	cmd->ResourceBarrier(1, &barrier);

@@ -152,6 +152,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClCompile Include="DirectXGame\Game\Spline\CameraRotKey.cpp" />
     <ClCompile Include="DirectXGame\Game\Spline\RailAimController.cpp" />
     <ClCompile Include="DirectXGame\Game\UI\Reticle.cpp" />
+    <ClCompile Include="DirectXGame\Game\UI\BossLockOnMarker.cpp" />
     <ClCompile Include="DirectXGame\Game\UI\ControlGuide.cpp" />
     <ClCompile Include="DirectXGame\Game\UI\StageClearBanner.cpp" />
     <ClCompile Include="DirectXGame\Game\UI\VerticalMenu.cpp" />
@@ -274,6 +275,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Spline\CameraRotKey.h" />
     <ClInclude Include="DirectXGame\Game\Spline\RailAimController.h" />
     <ClInclude Include="DirectXGame\Game\UI\Reticle.h" />
+    <ClInclude Include="DirectXGame\Game\UI\BossLockOnMarker.h" />
     <ClInclude Include="DirectXGame\Game\UI\ControlGuide.h" />
     <ClInclude Include="DirectXGame\Game\UI\StageClearBanner.h" />
     <ClInclude Include="DirectXGame\Game\UI\VerticalMenu.h" />

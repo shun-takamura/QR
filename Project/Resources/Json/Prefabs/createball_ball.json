@@ -16,7 +16,19 @@
       1.0
     ]
   },
-  "tag": "None",
+  "tag": "EnemyGuard",
+  "collider": {
+    "shape": "Sphere",
+    "offset": [
+      0,
+      0,
+      0
+    ],
+    "radius": 0.6
+  },
+  "effects": {
+    "guard": "GuardSpark"
+  },
   "defaults": {
     "scale": [
       1.0,

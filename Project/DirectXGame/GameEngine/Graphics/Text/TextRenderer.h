@@ -111,6 +111,12 @@ public:
 	/// </summary>
 	void Flush();
 
+	/// <summary>
+	/// UI パス（PostEffect の後に深度バッファなしで描く）の間かを切り替える。true の間の Flush は DSV なしの PSO で描く
+	/// </summary>
+	/// <param name="on">UI パスの間なら true</param>
+	void SetOverlayPass(bool on) { overlayPass_ = on; }
+
 	/// <summary>発光の層に積んだ物があるかを返す</summary>
 	/// <returns>あれば true</returns>
 	bool HasPendingGlow() const { return !layers_[kLayerGlow].empty(); }
@@ -207,6 +213,8 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;       // 通常・画面の外（sRGB の RGBA8、αブレンド）
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> glowPipelineState_;   // 発光 RT（float、加算）
+	Microsoft::WRL::ComPtr<ID3D12PipelineState> overlayPipelineState_; // UI パス（PostEffect の後。DSV なし）
+	bool overlayPass_ = false; // true の間、Flush は overlayPipelineState_ で描く
 
 	// 1 層あたりの最大インスタンス数。バッファは層の数だけ区画を持つ
 	static constexpr uint32_t kMaxInstances = 4096;

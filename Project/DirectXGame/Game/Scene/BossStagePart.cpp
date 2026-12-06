@@ -464,6 +464,22 @@ void BossStagePart::UpdatePlayerGroundMovement(IImGuiEditable* player, float dt,
 	Vector3 fwd, right;
 	ComputeGroundBasis(fwd, right);
 
+	// 扇状の移動：ボスにエイムが合っている間は、奥＝ボスへ近づく・右＝ボスの周りを右へ回る、の基底にする。
+	// 吹き飛び・ガードの後退の間は今までどおりの直線（当たった勢いはまっすぐ見せる）
+	const Vector3* bossPos = (boss_ && orbitMoveEnabled_) ? boss_->GetEditableTranslate() : nullptr;
+	bool orbit = false;
+	if (bossPos && knockbackTimer_ <= 0.0f && guardPushDuration_ <= 0.0f && IsAimingAtBoss()) {
+		const float bx = bossPos->x - tp->x;
+		const float bz = bossPos->z - tp->z;
+		const float bLen = std::sqrt(bx * bx + bz * bz);
+		if (bLen >= orbitMinRadius_) {
+			orbit = true;
+			fwd = { bx / bLen, 0.0f, bz / bLen };
+			// right = cross(up, forward), up=(0,1,0)
+			right = { fwd.z, 0.0f, -fwd.x };
+		}
+	}
+
 	// 目標速度（ワールドXZ）＝入力を基底で合成 × 最大速度。指数減衰で慣性。
 	float tvx = (right.x * moveDelta.x + fwd.x * moveDelta.y) * playerMoveSpeed_;
 	float tvz = (right.z * moveDelta.x + fwd.z * moveDelta.y) * playerMoveSpeed_;
@@ -502,8 +518,14 @@ void BossStagePart::UpdatePlayerGroundMovement(IImGuiEditable* player, float dt,
 	groundVelocity_.y += (tvz - groundVelocity_.y) * alpha;
 
 	Vector3 pos = *tp;
-	pos.x += groundVelocity_.x * dt + pushStep.x;
-	pos.z += groundVelocity_.y * dt + pushStep.y;
+	if (orbit) {
+		IntegrateOrbitMove(pos, *bossPos, dt);
+	} else {
+		pos.x += groundVelocity_.x * dt;
+		pos.z += groundVelocity_.y * dt;
+	}
+	pos.x += pushStep.x;
+	pos.z += pushStep.y;
 	pos.y  = groundY_ + hop;
 
 	// アリーナ円内にクランプ（端で外向き慣性をゼロ化）。
@@ -519,6 +541,68 @@ void BossStagePart::UpdatePlayerGroundMovement(IImGuiEditable* player, float dt,
 	}
 
 	*tp = pos;
+}
+
+void BossStagePart::IntegrateOrbitMove(Vector3& pos, const Vector3& bossPos, float dt) {
+	// ボス→自機の向き（外向き）と、それを yaw が増える側へ 90 度回した向き（周り）
+	const float rx = pos.x - bossPos.x;
+	const float rz = pos.z - bossPos.z;
+	const float radius = std::sqrt(rx * rx + rz * rz);
+	if (radius < kNearZero) {
+		pos.x += groundVelocity_.x * dt;
+		pos.z += groundVelocity_.y * dt;
+		return;
+	}
+	const float outX = rx / radius;
+	const float outZ = rz / radius;
+	const float tanX = outZ;
+	const float tanZ = -outX;
+
+	// 速度を 2 つに分ける。外向きは距離を変え、周りの向きは弧の長さ＝角度 × 半径として回す
+	const float vOut = groundVelocity_.x * outX + groundVelocity_.y * outZ;
+	const float vTan = groundVelocity_.x * tanX + groundVelocity_.y * tanZ;
+	const float newRadius = (std::max)(radius + vOut * dt, 0.0f);
+	const float dAngle = vTan * dt / radius;
+
+	const float c = std::cos(dAngle);
+	const float s = std::sin(dAngle);
+	const float newOutX = outX * c + tanX * s;
+	const float newOutZ = outZ * c + tanZ * s;
+	pos.x = bossPos.x + newOutX * newRadius;
+	pos.z = bossPos.z + newOutZ * newRadius;
+
+	// 速度も同じ角度だけ回す（回さないと次のフレームで周りの向きの速度が外向きに化けて、少しずつ離れていく）
+	const float newTanX = newOutZ;
+	const float newTanZ = -newOutX;
+	groundVelocity_ = { vOut * newOutX + vTan * newTanX, vOut * newOutZ + vTan * newTanZ };
+
+	// 外向きの yaw（atan2(x, z)）は dAngle だけ増えた＝自機からボスへの向きも dAngle 回った。カメラも同じだけ回す
+	camYaw_ += dAngle;
+	snapFromYaw_ += dAngle;
+	snapToYaw_ += dAngle;
+}
+
+bool BossStagePart::IsAimingAtBoss() const {
+	if (!boss_ || !camera_) {
+		return false;
+	}
+	if (camMode_ == BossCamMode::LockOn) {
+		return true;
+	}
+	const Vector3* bp = boss_->GetEditableTranslate();
+	if (!bp) {
+		return false;
+	}
+	// 画面中央の視線（カメラの前方）とボスの中心の距離が aimOnBossRadius_ 以内なら乗っている
+	const Vector3 eye = camera_->GetTranslate();
+	const Vector3 f = camera_->GetForward();
+	const Vector3 d{ bp->x - eye.x, bp->y - eye.y, bp->z - eye.z };
+	const float along = d.x * f.x + d.y * f.y + d.z * f.z;
+	if (along <= 0.0f) {
+		return false;
+	}
+	const float perp2 = (d.x * d.x + d.y * d.y + d.z * d.z) - along * along;
+	return perp2 <= aimOnBossRadius_ * aimOnBossRadius_;
 }
 
 void BossStagePart::ApplyKnockback(const Vector3& attackerPos, bool heavy) {
@@ -797,6 +881,11 @@ void BossStagePart::OnImGuiTuning(bool& changed) {
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
 			changed = true;
 		}
+		ImGui::Checkbox("Orbit Move (扇状の移動)", &orbitMoveEnabled_);
+		ImGui::SameLine();
+		ImGui::TextDisabled(IsAimingAtBoss() ? "[aiming]" : "[-]");
+		ImGui::DragFloat("Orbit Min Radius", &orbitMinRadius_, 0.1f, 0.0f, 20.0f, "%.1f");
+		ImGui::DragFloat("Aim On Boss Radius", &aimOnBossRadius_, 0.1f, 0.0f, 20.0f, "%.1f");
 
 		ImGui::SeparatorText("Parts (手足・部位破壊)");
 		ImGui::DragFloat("Part Stagger (s)", &partStaggerSeconds_, 0.05f, 0.0f, 10.0f, "%.2f");
