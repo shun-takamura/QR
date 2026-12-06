@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <string>
 #include <vector>
 
 #include "PhysicalBinding.h"
@@ -99,6 +100,59 @@ public:
 	bool AnyInputTriggered() const;
 
 	//====================
+	// 最後に使った機器（UI の操作表示の切り替え用。Documents/Tasks/28_InputPrompt.md）
+	//====================
+
+	/// <summary>
+	/// 最後に入力があった機器を更新する。各物理デバイスの Update（リプレイ再生中は ApplyReplay）の後に毎フレーム 1 回呼ぶ。
+	/// InputManager::Update と ReplaySystem::AdvanceReplay が呼ぶので、ゲーム側からは呼ばない。
+	/// </summary>
+	void UpdateLastDevice();
+
+	/// <summary>
+	/// 最後に入力があった機器。UI の操作表示はこれに合わせる。
+	/// パッドがつながっていない間は、覚えている値に関係なく KeyboardMouse を返す。
+	/// </summary>
+	/// <returns>機器のまとまり</returns>
+	InputDeviceKind GetLastDevice() const;
+
+	/// <summary>このフレームで GetLastDevice の値が変わったか（表示を作り直すきっかけ用。パッドの抜き差しも含む）</summary>
+	/// <returns>変わったフレームだけ true</returns>
+	bool IsLastDeviceChanged() const { return lastDeviceChanged_; }
+
+	/// <summary>最後に使った機器を強制的に決める（オプション画面・デバッグ用）</summary>
+	/// <param name="kind">機器のまとまり</param>
+	void SetLastDevice(InputDeviceKind kind);
+
+	//====================
+	// 操作表示の文字（割り当てから引くので、キーコンフィグを変えれば表示も変わる）
+	//====================
+
+	/// <summary>
+	/// アクションに割り当てた入力の表示名を返す。スロット 0 → 1 の順に見て、kind に合う最初の割り当てを使う。
+	/// </summary>
+	/// <param name="actionId">アクション ID（ゲーム側の Action を int にしたもの）</param>
+	/// <param name="kind">機器のまとまり</param>
+	/// <returns>表示名（"SPACE" / "A" など。合う割り当てが無い・範囲外の ID なら空文字列）</returns>
+	std::string GetActionDisplayName(int actionId, InputDeviceKind kind) const;
+
+	/// <summary>最後に使った機器（GetLastDevice）での表示名を返す。UI はふつうこれを呼ぶ</summary>
+	/// <param name="actionId">アクション ID</param>
+	/// <returns>表示名（合う割り当てが無ければ空文字列）</returns>
+	std::string GetActionDisplayName(int actionId) const;
+
+	/// <summary>アクションに割り当てた入力の表示名と色を返す（パッドの A/B/X/Y は色付き）</summary>
+	/// <param name="actionId">アクション ID</param>
+	/// <param name="kind">機器のまとまり</param>
+	/// <returns>表示 1 つ分（合う割り当てが無ければ text が空）</returns>
+	InputPromptLabel GetActionPrompt(int actionId, InputDeviceKind kind) const;
+
+	/// <summary>最後に使った機器での表示名と色を返す</summary>
+	/// <param name="actionId">アクション ID</param>
+	/// <returns>表示 1 つ分（合う割り当てが無ければ text が空）</returns>
+	InputPromptLabel GetActionPrompt(int actionId) const;
+
+	//====================
 	// 物理デバイスへの直接アクセス（リバインドUI用：次に押されたキーをキャプチャするなど）
 	//====================
 	/// <summary>紐付けたキーボード</summary>
@@ -131,10 +185,36 @@ private:
 	MouseInput* mouse_ = nullptr;
 	ControllerInput* gamepad_ = nullptr;
 
+	/// <summary>アクションのスロットから kind に合う最初の割り当てを探す</summary>
+	/// <param name="actionId">アクション ID</param>
+	/// <param name="kind">機器のまとまり</param>
+	/// <returns>割り当て（無ければ Empty）</returns>
+	PhysicalBinding FindBindingOfKind(int actionId, InputDeviceKind kind) const;
+
+	/// <summary>キーボード・マウスにこのフレーム入力があったか（マウスの移動はしきい値を超えた時だけ）</summary>
+	/// <returns>入力があれば true</returns>
+	bool DetectKeyboardMouseActivity();
+
+	/// <summary>パッドにこのフレーム入力があったか（ボタン・トリガー・スティックはデッドゾーンを超えた時だけ）</summary>
+	/// <returns>入力があれば true</returns>
+	bool DetectGamepadActivity();
+
 	// 空スロット返却用
 	static const Slots kEmptySlots;
 
 	// LT/RT のような自前管理が必要なアナログ入力の前フレーム押下状態
 	bool prevLTPressed_ = false;
 	bool prevRTPressed_ = false;
+
+	// 最後に使った機器
+	InputDeviceKind lastDevice_ = InputDeviceKind::Gamepad; // 初期値はパッド（コンシューマー向けの方針）
+	InputDeviceKind prevReportedDevice_ = InputDeviceKind::Gamepad; // 前フレームに GetLastDevice が返した値
+	bool lastDeviceChanged_ = false;
+	long mouseMoveAccum_ = 0;          // 動き続けている間のマウスの移動量の合計（止まったら 0 に戻す）
+	float prevLeftStickX_ = 0.0f;      // 前フレームの左スティック（デッドゾーン補正済み）
+	float prevLeftStickY_ = 0.0f;
+	float prevRightStickX_ = 0.0f;     // 前フレームの右スティック（デッドゾーン補正済み）
+	float prevRightStickY_ = 0.0f;
+	bool prevLeftTriggerOn_ = false;   // 前フレームに左トリガーがデッドゾーンを超えていたか
+	bool prevRightTriggerOn_ = false;  // 前フレームに右トリガーがデッドゾーンを超えていたか
 };

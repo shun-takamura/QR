@@ -354,8 +354,11 @@ void EnemyRigPart::Pose(Rig& rig, float dt) {
 		break;
 	}
 	case Kind::CreateBall: {
-		const float regrow = createBall_.regrowTime > kMinSmoothTime ? dt / createBall_.regrowTime : kHeldFull;
-		state.heldBall = (std::min)(kHeldFull, state.heldBall + regrow);
+		// 投げた球が残っている間は抱え直さない（球が消えてから作り始める）
+		if (!state.ballOut) {
+			const float regrow = createBall_.regrowTime > kMinSmoothTime ? dt / createBall_.regrowTime : kHeldFull;
+			state.heldBall = (std::min)(kHeldFull, state.heldBall + regrow);
+		}
 		rig.spin += createBall_.spinSpeed * dt;
 		const Basis core = BasisOf(owner);
 		ApplyPose(rig.pieceA, ToWorld(*op, core, createBall_.ballOffset), Yaw(core, rig.spin),

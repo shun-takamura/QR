@@ -156,6 +156,9 @@
     <ClCompile Include="DirectXGame\Game\UI\Reticle.cpp">
       <Filter>DirectXGame\Game\UI</Filter>
     </ClCompile>
+    <ClCompile Include="DirectXGame\Game\UI\BossLockOnMarker.cpp">
+      <Filter>DirectXGame\Game\UI</Filter>
+    </ClCompile>
     <ClCompile Include="DirectXGame\Game\UI\ControlGuide.cpp">
       <Filter>DirectXGame\Game\UI</Filter>
     </ClCompile>
@@ -510,6 +513,9 @@
       <Filter>DirectXGame\Game\Spline</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\UI\Reticle.h">
+      <Filter>DirectXGame\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\UI\BossLockOnMarker.h">
       <Filter>DirectXGame\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\UI\ControlGuide.h">

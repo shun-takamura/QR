@@ -169,6 +169,10 @@ public:
 	/// <param name="owner">投げる敵</param>
 	/// <returns>投げたら true</returns>
 	virtual bool ThrowEnemyBall([[maybe_unused]] IImGuiEditable* owner) { return false; }
+	/// <summary>この実体が CreateBall の投げた球か（弾・近接の当たりの分岐）。既定は球なし</summary>
+	/// <param name="e">調べる実体</param>
+	/// <returns>球なら true</returns>
+	virtual bool IsEnemyBallEntity([[maybe_unused]] const IImGuiEditable* e) const { return false; }
 
 	void SpawnEnemyBullet(const Vector3& pos, const Vector3& direction,
 		float speed = -1.0f, float lifetime = -1.0f,

@@ -25,6 +25,7 @@ struct EnemyRigState {
 	float open = 0.0f;       // 今の口の開き（EnemyRigPart が目標へ寄せる）
 	bool  armored = false;   // 外殻に守られている（貫通しない自機の弾はコアに当たっても弾かれる）
 	float heldBall = 1.0f;   // CreateBall が抱えている球の大きさの割合（0 = 投げた直後 / 1 = 抱えている）
+	bool  ballOut = false;   // CreateBall の投げた球がまだ残っている（消えるまで抱え直さない＝1 体 1 個）。EnemyBallPart が書く
 };
 
 /// <summary>

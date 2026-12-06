@@ -57,6 +57,9 @@ private:
 
    // 全ブレンドモード分の PSO を保持する
    std::array<Microsoft::WRL::ComPtr<ID3D12PipelineState>, kCountOfBlendMode> pipelineStates_;
+   // UI パス（PostEffect の後。深度バッファをつながない）用の PSO：深度なし・DSV なし
+   Microsoft::WRL::ComPtr<ID3D12PipelineState> overlayPipelineState_ = nullptr;
+   bool overlayPass_ = false; // true の間、DrawSetting は overlayPipelineState_ を積む
 
    int currentBlendMode_ = 0;
 
@@ -74,6 +77,11 @@ public:
    void Initialize( DirectXCore* dxCore, SRVManager* srvManager);
    /// <summary>スプライトを描く前の共通設定（三角形リスト・ルートシグネチャ・PSO）をコマンドリストに積む</summary>
    void DrawSetting();  
+   /// <summary>
+   /// UI パス（PostEffect の後に深度バッファなしで描く）の間かを切り替える。true の間の DrawSetting は深度なしの PSO を積む
+   /// </summary>
+   /// <param name="on">UI パスの間なら true</param>
+   void SetOverlayPass(bool on) { overlayPass_ = on; }
    /// <summary>
    /// ブレンドモードを切り替え、pipelineStates_ から対応する PSO を選ぶ（今と同じなら何もしない）。
    /// pipelineStates_ はどこからも作られていないので、切り替えると PSO が空になる点に注意
@@ -97,6 +105,7 @@ public:
    void Release() {  
        rootSignature_.Reset();  
        pipelineState_.Reset();  
+       overlayPipelineState_.Reset();  
        for (auto& pipelineState : pipelineStates_) {  
            pipelineState.Reset();  
        }  

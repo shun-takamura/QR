@@ -80,6 +80,7 @@ void TextRenderer::Finalize()
 	instanceResource_.Reset();
 	pipelineState_.Reset();
 	glowPipelineState_.Reset();
+	overlayPipelineState_.Reset();
 	rootSignature_.Reset();
 	for (auto& layer : layers_) layer.clear();
 	initialized_ = false;
@@ -195,6 +196,12 @@ void TextRenderer::CreatePipelineState()
 
 	HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&pipelineState_));
 	assert(SUCCEEDED(hr));
+
+	// UI パス用：PostEffect の後は深度バッファをつながないので DSV なし（深度はもともと使っていない）
+	psoDesc.DSVFormat = DXGI_FORMAT_UNKNOWN;
+	hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&overlayPipelineState_));
+	assert(SUCCEEDED(hr));
+	psoDesc.DSVFormat = DXGI_FORMAT_D24_UNORM_S8_UINT;
 
 	// 発光の層：ブルームの発光 RT（float）へ加算（色 × α を足す。重なるほど強く光る）
 	psoDesc.RTVFormats[0] = BloomEffect::kFormat;
@@ -408,7 +415,7 @@ void TextRenderer::Flush()
 	}
 	// 文字の座標は UI の仮想解像度。シーン RT（描画解像度）にはビューポート全面で描くので、
 	// 射影を仮想解像度にしておけば描画解像度が変わっても同じ配置・同じ大きさになる
-	DrawLayer(kLayerScreen, pipelineState_.Get(),
+	DrawLayer(kLayerScreen, overlayPass_ ? overlayPipelineState_.Get() : pipelineState_.Get(),
 		static_cast<float>(dxCore_->GetUIWidth()), static_cast<float>(dxCore_->GetUIHeight()));
 }
 

@@ -49,6 +49,7 @@
 #include "KeyboardInput.h"
 #include "ControllerInput.h"
 #include "UI/Reticle.h"
+#include "UI/BossLockOnMarker.h"
 #include "Enemy/EnemyController.h"
 #include "Enemy/EnemyCommandFactory.h"
 #include "Enemy/EnemyContext.h"
@@ -736,6 +737,7 @@ void StagePlayScene::LoadTuningFromJson() {
 		outerChargeEndRadius_       = static_cast<float>(ret["outerChargeEndRadius"].AsDouble(outerChargeEndRadius_));
 		outerChargeEasingDuration_  = static_cast<float>(ret["outerChargeEasingDuration"].AsDouble(outerChargeEasingDuration_));
 		outerRotationSpeed_         = static_cast<float>(ret["outerRotationSpeed"].AsDouble(outerRotationSpeed_));
+		outerRotationSpeedStage2_   = static_cast<float>(ret["outerRotationSpeedStage2"].AsDouble(outerRotationSpeedStage2_));
 	}
 
 	// ----- precision aim (精密射撃モード) -----
@@ -1091,6 +1093,7 @@ void StagePlayScene::SaveTuningToJson() const {
 	retObj["outerChargeEndRadius"]      = static_cast<double>(outerChargeEndRadius_);
 	retObj["outerChargeEasingDuration"] = static_cast<double>(outerChargeEasingDuration_);
 	retObj["outerRotationSpeed"]        = static_cast<double>(outerRotationSpeed_);
+	retObj["outerRotationSpeedStage2"]  = static_cast<double>(outerRotationSpeedStage2_);
 	root["reticle"] = std::move(retObj);
 
 	// ----- precision aim (精密射撃モード) -----
@@ -2692,6 +2695,9 @@ void StagePlayScene::OnImGuiTuning() {
 	if (bossStage_) { // ボス戦（アリーナ/移動/カメラ）調整
 		bossStage_->OnImGuiTuning(changed);
 	}
+	if (bossLockOnMarker_ && ImGui::CollapsingHeader("Boss Lock-on Marker")) {
+		bossLockOnMarker_->OnImGui();
+	}
 	if (ImGui::CollapsingHeader("Stage Clear (23 B)")) { // 撃破の段取り・STAGE CLEAR
 		clearSeq_.OnImGui();
 	}
@@ -2930,6 +2936,17 @@ void StagePlayScene::OnImGuiTuning() {
 		}
 		if (ImGui::IsItemHovered()) {
 			ImGui::SetTooltip("チャージ完了時に外側パーツの追加広がりが最大→0へ収束する時間 (秒)");
+		}
+		ImGui::DragFloat("Outer Spin Stage1 (deg/s)", &outerRotationSpeed_, 1.0f, -720.0f, 720.0f, "%.0f");
+		if (ImGui::IsItemDeactivatedAfterEdit()) {
+			changed = true;
+		}
+		ImGui::DragFloat("Outer Spin Stage2 (deg/s)", &outerRotationSpeedStage2_, 1.0f, -720.0f, 720.0f, "%.0f");
+		if (ImGui::IsItemDeactivatedAfterEdit()) {
+			changed = true;
+		}
+		if (ImGui::IsItemHovered()) {
+			ImGui::SetTooltip("チャージ中の外枠の回る速さ。1 段階目は対角の 2 つ、2 段階目でもう一方の対角の 2 つがそろう");
 		}
 	}
 
@@ -3901,6 +3918,19 @@ void StagePlayScene::CreateBossHpBarUI() {
 	bossHpBarDelay_    = make("BossHpBarDelay", { 1.0f, kBossHpDelayG, kBossHpDelayB, 1.0f });
 	bossHpBarFill_     = make("BossHpBarFill",  { kBossHpFillR, kBossHpFillG, kBossHpFillB, 1.0f });
 	bossHpBarRageMark_ = make("BossHpBarRage",  { 1.0f, 1.0f, 1.0f, kBossHpRageMarkAlpha });
+
+	bossLockOnMarker_ = std::make_unique<BossLockOnMarker>();
+	bossLockOnMarker_->Initialize(GetSpriteManager());
+}
+
+void StagePlayScene::UpdateBossLockOnMarker(float dt) {
+	if (!bossLockOnMarker_) {
+		return;
+	}
+	const bool show = phase_ == Phase::Boss && bossStage_ && !clearSeq_.IsActive() && !IsPlayerDying();
+	IImGuiEditable* boss = show ? bossStage_->GetBossEntity() : nullptr;
+	const Vector3* bossPos = boss ? boss->GetEditableTranslate() : nullptr;
+	bossLockOnMarker_->Update(dt, bossPos && bossStage_->IsLockOn(), bossPos, camera_.get());
 }
 
 void StagePlayScene::UpdateBossHpBarUI(float dt) {
@@ -4293,6 +4323,8 @@ void StagePlayScene::Update() {
 	UpdateReticle();
 
 	UpdateAimTarget();
+	// カメラが決まった後で写す（1 フレーム遅れて付いてこないように）。ボス戦の外でも回して、離れた時に黙って消しておく
+	UpdateBossLockOnMarker(GetScaledDeltaTime(TimeGroup::UI));
 
 	// ゲーム時間が止まっている時はゲームロジック（射撃／弾の進行）をスキップ。
 	// TimeScale=0（"Pause" ボタン等）でシーンに敵を配置するときに弾が湧き続けないようにする。
@@ -5760,41 +5792,73 @@ void StagePlayScene::UpdateReticleLockDisplay(bool hitEnemy, float distToEnemy, 
 		constexpr float kReticleMargin = 1.25f;
 		reticle_->SetLockOnTargetSize(pixelRadius * 2.0f * kReticleMargin);
 	}
-	// ----- 近接レンジ表示：弱近接1段目(melee_w1)の判定球が、ロック中の敵に届くか -----
-	// レティクルが敵に重なっている時(hitEnemy)だけ判定。届くなら近接用テクスチャに切替。
+	// ----- 近接レンジ表示：弱近接1段目(melee_w1)の判定球が、ロック中の敵か投げられた球に届くか -----
+	// 敵はレティクルが重なっている時(hitEnemy)だけ判定。球（CreateBall）は弾が効かず近接で打ち返すものなので、
+	// 重なっていなくても届けば近接用テクスチャ＋ロックオン色にする。
 	bool meleeInRange = false;
-	if (hitEnemy) {
-		const std::string mprefab = meleeCombo_.GetReachPrefab();
+	bool lockOn = hitEnemy;
+	if (hitEnemy || enemyBall_) {
+		Vector3 hitCenter{ 0.0f, 0.0f, 0.0f };
 		float meleeRadius = 0.0f;
-		Vector3 meleeOff{ 0.0f, 0.0f, 0.0f };
-		if (const PrefabDef* md = PrefabManager::GetInstance()->Find(mprefab)) {
-			meleeRadius = md->colliderRadius;        // Sphere collider 前提
-			if (md->hasMelee) {
-				meleeOff = md->meleeOffset;
+		if (ComputeMeleeReachSphere(hitCenter, meleeRadius)) {
+			if (hitEnemy) {
+				// ロック中の敵の中心と半径
+				const float ddx = hitCenter.x - enemyCenter.x;
+				const float ddy = hitCenter.y - enemyCenter.y;
+				const float ddz = hitCenter.z - enemyCenter.z;
+				const float d = std::sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
+				meleeInRange = (d <= meleeRadius + enemyRadius);
 			}
-		}
-		if (meleeRadius > 0.0f) {
-			// aim 基底（前/右/上）= SpawnPlayerMelee と共通
-			Vector3 rgt, up, fwd;
-			ComputeAimBasis(rgt, up, fwd);
-			const Vector3 ppos = player_->GetTranslate();
-			// 判定球中心 = 自機 + 基底×offset
-			const Vector3 hitCenter{
-				ppos.x + rgt.x * meleeOff.x + up.x * meleeOff.y + fwd.x * meleeOff.z,
-				ppos.y + rgt.y * meleeOff.x + up.y * meleeOff.y + fwd.y * meleeOff.z,
-				ppos.z + rgt.z * meleeOff.x + up.z * meleeOff.y + fwd.z * meleeOff.z,
-			};
-			// ロック中の敵の中心と半径
-			const float ddx = hitCenter.x - enemyCenter.x;
-			const float ddy = hitCenter.y - enemyCenter.y;
-			const float ddz = hitCenter.z - enemyCenter.z;
-			const float d = std::sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
-			meleeInRange = (d <= meleeRadius + enemyRadius);
+			// 投げられた球が届く：打ち返せる合図
+			Vector3 ballPos{ 0.0f, 0.0f, 0.0f };
+			float ballRadius = 0.0f;
+			if (!meleeInRange && enemyBall_ && enemyBall_->FindThrownBallInReach(hitCenter, meleeRadius, &ballPos, &ballRadius)) {
+				meleeInRange = true;
+				if (!hitEnemy) {
+					// レティクルの大きさは球の見かけの大きさに合わせる（敵のロックオンと同じ式）
+					lockOn = true;
+					const Vector3 camPos = camera_->GetTranslate();
+					const float bdx = ballPos.x - camPos.x;
+					const float bdy = ballPos.y - camPos.y;
+					const float bdz = ballPos.z - camPos.z;
+					const float ballDist = std::sqrt(bdx * bdx + bdy * bdy + bdz * bdz);
+					const float invTanHalfFovY = camera_->GetProjectionMatrix().m[1][1];
+					const float pixelRadius = (ballDist > kTinyEpsilon)
+						? (ballRadius * static_cast<float>(WindowsApplication::kUIHeight) * invTanHalfFovY * 0.5f / ballDist)
+						: 0.0f;
+					constexpr float kBallReticleMargin = 1.25f;
+					reticle_->SetLockOnTargetSize(pixelRadius * 2.0f * kBallReticleMargin);
+				}
+			}
 		}
 	}
 	reticle_->SetMeleeInRange(meleeInRange);
 
-	reticle_->SetLockOn(hitEnemy);
+	reticle_->SetLockOn(lockOn);
+}
+
+bool StagePlayScene::ComputeMeleeReachSphere(Vector3& outCenter, float& outRadius) const {
+	if (!player_) {
+		return false;
+	}
+	const PrefabDef* md = PrefabManager::GetInstance()->Find(meleeCombo_.GetReachPrefab());
+	if (!md || md->colliderRadius <= 0.0f) {
+		return false;
+	}
+	const float meleeRadius = md->colliderRadius;        // Sphere collider 前提
+	const Vector3 meleeOff = md->hasMelee ? md->meleeOffset : Vector3{ 0.0f, 0.0f, 0.0f };
+	// aim 基底（前/右/上）= SpawnPlayerMelee と共通
+	Vector3 rgt, up, fwd;
+	ComputeAimBasis(rgt, up, fwd);
+	const Vector3 ppos = player_->GetTranslate();
+	// 判定球中心 = 自機 + 基底×offset
+	outCenter = {
+		ppos.x + rgt.x * meleeOff.x + up.x * meleeOff.y + fwd.x * meleeOff.z,
+		ppos.y + rgt.y * meleeOff.x + up.y * meleeOff.y + fwd.y * meleeOff.z,
+		ppos.z + rgt.z * meleeOff.x + up.z * meleeOff.y + fwd.z * meleeOff.z,
+	};
+	outRadius = meleeRadius;
+	return true;
 }
 
 // 射撃とチャージ
@@ -5919,6 +5983,10 @@ void StagePlayScene::UpdateChargeLevel(float dtP) {
 	if (!chargeStage2Triggered_ && chargeTimer_ >= chargeStage2Time_) {
 		chargeStage2Triggered_ = true;
 		playerChargeLevel_ = kChargeLevel2;
+		// 外枠：もう一方の対角の 2 つが外から寄ってきて 4 つそろい、回る速さを上げる
+		if (reticle_) {
+			reticle_->BeginChargeStage2(outerRotationSpeedStage2_);
+		}
 		auto* effectMgr = EffectManager::GetInstance();
 		if (effectMgr) {
 			const std::string startEff2 = Gameplay::Of(player_).FindEffect("charge_start2");
@@ -6261,83 +6329,6 @@ void StagePlayScene::Draw() {
 
 	DrawSceneCameraGizmo();
 	DrawDynamicAnimatedSkeletonDebug();
-
-	// スプライト
-	// 撃破の段取りの間は HUD を描かない（映画のような画面。最初のフレームはこのまま撮ってリザルトの背景にする）
-	const bool hideHud = clearSeq_.IsHudHidden();
-	GetSpriteManager()->DrawSetting();
-	if (!hideHud) {
-		DrawDynamicSprites();
-		// 飛行ユニットのクールタイムのバー（必殺技ゲージの下）
-		if (flightUnit_ && flightUnit_->IsInitialized() && !IsCloudTopIntroActive()) {
-			flightUnit_->DrawUI();
-		}
-		if (reticle_ && !IsCloudTopIntroActive() && phase_ != Phase::Landing) {
-			reticle_->Draw();
-		}
-
-		DrawBossHpBarUI();
-	}
-
-	// 撃破の段取りの白いフラッシュと STAGE CLEAR（文字は下のスコア表示と同じ Flush でまとめて描く）
-	if (clearSeq_.IsActive()) {
-		clearSeq_.DrawOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
-	}
-	// ボスの必殺技 GravityOrb の閃光（放つ瞬間・着地・爆発で画面を白く覆う）
-	if (gravityOrb_ && phase_ == Phase::Boss) {
-		gravityOrb_->DrawOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
-	}
-
-	// ポーズメニュー（文字は下のスコア表示と同じ Flush でまとめて描く）
-	if (paused_) {
-		DrawPauseMenu();
-	}
-
-	// スコア表示（右上、控えめサイズ）。拾った物の表示（右下）も同じ Flush で描く
-	{
-		TextRenderer* tr = TextRenderer::GetInstance();
-		if (tr->IsInitialized()) {
-			// 操作ガイドの下地（右下まで広い）に重ならないよう、ガイドを開いている間は出さない
-			if (!controlGuide_.IsOpen() && !hideHud) {
-				lootLog_.Draw(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
-			}
-			// 上段「SCORE」ラベル + 下段に数値。ラベルと数値は独立に位置・サイズ・色を設定可。
-			// 位置は画面右上 (screenW, 0) から (offsetX, offsetY) のオフセット（右端基準）。
-			int rawScore = GetGameSession()->GetScoreManager()->GetScore();
-			if (rawScore < 0) {
-				rawScore = 0;
-			}
-			if (rawScore > kMaxDisplayScore) { // 5 桁で頭打ち
-				rawScore = kMaxDisplayScore;
-			}
-			char numBuf[16];
-			std::snprintf(numBuf, sizeof(numBuf), "%d", rawScore);
-
-			const char* labelStr = "SCORE";
-			const float screenW = static_cast<float>(GetDxCore()->GetUIWidth());
-
-			const float labelW = tr->MeasureWidth(labelStr, scoreLabelScale_);
-			const float numW   = tr->MeasureWidth(numBuf, scoreNumberScale_);
-
-			if (!hideHud) {
-				tr->DrawText(labelStr,
-					{ screenW - scoreLabelOffsetX_ - labelW, scoreLabelOffsetY_ },
-					scoreLabelScale_, scoreLabelColor_,
-					scoreLabelOutlineThickness_, scoreLabelOutlineColor_);
-				tr->DrawText(numBuf,
-					{ screenW - scoreNumberOffsetX_ - numW, scoreNumberOffsetY_ },
-					scoreNumberScale_, scoreNumberColor_,
-					scoreNumberOutlineThickness_, scoreNumberOutlineColor_);
-			}
-			tr->Flush();
-		}
-	}
-
-	// スタート演出をスキップした白フェードの開き（レールの最初の数フレーム）
-	if (TextRenderer* tr = TextRenderer::GetInstance(); tr->IsInitialized() && stageStart_) {
-		stageStart_->DrawScreenOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
-		tr->Flush();
-	}
 
 	// DebugDraw（スプライン可視化など）の出力
 	LineRenderer::GetInstance()->SetCamera(camera_.get());
@@ -7339,9 +7330,20 @@ void StagePlayScene::ConsumeEnemyAttack(PrimitiveInstance* bullet, PrimitiveInst
 	}
 }
 
+namespace {
+	// 自機が敵の攻撃を受けた時に体の中心へ出すエフェクト（白＋橙の火花。青白い GuardSpark はガードできた時の物なので使わない）
+	constexpr const char* kPlayerDamageEffect = "Hit_Small";
+}
+
 void StagePlayScene::OnPlayerTakeDamage(int damageAmount, bool ignoreInvincibility) {
 	if (!player_) {
 		return;
+	}
+	// 当たった所が分かるように、体の中心に火花を出す
+	{
+		const Vector3 bodyPos = Gameplay::Of(player_).HasColliderPose()
+			? Gameplay::Of(player_).GetColliderPoseCenter() : GameScene::GetShotAimPoint(player_);
+		EffectManager::GetInstance()->Play(kPlayerDamageEffect, bodyPos);
 	}
 
 	HP& hp = Gameplay::Of(player_).GetHP();
@@ -7688,6 +7690,95 @@ void StagePlayScene::DrawAfterPostEffect([[maybe_unused]] ID3D12GraphicsCommandL
 	// PostEffect（崩壊リビールの色反転）適用後の最終 RT に重ねて描く。
 	// シーン描画パス内（PostEffect 前）で描くと殻側に飛んだ破片が再反転で元色に戻る＝二重反転になるため。
 	shatterline_.DrawShards();
+}
+
+// UI パス（PostEffect と破片の後）。白黒・ブラー・歪みなどのポストエフェクトが UI にかからない。
+// 深度なしで描くので、描いた順に重なる（後に描いた物が手前）
+void StagePlayScene::DrawUI() {
+	// カタパルト発進の間は StageStartPart が自分の UI をシーンの絵に描く（ここでは何も描かない）
+	if (phase_ == Phase::StageStart && stageStart_ && stageStart_->IsActive()) {
+		return;
+	}
+	// スプライト
+	// HUD を描かない間：撃破の段取り（映画のような画面。最初のフレームはこのまま撮ってリザルトの背景にする）・
+	// 自機の死亡演出・雲の上でレールのカメラへつながるまで（始まる前）
+	const bool hideHud = clearSeq_.IsHudHidden() || IsPlayerDying() || IsCloudTopIntroActive();
+	GetSpriteManager()->DrawSetting();
+	if (!hideHud) {
+		DrawDynamicSprites();
+		// 飛行ユニットのクールタイムのバー（必殺技ゲージの下）
+		if (flightUnit_ && flightUnit_->IsInitialized() && !IsCloudTopIntroActive()) {
+			flightUnit_->DrawUI();
+		}
+		if (reticle_ && !IsCloudTopIntroActive() && phase_ != Phase::Landing) {
+			reticle_->Draw();
+		}
+		if (bossLockOnMarker_ && phase_ == Phase::Boss) {
+			bossLockOnMarker_->Draw();
+		}
+
+		DrawBossHpBarUI();
+	}
+
+	// 撃破の段取りの白いフラッシュと STAGE CLEAR（文字は下のスコア表示と同じ Flush でまとめて描く）
+	if (clearSeq_.IsActive()) {
+		clearSeq_.DrawOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
+	}
+	// ボスの必殺技 GravityOrb の閃光（放つ瞬間・着地・爆発で画面を白く覆う）
+	if (gravityOrb_ && phase_ == Phase::Boss) {
+		gravityOrb_->DrawOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
+	}
+
+	// ポーズメニュー（文字は下のスコア表示と同じ Flush でまとめて描く）
+	if (paused_) {
+		DrawPauseMenu();
+	}
+
+	// スコア表示（右上、控えめサイズ）。拾った物の表示（右下）も同じ Flush で描く
+	{
+		TextRenderer* tr = TextRenderer::GetInstance();
+		if (tr->IsInitialized()) {
+			// 操作ガイドの下地（右下まで広い）に重ならないよう、ガイドを開いている間は出さない
+			if (!controlGuide_.IsOpen() && !hideHud) {
+				lootLog_.Draw(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
+			}
+			// 上段「SCORE」ラベル + 下段に数値。ラベルと数値は独立に位置・サイズ・色を設定可。
+			// 位置は画面右上 (screenW, 0) から (offsetX, offsetY) のオフセット（右端基準）。
+			int rawScore = GetGameSession()->GetScoreManager()->GetScore();
+			if (rawScore < 0) {
+				rawScore = 0;
+			}
+			if (rawScore > kMaxDisplayScore) { // 5 桁で頭打ち
+				rawScore = kMaxDisplayScore;
+			}
+			char numBuf[16];
+			std::snprintf(numBuf, sizeof(numBuf), "%d", rawScore);
+
+			const char* labelStr = "SCORE";
+			const float screenW = static_cast<float>(GetDxCore()->GetUIWidth());
+
+			const float labelW = tr->MeasureWidth(labelStr, scoreLabelScale_);
+			const float numW   = tr->MeasureWidth(numBuf, scoreNumberScale_);
+
+			if (!hideHud) {
+				tr->DrawText(labelStr,
+					{ screenW - scoreLabelOffsetX_ - labelW, scoreLabelOffsetY_ },
+					scoreLabelScale_, scoreLabelColor_,
+					scoreLabelOutlineThickness_, scoreLabelOutlineColor_);
+				tr->DrawText(numBuf,
+					{ screenW - scoreNumberOffsetX_ - numW, scoreNumberOffsetY_ },
+					scoreNumberScale_, scoreNumberColor_,
+					scoreNumberOutlineThickness_, scoreNumberOutlineColor_);
+			}
+			tr->Flush();
+		}
+	}
+
+	// スタート演出をスキップした白フェードの開き（レールの最初の数フレーム）
+	if (TextRenderer* tr = TextRenderer::GetInstance(); tr->IsInitialized() && stageStart_) {
+		stageStart_->DrawScreenOverlay(static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
+		tr->Flush();
+	}
 }
 
 bool StagePlayScene::IsSpecialTargetAlive(IImGuiEditable* e) const {
@@ -8108,6 +8199,18 @@ bool StagePlayScene::ThrowEnemyBall(IImGuiEditable* owner) {
 	return enemyBall_ && enemyBall_->Throw(owner);
 }
 
+bool StagePlayScene::IsEnemyBallEntity(const IImGuiEditable* e) const {
+	return enemyBall_ && enemyBall_->IsBallEntity(e);
+}
+
+void StagePlayScene::CollectBeamHits(const Vector3& from, const Vector3& to, float radius, std::vector<PlayerBeamHit>& out) {
+	CollectEnemiesOnSegment(from, to, radius, out);
+	// CreateBall の球にはビームが効かない：重なった所に効かない火花だけ出す（球は消えない）
+	if (enemyBall_) {
+		enemyBall_->SparkOnSegment(from, to, radius);
+	}
+}
+
 void StagePlayScene::UpdateEnemyRigs(float dt) {
 	if (enemyRig_) {
 		enemyRig_->Update(dt);
@@ -8173,6 +8276,14 @@ Vector3 StagePlayScene::GetRigPlayerAimPoint() const {
 
 Vector3 StagePlayScene::GetRigCameraPos() const {
 	return camera_ ? camera_->GetTranslate() : GetRigPlayerAimPoint();
+}
+
+Vector3 StagePlayScene::GetRigCameraForward() const {
+	return camera_ ? camera_->GetForward() : Vector3{ 0.0f, 0.0f, 1.0f };
+}
+
+bool StagePlayScene::GetRigPlayerMeleeReach(Vector3& outCenter, float& outRadius) const {
+	return ComputeMeleeReachSphere(outCenter, outRadius);
 }
 
 void StagePlayScene::ForEachRigEntityOfPrefab(const std::string& prefab, const std::function<void(IImGuiEditable* e)>& fn) {

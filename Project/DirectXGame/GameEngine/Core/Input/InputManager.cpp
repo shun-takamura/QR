@@ -65,6 +65,11 @@ void InputManager::Update() {
 	if (controller_) {
 		controller_->Update();
 	}
+
+	// 最後に使った機器の判定（UI の操作表示の切り替え用。各デバイスの Update の後に呼ぶ）
+	if (actionMap_) {
+		actionMap_->UpdateLastDevice();
+	}
 }
 
 void InputManager::Finalize() {

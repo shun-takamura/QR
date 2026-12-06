@@ -32,6 +32,7 @@
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
 #include "Profiling/LoadProfiler.h"
+#include "SoundManager.h"
 #include <algorithm>
 #include <cmath>
 
@@ -108,6 +109,24 @@ namespace {
 	}
 
 	constexpr const char* kDebugStartNames[] = { "cloudTop", "descent", "inspection" };
+
+	// 演出の SE（Game.cpp の LoadGameSounds で読み込んだ名前。今は手元の音で仮置き、音源を用意したら名前の先を差し替える）
+	// リフトが床に着いた時
+	constexpr const char* kSeLiftArrive = "se_shockwave";
+	// 機体確認の項目が 1 つ CLEAR になった時
+	constexpr const char* kSeChecklistItemClear = "se_ui_decide";
+	// 機体確認の項目がすべて CLEAR になった時
+	constexpr const char* kSeChecklistAllClear = "se_just_dodge";
+	// 射出レールに電気が通り始めた時と、射出口まで通り切った時
+	constexpr const char* kSeRailPower = "se_player_thunder_charge";
+	// カタパルトが撃ち出した時
+	constexpr const char* kSeLaunch = "se_special";
+
+	/// <summary>SE を 1 回鳴らす（読み込まれていない名前なら何もしない）</summary>
+	/// <param name="name">鳴らす音の名前</param>
+	void PlayStageStartSe(const char* name) {
+		SoundManager::GetInstance()->Play2DSound(name);
+	}
 
 	/// <summary>機体確認の項目の名前を返す（ImGui の表示用）</summary>
 	/// <param name="step">項目の番号 0〜2</param>
@@ -334,6 +353,7 @@ void StageStartPart::Enter(State state) {
 	stateTime_ = 0.0f;
 	if (state == State::Inspection) {
 		checklist_->Reset();
+		checklistClearedCount_ = 0;
 		inspectionStep_ = InspectionStep::Checking;
 		inspectionStepTime_ = 0.0f;
 		// ケーブルは降りている間は出さず、カタパルトに着いたらつながった状態で出す（降りてくる機体に壁から届くのは不自然）。
@@ -358,6 +378,7 @@ void StageStartPart::Enter(State state) {
 			PlayMechPose(MechPose::Ignite);
 		}
 		camera_->Shake(launch_->GetLaunchShakeIntensity(), launch_->GetLaunchShakeSeconds());
+		PlayStageStartSe(kSeLaunch);
 	}
 }
 
@@ -425,6 +446,7 @@ void StageStartPart::UpdateDescent(float deltaTime) {
 	if (!arrived_ && stateTime_ >= cruiseSeconds_ + brakeSeconds_) {
 		arrived_ = true;
 		camera_->Shake(arriveShakeIntensity_, arriveShakeSeconds_);
+		PlayStageStartSe(kSeLiftArrive);
 	}
 	if (arrived_ && stateTime_ >= cruiseSeconds_ + brakeSeconds_ + settleSeconds_) {
 		Enter(State::Inspection);
@@ -448,6 +470,14 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 	case InspectionStep::Checking:
 		// 表示板が出てから受け付ける
 		checklist_->Update(stateTime_ >= boardAppearDelay_ ? input : nullptr, deltaTime, attract && stateTime_ >= attractCheckStart);
+		// 項目が CLEAR になった音。最後の 1 つは「全部 CLEAR」の音だけ鳴らす（同じフレームに重ねない）
+		{
+			const int cleared = checklist_->ClearedCount();
+			if (cleared > checklistClearedCount_) {
+				PlayStageStartSe(checklist_->IsAllClear() ? kSeChecklistAllClear : kSeChecklistItemClear);
+			}
+			checklistClearedCount_ = cleared;
+		}
 		if (checklist_->IsAllClear() && !holdChecking_) {
 			// 液晶はすぐ LAUNCH READY、ネオンは一度消えて機体の位置から射出口へ緑で点け直す
 			facility_->BeginReadySequence();
@@ -457,6 +487,8 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 			// 充電の秒が点け直しより短ければ、ネオンが端まで行った所で CHARGED になる
 			launch_->BeginCharge();
 			powerUpStartTime_ = stateTime_;
+			// 射出レールに電気が通り始める
+			PlayStageStartSe(kSeRailPower);
 		}
 		break;
 	case InspectionStep::PowerUp:
@@ -467,6 +499,8 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 			// 射出口まで点き切った：充電が済んでいれば SPACE を受け付ける
 			inspectionStep_ = InspectionStep::Ready;
 			inspectionStepTime_ = 0.0f;
+			// 射出口まで電気が通り切った
+			PlayStageStartSe(kSeRailPower);
 		}
 		break;
 	case InspectionStep::Ready: {

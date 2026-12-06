@@ -4,6 +4,8 @@
 #include <string>
 #include <string_view>
 
+#include "Vector4.h"
+
 /// <summary>
 /// 入力デバイス種別
 /// </summary>
@@ -12,6 +14,24 @@ enum class InputDevice : uint8_t {
 	Keyboard,
 	Mouse,
 	Gamepad,
+};
+
+/// <summary>
+/// 操作表示に使う機器のまとまり（キーボードとマウスは 1 つにまとめる）。
+/// 割り当て用の InputDevice とは別。InputActionMap::GetLastDevice が返す。
+/// </summary>
+enum class InputDeviceKind : uint8_t {
+	KeyboardMouse = 0,
+	Gamepad,
+};
+
+/// <summary>
+/// 操作表示 1 つ分（表示する文字と色）
+/// </summary>
+struct InputPromptLabel {
+	std::string text;                          // 表示する文字（UTF-8。割り当てが無ければ空）
+	Vector4 color = { 1.0f, 1.0f, 1.0f, 1.0f }; // ボタンの色（色の無いボタン・キーは白）
+	bool hasColor = false;                     // ボタン固有の色があるか（パッドの A/B/X/Y だけ true）
 };
 
 /// <summary>
@@ -47,6 +67,33 @@ struct PhysicalBinding {
 	/// <param name="text">"接頭辞.名前" の文字列</param>
 	/// <returns>復元した割り当て（"." が無い・接頭辞や名前が表に無いと Empty）</returns>
 	static PhysicalBinding FromString(std::string_view text);
+
+	/// <summary>
+	/// 画面に出す表示名（"SPACE" / "LMB" / "A" / "RT" など、大文字）を返す
+	/// </summary>
+	/// <param name="binding">割り当て</param>
+	/// <returns>表示名（UTF-8。Empty・表示名の表に無いコードなら空文字列）</returns>
+	static std::string GetDisplayName(const PhysicalBinding& binding);
+
+	/// <summary>
+	/// ボタン固有の色を返す（パッドの A=緑 / B=赤 / X=青 / Y=黄）
+	/// </summary>
+	/// <param name="binding">割り当て</param>
+	/// <param name="outColor">色を書く先（色が無ければ書き換えない）</param>
+	/// <returns>色があれば true</returns>
+	static bool GetDisplayColor(const PhysicalBinding& binding, Vector4& outColor);
+
+	/// <summary>
+	/// 表示名と色をまとめて返す
+	/// </summary>
+	/// <param name="binding">割り当て</param>
+	/// <returns>表示 1 つ分（色が無ければ白・hasColor=false）</returns>
+	static InputPromptLabel GetPromptLabel(const PhysicalBinding& binding);
+
+	/// <summary>この割り当てが指定の機器のまとまりに入るか</summary>
+	/// <param name="kind">機器のまとまり</param>
+	/// <returns>KeyboardMouse ならキーボードかマウス、Gamepad ならパッドで true</returns>
+	bool IsKind(InputDeviceKind kind) const;
 
 	//====================
 	// 構築ヘルパー

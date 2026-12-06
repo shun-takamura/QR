@@ -1051,6 +1051,10 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 			if (tag == EntityTag::EnemyGuard || Gameplay::Of(other).GetRigState().armored) {
 				if (b->penetrate) {
 					if (tag == EntityTag::EnemyGuard) {
+						// CreateBall の球は貫通弾も効かない：素通りさせ、効かない火花だけ 1 発に 1 回出す（27 番 §6）
+						if (IsEnemyBallEntity(other) && b->hitCooldowns.emplace(other, 0.0f).second) {
+							PlayGuardEffect(other, hitPos);
+						}
 						return;
 					}
 				} else {
@@ -1229,6 +1233,10 @@ void GameScene::SpawnPlayerMelee(IImGuiEditable* owner,
 			}
 			// 外殻だけに当たった：弾かれた火花だけ出す（1 回の判定で 1 回）。コアまで届けばコアの判定でダメージが入る（27 番 §5）
 			if (tag == EntityTag::EnemyGuard) {
+				// CreateBall の球は近接で打ち返す（EnemyBallPart が処理する）ので、弾かれた火花は出さない
+				if (IsEnemyBallEntity(other)) {
+					break;
+				}
 				if (!m.guardSparked) {
 					m.guardSparked = true;
 					Vector3 sparkPos{ 0.0f, 0.0f, 0.0f };

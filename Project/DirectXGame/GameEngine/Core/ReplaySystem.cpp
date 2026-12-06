@@ -226,6 +226,10 @@ bool ReplaySystem::AdvanceReplay(InputManager* input, float& outDt) {
             static_cast<BYTE>(r.lt), static_cast<BYTE>(r.rt),
             static_cast<WORD>(r.btns));
     }
+    // 最後に使った機器の判定（通常の InputManager::Update と同じく、注入の後に呼ぶ）
+    if (InputActionMap* am = input->GetActionMap()) {
+        am->UpdateLastDevice();
+    }
 
     outDt = r.dt;
     ++replayIndex_;

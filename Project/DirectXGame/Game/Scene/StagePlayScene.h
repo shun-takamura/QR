@@ -50,6 +50,7 @@ class SpriteInstance;
 class LightningRuntime;
 class RailStagePart;
 class BossStagePart;
+class BossLockOnMarker;
 class BossArenaWater;
 class RiverWater;
 class CloudTopIntro;
@@ -90,11 +91,13 @@ public:
 	/// トランジションで覆われている間は止める（最初の 1 回だけは行列を書くために通す）
 	/// </summary>
 	void Update() override;
-	/// <summary>水面のシミュレーション・反射 → 空 → 不透明物 → 水面・雲海 → 半透明・エフェクト → HUD・ポーズの順に描く（スタート演出の間は演出を描く）</summary>
+	/// <summary>水面のシミュレーション・反射 → 空 → 不透明物 → 水面・雲海 → 半透明・エフェクトの順に描く（スタート演出の間は演出を描く。HUD・ポーズは DrawUI）</summary>
 	void Draw() override;
 	/// <summary>ポストエフェクト（崩壊リビールの色反転）の後の最終 RT に Shatterline の破片を重ねて描く</summary>
 	/// <param name="commandList">描画先のコマンドリスト</param>
 	void DrawAfterPostEffect(ID3D12GraphicsCommandList* commandList) override;
+	/// <summary>UI パス：HUD・レティクル・ロックオン表示・ボスの HP・スコア・ポーズを、ポストエフェクトの後に描く</summary>
+	void DrawUI() override;
 
 	/// <summary>シーンタイムラインのシーク。RailCamera の progress を経過秒から再計算する（Boss/Landing 中なら Rail へ戻す）</summary>
 	/// <param name="seconds">飛ぶ先のステージ経過秒</param>
@@ -267,6 +270,14 @@ private:
 	/// <param name="enemyRadius">敵のコライダーの半径 [m]</param>
 	/// <param name="enemyCenter">敵の中心（ワールド）</param>
 	void UpdateReticleLockDisplay(bool hitEnemy, float distToEnemy, float enemyRadius, const Vector3& enemyCenter);
+	/// <summary>
+	/// 近接 1 段目のプレハブの判定球（半径・オフセット）を、今の狙いの向きで自機の前に置いた「近接が届く範囲」。
+	/// レティクルの近接表示と、CreateBall の球を打ち返す判定の両方が使う
+	/// </summary>
+	/// <param name="outCenter">球の中心（ワールド）</param>
+	/// <param name="outRadius">球の半径 [m]</param>
+	/// <returns>求められたら true（プレハブが無い・自機がいない時は false）</returns>
+	bool ComputeMeleeReachSphere(Vector3& outCenter, float& outRadius) const;
 	/// <summary>射撃とチャージ（必殺技・行動ロック・被弾後の射撃禁止の間は撃たない）</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="gameFrozen">World が止まっているか（エディタの一時停止など）</param>
@@ -537,9 +548,7 @@ private:
 	/// <param name="to">線分の終点（ワールド）</param>
 	/// <param name="radius">線分の太さ（半径）[m]</param>
 	/// <param name="out">当たった敵を追加する先</param>
-	void CollectBeamHits(const Vector3& from, const Vector3& to, float radius, std::vector<PlayerBeamHit>& out) override {
-		CollectEnemiesOnSegment(from, to, radius, out);
-	}
+	void CollectBeamHits(const Vector3& from, const Vector3& to, float radius, std::vector<PlayerBeamHit>& out) override;
 	/// <summary>ビームが敵に当たった（GameScene::ApplyPlayerBeamHit）</summary>
 	/// <param name="hit">当たった敵</param>
 	/// <param name="damage">入れるダメージ</param>
@@ -562,6 +571,10 @@ public:
 	/// <param name="owner">投げる敵</param>
 	/// <returns>投げたら true</returns>
 	bool ThrowEnemyBall(IImGuiEditable* owner) override;
+	/// <summary>この実体が CreateBall の投げた球か</summary>
+	/// <param name="e">調べる実体</param>
+	/// <returns>球なら true</returns>
+	bool IsEnemyBallEntity(const IImGuiEditable* e) const override;
 private:
 	// ----- IEnemyRigHost 実装（private override。EnemyRigPart / EnemyBeamPart / EnemyBallPart 経由のみ）-----
 	IImGuiEditable* SpawnRigEntity(const std::string& prefab, const Vector3& pos) override { return SpawnPrefabAt(prefab, pos); }
@@ -571,6 +584,8 @@ private:
 	bool FindNearestSurface(const Vector3& pos, float maxDistance, Vector3& outPoint, Vector3& outNormal) override;
 	Vector3 GetRigPlayerAimPoint() const override;
 	Vector3 GetRigCameraPos() const override;
+	Vector3 GetRigCameraForward() const override;
+	bool GetRigPlayerMeleeReach(Vector3& outCenter, float& outRadius) const override;
 	void ForEachRigPlayerMelee(const std::function<void(IImGuiEditable* melee)>& fn) override;
 	void CollectRigEnemiesOnSegment(const Vector3& from, const Vector3& to, float radius, std::vector<PlayerBeamHit>& out) override {
 		CollectEnemiesOnSegment(from, to, radius, out);
@@ -853,7 +868,8 @@ private:
 	float outerChargeStartRadius_ = 150.0f;
 	float outerChargeEndRadius_ = 60.0f;
 	float outerChargeEasingDuration_ = 0.3f;
-	float outerRotationSpeed_ = 360.0f;
+	float outerRotationSpeed_ = 90.0f;        // チャージ 1 段階目の外枠の回る速さ [度/秒]
+	float outerRotationSpeedStage2_ = 120.0f; // チャージ 2 段階目の外枠の回る速さ [度/秒]（速いとチカチカする）
 
 	// ----- 近接攻撃（コンボ）-----
 	// B/Y どちらでも段が進む 4 段コンボと Y+B の溜め攻撃（24 番）。技の表は Resources/Json/Tuning/MeleeCombo.json。
@@ -1327,6 +1343,11 @@ private:
 	void UpdateBossHpBarUI(float dt);
 	/// <summary>ボス HP バーを描く（ラベルはスコア表示と同じ Flush でまとめて描く）</summary>
 	void DrawBossHpBarUI();
+	// ボス戦のロックオンの照準マーカー（ロックオン中だけボスに出る。フリーとの違いを見せる）
+	std::unique_ptr<BossLockOnMarker> bossLockOnMarker_;
+	/// <summary>ロックオンの照準マーカーへ、ロックオンの状態とボスの位置を渡す（ボス戦の外・撃破の段取り・死亡演出の間は消す）</summary>
+	/// <param name="dt">経過時間 [秒]</param>
+	void UpdateBossLockOnMarker(float dt);
 
 	// ----- プレイヤー被弾・無敵関連 -----
 	float playerInvincibilityTimer_ = -2.0f;    // 被弾無敵残り時間（<=0 で通常）
