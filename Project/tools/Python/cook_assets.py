@@ -1477,6 +1477,11 @@ def main() -> int:
     only_prefixes = [p.strip().replace("\\", "/") for p in args.only.split(",") if p.strip()]
 
     if not ASSETS_DIR.exists():
+        # 提出用にまとめた Project には Assets が無い（package_project.py が外す）。
+        # cook 済みの Resources がそのまま使えるので、ビルドを止めずに成功扱いで終わる
+        if RESOURCES_DIR.exists():
+            print(f"[SKIP] {ASSETS_DIR} が無いので変換しません（cook 済みの {RESOURCES_DIR} を使います）")
+            return 0
         print(
             f"[ERROR] {ASSETS_DIR} が見つかりません。Project/ ディレクトリで実行してください。",
             file=sys.stderr,
