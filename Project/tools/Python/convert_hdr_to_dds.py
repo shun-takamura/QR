@@ -106,12 +106,11 @@ if not texconv.exists():
 #Assets
 assets=Path("Assets")
 
-#パスオブジェクトを検索しなければエラーを出力し終了
+#提出用にまとめた Project には Assets が無い（package_project.py が外す）。
+#変換済みの Resources/Cubemaps がそのまま使えるので、成功扱いで何もせず終わる
 if not assets.exists():
-    print("[ERROR] Assets is not found")
-    
-    #終了コード(1)失敗扱いで終了
-    sys.exit(1)
+    print("[SKIP] Assets is not found. Use existing Resources/Cubemaps.")
+    sys.exit(0)
 
 #パスオブジェクトを生成
 folder=Path("Resources/Cubemaps")

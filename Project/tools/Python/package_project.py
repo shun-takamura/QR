@@ -18,6 +18,12 @@
 
 ただし「フォルダに入っている」ことと「ビルド対象になっている」ことは別物なので、
 DirectXGame/ 配下の .cpp/.h が vcxproj に登録されているかも突合して警告する。
+
+アセットの絞り込み:
+    - Assets/（cook 前の元データ）は入れない。ゲームは cook 済みの Resources/ だけを読む。
+      Assets が無いとき cook_assets.py / convert_hdr_to_dds.py は変換をスキップするのでビルドは通る
+    - Resources/ は collect_used_assets.py（Release の配布物と同じ判定）で使っている物だけを入れる。
+      Shaders/ と CompiledShaders/ はフォルダごと入れる
 """
 
 from __future__ import annotations
@@ -26,7 +32,9 @@ import argparse
 import datetime
 import os
 import shutil
+import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
@@ -89,6 +97,27 @@ EXCLUDE_RELATIVE = {
     "externals/assimp/lib/debug/assimp-vc143-mdd.lib",
     "externals/assimp/lib/release/assimp-vc143-md.lib",
 }
+
+# Project/ 直下のこの名前のフォルダは配下ごと落とす（下の階層の同名フォルダは落とさない）
+EXCLUDE_TOP_DIR_NAMES = {
+    "Assets",           # cook 前の元データ。ゲームは Resources/ だけを読む
+}
+
+# ---------------------------------------------------------------------------
+# Resources の絞り込み
+# ---------------------------------------------------------------------------
+
+RESOURCES_DIR_NAME = "Resources"
+COLLECT_SCRIPT = PROJECT_ROOT / "tools" / "Python" / "collect_used_assets.py"
+USED_ASSETS_LIST = REPO_ROOT / "Generated" / "UsedAssets.txt"
+
+# collect_used_assets.py の一覧に載らないのでフォルダごと入れる（シェーダはパスで呼ばれない）
+RESOURCES_KEEP_TOP_DIRS = {"shaders", "compiledshaders"}
+
+# 進み具合の表示を書き換える間隔（毎ファイル書くと表示のほうが重くなる）
+PROGRESS_INTERVAL_SEC = 0.2
+
+BYTES_PER_MB = 1024 * 1024
 
 # ---------------------------------------------------------------------------
 # vcxproj 登録チェック
@@ -190,8 +219,25 @@ def report_registration(unregistered: list[Path], ghosts: list[Path]) -> None:
 # ファイル収集とコピー
 # ---------------------------------------------------------------------------
 
-# 除外ルールに一つでも当たれば True
-def is_excluded(file: Path, root: Path) -> bool:
+def collect_used_resources() -> set[str] | None:
+    """collect_used_assets.py を走らせ、使っている Resources のパスを返す
+
+    Returns:
+        Project/ からの相対パス（小文字・スラッシュ区切り）の集合。失敗したら None
+    """
+    print("[RESOURCES] 使っているアセットを調べています...")
+    # collect_used_assets.py は作業ディレクトリが Project/ である前提
+    result = subprocess.run([sys.executable, str(COLLECT_SCRIPT)], cwd=PROJECT_ROOT)
+    if result.returncode != 0 or not USED_ASSETS_LIST.exists():
+        print("[ERROR] collect_used_assets.py が失敗しました。", file=sys.stderr)
+        return None
+
+    lines = USED_ASSETS_LIST.read_text(encoding="utf-8").splitlines()
+    return {line.strip().replace("\\", "/").lower() for line in lines if line.strip()}
+
+
+# 除外ルールに一つでも当たれば True。used_resources が None なら Resources は全部入れる
+def is_excluded(file: Path, root: Path, used_resources: set[str] | None) -> bool:
     if file.suffix.lower() in EXCLUDE_SUFFIXES:
         return True
 
@@ -202,21 +248,29 @@ def is_excluded(file: Path, root: Path) -> bool:
     if relative in EXCLUDE_RELATIVE:
         return True
 
+    parts = relative.split("/")
+    if used_resources is not None and parts[0] == RESOURCES_DIR_NAME.lower() and len(parts) > 2:
+        if parts[1] not in RESOURCES_KEEP_TOP_DIRS and relative not in used_resources:
+            return True
+
     return False
 
 
 # root 配下から提出対象のファイルを再帰的に集める
-def collect_project_files(root: Path) -> list[Path]:
+def collect_project_files(root: Path, used_resources: set[str] | None) -> list[Path]:
     files: list[Path] = []
 
     for dirpath, dirnames, filenames in os.walk(root):
+        current = Path(dirpath)
+
         # 除外ディレクトリはここで刈り取る（配下を走査しない）
         dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIR_NAMES]
+        if current == root:
+            dirnames[:] = [d for d in dirnames if d not in EXCLUDE_TOP_DIR_NAMES]
 
-        current = Path(dirpath)
         for name in filenames:
             f = current / name
-            if is_excluded(f, root):
+            if is_excluded(f, root, used_resources):
                 continue
             files.append(f)
 
@@ -224,7 +278,37 @@ def collect_project_files(root: Path) -> list[Path]:
 
 
 def total_mb(files: list[Path]) -> float:
-    return sum(f.stat().st_size for f in files) / (1024 * 1024)
+    return sum(f.stat().st_size for f in files) / BYTES_PER_MB
+
+
+class Progress:
+    """件数・割合・MB を同じ行に書き換えて表示する（止まって見えて閉じられないように）"""
+
+    def __init__(self, label: str, files: list[Path]) -> None:
+        self.label_ = label
+        self.total_count_ = len(files)
+        self.total_bytes_ = sum(f.stat().st_size for f in files)
+        self.done_count_ = 0
+        self.done_bytes_ = 0
+        self.last_print_ = 0.0
+
+    def advance(self, file: Path) -> None:
+        self.done_count_ += 1
+        self.done_bytes_ += file.stat().st_size
+        now = time.monotonic()
+        if now - self.last_print_ >= PROGRESS_INTERVAL_SEC or self.done_count_ == self.total_count_:
+            self.last_print_ = now
+            self.print_line()
+
+    def print_line(self) -> None:
+        percent = self.done_bytes_ * 100 // self.total_bytes_ if self.total_bytes_ else 100
+        print(f"\r[{self.label_}] {self.done_count_} / {self.total_count_} 件 ({percent}%)  "
+              f"{self.done_bytes_ / BYTES_PER_MB:.1f} / {self.total_bytes_ / BYTES_PER_MB:.1f} MB",
+              end="", flush=True)
+
+    def finish(self) -> None:
+        # 書き換えていた行を確定させて改行する
+        print()
 
 
 # 出力先を空の状態にする。既定の出力先は使い捨てなので黙って作り直し、
@@ -251,10 +335,13 @@ def prepare_output_dir(out: Path, is_default: bool, force: bool) -> int:
 
 
 def copy_files(files: list[Path], src_root: Path, dst_root: Path) -> None:
+    progress = Progress("COPY", files)
     for f in files:
         target = dst_root / f.relative_to(src_root)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, target)
+        progress.advance(f)
+    progress.finish()
 
 
 # zip の中身は "Project/..." で始まる形にする（展開してそのまま提出フォルダに置ける）
@@ -262,10 +349,13 @@ def make_zip(files: list[Path], src_root: Path, zip_path: Path, top_name: str) -
     if zip_path.exists():
         zip_path.unlink()
 
+    progress = Progress("ZIP", files)
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for f in files:
             arcname = f"{top_name}/{f.relative_to(src_root).as_posix()}"
             zf.write(f, arcname=arcname)
+            progress.advance(f)
+    progress.finish()
 
 
 def report_size(label: str, size_mb: float) -> None:
@@ -324,13 +414,20 @@ def main() -> int:
     if prepare_output_dir(out, is_default, args.force) != 0:
         return 1
 
-    files = collect_project_files(PROJECT_ROOT)
+    used_resources = collect_used_resources()
+    if used_resources is None:
+        return 1
+
+    files = collect_project_files(PROJECT_ROOT, used_resources)
     if not files:
         print("[ERROR] 対象ファイルが1件もありません。", file=sys.stderr)
         return 1
 
     size_mb = total_mb(files)
     print(f"[PACKAGE] {len(files)} 件を収集しました")
+    print()
+    print("  コピー中です。「完了しました」と表示されるまでウィンドウを閉じないでください。")
+    print()
 
     out.mkdir(parents=True, exist_ok=True)
     copy_files(files, PROJECT_ROOT, out)
@@ -341,10 +438,12 @@ def main() -> int:
         timestamp = datetime.datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         zip_path = out.parent / f"{out.name}_{timestamp}.zip"
         make_zip(files, PROJECT_ROOT, zip_path, out.name)
-        zip_mb = zip_path.stat().st_size / (1024 * 1024)
+        zip_mb = zip_path.stat().st_size / BYTES_PER_MB
         print(f"[DONE] zip:    {zip_path}")
         report_size("zip 圧縮後", zip_mb)
 
+    print()
+    print("  完了しました。ウィンドウを閉じて大丈夫です。")
     return 0
 
 
