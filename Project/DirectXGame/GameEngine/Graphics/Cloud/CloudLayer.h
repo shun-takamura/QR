@@ -77,6 +77,55 @@ public:
 		float   rimIntensity = 0.08f;                     // 前方散乱のリム（太陽の方を見たときに縁が光る）
 		float   rimAmbient = 0.15f;                       // 太陽の向きに関係なく縁を光らせる量
 		float   rimG = 0.6f;                              // HG 位相関数の g（大きいほど太陽の方だけが光る）
+
+		/// <summary>調整できる値のキーと変数の一覧（JsonTuning::Load / Save に通す）</summary>
+		/// <param name="v">JsonTuning::Reader か Writer</param>
+		template <class Visitor>
+		void Visit(Visitor& v) {
+			v("enabled", enabled);
+			v("height", height);
+			v("shapeScale", shapeScale);
+			v("shapeWind", shapeWind);
+			v("detailScale", detailScale);
+			v("detailWind", detailWind);
+			v("detailWeight", detailWeight);
+			v("maskScale", maskScale);
+			v("maskWind", maskWind);
+			v("maskStrength", maskStrength);
+			v("evolveScale", evolveScale);
+			v("evolveWind", evolveWind);
+			v("evolveAmount", evolveAmount);
+			v("coverage", coverage);
+			v("sharpness", sharpness);
+			v("swingAmplitude", swingAmplitude);
+			v("swingPeriodA", swingPeriodA);
+			v("swingPeriodB", swingPeriodB);
+			v("opacity", opacity);
+			v("hazeStart", hazeStart);
+			v("hazeEnd", hazeEnd);
+			v("hazeMax", hazeMax);
+			v("fadeStart", fadeStart);
+			v("fadeEnd", fadeEnd);
+			v("lightStep", lightStep);
+			v("lightContrast", lightContrast);
+			v("litColor", litColor);
+			v("shadowColor", shadowColor);
+			v("shadowDepth", shadowDepth);
+			v("edgeColor", edgeColor);
+			v("sunPower", sunPower);
+			v("sunGlow", sunGlow);
+			v("mokoEnabled", mokoEnabled);
+			v("mokoScale", mokoScale);
+			v("mokoAmount", mokoAmount);
+			v("lightSteps", lightSteps);
+			v("density", density);
+			v("microStep", microStep);
+			v("microGain", microGain);
+			v("rimColor", rimColor);
+			v("rimIntensity", rimIntensity);
+			v("rimAmbient", rimAmbient);
+			v("rimG", rimG);
+		}
 	};
 
 	CloudLayer();

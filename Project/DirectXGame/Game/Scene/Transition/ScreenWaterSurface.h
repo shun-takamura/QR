@@ -29,7 +29,7 @@ public:
 		float highlight = 0.6f;                // 波の斜面の明暗（光の来る側が明るく、反対側が暗い）
 		Vector2 lightDirection = { -0.6f, -0.8f }; // 光の来る向き（画面 UV、左上から）
 
-		// JSON との行き来（TransitionTuning.h）。項目を足したらここにも足す
+		// JSON との行き来（Json/JsonTuningIO.h の JsonTuning::Load / Save）。項目を足したらここにも足す
 		template <class V>
 		void Visit(V& v) {
 			v("simSize", simSize);

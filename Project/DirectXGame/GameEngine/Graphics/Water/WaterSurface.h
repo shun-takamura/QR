@@ -130,6 +130,41 @@ public:
 		float   keepRadius = 0.0f;                          // > 0 ならこの半径の外は描かない
 		float   clipMinZ = -1.0e9f;                         // ワールド Z がこれより手前は描かない
 		float   padding7[2]{};
+
+		/// <summary>調整できる見た目の値のキーと変数の一覧（JsonTuning::Load / Save に通す）。
+		/// 毎フレーム内部で決める値・高さや範囲のように置き場所で決まる値は入れない</summary>
+		/// <param name="v">JsonTuning::Reader か Writer</param>
+		template <class Visitor>
+		void Visit(Visitor& v) {
+			v("waterColor", waterColor);
+			v("absorption", absorption);
+			v("depth", depth);
+			v("fresnelF0", fresnelF0);
+			v("reflectionIntensity", reflectionIntensity);
+			v("floorTiling", floorTiling);
+			v("ambient", ambient);
+			v("ior", ior);
+			v("skyIntensity", skyIntensity);
+			v("ringAmplitude", ringAmplitude);
+			v("ringWavelength", ringWavelength);
+			v("ringSpeed", ringSpeed);
+			v("ringFalloff", ringFalloff);
+			v("noiseAmplitude", noiseAmplitude);
+			v("noiseScale", noiseScale);
+			v("noiseSpeed", noiseSpeed);
+			v("distortion", distortion);
+			v("ringInterval", ringInterval);
+			v("ringJitter", ringJitter);
+			v("ringMinAmplitude", ringMinAmplitude);
+			v("ringPacketLength", ringPacketLength);
+			v("ringMaxRadius", ringMaxRadius);
+			v("simNormalScale", simNormalScale);
+			v("simMaxSlope", simMaxSlope);
+			v("floorNormalStrength", floorNormalStrength);
+			v("floorParallaxMinLayers", floorParallaxMinLayers);
+			v("floorParallaxMaxLayers", floorParallaxMaxLayers);
+			v("reflectionDistance", reflectionDistance);
+		}
 	};
 
 	/// <summary>川のマップとワールド座標の対応（RiverTerrain.json と同じ値）</summary>

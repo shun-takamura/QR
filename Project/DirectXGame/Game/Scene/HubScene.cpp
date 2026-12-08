@@ -33,10 +33,8 @@
 #include "AttractMode.h"
 #include "UIPointer.h"
 #include "FadeTransition.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -65,8 +63,6 @@ namespace {
 	constexpr float kHandPanelFlickerSeconds = 0.2f;
 	// 付け替えのタブ番号の最大（主武器 0／盾 1／飛行ユニット 2）
 	constexpr int kLastLoadoutSwapTab = 2;
-	// 調整値の JSON を書き出すときの字下げ [スペースの数]
-	constexpr int kTuningJsonIndentWidth = 2;
 }
 
 HubScene::HubScene(Entry entry) : entry_(entry) {}
@@ -929,14 +925,11 @@ void HubScene::ChangeToTitle() {
 }
 
 void HubScene::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	whiteFadeSeconds_ = static_cast<float>(root["whiteFadeSeconds"].AsDouble(whiteFadeSeconds_));
 	whiteHoldSeconds_ = static_cast<float>(root["whiteHoldSeconds"].AsDouble(whiteHoldSeconds_));
 	fovYDegrees_ = static_cast<float>(root["fovYDegrees"].AsDouble(fovYDegrees_));
@@ -1011,7 +1004,7 @@ void HubScene::SaveTuning() const {
 	if (loadoutScreen_) {
 		loadoutScreen_->SaveTuning(root["loadoutScreen"]);
 	}
-	JsonWriter::WriteFile(kTuningPath, root, { true, kTuningJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void HubScene::OnImGuiTuning() {

@@ -1,5 +1,6 @@
 #include "BossLockOnMarker.h"
 #include "MathUtility.h"
+#include "Json/JsonTuningIO.h"
 #include "SpriteInstance.h"
 #include "Camera.h"
 #include "SoundManager.h"
@@ -200,22 +201,65 @@ void BossLockOnMarker::Draw() {
 	pip_->Draw();
 }
 
-void BossLockOnMarker::OnImGui() {
+void BossLockOnMarker::OnImGui([[maybe_unused]] bool& changed) {
 #ifdef _DEBUG
 	ImGui::Text("LockOn %s  onScreen %s", wasLockOn_ ? "ON" : "off", onScreen_ ? "yes" : "no");
 	ImGui::DragFloat("Radius (px)", &radiusPx_, 0.5f, 4.0f, 300.0f, "%.0f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Chevron Size (px)", &chevronSizePx_, 0.5f, 4.0f, 128.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Core Size (px)", &coreSizePx_, 0.5f, 0.0f, 64.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Pip Size (px)", &pipSizePx_, 0.5f, 0.0f, 32.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Engage Spin Angle (rad)", &engageSpinAngle_, 0.01f, -6.3f, 6.3f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Engage Seconds", &engageSeconds_, 0.01f, 0.0f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Engage Start Scale", &engageStartScale_, 0.05f, 1.0f, 6.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Release Seconds", &releaseSeconds_, 0.01f, 0.0f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Release End Scale", &releaseEndScale_, 0.05f, 1.0f, 6.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Core Pulse Speed", &corePulseSpeed_, 0.1f, 0.0f, 40.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Core Pulse Depth", &corePulseDepth_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::ColorEdit4("Chevron Color", &chevronColor_.x);
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::ColorEdit4("Core Color", &coreColor_.x);
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::ColorEdit4("Pip Color", &pipColor_.x);
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 #endif
+}
+
+template <class Self, class Visitor>
+void BossLockOnMarker::VisitTuning(Self& self, const Visitor& visitor) {
+	visitor("radiusPx", self.radiusPx_);
+	visitor("chevronSizePx", self.chevronSizePx_);
+	visitor("coreSizePx", self.coreSizePx_);
+	visitor("pipSizePx", self.pipSizePx_);
+	visitor("engageSpinAngle", self.engageSpinAngle_);
+	visitor("engageSeconds", self.engageSeconds_);
+	visitor("engageStartScale", self.engageStartScale_);
+	visitor("releaseSeconds", self.releaseSeconds_);
+	visitor("releaseEndScale", self.releaseEndScale_);
+	visitor("corePulseSpeed", self.corePulseSpeed_);
+	visitor("corePulseDepth", self.corePulseDepth_);
+	visitor("chevronColor", self.chevronColor_);
+	visitor("coreColor", self.coreColor_);
+	visitor("pipColor", self.pipColor_);
+}
+
+void BossLockOnMarker::LoadTuning(const JsonValue& json) {
+	if (!json.IsObject()) {
+		return;
+	}
+	VisitTuning(*this, JsonTuning::Reader(json));
+}
+
+void BossLockOnMarker::SaveTuning(JsonValue& json) const {
+	VisitTuning(*this, JsonTuning::Writer(json));
 }

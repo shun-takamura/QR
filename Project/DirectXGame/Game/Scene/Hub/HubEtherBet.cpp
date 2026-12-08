@@ -16,14 +16,13 @@
 #include "SoundManager.h"
 #include "AttractMode.h"
 #include "MathUtility.h"
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "Vector4.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -149,20 +148,8 @@ namespace {
 		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
 	}
 
-	/// <summary>JSON のキーの値を float として読む（無ければ今の値のまま）</summary>
-	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">読み込み先</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	}
-	/// <summary>float の値を JSON のキーへ書く</summary>
-	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">書く値</param>
-	void WriteFloat(JsonValue& node, const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	}
+	using JsonTuning::ReadFloat;
+	using JsonTuning::WriteFloat;
 
 	/// <summary>整数を 3 桁ごとにカンマを入れた文字列にする（例：11,000）</summary>
 	/// <param name="value">整数</param>
@@ -188,14 +175,13 @@ void HubEtherBet::Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object
 	dxCore_ = dxCore;
 	room_ = std::make_unique<EtherVesselRoom>();
 	room_->Initialize(dxCore, srvManager, object3DManager, spriteManager);
-	if (std::filesystem::exists(kGameOverTuningPath)) {
-		const auto result = JsonParser::ParseFile(kGameOverTuningPath);
-		if (result.success) {
-			room_->LoadTuning(result.value);
-			// カメラはゲームオーバー画面の引いた位置（Hub.json の etherBet.camera があればそちらが勝つ）
-			cameraPos_ = ReadVector3(result.value["camera"]["farPos"], cameraPos_);
-			cameraRotDeg_ = ReadVector3(result.value["camera"]["farRotDeg"], cameraRotDeg_);
-		}
+	JsonValue loaded;
+	if (JsonTuning::LoadFile(kGameOverTuningPath, loaded)) {
+		const JsonValue& root = loaded;
+		room_->LoadTuning(root);
+		// カメラはゲームオーバー画面の引いた位置（Hub.json の etherBet.camera があればそちらが勝つ）
+		cameraPos_ = ReadVector3(root["camera"]["farPos"], cameraPos_);
+		cameraRotDeg_ = ReadVector3(root["camera"]["farRotDeg"], cameraRotDeg_);
 	}
 }
 

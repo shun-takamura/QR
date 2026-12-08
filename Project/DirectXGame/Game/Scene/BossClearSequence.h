@@ -6,6 +6,7 @@
 #include "StageClearBanner.h"
 
 class Camera;
+class JsonValue;
 
 /// <summary>
 /// ボス撃破からリザルトへ移るまでの段取り（23_StageClear.md §4 B）。時間はすべて実時間（UI 時間）で進める。
@@ -70,7 +71,15 @@ public:
 	void DrawOverlay(float screenW, float screenH) const;
 
 	/// <summary>段取りの時間・カメラ・揺れ・爆発の調整 UI（Debug のみ中身あり）</summary>
-	void OnImGui();
+	/// <param name="changed">値を確定したら true にする（StagePlay.json の自動保存の合図）</param>
+	void OnImGui(bool& changed);
+
+	/// <summary>調整値を JSON の欄から読む（無いキーは今の値のまま。"banner" の欄は STAGE CLEAR の表示）</summary>
+	/// <param name="json">読み込み元の欄</param>
+	void LoadTuning(const JsonValue& json);
+	/// <summary>調整値を JSON の欄へ書く</summary>
+	/// <param name="json">書き込み先の欄</param>
+	void SaveTuning(JsonValue& json) const;
 
 private:
 	struct PendingBurst { float at; Vector3 pos; bool big; };
@@ -91,6 +100,11 @@ private:
 	/// <param name="outLook">見る点</param>
 	/// <param name="t">Begin からの実時間 [秒]</param>
 	void ComputeShot(Vector3& outEye, Vector3& outLook, float t) const;
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& visitor);
 
 	Stage stage_ = Stage::Idle;
 	float time_ = 0.0f;        // Begin からの実時間

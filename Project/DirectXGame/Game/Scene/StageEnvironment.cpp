@@ -5,6 +5,7 @@
 #include "Cloud/CloudRaymarcher.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "LightManager.h"
 #include "MathUtility.h"
 #include "Object3DManager.h"
@@ -138,14 +139,20 @@ void StageEnvironment::Initialize(Skybox* skybox, Object3DManager* object3DManag
 StageEnvironment::StageEnvironment() = default;
 StageEnvironment::~StageEnvironment() = default;
 
-void StageEnvironment::InitializeClouds(DirectXCore* dxCore) {
-	cloudLayer_ = std::make_unique<CloudLayer>();
-	cloudLayer_->Initialize(dxCore, kCloudNoisePath);
-	{
-		CloudLayer::Params params = cloudLayer_->GetParams();
-		params.height = kCloudHeight;
-		cloudLayer_->SetParams(params);
+void StageEnvironment::CreateCloudLayer() {
+	if (cloudLayer_) {
+		return;
 	}
+	cloudLayer_ = std::make_unique<CloudLayer>();
+	CloudLayer::Params params = cloudLayer_->GetParams();
+	params.height = kCloudHeight;
+	cloudLayer_->SetParams(params);
+}
+
+void StageEnvironment::InitializeClouds(DirectXCore* dxCore) {
+	// パラメータは LoadFromJson（root["cloudLayer"]）で先に読んだ値を使う
+	CreateCloudLayer();
+	cloudLayer_->Initialize(dxCore, kCloudNoisePath);
 	if (skybox_) {
 		skybox_->SetCloudLayer(cloudLayer_.get());
 	}
@@ -444,6 +451,13 @@ void StageEnvironment::LoadFromJson(const JsonValue& root) {
 		}
 		raymarcher_->LoadFromJson(root["raymarchClouds"]);
 	}
+	// 遠景の雲のパラメータも GPU の準備（InitializeClouds）より先に読まれるので、器だけ先に作って持っておく
+	if (const JsonValue& cloud = root["cloudLayer"]; cloud.IsObject()) {
+		CreateCloudLayer();
+		CloudLayer::Params params = cloudLayer_->GetParams();
+		JsonTuning::Load(cloud, params);
+		cloudLayer_->SetParams(params);
+	}
 	if (const JsonValue& flow = root["cloudFlow"]; flow.IsObject()) {
 		cloudFlow_.speed = static_cast<float>(flow["speed"].AsDouble(cloudFlow_.speed));
 		cloudFlow_.fadeStartSec = static_cast<float>(flow["fadeStartSec"].AsDouble(cloudFlow_.fadeStartSec));
@@ -525,6 +539,9 @@ void StageEnvironment::SaveToJson(JsonValue& root) const {
 		JsonValue clouds;
 		raymarcher_->SaveToJson(clouds);
 		root["raymarchClouds"] = std::move(clouds);
+	}
+	if (cloudLayer_) {
+		root["cloudLayer"] = JsonTuning::Save(cloudLayer_->GetParams());
 	}
 	{
 		JsonValue flow = JsonValue::MakeObject();
@@ -696,12 +713,15 @@ void StageEnvironment::OnImGuiTuning(bool& changed, const std::function<void(flo
 	}
 }
 
-void StageEnvironment::OnImGuiClouds() {
+void StageEnvironment::OnImGuiClouds(bool& changed) {
 	if (!cloudLayer_ || !ImGui::CollapsingHeader("Clouds")) {
 		return;
 	}
-	ImGui::TextDisabled("タイトルと同じ遠景の雲。ここでの変更は保存されない");
+	ImGui::TextDisabled("タイトルと同じ遠景の雲（ステージの値は StagePlay.json の cloudLayer）");
 	cloudLayer_->OnImGui();
+	if (ImGui::Button("Save##StageClouds")) {
+		changed = true;
+	}
 }
 
 void StageEnvironment::OnImGuiRaymarchClouds() {

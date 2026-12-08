@@ -363,6 +363,9 @@
     <ClCompile Include="..\DirectXGame\GameEngine\Utility\Json\JsonWriter.cpp">
       <Filter>DirectXGame\GameEngine\Utility\Json</Filter>
     </ClCompile>
+    <ClCompile Include="..\DirectXGame\GameEngine\Utility\Json\JsonTuningIO.cpp">
+      <Filter>DirectXGame\GameEngine\Utility\Json</Filter>
+    </ClCompile>
     <ClCompile Include="..\DirectXGame\GameEngine\Level\JsonLevelLoader.cpp">
       <Filter>DirectXGame\GameEngine\Level</Filter>
     </ClCompile>
@@ -957,6 +960,9 @@
       <Filter>DirectXGame\GameEngine\Utility\Json</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\Json\JsonWriter.h">
+      <Filter>DirectXGame\GameEngine\Utility\Json</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectXGame\GameEngine\Utility\Json\JsonTuningIO.h">
       <Filter>DirectXGame\GameEngine\Utility\Json</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Level\LevelData.h">

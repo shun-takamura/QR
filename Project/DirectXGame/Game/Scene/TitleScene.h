@@ -51,6 +51,16 @@ public:
 	void DrawExtraIdPassObjects() override;
 
 private:
+	/// <summary>調整値を Resources/Json/Tuning/Title.json から読み、水面・雲・日差しへ反映する（無いキーは今の値のまま）</summary>
+	void LoadTuning();
+	/// <summary>調整値を Resources/Json/Tuning/Title.json へ書く</summary>
+	void SaveTuning() const;
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& visitor);
+
 	// §10.2 の ①〜⑥
 	enum class Phase {
 		Idle,         // ① 待機：ロゴが浮遊、PRESS ANY BUTTON
@@ -199,6 +209,16 @@ private:
 		float radius;       // 周回中心からカメラまでの水平距離 [m]
 		float height;       // 水面からのカメラの高さ [m]
 		float aimHeight;    // カメラが見る点の水面からの高さ [m]（カメラより高いと見上げ）
+
+		/// <summary>キーと変数の一覧（JsonTuning::Load / Save に通す）</summary>
+		/// <param name="v">JsonTuning::Reader か Writer</param>
+		template <class Visitor>
+		void Visit(Visitor& v) {
+			v("fovY", fovY);
+			v("radius", radius);
+			v("height", height);
+			v("aimHeight", aimHeight);
+		}
 	};
 	// ロゴ用：望遠で少し見下ろす。ロゴより下を見るとロゴが画面上寄り＋映り込みが入る
 	CameraFraming logoFraming_{ 0.45f, 20.0f, 1.5f, 0.55f };
@@ -259,6 +279,16 @@ private:
 		float noiseScale;   // ノイズの細かさ [1/m]
 		float noiseWeight;  // 0=高さだけ / 1=ノイズだけ
 		Vector3 edgeColor;
+
+		/// <summary>キーと変数の一覧（JsonTuning::Load / Save に通す）</summary>
+		/// <param name="v">JsonTuning::Reader か Writer</param>
+		template <class Visitor>
+		void Visit(Visitor& v) {
+			v("edgeWidth", edgeWidth);
+			v("noiseScale", noiseScale);
+			v("noiseWeight", noiseWeight);
+			v("edgeColor", edgeColor);
+		}
 	};
 	// ④ 扉は下から、ノイズで縁を崩しながら現れる。高さの範囲は台座の底〜アーチの頂点
 	DissolveStyle doorDissolveStyle_{ 0.08f, 4.0f, 0.35f, { 1.0f, 0.88f, 0.55f } };
@@ -304,6 +334,17 @@ private:
 		float roughness = 0.6f;
 		Vector4 color = { 1.0f, 0.72f, 0.26f, 1.0f };  // (255, 184, 66)
 		float cloudReflection = 1.0f;  // 遠景の雲の映り込み（空とは別の強さ）
+
+		/// <summary>キーと変数の一覧（JsonTuning::Load / Save に通す）</summary>
+		/// <param name="v">JsonTuning::Reader か Writer</param>
+		template <class Visitor>
+		void Visit(Visitor& v) {
+			v("envCoefficient", envCoefficient);
+			v("metallic", metallic);
+			v("roughness", roughness);
+			v("color", color);
+			v("cloudReflection", cloudReflection);
+		}
 	};
 	DoorGoldParams doorGold_;
 };

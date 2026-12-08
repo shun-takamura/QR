@@ -12,11 +12,9 @@
 class BossMoveJumpOver : public BossActionState {
 public:
 	/// <summary>飛び越えの移動を作る</summary>
-	/// <param name="duration">滞空時間 [秒]</param>
-	/// <param name="jumpHeight">放物線の頂点の高さ [m]</param>
-	/// <param name="landDistance">自機を越えた先の着地までの距離 [m]</param>
-	explicit BossMoveJumpOver(float duration = 0.8f, float jumpHeight = 6.0f, float landDistance = 6.0f)
-		: duration_(duration), jumpHeight_(jumpHeight), landDistance_(landDistance) {}
+	/// <param name="params">滞空時間・高さ・着地の距離（BossAttack.json の actions.JumpOver）</param>
+	explicit BossMoveJumpOver(const BossJumpOverParams& params = {})
+		: params_(params) {}
 
 	/// <summary>始点と、自機を挟んで反対側の着地点（アリーナ内）を一度だけ確定する</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -47,9 +45,9 @@ public:
 		d.x /= len; d.z /= len;
 
 		goalPos_ = {
-			pp->x + d.x * landDistance_,
+			pp->x + d.x * params_.landDistance,
 			baselineY_,
-			pp->z + d.z * landDistance_,
+			pp->z + d.z * params_.landDistance,
 		};
 		ClampToBossArena(ctx, goalPos_);
 		valid_ = true;
@@ -63,7 +61,7 @@ public:
 		if (!valid_ || !ctx.boss) { finished_ = true; return; }
 
 		timer_ += dt;
-		float t = (duration_ > kMinDuration) ? (timer_ / duration_) : 1.0f;
+		float t = (params_.duration > kMinDuration) ? (timer_ / params_.duration) : 1.0f;
 		if (t >= 1.0f) {
 			t = 1.0f;
 		}
@@ -74,7 +72,7 @@ public:
 
 		bp->x = startPos_.x + (goalPos_.x - startPos_.x) * e;
 		bp->z = startPos_.z + (goalPos_.z - startPos_.z) * e;
-		bp->y = baselineY_ + jumpHeight_ * std::sin(kPi * t); // 放物線アーチ
+		bp->y = baselineY_ + params_.jumpHeight * std::sin(kPi * t); // 放物線アーチ
 
 		if (t >= 1.0f) {
 			bp->x = goalPos_.x;
@@ -94,9 +92,7 @@ private:
 	// これより短い時間は最初から終わりとみなす [秒]
 	static constexpr float kMinDuration = 1e-4f;
 
-	float duration_     = 0.8f;
-	float jumpHeight_   = 6.0f;
-	float landDistance_ = 6.0f;
+	BossJumpOverParams params_; // 調整値（BossAttack.json の actions.JumpOver）
 
 	Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
 	Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };

@@ -4,7 +4,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
 
 #include "Camera.h"
 #include "Config/GameActions.h"
@@ -13,10 +12,9 @@
 #include "StageStart/StageStartSkip.h"
 #include "Text/TextRenderer.h"
 #include "Vector2.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -43,8 +41,6 @@ namespace {
 	constexpr float kGlyphHeight = 32.0f;
 	// 肩書きと名前の間 [px]
 	constexpr float kEpithetGap = 4.0f;
-	// 調整値の JSON を書き出すときの字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 	// ImGui で名前を書き換える入力欄の大きさ [byte]
 	constexpr size_t kNameBufferSize = 128;
 
@@ -114,14 +110,11 @@ BossIntroPart::BossIntroPart()
 BossIntroPart::~BossIntroPart() = default;
 
 void BossIntroPart::Load() {
-	if (!std::filesystem::exists(kPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kPath);
-	if (!result.success) {
-		return;
-	}
-	const JsonValue& node = result.value;
+	const JsonValue& node = loaded;
 	auto read = [&node](const char* key, float& value) {
 		value = static_cast<float>(node[key].AsDouble(value));
 	};
@@ -200,7 +193,7 @@ void BossIntroPart::Save() const {
 	node["nameColor"] = MakeVector4(nameColor_);
 	node["outlineColor"] = MakeVector4(outlineColor_);
 	node["lineColor"] = MakeVector4(lineColor_);
-	JsonWriter::WriteFile(kPath, node, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kPath, node);
 }
 
 void BossIntroPart::Begin(const Vector3& bossCenter, const Vector3& playerPos, float groundY) {

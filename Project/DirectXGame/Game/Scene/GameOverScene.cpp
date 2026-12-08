@@ -19,14 +19,12 @@
 #include "GameOver/EtherVesselRoom.h"
 #include "PostEffect.h"
 #include "MathUtility.h"   // kPi
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include "Vector4.h"
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <string>
 
 #ifdef _DEBUG
@@ -76,8 +74,6 @@ namespace {
 	constexpr float kUnselectedOutlineAlpha = 0.8f;
 	// 純度を 0.1 単位に丸めるための倍率
 	constexpr float kPurityRoundScale = 10.0f;
-	// 調整値の JSON を書き出すときの字下げ [スペースの数]
-	constexpr int kTuningJsonIndentWidth = 2;
 
 	/// <summary>0〜1 のなめらかな補間（3u²−2u³）</summary>
 	/// <param name="u">進み具合（0〜1 に収める）</param>
@@ -94,20 +90,8 @@ namespace {
 		return u * u * u * (u * (u * kSmootherStepQuinticCoeff - kSmootherStepQuarticCoeff) + kSmootherStepCubicCoeff);
 	}
 
-	/// <summary>JSON のオブジェクトから数値を読む（無ければ今の値のまま）</summary>
-	/// <param name="node">読むオブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">読み書きする値</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	}
-	/// <summary>JSON のオブジェクトへ数値を書く</summary>
-	/// <param name="node">書くオブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">書く値</param>
-	void WriteFloat(JsonValue& node, const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	}
+	using JsonTuning::ReadFloat;
+	using JsonTuning::WriteFloat;
 	/// <summary>要素 3 つ以上の JSON 配列を RGB として読む（配列でなければ今の値のまま）</summary>
 	/// <param name="node">読む配列</param>
 	/// <param name="value">読み書きする色</param>
@@ -579,14 +563,11 @@ void GameOverScene::DrawBloomSources() {
 }
 
 bool GameOverScene::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 
 	const JsonValue& cam = root["camera"];
 	cameraNearPos_ = ReadVector3(cam["nearPos"], cameraNearPos_);
@@ -676,7 +657,7 @@ void GameOverScene::SaveTuning() const {
 	WriteFloat(text, "bandEdgeFade", bandEdgeFade_);
 
 	room_->SaveTuning(root);
-	JsonWriter::WriteFile(kTuningPath, root, { true, kTuningJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void GameOverScene::OnImGui() {

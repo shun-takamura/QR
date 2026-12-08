@@ -2,14 +2,10 @@
 
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
-#include <filesystem>
+#include "Json/JsonTuningIO.h"
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/MainWeapon.json";
-	// 書き出す JSON の字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 	constexpr const char* kComment = "20_Loadout.md §1 メイン武器（右手）。attackBonus はプレハブの攻撃力に足す（射撃・近接で分けない）。秒は実時間。"
 		"normal＝通常弾、charge＝チャージ弾（1・2 段目とも）の倍率。sizeScale は弾の当たり判定と見た目の両方。"
 		"grip は右手に付けるモデルのずらし（model を空にするとプレハブの weapon のまま）。"
@@ -91,14 +87,11 @@ int MainWeaponCatalog::IndexOf(const std::string& id) const {
 }
 
 bool MainWeaponCatalog::Load() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	const JsonValue& list = root["weapons"];
 	if (!list.IsArray()) {
 		return false;
@@ -200,5 +193,5 @@ bool MainWeaponCatalog::Save() const {
 		list.Push(std::move(w));
 	}
 	root["weapons"] = std::move(list);
-	return JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	return JsonTuning::SaveFile(kTuningPath, root);
 }

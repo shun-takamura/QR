@@ -100,7 +100,7 @@ public:
 		float emergeNoise = 0.3f;        // 現れ方のむら
 		float emergeDistortion = 2.5f;   // 出始めの歪みの強さ（屈折の何倍か。現れ切ると 1 倍）
 
-		// JSON との行き来（TransitionTuning.h）。項目を足したらここにも足す
+		// JSON との行き来（Json/JsonTuningIO.h の JsonTuning::Load / Save）。項目を足したらここにも足す
 		template <class V>
 		void Visit(V& v) {
 			v("rainTime", rainTime);

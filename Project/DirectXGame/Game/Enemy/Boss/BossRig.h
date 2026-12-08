@@ -263,6 +263,7 @@ private:
 	float idleSwayAmp_     = 0.08f;
 	float strideLength_    = 2.5f;  // 足踏み 1 周で進む距離 [m]
 	float walkSwingAmp_    = 0.45f; // 脚の振り [rad]
+	float fullWalkSpeed_   = 6.0f;  // 足踏みが最大になる移動の速さ [m/s]
 	float elbowLagTime_    = 0.06f; // 肘が IK の位置へ寄る時間 [秒]（大きいほど前腕がしなる）
 	float damageToBody_    = 1.0f;  // 部位が受けたダメージを本体へ入れる割合
 	// ----- モデルの補正（向き・位置。当たり判定には効かない）-----

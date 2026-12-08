@@ -1,5 +1,5 @@
 ﻿#include "InkTransition.h"
-#include "TransitionTuning.h"
+#include "Json/JsonTuningIO.h"
 #include "TransitionManager.h"
 #include "SceneManager.h"
 #include "DirectXCore.h"
@@ -227,15 +227,15 @@ void InkTransition::OnImGui() {
 }
 
 void InkTransition::LoadTuning(const JsonValue& json) {
-	TransitionTuning::Load(json, settings_);
+	JsonTuning::Load(json, settings_);
 	ScreenWaterSurface::Settings water = water_.GetSettings();
-	TransitionTuning::Load(json["water"], water);
+	JsonTuning::Load(json["water"], water);
 	water_.SetSettings(water);
 	SetHoldDuration(static_cast<float>(json["holdDuration"].AsDouble(GetHoldDuration())));
 }
 
 void InkTransition::SaveTuning(JsonValue& json) const {
-	json = TransitionTuning::Save(settings_);
-	json["water"] = TransitionTuning::Save(water_.GetSettings());
+	json = JsonTuning::Save(settings_);
+	json["water"] = JsonTuning::Save(water_.GetSettings());
 	json["holdDuration"] = JsonValue(static_cast<double>(GetHoldDuration()));
 }

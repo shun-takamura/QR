@@ -1,12 +1,10 @@
 #include "ScreenDropletEffect.h"
 #include "DirectXCore.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <cassert>
 #include <cstring>
 #include <cmath>
 #include <algorithm>
-#include <filesystem>
 
 #ifdef USE_IMGUI
 #include "imgui.h"
@@ -21,8 +19,6 @@ namespace {
     constexpr float kMaxDropletSize = 0.35f;
     // 大きい水滴ほど速く滑る度合いの上限
     constexpr float kMaxSizeSpeed = 1.8f;
-    // 設定の JSON を書き出す時の 1 段の字下げ [スペース数]
-    constexpr int kJsonIndentWidth = 2;
 
     // 放射（雲の縦穴）モードの既定値。霧雨のような小さい水滴がたくさん付き、合体しながら外へ流れる
     constexpr float kRadialDensity = 22.0f;
@@ -171,15 +167,14 @@ void ScreenDropletEffect::Clear() {
 
 void ScreenDropletEffect::LoadSettings(const std::string& path) {
     settingsPath_ = path;
-    if (!std::filesystem::exists(path)) {
+    JsonValue loaded;
+    if (!JsonTuning::LoadFile(path, loaded)) {
         return;
     }
-    auto result = JsonParser::ParseFile(path);
-    if (!result.success) {
-        return;
-    }
+    // const のまま引く（const でない operator[] は無いキーを足してしまうため）
+    const JsonValue& root = loaded;
     for (int m = 0; m < static_cast<int>(Mode::Count); ++m) {
-        const JsonValue& section = result.value[kModeKeys[m]];
+        const JsonValue& section = root[kModeKeys[m]];
         if (!section.IsObject()) {
             continue;
         }
@@ -202,7 +197,7 @@ void ScreenDropletEffect::SaveSettings() const {
         }
         root[kModeKeys[m]] = std::move(section);
     }
-    JsonWriter::WriteFile(settingsPath_, root, { true, kJsonIndentWidth });
+    JsonTuning::SaveFile(settingsPath_, root);
 }
 
 void ScreenDropletEffect::UpdateConstantBuffer() {

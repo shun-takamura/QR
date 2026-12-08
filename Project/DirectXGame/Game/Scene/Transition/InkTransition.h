@@ -46,7 +46,7 @@ public:
 		float dropEndRadius = 0.012f;          // 着水直前の半径
 		float shadowStrength = 0.35f;          // 水面に落ちる雫の影の濃さ
 
-		// JSON との行き来（TransitionTuning.h）。項目を足したらここにも足す
+		// JSON との行き来（Json/JsonTuningIO.h の JsonTuning::Load / Save）。項目を足したらここにも足す
 		template <class V>
 		void Visit(V& v) {
 			v("dropCenter", dropCenter);

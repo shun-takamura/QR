@@ -14,8 +14,9 @@ public:
 	/// <summary>全方位リングを作る</summary>
 	/// <param name="bulletCount">1 周の弾数</param>
 	/// <param name="telegraphTime">予兆の長さ [秒]</param>
-	BossAttackRadialBurst(int bulletCount = 20, float telegraphTime = 1.0f)
-		: bulletCount_(bulletCount), telegraphTime_(telegraphTime) {}
+	/// <param name="params">リングの数・間隔・硬直（BossAttack.json の actions.Radial）</param>
+	BossAttackRadialBurst(int bulletCount = 20, float telegraphTime = 1.0f, const BossRadialParams& params = {})
+		: bulletCount_(bulletCount), telegraphTime_(telegraphTime), params_(params) {}
 
 	/// <summary>予兆から始める（タイマーと撃ったリング数を 0 に）</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -37,18 +38,18 @@ public:
 			SetBossTelegraphTint(ctx, { 1.0f, kTelegraphGreen, kTelegraphBlue }, timer_, telegraphTime_); // 弾幕系=黄 / 近接系=白
 			if (timer_ >= telegraphTime_) {
 				phase_ = Phase::Firing;
-				timer_ = ringInterval_;
+				timer_ = params_.ringInterval;
 			}
 		} else if (phase_ == Phase::Firing) {
-			if (timer_ >= ringInterval_) {
+			if (timer_ >= params_.ringInterval) {
 				timer_ = 0.0f;
 				FireRing(ctx);
-				if (++ringsFired_ >= ringCount_) {
+				if (++ringsFired_ >= params_.ringCount) {
 					phase_ = Phase::Recover;
 				}
 			}
 		} else if (phase_ == Phase::Recover) {
-			if (timer_ >= recoverTime_) {
+			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::Done;
 			}
 		}
@@ -88,7 +89,5 @@ private:
 
 	int   bulletCount_ = 20;
 	float telegraphTime_ = 1.0f;
-	int   ringCount_ = 2;
-	float ringInterval_ = 0.4f;
-	float recoverTime_ = 1.0f;
+	BossRadialParams params_; // 調整値（BossAttack.json の actions.Radial）
 };

@@ -18,8 +18,8 @@
 #include "Scene/GameScene.h"
 
 namespace {
-	// 攻撃を 1 つ作る関数（予兆の長さ [秒]、弾数）
-	using AttackMaker = std::unique_ptr<IBossState>(*)(float telegraph, int bullets);
+	// 攻撃を 1 つ作る関数（予兆の長さ [秒]、弾数、行動ごとの調整値）
+	using AttackMaker = std::unique_ptr<IBossState>(*)(float telegraph, int bullets, const BossTuning& tuning);
 
 	/// <summary>BossAttack.json に書く攻撃の名前と、それを作る関数の組</summary>
 	struct AttackEntry {
@@ -29,12 +29,12 @@ namespace {
 
 	// 攻撃の名前の表。BossAttack.json の attacks[].name に書ける名前。攻撃を足したらここに 1 行足す
 	constexpr AttackEntry kAttackTable[] = {
-		{ "Melee",  [](float telegraph, int) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackMelee>(telegraph); } },
-		{ "Slam",   [](float telegraph, int bullets) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackSlam>(bullets, telegraph); } },
-		{ "Radial", [](float telegraph, int bullets) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackRadialBurst>(bullets, telegraph); } },
-		{ "Charge", [](float telegraph, int) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackCharge>(telegraph); } },
-		{ "Spread", [](float telegraph, int bullets) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackSpread>(bullets, telegraph); } },
-		{ "Ranged", [](float telegraph, int) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackRanged>(telegraph); } },
+		{ "Melee",  [](float telegraph, int, const BossTuning& t) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackMelee>(telegraph, t.melee); } },
+		{ "Slam",   [](float telegraph, int bullets, const BossTuning& t) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackSlam>(bullets, telegraph, t.slam); } },
+		{ "Radial", [](float telegraph, int bullets, const BossTuning& t) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackRadialBurst>(bullets, telegraph, t.radial); } },
+		{ "Charge", [](float telegraph, int, const BossTuning& t) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackCharge>(telegraph, t.charge); } },
+		{ "Spread", [](float telegraph, int bullets, const BossTuning& t) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackSpread>(bullets, telegraph, t.spread); } },
+		{ "Ranged", [](float telegraph, int, const BossTuning& t) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackRanged>(telegraph, t.ranged); } },
 	};
 
 	/// <summary>名前から攻撃を作る関数を引く</summary>
@@ -116,7 +116,7 @@ std::unique_ptr<IBossState> BossIdleState::Update(float dt, BossStateContext& ct
 	if (rage && !brain.rageEntered) {
 		brain.rageEntered = true;
 		brain.attackCooldown = brain.tuning.afterRoarAttackCooldown;
-		return std::make_unique<BossRageRoar>();
+		return std::make_unique<BossRageRoar>(brain.tuning.roar);
 	}
 	// クールタイムが明けていれば確率で攻撃
 	if (brain.attackCooldown <= 0.0f && dist(brain.rng) < (rage ? brain.tuning.rageAttackChance : brain.tuning.attackChance)) {
@@ -127,16 +127,16 @@ std::unique_ptr<IBossState> BossIdleState::Update(float dt, BossStateContext& ct
 	// 攻撃しないときは移動（ジャンプで飛び越える or 近づく）
 	if (brain.jumpCooldown <= 0.0f && dist(brain.rng) < brain.tuning.jumpChance) {
 		brain.jumpCooldown = brain.tuning.jumpCooldownBase;
-		return std::make_unique<BossMoveJumpOver>();
+		return std::make_unique<BossMoveJumpOver>(brain.tuning.jumpOver);
 	}
-	return std::make_unique<BossMoveApproach>();
+	return std::make_unique<BossMoveApproach>(brain.tuning.approach);
 }
 
 std::unique_ptr<IBossState> BossIdleState::SelectAttack(BossStateContext& ctx, bool rage) {
 	BossBrain& brain = *ctx.brain;
 	const std::vector<BossAttackDef>& attacks = brain.tuning.attacks;
 	if (attacks.empty()) {
-		return std::make_unique<BossAttackRanged>();
+		return std::make_unique<BossAttackRanged>(BossAttackRanged::kDefaultTelegraphTime, brain.tuning.ranged);
 	}
 
 	// 重み。近接レンジ内は近距離技中心、レンジ外は弾幕中心
@@ -182,9 +182,9 @@ std::unique_ptr<IBossState> BossIdleState::SelectAttack(BossStateContext& ctx, b
 	const int bullets = def.bullets[rage ? 1 : 0];
 	SoundManager::GetInstance()->Play2DSound("se_boss_telegraph");
 	if (AttackMaker make = FindAttackMaker(def.name)) {
-		return make(telegraph, bullets);
+		return make(telegraph, bullets, brain.tuning);
 	}
-	return std::make_unique<BossAttackRanged>(telegraph);
+	return std::make_unique<BossAttackRanged>(telegraph, brain.tuning.ranged);
 }
 
 bool BossIdleState::IsRage(const BossStateContext& ctx) {

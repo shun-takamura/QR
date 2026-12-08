@@ -9,7 +9,7 @@
 #include "MouseInput.h"
 #include "ControllerInput.h"
 #include "WindowsApplication.h"
-#include "Json/JsonParser.h"
+#include "Json/JsonTuningIO.h"
 #include "LogBuffer.h"
 #include <algorithm>
 #include <cstdlib>
@@ -25,16 +25,6 @@ namespace {
 	constexpr float kStickThreshold = 0.3f;
 	// 1 フレームの経過時間の上限（ロードなどで止まったときに一気に進めない）
 	constexpr float kMaxDeltaSeconds = 0.1f;
-
-	/// <summary>JSON のキーの値を float として読む</summary>
-	/// <param name="j">読み込み元の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="fallback">数でないときの値</param>
-	/// <returns>読んだ値</returns>
-	float ReadFloat(const JsonValue& j, const char* key, float fallback) {
-		const JsonValue& v = j[key];
-		return v.IsNumber() ? static_cast<float>(v.AsDouble(fallback)) : fallback;
-	}
 
 	/// <summary>経過時間を長さに対する割合にする</summary>
 	/// <param name="time">経過 [秒]</param>
@@ -76,23 +66,29 @@ void TitleDemoMovie::Finalize() {
 }
 
 void TitleDemoMovie::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+		LogBuffer::GetInstance()->Add(std::string("TitleDemoMovie: JSON が無いか読めない: ") + kTuningPath, LogBuffer::Level::Warning);
 		return;
 	}
-	auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		LogBuffer::GetInstance()->Add(std::string("TitleDemoMovie: JSON を読めない: ") + kTuningPath, LogBuffer::Level::Warning);
-		return;
-	}
-	const JsonValue& root = result.value;
-	idleSeconds = ReadFloat(root, "idleSeconds", idleSeconds);
-	fadeInSeconds = ReadFloat(root, "fadeInSeconds", fadeInSeconds);
-	movieFadeInSeconds = ReadFloat(root, "movieFadeInSeconds", movieFadeInSeconds);
-	returnFadeSeconds = ReadFloat(root, "returnFadeSeconds", returnFadeSeconds);
-	inputGraceSeconds = ReadFloat(root, "inputGraceSeconds", inputGraceSeconds);
-	if (const JsonValue& path = root["moviePath"]; path.IsString()) {
-		moviePath = path.AsString();
-	}
+	const JsonValue& root = loaded;
+	VisitTuning(*this, JsonTuning::Reader(root));
+}
+
+void TitleDemoMovie::SaveTuning() const {
+	JsonValue root = JsonValue::MakeObject();
+	VisitTuning(*this, JsonTuning::Writer(root));
+	JsonTuning::SaveFile(kTuningPath, root);
+}
+
+template <class Self, class Visitor>
+void TitleDemoMovie::VisitTuning(Self& self, const Visitor& visitor) {
+	visitor("idleSeconds", self.idleSeconds);
+	visitor("fadeInSeconds", self.fadeInSeconds);
+	visitor("movieFadeInSeconds", self.movieFadeInSeconds);
+	visitor("returnFadeSeconds", self.returnFadeSeconds);
+	visitor("inputGraceSeconds", self.inputGraceSeconds);
+	visitor("moviePath", self.moviePath);
 }
 
 bool TitleDemoMovie::AnyActivity() const {

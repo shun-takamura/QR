@@ -2,14 +2,13 @@
 #include "PepperMacros.h"
 
 #include "IImGuiEditable.h"
-#include "Json/JsonParser.h"
 #include "LogBuffer.h"
 #include "MathUtility.h"
 
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/ObstacleDebris.json";
@@ -25,16 +24,6 @@ namespace {
 	constexpr float kChunkMaxInitialRotateRad = 6.28f;
 	// 破片の回転の速さの上限 [rad/秒]（−6〜6）
 	constexpr float kChunkMaxSpinRadPerSec = 6.0f;
-
-	/// <summary>JSON のオブジェクトから数値を 1 つ読む</summary>
-	/// <param name="j">読むオブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="fallback">無い・数値でない時の値</param>
-	/// <returns>読んだ値</returns>
-	float ReadFloat(const JsonValue& j, const char* key, float fallback) {
-		const JsonValue& v = j[key];
-		return v.IsNumber() ? static_cast<float>(v.AsDouble(fallback)) : fallback;
-	}
 
 	/// <summary>部品のローカルの点をワールドへ（回転は描画と同じ MakeAffineMatrix の Rx·Ry·Rz）</summary>
 	/// <param name="local">ローカルの点</param>
@@ -68,18 +57,15 @@ void ObstacleDebris::Initialize(IObstacleDebrisHost* host) {
 }
 
 void ObstacleDebris::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+		LogBuffer::GetInstance()->Add(std::string("ObstacleDebris: JSON が無いか読めない: ") + kTuningPath, LogBuffer::Level::Warning);
 		return;
 	}
-	auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		LogBuffer::GetInstance()->Add(std::string("ObstacleDebris: JSON を読めない: ") + kTuningPath, LogBuffer::Level::Warning);
-		return;
-	}
-	const JsonValue& root = result.value;
-	gravity_ = ReadFloat(root, "gravity", gravity_);
-	killY_ = ReadFloat(root, "killY", killY_);
-	maxLife_ = ReadFloat(root, "maxLife", maxLife_);
+	const JsonValue& root = loaded;
+	JsonTuning::ReadFloat(root, "gravity", gravity_);
+	JsonTuning::ReadFloat(root, "killY", killY_);
+	JsonTuning::ReadFloat(root, "maxLife", maxLife_);
 
 	defs_.clear();
 	const JsonValue& breaks = root["breaks"];
@@ -100,8 +86,8 @@ void ObstacleDebris::LoadTuning() {
 				fd.prefab = f["prefab"].AsString();
 				fd.pivot = ReadVector3(f["pivot"], fd.pivot);
 				fd.tip = ReadVector3(f["tip"], fd.tip);
-				fd.hingeAccel = ReadFloat(f, "hingeAccel", fd.hingeAccel);
-				fd.releaseDeg = ReadFloat(f, "releaseDeg", fd.releaseDeg);
+				JsonTuning::ReadFloat(f, "hingeAccel", fd.hingeAccel);
+				JsonTuning::ReadFloat(f, "releaseDeg", fd.releaseDeg);
 				def.falls.push_back(fd);
 			}
 		}
@@ -111,7 +97,7 @@ void ObstacleDebris::LoadTuning() {
 			cd.prefab = c["prefab"].AsString();
 			cd.count = static_cast<int>(c["count"].AsInt(0));
 			cd.origin = ReadVector3(c["origin"], cd.origin);
-			cd.spread = ReadFloat(c, "spread", cd.spread);
+			JsonTuning::ReadFloat(c, "spread", cd.spread);
 			const Vector3 speed = ReadVector3(c["speed"], { cd.speedMin, cd.speedMax, 0.0f });
 			cd.speedMin = speed.x;
 			cd.speedMax = speed.y;

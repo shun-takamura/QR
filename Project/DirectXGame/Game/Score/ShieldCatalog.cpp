@@ -2,15 +2,11 @@
 
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <cmath>
-#include <filesystem>
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Shield.json";
-	// 書き出す JSON の字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 	// 割合を百分率にする倍率
 	constexpr float kPercentScale = 100.0f;
 	constexpr const char* kComment = "20_Loadout.md §2 盾（左手）。maxHpAdd はプレハブの HP 上限に足す（飛行ユニットの補正の前）。"
@@ -102,14 +98,11 @@ std::vector<ShieldStatLine> ShieldCatalog::GetStatLines(const ShieldDef& def) {
 }
 
 bool ShieldCatalog::Load() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	const JsonValue& list = root["shields"];
 	if (!list.IsArray()) {
 		return false;
@@ -195,5 +188,5 @@ bool ShieldCatalog::Save() const {
 		list.Push(std::move(s));
 	}
 	root["shields"] = std::move(list);
-	return JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	return JsonTuning::SaveFile(kTuningPath, root);
 }

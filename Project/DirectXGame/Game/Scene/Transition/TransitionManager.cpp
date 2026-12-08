@@ -6,11 +6,9 @@
 #include "FeatherRiseTransition.h"
 #include "TextureManager.h"
 #include "WindowsApplication.h"
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include "RandomGenerator.h"
-#include <filesystem>
 #include <cassert>
 #include <Windows.h>
 
@@ -21,8 +19,6 @@
 namespace {
 	// 色の 1 成分の最大値（0〜255）
 	constexpr int kColorChannelMax = 255;
-	// 調整値の JSON を書き出すときの字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Transition.json";
 }
@@ -87,17 +83,15 @@ void TransitionManager::Initialize(SpriteManager* spriteManager, DirectXCore* dx
 }
 
 void TransitionManager::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return;
-	}
+	const JsonValue& root = loaded;
 	for (auto& pair : transitions_) {
 		const std::string name = pair.second->GetName();
-		if (result.value.Contains(name)) {
-			pair.second->LoadTuning(result.value[name]);
+		if (root.Contains(name)) {
+			pair.second->LoadTuning(root[name]);
 		}
 	}
 }
@@ -107,12 +101,12 @@ void TransitionManager::SaveTuning() const {
 	for (const auto& pair : transitions_) {
 		JsonValue json = JsonValue::MakeObject();
 		pair.second->SaveTuning(json);
-		// 調整値を持たないトランジション（Stripe / Fade）は欄を作らない
+		// 調整値を持たないトランジション（Fade）は欄を作らない
 		if (json.IsObject() && json.Size() > 0) {
 			root[pair.second->GetName()] = std::move(json);
 		}
 	}
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void TransitionManager::Finalize() {

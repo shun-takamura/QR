@@ -74,6 +74,25 @@ public:
 		bool skipDescent = true;          // HUB のリフトの降下を LSHIFT の長押しのスキップで飛ばす（雲の上から。2026-10-27 ユーザー）
 		bool dieInStage = true;           // ステージで 2 秒後に死ぬ（false ならポーズでステージ選択へ戻る＝前の流れ）
 		int retriesPerLap = 1;            // ゲームオーバーで「もう一度」を選ぶ回数（超えたら「引き上げる」）
+
+		/// <summary>キーと変数の一覧（JsonTuning::Load / Save に通す）</summary>
+		/// <param name="v">JsonTuning::Reader か Writer</param>
+		template <class Visitor>
+		void Visit(Visitor& v) {
+			v("titleIdleWait", titleIdleWait);
+			v("titleReadyWait", titleReadyWait);
+			v("hubWait", hubWait);
+			v("menuWait", menuWait);
+			v("menuConfirmDelay", menuConfirmDelay);
+			v("stageActionTime", stageActionTime);
+			v("betRaiseDelay", betRaiseDelay);
+			v("betStepInterval", betStepInterval);
+			v("betConfirmWait", betConfirmWait);
+			v("betTargetPurity", betTargetPurity);
+			v("skipDescent", skipDescent);
+			v("dieInStage", dieInStage);
+			v("retriesPerLap", retriesPerLap);
+		}
 	};
 
 	/// <summary>待ち時間などの設定（書き換える時はコピーして SetSettings で戻す）</summary>
@@ -82,6 +101,10 @@ public:
 	/// <summary>待ち時間などの設定をまとめて差し替える</summary>
 	/// <param name="settings">新しい設定</param>
 	void SetSettings(const Settings& settings) { settings_ = settings; }
+	/// <summary>設定を Resources/Json/Tuning/AttractMode.json から読む（無いキーは今の値のまま。最初に GetInstance した時にも読む）</summary>
+	void LoadSettings();
+	/// <summary>設定を Resources/Json/Tuning/AttractMode.json へ書く</summary>
+	void SaveSettings() const;
 
 	//====================
 	// 周回（ステージ選択 → 死亡 → ゲームオーバー → … → ステージ選択 を 1 周と数える）

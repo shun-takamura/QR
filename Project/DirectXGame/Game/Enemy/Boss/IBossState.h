@@ -15,6 +15,186 @@ class GameScene;
 class BossRig;
 class IBossState;
 
+/// <summary>近接（BossAttackMelee）。予兆の長さは attacks[] の telegraphの調整値（BossAttack.json の actions）</summary>
+struct BossMeleeParams {
+	float activeDuration = 0.25f; // 判定が出ている時間 [秒]（腕で薙ぐ時は薙ぐ時間以上に延ばす）
+	float recoverTime = 0.5f;     // 硬直 [秒]
+	Vector3 hitLocalOffset = { 0.0f, 0.0f, 4.0f }; // 判定のアンカーからの前方オフセット（間合い）
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("activeDuration", activeDuration);
+		v("recoverTime", recoverTime);
+		v("hitLocalOffset", hitLocalOffset);
+	}
+};
+
+/// <summary>叩きつけ（BossAttackSlam）。沈み込みの長さは attacks[] の telegraphの調整値（BossAttack.json の actions）</summary>
+struct BossSlamParams {
+	float crouchDepth = 0.6f;       // 沈み込む深さ [m]
+	float jumpDuration = 0.9f;      // 滞空時間 [秒]
+	float jumpHeight = 10.0f;       // 跳ぶ高さ [m]
+	float landShortDistance = 5.0f; // プレイヤーの手前に降りる距離 [m]
+	float shockwaveHeight = 1.0f;   // プレイヤー足元からの衝撃波の高さ [m]
+	float shockwaveSpeed = 25.0f;   // 衝撃波の速さ [m/秒]（通常弾より遅く、見て避けられる速さ）
+	float recoverTime = 1.2f;       // 硬直 [秒]
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("crouchDepth", crouchDepth);
+		v("jumpDuration", jumpDuration);
+		v("jumpHeight", jumpHeight);
+		v("landShortDistance", landShortDistance);
+		v("shockwaveHeight", shockwaveHeight);
+		v("shockwaveSpeed", shockwaveSpeed);
+		v("recoverTime", recoverTime);
+	}
+};
+
+/// <summary>全方位リング（BossAttackRadialBurst）の調整値（BossAttack.json の actions）</summary>
+struct BossRadialParams {
+	int ringCount = 2;         // リングの数
+	float ringInterval = 0.4f; // リングの間隔 [秒]
+	float recoverTime = 1.0f;  // 硬直 [秒]
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("ringCount", ringCount);
+		v("ringInterval", ringInterval);
+		v("recoverTime", recoverTime);
+	}
+};
+
+/// <summary>突進（BossAttackCharge）の調整値（BossAttack.json の actions）</summary>
+struct BossChargeParams {
+	float dashDuration = 0.6f;                      // 突進の時間 [秒]
+	float overshoot = 6.0f;                         // プレイヤー位置からさらに進む距離 [m]
+	float recoverTime = 0.8f;                       // 硬直 [秒]
+	Vector3 hitLocalOffset = { 0.0f, -1.6f, 1.5f }; // 判定の位置（胴の中心は脚の分だけ高い＝地面から 3.4m なので、自機の胸の高さまで下げる）
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("dashDuration", dashDuration);
+		v("overshoot", overshoot);
+		v("recoverTime", recoverTime);
+		v("hitLocalOffset", hitLocalOffset);
+	}
+};
+
+/// <summary>扇状弾（BossAttackSpread）の調整値（BossAttack.json の actions）</summary>
+struct BossSpreadParams {
+	float spreadAngle = 1.047f;   // 扇の全幅 [rad]（60°）
+	int volleyCount = 3;          // 斉射の数
+	float volleyInterval = 0.35f; // 斉射の間隔 [秒]
+	float recoverTime = 0.8f;     // 硬直 [秒]
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("spreadAngle", spreadAngle);
+		v("volleyCount", volleyCount);
+		v("volleyInterval", volleyInterval);
+		v("recoverTime", recoverTime);
+	}
+};
+
+/// <summary>遠距離（BossAttackRanged）の調整値（BossAttack.json の actions）</summary>
+struct BossRangedParams {
+	float recoverTime = 1.0f; // 硬直 [秒]
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("recoverTime", recoverTime);
+	}
+};
+
+/// <summary>接近（BossMoveApproach）の調整値（BossAttack.json の actions）</summary>
+struct BossApproachParams {
+	float duration = 1.2f;     // 接近する最長の時間 [秒]
+	float speed = 6.0f;        // 移動の速さ [m/秒]
+	float stopDistance = 8.0f; // この XZ 距離 [m] まで縮まったら止める
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("duration", duration);
+		v("speed", speed);
+		v("stopDistance", stopDistance);
+	}
+};
+
+/// <summary>飛び越え（BossMoveJumpOver）の調整値（BossAttack.json の actions）</summary>
+struct BossJumpOverParams {
+	float duration = 0.8f;     // 滞空時間 [秒]
+	float jumpHeight = 6.0f;   // 放物線の頂点の高さ [m]
+	float landDistance = 6.0f; // 自機を越えた先の着地までの距離 [m]
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("duration", duration);
+		v("jumpHeight", jumpHeight);
+		v("landDistance", landDistance);
+	}
+};
+
+/// <summary>発狂の咆哮（BossRageRoar）の調整値（BossAttack.json の actions）</summary>
+struct BossRoarParams {
+	float duration = 1.5f;          // 咆哮の長さ [秒]
+	float shakeIntensity = 0.35f;   // 画面の揺れの強さ
+	float shakeDurationRate = 0.7f; // 揺れの長さ（咆哮の長さに対する割合）
+	float blinkHz = 8.0f;           // 白の点滅の速さ [回/秒]
+	float blinkFadeRate = 0.5f;     // 終わりまでに点滅を弱める割合
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("duration", duration);
+		v("shakeIntensity", shakeIntensity);
+		v("shakeDurationRate", shakeDurationRate);
+		v("blinkHz", blinkHz);
+		v("blinkFadeRate", blinkFadeRate);
+	}
+};
+
+/// <summary>ひるみ（BossStagger）。ひるむ時間は部位ごと（BossRig）の調整値（BossAttack.json の actions）</summary>
+struct BossStaggerParams {
+	float shakeIntensity = 0.25f; // 画面の揺れの強さ
+	float shakeDuration = 0.4f;   // 画面の揺れの長さ [秒]
+	float sinkDepth = 0.8f;       // 沈み込む深さ [m]
+	float swaySpeed = 14.0f;      // よろめきの速さ [rad/秒]
+	float swayAmplitude = 0.02f;  // よろめきの振れ幅 [rad]
+	float blinkHz = 6.0f;         // 白の点滅の速さ [回/秒]
+	float blinkStrength = 0.8f;   // 白の点滅の濃さ
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("shakeIntensity", shakeIntensity);
+		v("shakeDuration", shakeDuration);
+		v("sinkDepth", sinkDepth);
+		v("swaySpeed", swaySpeed);
+		v("swayAmplitude", swayAmplitude);
+		v("blinkHz", blinkHz);
+		v("blinkStrength", blinkStrength);
+	}
+};
+
 /// <summary>ボスの攻撃 1 種類ぶんのデータ（BossAttack.json の attacks[] の 1 要素）</summary>
 struct BossAttackDef {
 	std::string name;           // 攻撃の名前（BossIdleState の生成表のキー）
@@ -37,10 +217,22 @@ struct BossTuning {
 	float jumpCooldownBase   = 4.0f; // ジャンプの連発防止（飛び道具ほど頻発させない）
 	float jumpChance         = 0.3f; // 攻撃しないとき、移動系の中でジャンプを選ぶ確率（残りは接近）
 	float afterRoarAttackCooldown = 0.3f; // 咆哮の直後はすぐ攻撃に移れるよう、クールタイムを短くする [秒]
+	float afterStaggerAttackCooldown = 0.6f; // ひるみの後、すぐには攻撃させない最低のクールタイム [秒]
 	// 必殺技 GravityOrb を使う HP の比率（上から順に、切るたびに 1 回。ランダムな攻撃とは別枠）
 	std::vector<float> gravityOrbHpRatios = { 0.7f, 0.35f };
 	// ランダムに選ぶ攻撃の表（上から順。抽選から漏れた時は最後の攻撃）
 	std::vector<BossAttackDef> attacks;
+	// 行動ごとの調整値（actions 欄。キーは攻撃の名前と Approach / JumpOver / Roar / Stagger）
+	BossMeleeParams    melee;
+	BossSlamParams     slam;
+	BossRadialParams   radial;
+	BossChargeParams   charge;
+	BossSpreadParams   spread;
+	BossRangedParams   ranged;
+	BossApproachParams approach;
+	BossJumpOverParams jumpOver;
+	BossRoarParams     roar;
+	BossStaggerParams  stagger;
 };
 
 /// <summary>

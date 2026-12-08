@@ -73,7 +73,7 @@ public:
 		float fillNoiseScale = 2.5f;      // 濃淡の細かさ
 
 
-		// JSON との行き来（TransitionTuning.h）。項目を足したらここにも足す
+		// JSON との行き来（Json/JsonTuningIO.h の JsonTuning::Load / Save）。項目を足したらここにも足す
 		template <class V>
 		void Visit(V& v) {
 			v("reformTime", reformTime);

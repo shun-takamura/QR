@@ -40,6 +40,8 @@ public:
 
 	/// <summary>黒へのフェードを始める（動画が無ければ何もしない）</summary>
 	void StartNow();
+	/// <summary>調整値（下の TitleDemo.json の欄）を TitleDemo.json へ書く</summary>
+	void SaveTuning() const;
 
 	// ----- TitleDemo.json -----
 	float idleSeconds = 30.0f;          // 何も触らずにこれだけ経ったら流す
@@ -59,6 +61,11 @@ private:
 
 	/// <summary>TitleDemo.json を読む（無ければ既定値のまま）</summary>
 	void LoadTuning();
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& visitor);
 	/// <summary>何か触ったかを返す（アクションの入力・マウスの移動とホイール・スティック）</summary>
 	/// <returns>触ったら true</returns>
 	bool AnyActivity() const;

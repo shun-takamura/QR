@@ -1,9 +1,8 @@
 #include "StageStartGeometry.h"
 
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include <filesystem>
+#include "Json/JsonTuningIO.h"
 #include <optional>
 
 namespace {
@@ -32,14 +31,11 @@ namespace {
 }
 
 bool StageStartGeometry::Load(const std::string& path) {
-	if (!std::filesystem::exists(path)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(path, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(path);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 
 	const JsonValue& octagon = root["octagon"];
 	ReadFloat(octagon["halfWidth"], octagonHalfWidth);

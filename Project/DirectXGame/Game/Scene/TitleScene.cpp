@@ -26,6 +26,7 @@
 #include "Water/WaterReflection.h"
 #include "Water/WaterSurface.h"
 #include "Cloud/CloudLayer.h"
+#include "Json/JsonTuningIO.h"
 #include "Effect/EffectManager.h"
 #include "AttractMode.h"
 #include "Title/TitleDemoMovie.h"
@@ -42,6 +43,8 @@
 #endif
 
 namespace {
+	// タイトルの調整値（ImGui の「Title Tuning」で保存 / 読み直し）
+	constexpr const char* kTuningPath = "Resources/Json/Tuning/Title.json";
 	// なめらかな補間 3t²−2t³ の t² の係数
 	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// 水面：待機中のごく小さな波の高さ [m]
@@ -235,6 +238,8 @@ void TitleScene::Initialize() {
 	cloudLayer_ = std::make_unique<CloudLayer>();
 	cloudLayer_->Initialize(GetDxCore(), kCloudNoisePath);
 	cloudLayer_->SetSunDirection({ -kSunLightDirection.x, -kSunLightDirection.y, -kSunLightDirection.z });
+	// 調整値（Title.json）。水面・雲の見た目もここで上書きする
+	LoadTuning();
 	// --no-clouds：雲なしで起動（tools/Python/run_cloud_bench.py で雲あり/なしの GPU 時間を比べる用）。
 	// enabled=0 ならシェーダは先頭で抜けるので、差がそのまま雲のコストになる
 	if (std::wstring(::GetCommandLineW()).find(L"--no-clouds") != std::wstring::npos) {
@@ -1200,9 +1205,121 @@ void TitleScene::DrawTexts() {
 	tr->Flush();
 }
 
+template <class Self, class Visitor>
+void TitleScene::VisitTuning(Self& self, const Visitor& visitor) {
+	visitor("orbitCenter", self.orbitCenter_);
+	visitor("orbitSpeed", self.orbitSpeed_);
+	visitor("logoHeight", self.logoHeight_);
+	visitor("logoScale", self.logoScale_);
+	visitor("logoBobAmplitude", self.logoBobAmplitude_);
+	visitor("logoBobSpeed", self.logoBobSpeed_);
+	visitor("logoSwayAmplitude", self.logoSwayAmplitude_);
+	visitor("logoSwaySpeed", self.logoSwaySpeed_);
+	visitor("introDuration", self.introDuration_);
+	visitor("vignetteIntensity", self.vignetteIntensity_);
+	visitor("quitMargin", self.quitMargin_);
+	visitor("quitScale", self.quitScale_);
+	visitor("quitHitPadding", self.quitHitPadding_);
+	visitor("logoVanishSeconds", self.logoVanishSeconds_);
+	visitor("doorOutlineSeconds", self.doorOutlineSeconds_);
+	visitor("doorFormSeconds", self.doorFormSeconds_);
+	visitor("enterOpenSeconds", self.enterOpenSeconds_);
+	visitor("enterTransitionDelay", self.enterTransitionDelay_);
+	visitor("enterMoveDelay", self.enterMoveDelay_);
+	visitor("enterMoveSeconds", self.enterMoveSeconds_);
+	visitor("whiteFadeSeconds", self.whiteFadeSeconds_);
+	visitor("whiteHoldSeconds", self.whiteHoldSeconds_);
+	visitor("enterBgmFadeSeconds", self.enterBgmFadeSeconds_);
+	visitor("bgmVolume", self.bgmVolume_);
+	visitor("mouseRippleRadius", self.mouseRippleRadius_);
+	visitor("mouseRippleStrength", self.mouseRippleStrength_);
+	visitor("mouseRippleMaxStrength", self.mouseRippleMaxStrength_);
+	visitor("mouseRippleSpacing", self.mouseRippleSpacing_);
+	visitor("burstInterval", self.burstInterval_);
+	visitor("burstAmplitude", self.burstAmplitude_);
+	visitor("burstWavelength", self.burstWavelength_);
+	visitor("doorOpenTargetDegrees", self.doorOpenTargetDegrees_);
+	visitor("doorDissolveHeight", self.doorDissolveHeight_);
+	visitor("doorLineColor", self.doorLineColor_);
+	visitor("doorOutlineColor", self.doorOutlineColor_);
+	visitor("doorOutlineFadeInSeconds", self.doorOutlineFadeInSeconds_);
+	visitor("doorLineFadeSeconds", self.doorLineFadeSeconds_);
+	visitor("doorOutlineEdgeStrength", self.doorOutlineEdgeStrength_);
+	visitor("lightShaftIntensity", self.lightShaftIntensity_);
+	visitor("lightShaftColor", self.lightShaftColor_);
+	visitor("lightCenterHeight", self.lightCenterHeight_);
+	visitor("lightCenterDepth", self.lightCenterDepth_);
+	visitor("doorPointLightIntensity", self.doorPointLightIntensity_);
+	visitor("doorPointLightRadius", self.doorPointLightRadius_);
+	visitor("doorPointLightColor", self.doorPointLightColor_);
+	visitor("sunIntensity", self.sunIntensity_);
+	visitor("doorMarbleEnvCoefficient", self.doorMarbleEnvCoefficient_);
+}
+
+void TitleScene::LoadTuning() {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+		return;
+	}
+	const JsonValue& root = loaded;
+	VisitTuning(*this, JsonTuning::Reader(root));
+	JsonTuning::Load(root["logoFraming"], logoFraming_);
+	JsonTuning::Load(root["doorFraming"], doorFraming_);
+	JsonTuning::Load(root["enterFraming"], enterFraming_);
+	JsonTuning::Load(root["doorDissolveStyle"], doorDissolveStyle_);
+	JsonTuning::Load(root["logoDissolveStyle"], logoDissolveStyle_);
+	JsonTuning::Load(root["doorLineDissolveStyle"], doorLineDissolveStyle_);
+	JsonTuning::Load(root["doorGold"], doorGold_);
+	if (water_) {
+		WaterSurface::Params p = water_->GetParams();
+		JsonTuning::Load(root["water"], p);
+		water_->SetParams(p);
+	}
+	if (cloudLayer_) {
+		CloudLayer::Params p = cloudLayer_->GetParams();
+		JsonTuning::Load(root["cloud"], p);
+		cloudLayer_->SetParams(p);
+	}
+	if (auto* lm = LightManager::GetInstance(); lm && lm->GetDirectionalLightData()) {
+		lm->SetDirectionalLightIntensity(sunIntensity_);
+	}
+}
+
+void TitleScene::SaveTuning() const {
+	JsonValue root = JsonValue::MakeObject();
+	VisitTuning(*this, JsonTuning::Writer(root));
+	root["logoFraming"] = JsonTuning::Save(logoFraming_);
+	root["doorFraming"] = JsonTuning::Save(doorFraming_);
+	root["enterFraming"] = JsonTuning::Save(enterFraming_);
+	root["doorDissolveStyle"] = JsonTuning::Save(doorDissolveStyle_);
+	root["logoDissolveStyle"] = JsonTuning::Save(logoDissolveStyle_);
+	root["doorLineDissolveStyle"] = JsonTuning::Save(doorLineDissolveStyle_);
+	root["doorGold"] = JsonTuning::Save(doorGold_);
+	if (water_) {
+		root["water"] = JsonTuning::Save(water_->GetParams());
+	}
+	if (cloudLayer_) {
+		root["cloud"] = JsonTuning::Save(cloudLayer_->GetParams());
+	}
+	JsonTuning::SaveFile(kTuningPath, root);
+}
+
 void TitleScene::OnImGuiTuning() {
 #ifdef _DEBUG
 	if (ImGui::Begin("Title Tuning")) {
+		// Title.json・AttractMode.json・TitleDemo.json をまとめて保存 / 読み直し（水面・雲の値も含む）
+		if (ImGui::Button("Save##TitleTuning")) {
+			SaveTuning();
+			AttractMode::GetInstance()->SaveSettings();
+			if (demoMovie_) {
+				demoMovie_->SaveTuning();
+			}
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Load##TitleTuning")) {
+			LoadTuning();
+			AttractMode::GetInstance()->LoadSettings();
+		}
 		static const char* kPhaseNames[] = { "1 Idle", "2 LogoVanish", "3 DoorOutline", "4 DoorForm", "5 Ready", "6 Enter" };
 		ImGui::Text("Phase: %s  (%.2f s)", kPhaseNames[static_cast<int>(phase_)], phaseTime_);
 		if (ImGui::Button("Restart Sequence")) {

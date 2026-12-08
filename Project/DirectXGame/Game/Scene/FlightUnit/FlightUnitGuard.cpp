@@ -52,14 +52,6 @@ namespace {
 	constexpr float kMinBarrierAlpha = 0.4f;
 	// 耐久力に応じてバリアの濃さに足す倍率
 	constexpr float kBarrierAlphaRange = 0.6f;
-	// この割合を切ったらバリアを点滅させる
-	constexpr float kLowDurabilityRatio = 0.25f;
-	// 点滅の濃さの倍率の真ん中
-	constexpr float kLowBlinkBase = 0.6f;
-	// 点滅の濃さの倍率の振れ幅
-	constexpr float kLowBlinkAmplitude = 0.4f;
-	// 点滅の速さ [rad/秒]
-	constexpr float kLowBlinkSpeed = 30.0f;
 
 	constexpr const char* kDefenseDir = "Resources/Models/Weapons/FlightUnit/Defense/Export";
 	// パーツの順は FlightUnitGuard::kPartCount の説明と同じ
@@ -333,8 +325,8 @@ void FlightUnitGuard::Update(float dt, bool canAct) {
 			// 耐久力が減るほど薄く、残りが少ないと点滅する
 			const float hp = durabilityMax_ > kMinSpan ? durability_ / durabilityMax_ : 0.0f;
 			a *= kMinBarrierAlpha + kBarrierAlphaRange * hp;
-			if (hp < kLowDurabilityRatio) {
-				a *= kLowBlinkBase + kLowBlinkAmplitude * std::sin(timer_ * kLowBlinkSpeed);
+			if (hp < lowDurabilityRatio_) {
+				a *= lowBlinkBase_ + lowBlinkAmplitude_ * std::sin(timer_ * lowBlinkSpeed_);
 			}
 		} else {
 			a *= flashDuration_ > kMinSpan ? flashTimer_ / flashDuration_ : 0.0f;
@@ -384,6 +376,10 @@ void FlightUnitGuard::LoadTuning(const JsonValue& node) {
 	contactHitInterval_ = static_cast<float>(node["contactHitInterval"].AsDouble(contactHitInterval_));
 	barrierAlpha_ = static_cast<float>(node["barrierAlpha"].AsDouble(barrierAlpha_));
 	flashDuration_ = static_cast<float>(node["flashDuration"].AsDouble(flashDuration_));
+	lowDurabilityRatio_ = static_cast<float>(node["lowDurabilityRatio"].AsDouble(lowDurabilityRatio_));
+	lowBlinkBase_ = static_cast<float>(node["lowBlinkBase"].AsDouble(lowBlinkBase_));
+	lowBlinkAmplitude_ = static_cast<float>(node["lowBlinkAmplitude"].AsDouble(lowBlinkAmplitude_));
+	lowBlinkSpeed_ = static_cast<float>(node["lowBlinkSpeed"].AsDouble(lowBlinkSpeed_));
 	ReadVec4(node, "color", color_);
 	const JsonValue& stows = node["stowMounts"];
 	if (stows.IsArray()) {
@@ -417,6 +413,10 @@ void FlightUnitGuard::SaveTuning(JsonValue& node) const {
 	node["contactHitInterval"] = JsonValue(static_cast<double>(contactHitInterval_));
 	node["barrierAlpha"] = JsonValue(static_cast<double>(barrierAlpha_));
 	node["flashDuration"] = JsonValue(static_cast<double>(flashDuration_));
+	node["lowDurabilityRatio"] = JsonValue(static_cast<double>(lowDurabilityRatio_));
+	node["lowBlinkBase"] = JsonValue(static_cast<double>(lowBlinkBase_));
+	node["lowBlinkAmplitude"] = JsonValue(static_cast<double>(lowBlinkAmplitude_));
+	node["lowBlinkSpeed"] = JsonValue(static_cast<double>(lowBlinkSpeed_));
 	WriteVec4(node, "color", color_);
 	JsonValue stows = JsonValue::MakeArray();
 	for (const Transform& t : stowMounts_) stows.Push(WriteTransform(t));
@@ -453,6 +453,10 @@ void FlightUnitGuard::OnImGui() {
 	ImGui::DragFloat("Contact Interval##Guard", &contactHitInterval_, 0.01f, 0.0f, 2.0f, "%.2f");
 	ImGui::SliderFloat("Alpha##Guard", &barrierAlpha_, 0.0f, 1.0f, "%.2f");
 	ImGui::DragFloat("Flash##Guard", &flashDuration_, 0.01f, 0.0f, 2.0f, "%.2f");
+	ImGui::DragFloat("Low Ratio##Guard", &lowDurabilityRatio_, 0.01f, 0.0f, 1.0f, "%.2f");
+	ImGui::DragFloat("Low Blink Base##Guard", &lowBlinkBase_, 0.01f, 0.0f, 1.0f, "%.2f");
+	ImGui::DragFloat("Low Blink Amp##Guard", &lowBlinkAmplitude_, 0.01f, 0.0f, 1.0f, "%.2f");
+	ImGui::DragFloat("Low Blink Speed##Guard", &lowBlinkSpeed_, 0.5f, 0.0f, 100.0f, "%.1f");
 	ImGui::ColorEdit4("Color##Guard", &color_.x);
 	if (active_) {
 		ImGui::Text("Durability %.0f / %.0f", durability_, durabilityMax_);

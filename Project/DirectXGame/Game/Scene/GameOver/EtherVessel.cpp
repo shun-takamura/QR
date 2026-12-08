@@ -9,12 +9,11 @@
 #include "AssetLocator.h"
 #include "Camera.h"
 #include "MathUtility.h"   // kPi
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -84,16 +83,14 @@ void EtherVessel::Finalize() {
 void EtherVessel::LoadGeometry(Object3DManager* object3DManager) {
 	parts_.clear();
 	swing_ = nullptr;
-	if (!std::filesystem::exists(kGeometryPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kGeometryPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kGeometryPath);
-	if (!result.success) {
-		return;
-	}
-	iDegrees_ = static_cast<float>(result.value["dial"]["iDegrees"].AsDouble(iDegrees_));
-	pointerTipDistance_ = static_cast<float>(result.value["swing"]["pointerTipDistance"].AsDouble(pointerTipDistance_));
-	const JsonValue& parts = result.value["parts"];
+	const JsonValue& root = loaded;
+	JsonTuning::ReadFloat(root["dial"], "iDegrees", iDegrees_);
+	JsonTuning::ReadFloat(root["swing"], "pointerTipDistance", pointerTipDistance_);
+	const JsonValue& parts = root["parts"];
 	for (const char* name : kPartNames) {
 		const JsonValue& part = parts[name];
 		const std::string model = part["model"].AsString(std::string());

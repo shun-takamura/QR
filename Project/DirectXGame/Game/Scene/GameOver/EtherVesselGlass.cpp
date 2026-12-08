@@ -3,38 +3,20 @@
 #include "Glass/LiquidGlassSphere.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// 調整値の JSON を書き出すときの字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
-
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/EtherVesselGlass.json";
 	// G4 の gen_ether_vessel.py が書く寸法（手で直さない）
 	constexpr const char* kGeometryPath = "Resources/Json/Tuning/EtherVesselGeometry.json";
 
-	/// <summary>JSON のキーの値を float として読む（無ければ今の値のまま）</summary>
-	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">読み込み先</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	}
-
-	/// <summary>float の値を JSON のキーへ書く</summary>
-	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">書く値</param>
-	void WriteFloat(JsonValue& node, const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	}
+	using JsonTuning::ReadFloat;
+	using JsonTuning::WriteFloat;
 }
 
 EtherVesselGlass::EtherVesselGlass() = default;
@@ -52,14 +34,12 @@ void EtherVesselGlass::Initialize(DirectXCore* dxCore, SRVManager* srvManager) {
 }
 
 void EtherVesselGlass::LoadGeometry() {
-	if (!std::filesystem::exists(kGeometryPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kGeometryPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kGeometryPath);
-	if (!result.success) {
-		return;
-	}
-	const JsonValue& sphere = result.value["sphere"];
+	const JsonValue& root = loaded;
+	const JsonValue& sphere = root["sphere"];
 	sphereCenter_ = ReadVector3(sphere["center"], sphereCenter_);
 	ReadFloat(sphere, "radius", sphereRadius_);
 }
@@ -106,14 +86,11 @@ void EtherVesselGlass::DrawBloom(const Camera& camera, const std::string& enviro
 }
 
 bool EtherVesselGlass::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 
 	ReadFloat(root, "glowAtMin", glowAtMin_);
 	ReadFloat(root, "glowAtMax", glowAtMax_);
@@ -216,7 +193,7 @@ void EtherVesselGlass::SaveTuning() const {
 	WriteFloat(motion, "ambientRippleRadius", m.ambientRippleRadius);
 	WriteFloat(motion, "ambientRippleSpread", m.ambientRippleSpread);
 
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void EtherVesselGlass::OnImGui() {

@@ -8,6 +8,7 @@
 class SpriteManager;
 class SpriteInstance;
 class Camera;
+class JsonValue;
 
 /// <summary>
 /// ボス戦のロックオンの照準マーカー。ロックオン中はボスの画面上の位置に、中心を指す細い三角 4 つ（上下左右）と
@@ -34,9 +35,22 @@ public:
 	/// <summary>表示を消して始めの状態に戻す（音は鳴らさない）</summary>
 	void Reset();
 	/// <summary>調整 UI（Debug のみ中身あり）</summary>
-	void OnImGui();
+	/// <param name="changed">値を確定したら true にする（StagePlay.json の自動保存の合図）</param>
+	void OnImGui(bool& changed);
+
+	/// <summary>調整値を JSON の欄から読む（無いキーは今の値のまま）</summary>
+	/// <param name="json">読み込み元の欄</param>
+	void LoadTuning(const JsonValue& json);
+	/// <summary>調整値を JSON の欄へ書く</summary>
+	/// <param name="json">書き込み先の欄</param>
+	void SaveTuning(JsonValue& json) const;
 
 private:
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& visitor);
 	static constexpr int kChevronCount = 4;
 
 	std::array<std::unique_ptr<SpriteInstance>, kChevronCount> chevrons_; // 中心を指す三角（上・右・下・左）

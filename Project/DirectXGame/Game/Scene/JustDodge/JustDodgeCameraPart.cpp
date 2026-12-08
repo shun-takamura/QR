@@ -2,6 +2,7 @@
 #include "MathUtility.h"
 #include "Camera.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 
 #include <algorithm>
 #include <cmath>
@@ -49,10 +50,7 @@ namespace {
 		return { v.x / len, v.y / len, v.z / len };
 	}
 
-	/// <summary>数をあれば読む</summary>
-	void ReadFloat(const JsonValue& j, const char* key, float& v) {
-		v = static_cast<float>(j[key].AsDouble(v));
-	}
+	using JsonTuning::ReadFloat;
 }
 
 void JustDodgeCameraPart::Begin() {

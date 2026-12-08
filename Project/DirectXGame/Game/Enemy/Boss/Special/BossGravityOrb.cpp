@@ -1,12 +1,10 @@
 #include "Enemy/Boss/Special/BossGravityOrb.h"
 #include "IImGuiEditable.h"
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include "SoundManager.h"
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <iterator>
 
 #ifdef USE_IMGUI
@@ -16,8 +14,6 @@
 namespace {
 	// 調整値のファイル
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/BossGravityOrb.json";
-	// 調整値の JSON の字下げ [スペースの数]
-	constexpr int kJsonIndentWidth = 2;
 	// 0 とみなす時間 [s]
 	constexpr float kNearZeroTime = 1e-4f;
 	// 浮いている間の上下の揺れの速さ [rad/s]
@@ -327,14 +323,11 @@ bool BossGravityOrb::ConsumeDebugTrigger() {
 }
 
 void BossGravityOrb::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	const JsonValue& timeline = root["timeline"];
 	if (timeline.IsObject()) {
 		for (const FloatField& field : kFloatFields) {
@@ -358,7 +351,7 @@ void BossGravityOrb::SaveTuning() const {
 	JsonValue fx = JsonValue::MakeObject();
 	fx_.SaveTuning(fx);
 	root["fx"] = std::move(fx);
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void BossGravityOrb::OnImGui() {

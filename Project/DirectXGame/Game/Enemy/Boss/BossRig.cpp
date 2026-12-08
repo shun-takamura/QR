@@ -10,12 +10,9 @@
 #include "Object3DInstance.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "Primitive/DebugDraw.h"
-
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -28,15 +25,7 @@ namespace {
 	constexpr const char* kLegPrefab[] = { "boss_leg_l", "boss_leg_r" };
 	constexpr const char* kBreakEffect = "Explosion_00";
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/BossRig.json";
-	constexpr int kJsonIndentWidth = 2;
 
-	/// <summary>JSON の数を float で読む（無ければそのまま）</summary>
-	/// <param name="node">読む欄</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先</param>
-	void ReadTuningFloat(const JsonValue& node, const char* key, float& v) {
-		v = static_cast<float>(node[key].AsDouble(v));
-	}
 	/// <summary>JSON の 3 要素の配列を読む（無ければそのまま）</summary>
 	/// <param name="node">読む欄</param>
 	/// <param name="key">キー</param>
@@ -61,8 +50,8 @@ namespace {
 	constexpr float kBodyYawSmoothTime = 0.08f;
 	// 接地とみなす高さの余裕 [m]
 	constexpr float kGroundedTolerance = 0.3f;
-	// 足踏みが最大になる移動の速さ [m/s]
-	constexpr float kFullWalkSpeed = 6.0f;
+	// 足踏みの速さで割る時の 0 よけ [m/s]
+	constexpr float kMinWalkSpeed = 1e-3f;
 	// 足踏みの強さが目標へ寄る時間 [秒]
 	constexpr float kWalkAmountSmoothTime = 0.15f;
 	// 歩幅の下限 [m]（0 割りを防ぐ）
@@ -169,35 +158,33 @@ void BossRig::Initialize(IBossRigHost* host) {
 }
 
 bool BossRig::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
-	ReadTuningFloat(root, "shoulderX", shoulderX_);
-	ReadTuningFloat(root, "shoulderY", shoulderY_);
-	ReadTuningFloat(root, "upperArmLength", upperArmLength_);
-	ReadTuningFloat(root, "foreArmLength", foreArmLength_);
-	ReadTuningFloat(root, "fistAlong", fistAlong_);
-	ReadTuningFloat(root, "upperArmThickness", upperArmThickness_);
-	ReadTuningFloat(root, "foreArmThickness", foreArmThickness_);
-	ReadTuningFloat(root, "fistOffset", fistOffset_);
-	ReadTuningFloat(root, "hipX", hipX_);
-	ReadTuningFloat(root, "hipY", hipY_);
-	ReadTuningFloat(root, "legLength", legLength_);
-	ReadTuningFloat(root, "legThickness", legThickness_);
-	ReadTuningFloat(root, "armSplay", armSplay_);
-	ReadTuningFloat(root, "idleRaise", idleRaise_);
-	ReadTuningFloat(root, "idleSwayAmp", idleSwayAmp_);
-	ReadTuningFloat(root, "strideLength", strideLength_);
-	ReadTuningFloat(root, "walkSwingAmp", walkSwingAmp_);
-	ReadTuningFloat(root, "elbowLagTime", elbowLagTime_);
-	ReadTuningFloat(root, "damageToBody", damageToBody_);
-	ReadTuningFloat(root, "debrisGravity", debrisGravity_);
-	ReadTuningFloat(root, "debrisLife", debrisLife_);
+	const JsonValue& root = loaded;
+	JsonTuning::ReadFloat(root, "shoulderX", shoulderX_);
+	JsonTuning::ReadFloat(root, "shoulderY", shoulderY_);
+	JsonTuning::ReadFloat(root, "upperArmLength", upperArmLength_);
+	JsonTuning::ReadFloat(root, "foreArmLength", foreArmLength_);
+	JsonTuning::ReadFloat(root, "fistAlong", fistAlong_);
+	JsonTuning::ReadFloat(root, "upperArmThickness", upperArmThickness_);
+	JsonTuning::ReadFloat(root, "foreArmThickness", foreArmThickness_);
+	JsonTuning::ReadFloat(root, "fistOffset", fistOffset_);
+	JsonTuning::ReadFloat(root, "hipX", hipX_);
+	JsonTuning::ReadFloat(root, "hipY", hipY_);
+	JsonTuning::ReadFloat(root, "legLength", legLength_);
+	JsonTuning::ReadFloat(root, "legThickness", legThickness_);
+	JsonTuning::ReadFloat(root, "armSplay", armSplay_);
+	JsonTuning::ReadFloat(root, "idleRaise", idleRaise_);
+	JsonTuning::ReadFloat(root, "idleSwayAmp", idleSwayAmp_);
+	JsonTuning::ReadFloat(root, "strideLength", strideLength_);
+	JsonTuning::ReadFloat(root, "walkSwingAmp", walkSwingAmp_);
+	JsonTuning::ReadFloat(root, "fullWalkSpeed", fullWalkSpeed_);
+	JsonTuning::ReadFloat(root, "elbowLagTime", elbowLagTime_);
+	JsonTuning::ReadFloat(root, "damageToBody", damageToBody_);
+	JsonTuning::ReadFloat(root, "debrisGravity", debrisGravity_);
+	JsonTuning::ReadFloat(root, "debrisLife", debrisLife_);
 	ReadTuningVector3(root, "elbowPole", elbowPole_);
 	ReadTuningVector3(root, "bodyHalfExtents", bodyHalfExtents_);
 	ReadTuningVector3(root, "bodyColliderOffset", bodyColliderOffset_);
@@ -205,9 +192,9 @@ bool BossRig::LoadTuning() {
 	const ColliderKey colliders[] = { { "upperArmCollider", &upperArmCollider_ }, { "foreArmCollider", &foreArmCollider_ }, { "legCollider", &legCollider_ } };
 	for (const ColliderKey& ck : colliders) {
 		if (const JsonValue& n = root[ck.key]; n.IsObject()) {
-			ReadTuningFloat(n, "radius", ck.c->radius);
-			ReadTuningFloat(n, "lengthScale", ck.c->lengthScale);
-			ReadTuningFloat(n, "shift", ck.c->shift);
+			JsonTuning::ReadFloat(n, "radius", ck.c->radius);
+			JsonTuning::ReadFloat(n, "lengthScale", ck.c->lengthScale);
+			JsonTuning::ReadFloat(n, "shift", ck.c->shift);
 		}
 	}
 	// モデルの縦の大きさは、書かれていなければ骨の長さに合わせる（分ける前に保存した BossRig.json）
@@ -215,17 +202,17 @@ bool BossRig::LoadTuning() {
 	foreArmAdjust_.length = foreArmLength_;
 	legAdjust_.length = legLength_;
 	if (const JsonValue& n = root["upperArmAdjust"]; n.IsObject()) {
-		ReadTuningFloat(n, "length", upperArmAdjust_.length);
+		JsonTuning::ReadFloat(n, "length", upperArmAdjust_.length);
 		ReadTuningVector3(n, "rotateDeg", upperArmAdjust_.rotateDeg);
 		ReadTuningVector3(n, "offset", upperArmAdjust_.offset);
 	}
 	if (const JsonValue& n = root["foreArmAdjust"]; n.IsObject()) {
-		ReadTuningFloat(n, "length", foreArmAdjust_.length);
+		JsonTuning::ReadFloat(n, "length", foreArmAdjust_.length);
 		ReadTuningVector3(n, "rotateDeg", foreArmAdjust_.rotateDeg);
 		ReadTuningVector3(n, "offset", foreArmAdjust_.offset);
 	}
 	if (const JsonValue& n = root["legAdjust"]; n.IsObject()) {
-		ReadTuningFloat(n, "length", legAdjust_.length);
+		JsonTuning::ReadFloat(n, "length", legAdjust_.length);
 		ReadTuningVector3(n, "rotateDeg", legAdjust_.rotateDeg);
 		ReadTuningVector3(n, "offset", legAdjust_.offset);
 	}
@@ -252,6 +239,7 @@ void BossRig::SaveTuning() const {
 	root["idleSwayAmp"] = JsonValue(static_cast<double>(idleSwayAmp_));
 	root["strideLength"] = JsonValue(static_cast<double>(strideLength_));
 	root["walkSwingAmp"] = JsonValue(static_cast<double>(walkSwingAmp_));
+	JsonTuning::WriteFloat(root, "fullWalkSpeed", fullWalkSpeed_);
 	root["elbowLagTime"] = JsonValue(static_cast<double>(elbowLagTime_));
 	root["damageToBody"] = JsonValue(static_cast<double>(damageToBody_));
 	root["debrisGravity"] = JsonValue(static_cast<double>(debrisGravity_));
@@ -289,12 +277,7 @@ void BossRig::SaveTuning() const {
 		n["length"] = JsonValue(static_cast<double>(legAdjust_.length));
 		root["legAdjust"] = std::move(n);
 	}
-	std::filesystem::path path(kTuningPath);
-	if (path.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(path.parent_path(), ec);
-	}
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void BossRig::Spawn(IImGuiEditable* body) {
@@ -660,7 +643,7 @@ void BossRig::Update(float dt) {
 		const float dz = bodyPos_.z - prevBodyPos_.z;
 		const float dist = std::sqrt(dx * dx + dz * dz);
 		const bool grounded = bodyPos_.y <= groundY_ + bodyHeight_ + kGroundedTolerance;
-		const float target = grounded ? std::clamp(dist / dt / kFullWalkSpeed, 0.0f, 1.0f) : 0.0f;
+		const float target = grounded ? std::clamp(dist / dt / (std::max)(fullWalkSpeed_, kMinWalkSpeed), 0.0f, 1.0f) : 0.0f;
 		walkAmount_ += (target - walkAmount_) * ExpBlend(dt, kWalkAmountSmoothTime);
 		walkPhase_ += dist / (std::max)(strideLength_, kMinStrideLength) * kTwoPi;
 	}
@@ -937,6 +920,7 @@ void BossRig::OnImGui() {
 	ImGui::DragFloat("Leg Thickness", &legThickness_, 0.05f, 0.1f, 8.0f, "%.2f");
 	ImGui::DragFloat("Stride (m)", &strideLength_, 0.05f, 0.2f, 10.0f, "%.2f");
 	ImGui::DragFloat("Walk Swing", &walkSwingAmp_, 0.01f, 0.0f, 1.5f, "%.2f");
+	ImGui::DragFloat("Full Walk Speed", &fullWalkSpeed_, 0.1f, 0.1f, 30.0f, "%.1f m/s");
 	ImGui::Text("Walk amount %.2f", walkAmount_);
 	// モデルの補正（右側の値。左は反転して当たる）。当たり判定は動かない
 	ImGui::SeparatorText("Model Adjust (右の値。左は反転)");

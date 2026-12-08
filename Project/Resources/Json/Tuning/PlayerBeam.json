@@ -1,0 +1,43 @@
+{
+  "_comment": "自機のビーム。1 回のダメージ＝攻撃力 × damageScale、同じ敵へは tickInterval 秒ごと。見た目は effect のエフェクト",
+  "charge1": {
+    "effect": "PlayerChargeBeam1",
+    "hitEffect": "HitPlayerBeam",
+    "duration": 0.4,
+    "length": 300.0,
+    "radius": 1.2,
+    "extendTime": 0.05,
+    "tickInterval": 0.05,
+    "damageScale": 1.0
+  },
+  "charge2": {
+    "effect": "PlayerChargeBeam2",
+    "hitEffect": "HitPlayerBeam",
+    "duration": 0.8,
+    "length": 300.0,
+    "radius": 2.2,
+    "extendTime": 0.05,
+    "tickInterval": 0.05,
+    "damageScale": 1.25
+  },
+  "funnelLarge": {
+    "effect": "FunnelBeam",
+    "hitEffect": "HitPlayerBeam",
+    "duration": 0.6,
+    "length": 300.0,
+    "radius": 0.8,
+    "extendTime": 0.05,
+    "tickInterval": 0.08,
+    "damageScale": 0.5
+  },
+  "meleeB4": {
+    "effect": "MeleeChargeB4_Beam",
+    "hitEffect": "MeleeHit_Heavy",
+    "duration": 0.4,
+    "length": 40.0,
+    "radius": 1.8,
+    "extendTime": 0.05,
+    "tickInterval": 0.1,
+    "damageScale": 0.5
+  }
+}

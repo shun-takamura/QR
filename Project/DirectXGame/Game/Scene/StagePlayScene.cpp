@@ -81,8 +81,7 @@
 #include "UIPointer.h"
 #include <algorithm>
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <filesystem>
 #include <iterator>
 #include <string_view>
@@ -102,6 +101,18 @@
 
 namespace {
 	constexpr const char* kStagePlayTuningPath = "Resources/Json/Tuning/StagePlay.json";
+
+	/// <summary>StagePlay.json の 1 つの欄を読む（LoadTuningFromJson より後に作る部品が自分の欄を読む用）</summary>
+	/// <param name="key">欄の名前</param>
+	/// <returns>欄の写し（ファイル・欄が無ければ null）</returns>
+	JsonValue LoadStagePlayTuningSection(const char* key) {
+		JsonValue loaded;
+		if (!JsonTuning::LoadFile(kStagePlayTuningPath, loaded)) {
+			return JsonValue();
+		}
+		const JsonValue& root = loaded;
+		return root[key];
+	}
 
 	// 雲海の縦穴（降下の線）を拾う秒の範囲。急降下 idx17→23（51〜69 秒）の雲の層を上下にはみ出して覆う
 	constexpr float kCloudShaftStartSec = 48.0f;
@@ -151,8 +162,6 @@ namespace {
 	constexpr const char* kJdPresentationCamera = "camera";
 	// 案 B：自機が構えのクリップへ移るフェード [秒]
 	constexpr float kJdStanceFade = 0.1f;
-	// 調整値の JSON を書き出すときの字下げ [スペースの数]
-	constexpr int kTuningJsonIndentWidth = 2;
 	// 演出の強さがこれ以下なら掛けない
 	constexpr float kVisibleEpsilon = 0.001f;
 	// なめらかな補間 3t²−2t³ の t² の係数
@@ -234,32 +243,6 @@ namespace {
 	constexpr float kIdleSwayFreqLift = 1.07f;
 	// 待機中のカメラの揺れ：上下の位相のずれ [rad]
 	constexpr float kIdleSwayPhaseLift = 0.7f;
-	// ボスの HP バーの下地の色 R と G
-	constexpr float kBossHpBackRG = 0.05f;
-	// ボスの HP バーの下地の色 B
-	constexpr float kBossHpBackB = 0.08f;
-	// ボスの HP バーの下地の不透明度
-	constexpr float kBossHpBackAlpha = 0.85f;
-	// ボスの HP バーの遅れて減るゲージの色 G
-	constexpr float kBossHpDelayG = 0.95f;
-	// ボスの HP バーの遅れて減るゲージの色 B
-	constexpr float kBossHpDelayB = 0.85f;
-	// ボスの HP バーのゲージの色 R（赤）
-	constexpr float kBossHpFillR = 0.95f;
-	// ボスの HP バーのゲージの色 G（赤）
-	constexpr float kBossHpFillG = 0.25f;
-	// ボスの HP バーのゲージの色 B（赤）
-	constexpr float kBossHpFillB = 0.2f;
-	// ボスの HP バーの発狂の目印の不透明度
-	constexpr float kBossHpRageMarkAlpha = 0.9f;
-	// 発狂後のゲージの色 R（赤紫）
-	constexpr float kBossHpRageFillR = 0.9f;
-	// 発狂後のゲージの色 G（赤紫）
-	constexpr float kBossHpRageFillG = 0.1f;
-	// 発狂後のゲージの色 B（赤紫）
-	constexpr float kBossHpRageFillB = 0.6f;
-	// 発狂の目印の幅 [px]
-	constexpr float kBossHpRageMarkWidth = 2.0f;
 	// ボスの HP バーの上端から「BOSS」まで [px]
 	constexpr float kBossLabelOffsetY = 34.0f;
 	// 「BOSS」の文字の大きさ
@@ -312,8 +295,6 @@ namespace {
 	constexpr int kCloudShaftSampleCount = 16;
 	// 雲海の縦穴の点の最後の番号（点の数 −1）
 	constexpr float kCloudShaftSampleLastIndex = 15.0f;
-	// ダメージの指定が無い（0 以下の）ときのダメージ
-	constexpr int kDefaultContactDamage = 10;
 	// ゲージの上限がこれ以下なら比率を 0 にする
 	constexpr float kGaugeMaxEpsilon = 0.0001f;
 	// 体の楕円の半径がこれより小さければ指定が無いとみなす [m]
@@ -392,15 +373,26 @@ namespace {
 StagePlayScene::StagePlayScene() = default;
 StagePlayScene::~StagePlayScene() = default;
 
+template <class Self, class Visitor>
+void StagePlayScene::VisitBossHpBarTuning(Self& self, const Visitor& visitor) {
+	visitor("width", self.bossHpBarWidth_);
+	visitor("height", self.bossHpBarHeight_);
+	visitor("posY", self.bossHpBarPosY_);
+	visitor("delaySpeed", self.bossHpDelaySpeed_);
+	visitor("backColor", self.bossHpBackColor_);
+	visitor("delayColor", self.bossHpDelayColor_);
+	visitor("fillColor", self.bossHpFillColor_);
+	visitor("rageFillColor", self.bossHpRageFillColor_);
+	visitor("rageMarkColor", self.bossHpRageMarkColor_);
+	visitor("rageMarkWidth", self.bossHpRageMarkWidth_);
+}
+
 void StagePlayScene::LoadTuningFromJson() {
-	if (!std::filesystem::exists(kStagePlayTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kStagePlayTuningPath, loaded)) {
 		return;
 	}
-	auto result = JsonParser::ParseFile(kStagePlayTuningPath);
-	if (!result.success) {
-		return;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 
 	const JsonValue& off = root["player"]["localOffset"];
 	if (off.IsArray() && off.Size() >= kVec3ComponentCount) {
@@ -483,7 +475,6 @@ void StagePlayScene::LoadTuningFromJson() {
 		playerClipMargin_.y = static_cast<float>(mar[1].AsDouble(playerClipMargin_.y));
 	}
 
-
 	// ----- aim -----
 	const JsonValue& aim = root["aim"];
 	if (aim.IsObject()) {
@@ -531,6 +522,12 @@ void StagePlayScene::LoadTuningFromJson() {
 		readGlow(dmg["dodgeBlinkEmissive"], dodgeBlinkEmissive_);
 		damageCameraShakeIntensity_   = static_cast<float>(dmg["cameraShakeIntensity"].AsDouble(damageCameraShakeIntensity_));
 		damageCameraShakeDuration_    = static_cast<float>(dmg["cameraShakeDuration"].AsDouble(damageCameraShakeDuration_));
+		JsonTuning::ReadInt(dmg, "defaultContactDamage", defaultContactDamage_);
+	}
+
+	// ----- bossHpBar（ボス戦の HP バー）-----
+	if (root["bossHpBar"].IsObject()) {
+		VisitBossHpBarTuning(*this, JsonTuning::Reader(root["bossHpBar"]));
 	}
 
 	// ----- shieldGuard（盾を構える。LB / LShift）-----
@@ -811,6 +808,8 @@ void StagePlayScene::LoadTuningFromJson() {
 	if (playerDeath_) {
 		playerDeath_->LoadTuning(root["playerDeath"]);
 	}
+	// ボス撃破の段取りと STAGE CLEAR の表示（23_StageClear.md §4 B）
+	clearSeq_.LoadTuning(root["clearSequence"]);
 
 	// ----- phase（ステージ進行ステートマシン）-----
 	const JsonValue& ph = root["phase"];
@@ -934,7 +933,12 @@ void StagePlayScene::SaveTuningToJson() const {
 	dmgObj["dodgeBlinkEmissive"]    = writeGlow(dodgeBlinkEmissive_);
 	dmgObj["cameraShakeIntensity"]  = static_cast<double>(damageCameraShakeIntensity_);
 	dmgObj["cameraShakeDuration"]   = static_cast<double>(damageCameraShakeDuration_);
+	JsonTuning::WriteInt(dmgObj, "defaultContactDamage", defaultContactDamage_);
 	root["damage"] = std::move(dmgObj);
+
+	JsonValue hpBarObj = JsonValue::MakeObject();
+	VisitBossHpBarTuning(*this, JsonTuning::Writer(hpBarObj));
+	root["bossHpBar"] = std::move(hpBarObj);
 
 	JsonValue guardObj = JsonValue::MakeObject();
 	guardObj["angleDeg"]       = static_cast<double>(shieldGuardAngleDeg_);
@@ -1176,13 +1180,15 @@ void StagePlayScene::SaveTuningToJson() const {
 	if (playerDeath_) {
 		playerDeath_->SaveTuning(root["playerDeath"]);
 	}
-
-	std::filesystem::path p(kStagePlayTuningPath);
-	if (p.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(p.parent_path(), ec);
+	clearSeq_.SaveTuning(root["clearSequence"]);
+	if (bossLockOnMarker_) {
+		bossLockOnMarker_->SaveTuning(root["bossLockOnMarker"]);
 	}
-	JsonWriter::WriteFile(kStagePlayTuningPath, root, { true, kTuningJsonIndentWidth });
+	if (bossWater_) {
+		bossWater_->SaveTuning(root["bossWater"]);
+	}
+
+	JsonTuning::SaveFile(kStagePlayTuningPath, root);
 }
 
 void StagePlayScene::PlayJustDodgeEffect(IImGuiEditable* targetEnemy, float duration)
@@ -2888,7 +2894,7 @@ void StagePlayScene::OnImGuiTuning() {
 	if (stageEnv_) {
 		// "Jump" は Rail タイムラインのシーク。Seek() 側で環境も即時適用される。
 		stageEnv_->OnImGuiTuning(changed, [this](float sec) { Seek(sec); });
-		stageEnv_->OnImGuiClouds();
+		stageEnv_->OnImGuiClouds(changed);
 		stageEnv_->OnImGuiRaymarchClouds();
 	}
 	if (railStage_) { // 既存の Rail Camera / Wave Editor セクション
@@ -2898,10 +2904,10 @@ void StagePlayScene::OnImGuiTuning() {
 		bossStage_->OnImGuiTuning(changed);
 	}
 	if (bossLockOnMarker_ && ImGui::CollapsingHeader("Boss Lock-on Marker")) {
-		bossLockOnMarker_->OnImGui();
+		bossLockOnMarker_->OnImGui(changed);
 	}
 	if (ImGui::CollapsingHeader("Stage Clear (23 B)")) { // 撃破の段取り・STAGE CLEAR
-		clearSeq_.OnImGui();
+		clearSeq_.OnImGui(changed);
 	}
 	if (ImGui::CollapsingHeader("Boss Intro")) { // ボスの登場ムービー（Replay はボス戦の間だけ）
 		if (bossIntro_.OnImGui() && phase_ == Phase::Boss && bossStage_) {
@@ -2909,7 +2915,7 @@ void StagePlayScene::OnImGuiTuning() {
 		}
 	}
 	if (bossWater_ && ImGui::CollapsingHeader("Boss Water")) {
-		bossWater_->OnImGui();
+		bossWater_->OnImGui(changed);
 	}
 	if (gravityOrb_ && ImGui::CollapsingHeader("Boss GravityOrb（必殺技）")) {
 		gravityOrb_->OnImGui();
@@ -3282,6 +3288,28 @@ void StagePlayScene::OnImGuiTuning() {
 			specialGauge_, specialGaugeMax_);
 	}
 
+	if (ImGui::CollapsingHeader("Boss HP Bar")) {
+		ImGui::DragFloat("Width##BossHp", &bossHpBarWidth_, 1.0f, 0.0f, 1600.0f, "%.0f px");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::DragFloat("Height##BossHp", &bossHpBarHeight_, 0.5f, 0.0f, 100.0f, "%.1f px");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::DragFloat("Pos Y##BossHp", &bossHpBarPosY_, 0.5f, 0.0f, 900.0f, "%.1f px");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::DragFloat("Delay Speed##BossHp", &bossHpDelaySpeed_, 0.01f, 0.0f, 5.0f, "%.2f /s");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::ColorEdit4("Back##BossHp", &bossHpBackColor_.x);
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::ColorEdit4("Delay##BossHp", &bossHpDelayColor_.x);
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::ColorEdit4("Fill##BossHp", &bossHpFillColor_.x);
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::ColorEdit4("Rage Fill##BossHp", &bossHpRageFillColor_.x);
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::ColorEdit4("Rage Mark##BossHp", &bossHpRageMarkColor_.x);
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		ImGui::DragFloat("Rage Mark Width##BossHp", &bossHpRageMarkWidth_, 0.1f, 0.0f, 20.0f, "%.1f px");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+	}
 	if (ImGui::CollapsingHeader("Damage / Invincibility")) {
 		ImGui::DragFloat("Invincibility (s)", &playerInvincibilityDuration_, 0.05f, 0.0f, 5.0f, "%.2f");
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -3312,6 +3340,10 @@ void StagePlayScene::OnImGuiTuning() {
 			changed = true;
 		}
 		ImGui::DragFloat("Shake Duration (s)", &damageCameraShakeDuration_, 0.02f, 0.0f, 2.0f, "%.2f");
+		if (ImGui::IsItemDeactivatedAfterEdit()) {
+			changed = true;
+		}
+		ImGui::DragInt("Default Contact Damage", &defaultContactDamage_, 1.0f, 0, 1000);
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
 			changed = true;
 		}
@@ -3743,11 +3775,10 @@ void StagePlayScene::Initialize() {
 	}
 	{
 		constexpr const char* kHubTuningPath = "Resources/Json/Tuning/Hub.json";
-		if (std::filesystem::exists(kHubTuningPath)) {
-			const auto hub = JsonParser::ParseFile(kHubTuningPath);
-			if (hub.success) {
-				stageStart_->LoadCockpitTuning(hub.value["cockpitLighting"]);
-			}
+		JsonValue hub;
+		if (JsonTuning::LoadFile(kHubTuningPath, hub)) {
+			const JsonValue& hubRoot = hub;
+			stageStart_->LoadCockpitTuning(hubRoot["cockpitLighting"]);
 		}
 	}
 
@@ -3780,6 +3811,7 @@ void StagePlayScene::Initialize() {
 	deferredInit_.push_back({ "StagePlay/BossWater", [this]() {
 		bossWater_ = std::make_unique<BossArenaWater>();
 		bossWater_->Initialize(GetDxCore(), GetSRVManager(), GetObject3DManager());
+		bossWater_->LoadTuning(LoadStagePlayTuningSection("bossWater"));
 		return true;
 	} });
 	// ボスの必殺技 GravityOrb：岩を読んでボロノイで割り、描画を用意する（ボス戦の途中で割らない）
@@ -4142,13 +4174,14 @@ void StagePlayScene::CreateBossHpBarUI() {
 		s->SetColor(color);
 		return s;
 	};
-	bossHpBarBack_     = make("BossHpBarBack",  { kBossHpBackRG, kBossHpBackRG, kBossHpBackB, kBossHpBackAlpha });
-	bossHpBarDelay_    = make("BossHpBarDelay", { 1.0f, kBossHpDelayG, kBossHpDelayB, 1.0f });
-	bossHpBarFill_     = make("BossHpBarFill",  { kBossHpFillR, kBossHpFillG, kBossHpFillB, 1.0f });
-	bossHpBarRageMark_ = make("BossHpBarRage",  { 1.0f, 1.0f, 1.0f, kBossHpRageMarkAlpha });
+	bossHpBarBack_     = make("BossHpBarBack",  bossHpBackColor_);
+	bossHpBarDelay_    = make("BossHpBarDelay", bossHpDelayColor_);
+	bossHpBarFill_     = make("BossHpBarFill",  bossHpFillColor_);
+	bossHpBarRageMark_ = make("BossHpBarRage",  bossHpRageMarkColor_);
 
 	bossLockOnMarker_ = std::make_unique<BossLockOnMarker>();
 	bossLockOnMarker_->Initialize(GetSpriteManager());
+	bossLockOnMarker_->LoadTuning(LoadStagePlayTuningSection("bossLockOnMarker"));
 }
 
 void StagePlayScene::UpdateBossLockOnMarker(float dt) {
@@ -4198,9 +4231,13 @@ void StagePlayScene::UpdateBossHpBarUI(float dt) {
 	bossHpBarFill_->SetSize({ w * bossHpRatio_, h });
 	// 発狂後はゲージ色を変えて「本気モード」を示す
 	const bool rage = bossHpRatio_ <= bossRageMarkRatio_;
-	bossHpBarFill_->SetColor(rage ? Vector4{ kBossHpRageFillR, kBossHpRageFillG, kBossHpRageFillB, 1.0f } : Vector4{ kBossHpFillR, kBossHpFillG, kBossHpFillB, 1.0f });
+	bossHpBarFill_->SetColor(rage ? bossHpRageFillColor_ : bossHpFillColor_);
+	// 色は ImGui で変えたらすぐ見えるよう毎フレーム入れる
+	bossHpBarBack_->SetColor(bossHpBackColor_);
+	bossHpBarDelay_->SetColor(bossHpDelayColor_);
+	bossHpBarRageMark_->SetColor(bossHpRageMarkColor_);
 	bossHpBarRageMark_->SetPosition({ left + w * bossRageMarkRatio_ - 1.0f, top - kFrame });
-	bossHpBarRageMark_->SetSize({ kBossHpRageMarkWidth, h + kFrame * 2.0f });
+	bossHpBarRageMark_->SetSize({ bossHpRageMarkWidth_, h + kFrame * 2.0f });
 
 	bossHpBarBack_->Update();
 	bossHpBarDelay_->Update();
@@ -6571,7 +6608,6 @@ void StagePlayScene::Draw() {
 	// ＝崩壊リビールの再反転による二重反転を回避する。
 	shatterline_.DrawScene(commandList);
 
-
 	// 盾のビーム（乗算済み α の半透明。20 番 §2。ルートシグネチャを替えるので、前の物の描画状態を壊さないようここで）
 	if (IsShieldBeamVisible() && camera_) {
 		beamShield_->Draw(*camera_);
@@ -7334,7 +7370,7 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 				playerCol.capsuleHeight, playerCol.capsuleRadius)) {
 				incomingDamage = Gameplay::Of(bullet).GetDamageDealer().damage;
 				if (incomingDamage <= 0) {
-					incomingDamage = kDefaultContactDamage;
+					incomingDamage = defaultContactDamage_;
 				}
 				hitBullet = bullet;
 				takeProps(Gameplay::Of(bullet).GetDamageDealer());
@@ -7354,7 +7390,7 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 			EnemyBeamPart::PlayerHit bh;
 			if (enemyBeam_->FindPlayerHit(bodyCenter, capsuleAxes, playerCol.capsuleHeight, playerCol.capsuleRadius, justInv, bh)) {
 				hitBeam = bh.id;
-				incomingDamage = bh.damage > 0 ? bh.damage : kDefaultContactDamage;
+				incomingDamage = bh.damage > 0 ? bh.damage : defaultContactDamage_;
 				attacker = bh.attacker;
 				hitSourcePos = bh.sourcePos;
 				hitGuardable = bh.guardable;
@@ -7367,7 +7403,7 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 			EnemyBallPart::PlayerHit bh;
 			if (enemyBall_->FindPlayerHit(bodyCenter, capsuleAxes, playerCol.capsuleHeight, playerCol.capsuleRadius, justInv, bh)) {
 				hitBall = bh.id;
-				incomingDamage = bh.damage > 0 ? bh.damage : kDefaultContactDamage;
+				incomingDamage = bh.damage > 0 ? bh.damage : defaultContactDamage_;
 				attacker = bh.attacker;
 				hitSourcePos = bh.sourcePos;
 				hitFound = true;
@@ -7414,7 +7450,7 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 				if (CollisionGeometry::TestPair(pc, pw, ec, ew)) {
 					incomingDamage = Gameplay::Of(e).GetDamageDealer().damage;
 					if (incomingDamage <= 0) {
-						incomingDamage = kDefaultContactDamage;
+						incomingDamage = defaultContactDamage_;
 					}
 					attacker = e;
 					hitSourcePos = *ep;
@@ -7455,7 +7491,7 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 
 					incomingDamage = Gameplay::Of(p.get()).GetDamageDealer().damage;
 					if (incomingDamage <= 0) {
-						incomingDamage = kDefaultContactDamage;
+						incomingDamage = defaultContactDamage_;
 					}
 					// 判定ボリュームは攻撃後すぐ破棄されるので、演出対象・押し出し元はボス本体にする
 					IImGuiEditable* boss = (phase_ == Phase::Boss && bossStage_) ? bossStage_->GetBossEntity() : nullptr;
@@ -8587,7 +8623,7 @@ int StagePlayScene::AbsorbEnemyBulletsInSphere(const Vector3& center, float radi
 		}
 		int dmg = Gameplay::Of(bullet).GetDamageDealer().damage;
 		if (dmg <= 0) {
-			dmg = kDefaultContactDamage;
+			dmg = defaultContactDamage_;
 		}
 		total += dmg;
 		absorbed.push_back(bullet);

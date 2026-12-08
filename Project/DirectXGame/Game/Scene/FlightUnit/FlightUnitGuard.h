@@ -139,6 +139,10 @@ private:
 	Vector4 color_{ 0.40f, 0.70f, 1.00f, 1.0f };
 	float barrierAlpha_ = 0.25f;
 	float flashDuration_ = 0.25f;       // 常時の軽減が効いたときにバリアを一瞬見せる
+	float lowDurabilityRatio_ = 0.25f;  // 耐久がこの割合を切ったらバリアを点滅させる
+	float lowBlinkBase_ = 0.6f;         // 点滅の濃さの倍率の真ん中
+	float lowBlinkAmplitude_ = 0.4f;    // 点滅の濃さの倍率の振れ幅
+	float lowBlinkSpeed_ = 30.0f;       // 点滅の速さ [rad/秒]
 
 	bool active_ = false;
 	float timer_ = 0.0f;

@@ -17,6 +17,7 @@
 #include "MathUtility.h"   // kPi
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "Vector4.h"
 #include <cmath>
 #include <cstdio>
@@ -77,20 +78,8 @@ namespace {
 	// TextRenderer のフォントの高さ（Framework::Initialize の MPLUS1p 32px）
 	constexpr float kFontPixelHeight = 32.0f;
 
-	/// <summary>JSON のキーの値を float として読む（無ければ今の値のまま）</summary>
-	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">読み込み先</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	}
-	/// <summary>float の値を JSON のキーへ書く</summary>
-	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">書く値</param>
-	void WriteFloat(JsonValue& node, const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	}
+	using JsonTuning::ReadFloat;
+	using JsonTuning::WriteFloat;
 	/// <summary>要素 3 つの JSON 配列を RGB の配列として読む（配列でない・要素が足りないときは今の値のまま）</summary>
 	/// <param name="node">読み込み元の配列</param>
 	/// <param name="value">読み込み先</param>

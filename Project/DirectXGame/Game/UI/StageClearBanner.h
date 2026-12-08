@@ -1,5 +1,7 @@
 #pragma once
 
+class JsonValue;
+
 /// <summary>
 /// ボス撃破の後の「STAGE CLEAR」の表示（23_StageClear.md §4 B）。
 /// 画面中央に暗い帯が左右へ伸びる → 金の細い線が上下を走る → 字間の広い所から詰まりながら文字が出る
@@ -29,9 +31,23 @@ public:
 	void Draw(float screenW, float screenH) const;
 
 	/// <summary>表示の調整値を ImGui に出す（再生のボタン付き）</summary>
-	void OnImGui();
+	/// <param name="changed">値を確定したら true にする（StagePlay.json の自動保存の合図）</param>
+	void OnImGui(bool& changed);
+
+	/// <summary>調整値を JSON の欄から読む（無いキーは今の値のまま）</summary>
+	/// <param name="json">読み込み元の欄</param>
+	void LoadTuning(const JsonValue& json);
+	/// <summary>調整値を JSON の欄へ書く</summary>
+	/// <param name="json">書き込み先の欄</param>
+	void SaveTuning(JsonValue& json) const;
 
 private:
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& visitor);
+
 	bool  active_ = false;
 	float time_ = 0.0f;
 	float clearTime_ = 0.0f;

@@ -12,9 +12,8 @@
 #include "Enemy/EnemyController.h"
 #include "Enemy/Commands/IEnemyCommand.h"
 #include "Enemy/Boss/BossBrainCommand.h"
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
-#include <filesystem>
+#include "Json/JsonTuningIO.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -98,14 +97,11 @@ GameSession* BossStagePart::GetGameSession() const {
 
 void BossStagePart::LoadArenaGeometry() {
 	constexpr const char* kPath = "Resources/Json/Tuning/BossArenaGeometry.json";
-	if (!std::filesystem::exists(kPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kPath);
-	if (!result.success) {
-		return;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	const JsonValue& c = root["center"];
 	if (c.IsArray() && c.Size() >= kVec3ComponentCount) {
 		arenaCenter_ = { static_cast<float>(c[0].AsDouble(arenaCenter_.x)),

@@ -13,8 +13,9 @@ public:
 	/// <summary>扇状弾を作る</summary>
 	/// <param name="bulletCount">1 斉射の弾数</param>
 	/// <param name="telegraphTime">予兆の長さ [秒]</param>
-	BossAttackSpread(int bulletCount = 7, float telegraphTime = 0.8f)
-		: bulletCount_(bulletCount), telegraphTime_(telegraphTime) {}
+	/// <param name="params">扇の幅・斉射の数と間隔・硬直（BossAttack.json の actions.Spread）</param>
+	BossAttackSpread(int bulletCount = 7, float telegraphTime = 0.8f, const BossSpreadParams& params = {})
+		: bulletCount_(bulletCount), telegraphTime_(telegraphTime), params_(params) {}
 
 	/// <summary>予兆から始める（タイマーと斉射数を 0 に）</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -36,18 +37,18 @@ public:
 			SetBossTelegraphTint(ctx, { 1.0f, kTelegraphGreen, kTelegraphBlue }, timer_, telegraphTime_); // 弾幕系=黄 / 近接系=白
 			if (timer_ >= telegraphTime_) {
 				phase_ = Phase::Firing;
-				timer_ = volleyInterval_; // 1斉射目を即発射
+				timer_ = params_.volleyInterval; // 1斉射目を即発射
 			}
 		} else if (phase_ == Phase::Firing) {
-			if (timer_ >= volleyInterval_) {
+			if (timer_ >= params_.volleyInterval) {
 				timer_ = 0.0f;
 				FireVolley(ctx);
-				if (++volleysFired_ >= volleyCount_) {
+				if (++volleysFired_ >= params_.volleyCount) {
 					phase_ = Phase::Recover;
 				}
 			}
 		} else if (phase_ == Phase::Recover) {
-			if (timer_ >= recoverTime_) {
+			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::Done;
 			}
 		}
@@ -73,8 +74,8 @@ private:
 		if (!aim.valid) {
 			return;
 		}
-		const float step = (bulletCount_ > 1) ? spreadAngle_ / static_cast<float>(bulletCount_ - 1) : 0.0f;
-		const float start = -spreadAngle_ * 0.5f + ((volleysFired_ % 2 == 1) ? step * 0.5f : 0.0f);
+		const float step = (bulletCount_ > 1) ? params_.spreadAngle / static_cast<float>(bulletCount_ - 1) : 0.0f;
+		const float start = -params_.spreadAngle * 0.5f + ((volleysFired_ % 2 == 1) ? step * 0.5f : 0.0f);
 		for (int i = 0; i < bulletCount_; ++i) {
 			const Vector3 dir = BossDirFromYawPitch(aim.yaw + start + step * static_cast<float>(i), aim.pitch);
 			ctx.scene->SpawnEnemyBullet(aim.origin, dir, -1.0f, -1.0f, "EnemyBullet", nullptr, 0.0f);
@@ -87,8 +88,5 @@ private:
 
 	int   bulletCount_ = 7;
 	float telegraphTime_ = 0.8f;
-	float spreadAngle_ = 1.047f;   // 扇の全幅 [rad]（60°）
-	int   volleyCount_ = 3;
-	float volleyInterval_ = 0.35f;
-	float recoverTime_ = 0.8f;
+	BossSpreadParams params_; // 調整値（BossAttack.json の actions.Spread）
 };

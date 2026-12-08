@@ -2,6 +2,7 @@
 
 #include "Water/WaterSurface.h"
 #include "Vector3.h"
+#include "Json/JsonTuningIO.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -152,7 +153,7 @@ void BossArenaWater::Draw(const Camera& camera, const std::string& skyCubemapPat
 	}
 }
 
-void BossArenaWater::OnImGui() {
+void BossArenaWater::OnImGui([[maybe_unused]] bool& changed) {
 #ifdef _DEBUG
 	if (!water_) {
 		return;
@@ -161,14 +162,55 @@ void BossArenaWater::OnImGui() {
 	if (ImGui::DragFloat("Boss Water Depth", &depth_, 0.005f, 0.0f, 1.0f, "%.3f")) {
 		ApplyHeight();
 	}
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	if (ImGui::TreeNode("Floor Water")) {
 		water_->OnImGui();
+		// 床の水の見た目（WaterSurface の OnImGui）は Save ボタンで保存する
+		if (ImGui::Button("Save##BossFloorWater")) {
+			changed = true;
+		}
 		ImGui::TreePop();
 	}
 	if (sea_ && ImGui::TreeNode("Sea")) {
 		ImGui::DragFloat("Sea Clip Min Z", &seaClipMinZ_, 1.0f, 0.0f, 6000.0f, "%.0f");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
 		sea_->OnImGui();
+		// 海の見た目（WaterSurface の OnImGui）は Save ボタンで保存する
+		if (ImGui::Button("Save##BossSea")) {
+			changed = true;
+		}
 		ImGui::TreePop();
 	}
 #endif
+}
+
+void BossArenaWater::LoadTuning(const JsonValue& json) {
+	if (!json.IsObject()) {
+		return;
+	}
+	JsonTuning::ReadFloat(json, "depth", depth_);
+	if (water_) {
+		WaterSurface::Params p = water_->GetParams();
+		JsonTuning::Load(json["floorWater"], p);
+		water_->SetParams(p);
+	}
+	ApplyHeight();
+	JsonTuning::ReadFloat(json, "seaClipMinZ", seaClipMinZ_);
+	if (sea_) {
+		WaterSurface::Params p = sea_->GetParams();
+		JsonTuning::Load(json["sea"], p);
+		sea_->SetParams(p);
+		sea_->SetClipMinZ(seaClipMinZ_);
+	}
+}
+
+void BossArenaWater::SaveTuning(JsonValue& json) const {
+	JsonTuning::WriteFloat(json, "depth", depth_);
+	if (water_) {
+		json["floorWater"] = JsonTuning::Save(water_->GetParams());
+	}
+	JsonTuning::WriteFloat(json, "seaClipMinZ", seaClipMinZ_);
+	if (sea_) {
+		json["sea"] = JsonTuning::Save(sea_->GetParams());
+	}
 }

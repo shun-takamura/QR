@@ -1,11 +1,9 @@
 #include "EtherState.h"
 
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <string>
 
 #ifdef _DEBUG
@@ -32,25 +30,11 @@ namespace {
 	constexpr float kMinFillExponent = 0.05f;
 	// 純度の幅の下限（0 割りを防ぐ）
 	constexpr float kMinDifficultyRange = 1e-3f;
-	// 書き出す JSON の字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 	// 文字盤の V の純度（デバッグ表示・賭ける純度の初期値）
 	constexpr float kMidPurity = 5.0f;
 
-	/// <summary>キーの数値を float として読む</summary>
-	/// <param name="node">読む JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">書き込み先（数値でなければ元の値のまま）</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	}
-	/// <summary>キーに float を数値として書く</summary>
-	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">書く値</param>
-	void WriteFloat(JsonValue& node, const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	}
+	using JsonTuning::ReadFloat;
+	using JsonTuning::WriteFloat;
 }
 
 EtherState::EtherState() {
@@ -146,14 +130,11 @@ float EtherState::DifficultyTo01(float difficulty) const {
 }
 
 bool EtherState::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	ReadFloat(root, "initialHand", initialHand_);
 	ReadFloat(root, "initialDifficulty", initialDifficulty_);
 	infiniteHand_ = root["infiniteHand"].AsBool(infiniteHand_);
@@ -178,7 +159,7 @@ void EtherState::SaveTuning() const {
 	WriteFloat(root, "difficultyDivisor", difficultyDivisor_);
 	WriteFloat(root, "difficultyMin", difficultyMin_);
 	WriteFloat(root, "difficultyMax", difficultyMax_);
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void EtherState::OnImGui() {
