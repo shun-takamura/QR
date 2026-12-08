@@ -6,13 +6,11 @@
 #include "SoundManager.h"
 #include "Physics/CollisionGeometry.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -20,8 +18,6 @@
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/EnemyBeam.json";
-	// JSON の字下げ
-	constexpr int kJsonIndentWidth = 2;
 	// 文字列の入力欄の長さ
 	constexpr size_t kNameBufferSize = 64;
 	// これより短いベクトルは長さ 0 とみなす
@@ -67,13 +63,7 @@ namespace {
 		return Normalized(Add(Mul(from, 1.0f - t), Mul(to, t)), to);
 	}
 
-	/// <summary>JSON の数を float で読む</summary>
-	/// <param name="node">読む欄</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先（無ければそのまま）</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& v) {
-		v = static_cast<float>(node[key].AsDouble(v));
-	}
+	using JsonTuning::ReadFloat;
 }
 
 void EnemyBeamPart::Initialize(IEnemyRigHost* host) {
@@ -269,14 +259,11 @@ void EnemyBeamPart::ConsumeHit(BeamId id) {
 }
 
 bool EnemyBeamPart::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& n = result.value;
+	const JsonValue& n = loaded;
 	telegraphEffect_ = n["telegraphEffect"].AsString(telegraphEffect_);
 	beamEffect_ = n["beamEffect"].AsString(beamEffect_);
 	ReadFloat(n, "aimTime", aimTime_);
@@ -305,12 +292,7 @@ void EnemyBeamPart::SaveTuning() const {
 	n["aimTurnRate"] = JsonValue(static_cast<double>(aimTurnRate_));
 	n["lockBlinkRate"] = JsonValue(static_cast<double>(lockBlinkRate_));
 	n["damage"] = JsonValue(static_cast<double>(damage_));
-	std::filesystem::path path(kTuningPath);
-	if (path.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(path.parent_path(), ec);
-	}
-	JsonWriter::WriteFile(kTuningPath, n, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, n);
 }
 
 void EnemyBeamPart::OnImGui() {

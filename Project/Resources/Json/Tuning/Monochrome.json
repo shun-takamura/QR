@@ -1,0 +1,106 @@
+{
+  "_comment": "白黒の演出（MonochromeEffect）の並び。name で呼ぶ。keys は時間順のコマ：blendTime＝前の見た目から移る秒、holdTime＝とどまる秒、残りは見た目（MonochromeEffect.h の MonochromeParams）。並びが無いとボスの GravityOrb はコードの既定の並びを使う",
+  "sequences": [
+    {
+      "name": "Sample",
+      "keys": [
+        {
+          "blendTime": 0.0,
+          "holdTime": 0.8,
+          "monoAmount": 0.0,
+          "contrast": 1.0,
+          "midpoint": 0.5,
+          "threshold": 0.5,
+          "softness": 1.0,
+          "noiseAmount": 0.0,
+          "noiseScale": 6.0,
+          "noiseSpeed": 0.5,
+          "edgeStrength": 0.0,
+          "edgeThreshold": 0.02,
+          "edgeWidth": 1.0,
+          "invert": 0.0
+        },
+        {
+          "blendTime": 0.0,
+          "holdTime": 0.4,
+          "monoAmount": 1.0,
+          "contrast": 1.6,
+          "midpoint": 0.45,
+          "threshold": 0.45,
+          "softness": 0.0,
+          "noiseAmount": 0.12,
+          "noiseScale": 4.0,
+          "noiseSpeed": 0.3,
+          "edgeStrength": 0.6,
+          "edgeThreshold": 0.02,
+          "edgeWidth": 1.5,
+          "invert": 0.0
+        },
+        {
+          "blendTime": 0.15,
+          "holdTime": 0.4,
+          "monoAmount": 1.0,
+          "contrast": 2.2,
+          "midpoint": 0.5,
+          "threshold": 0.5,
+          "softness": 1.0,
+          "noiseAmount": 0.0,
+          "noiseScale": 6.0,
+          "noiseSpeed": 0.5,
+          "edgeStrength": 0.3,
+          "edgeThreshold": 0.02,
+          "edgeWidth": 1.0,
+          "invert": 0.0
+        },
+        {
+          "blendTime": 0.0,
+          "holdTime": 0.4,
+          "monoAmount": 1.0,
+          "contrast": 1.2,
+          "midpoint": 0.5,
+          "threshold": 0.15,
+          "softness": 0.0,
+          "noiseAmount": 0.08,
+          "noiseScale": 5.0,
+          "noiseSpeed": 0.4,
+          "edgeStrength": 1.0,
+          "edgeThreshold": 0.015,
+          "edgeWidth": 1.5,
+          "invert": 0.0
+        },
+        {
+          "blendTime": 0.0,
+          "holdTime": 0.4,
+          "monoAmount": 1.0,
+          "contrast": 1.2,
+          "midpoint": 0.5,
+          "threshold": 0.15,
+          "softness": 0.0,
+          "noiseAmount": 0.08,
+          "noiseScale": 5.0,
+          "noiseSpeed": 0.4,
+          "edgeStrength": 1.0,
+          "edgeThreshold": 0.015,
+          "edgeWidth": 1.5,
+          "invert": 1.0
+        },
+        {
+          "blendTime": 0.3,
+          "holdTime": 0.0,
+          "monoAmount": 0.0,
+          "contrast": 1.0,
+          "midpoint": 0.5,
+          "threshold": 0.5,
+          "softness": 1.0,
+          "noiseAmount": 0.0,
+          "noiseScale": 6.0,
+          "noiseSpeed": 0.5,
+          "edgeStrength": 0.0,
+          "edgeThreshold": 0.02,
+          "edgeWidth": 1.0,
+          "invert": 0.0
+        }
+      ]
+    }
+  ]
+}

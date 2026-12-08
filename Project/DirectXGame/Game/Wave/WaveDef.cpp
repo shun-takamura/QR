@@ -3,13 +3,11 @@
 #include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 
 namespace {
 	// Vector3 の要素数（JSON 配列の長さの確認用）
 	constexpr int kVector3ElementCount = 3;
-	// 書き出す JSON の字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 }
 
 namespace WaveDefIO {
@@ -123,7 +121,7 @@ namespace WaveDefIO {
 		}
 		root["spawn_entries"] = std::move(arr);
 
-		return JsonWriter::WriteFile(filePath, root, { true, kJsonIndentWidth });
+		return JsonTuning::SaveFile(filePath, root);
 	}
 
 }

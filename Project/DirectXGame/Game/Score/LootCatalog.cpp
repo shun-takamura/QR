@@ -2,8 +2,7 @@
 
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include "Json/JsonParser.h"
-#include <filesystem>
+#include "Json/JsonTuningIO.h"
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Loot.json";
@@ -121,14 +120,11 @@ Vector4 LootCatalog::GetRarityColor(int rarity) const {
 }
 
 bool LootCatalog::Load() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 
 	std::vector<LootItemDef> items;
 	const JsonValue& list = root["items"];

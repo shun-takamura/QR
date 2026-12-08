@@ -1,0 +1,16 @@
+{
+  "_comment": "デモモード（AttractMode）の待ち時間 [秒] と流れ。titleIdleWait＝ロゴの登場から Press まで、titleReadyWait＝メニューからスタートの決定まで、hubWait＝HUB で搭乗を選ぶまで、menuWait / menuConfirmDelay＝メニューでカーソルを動かすまで / 決定まで、stageActionTime＝ステージで死ぬ（ポーズを開く）まで、bet*＝器の間（純度を上げる間隔・目標の純度）、skipDescent＝リフトの降下を飛ばす、dieInStage＝ステージで死ぬ（false でポーズから戻る）、retriesPerLap＝「もう一度」を選ぶ回数",
+  "titleIdleWait": 4.0,
+  "titleReadyWait": 2.0,
+  "hubWait": 2.5,
+  "menuWait": 1.0,
+  "menuConfirmDelay": 0.7,
+  "stageActionTime": 2.0,
+  "betRaiseDelay": 1.0,
+  "betStepInterval": 0.05,
+  "betConfirmWait": 1.5,
+  "betTargetPurity": 9.0,
+  "skipDescent": true,
+  "dieInStage": true,
+  "retriesPerLap": 1
+}

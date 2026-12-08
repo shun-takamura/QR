@@ -1,8 +1,11 @@
 #include "AttractMode.h"
 
 #include "TextRenderer.h"
+#include "Json/JsonTuningIO.h"
 
 namespace {
+	// デモモードの待ち時間などの設定
+	constexpr const char* kSettingsPath = "Resources/Json/Tuning/AttractMode.json";
 	// 「デモプレイ中」の表示位置 X（画面の左上から）[px]
 	constexpr float kDemoLabelPosX = 28.0f;
 	// 「デモプレイ中」の表示位置 Y（画面の左上から）[px]
@@ -45,6 +48,20 @@ AttractMode::AttractMode() {
 #if defined(NDEBUG) && !defined(USE_PEPPER)
 	exhibitionLocked_ = true;
 #endif
+	LoadSettings();
+}
+
+void AttractMode::LoadSettings() {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kSettingsPath, loaded)) {
+		return;
+	}
+	const JsonValue& root = loaded;
+	JsonTuning::Load(root, settings_);
+}
+
+void AttractMode::SaveSettings() const {
+	JsonTuning::SaveFile(kSettingsPath, JsonTuning::Save(settings_));
 }
 
 void AttractMode::DrawExhibitionLabels(float screenWidth) const {

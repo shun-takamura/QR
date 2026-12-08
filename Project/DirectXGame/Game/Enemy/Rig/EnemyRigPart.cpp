@@ -7,15 +7,13 @@
 #include "Components/Gameplay.h"
 #include "Components/PrefabManager.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "MathUtility.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -23,8 +21,6 @@
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/EnemyRig.json";
-	// JSON の字下げ
-	constexpr int kJsonIndentWidth = 2;
 	// 文字列の入力欄の長さ
 	constexpr size_t kNameBufferSize = 64;
 	// これより短いベクトルは長さ 0 とみなす
@@ -160,13 +156,7 @@ namespace {
 		return smoothTime > kMinSmoothTime ? 1.0f - std::exp(-dt / smoothTime) : 1.0f;
 	}
 
-	/// <summary>JSON の数を float で読む</summary>
-	/// <param name="node">読む欄</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先（無ければそのまま）</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& v) {
-		v = static_cast<float>(node[key].AsDouble(v));
-	}
+	using JsonTuning::ReadFloat;
 	/// <summary>JSON の 3 要素の配列を読む</summary>
 	/// <param name="node">読む欄</param>
 	/// <param name="key">キー</param>
@@ -411,14 +401,11 @@ bool EnemyRigPart::GetMuzzle(IImGuiEditable* owner, float muzzle, Vector3& outPo
 }
 
 bool EnemyRigPart::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	if (const JsonValue& n = root["turret"]; n.IsObject()) {
 		turretPrefab_ = n["prefab"].AsString(turretPrefab_);
 		turret_.bodyPrefab = n["bodyPrefab"].AsString(turret_.bodyPrefab);
@@ -495,12 +482,7 @@ void EnemyRigPart::SaveTuning() const {
 		n["spinSpeed"] = JsonValue(static_cast<double>(createBall_.spinSpeed));
 		root["createBall"] = std::move(n);
 	}
-	std::filesystem::path path(kTuningPath);
-	if (path.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(path.parent_path(), ec);
-	}
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void EnemyRigPart::OnImGui() {

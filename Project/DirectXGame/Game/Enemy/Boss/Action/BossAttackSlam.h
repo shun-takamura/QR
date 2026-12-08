@@ -8,7 +8,7 @@
 /// <summary>
 /// 叩きつけ：沈み込み（予兆）→プレイヤーの手前へ高く跳ぶ→着地の瞬間に地面すれすれの衝撃波リング（N 発）→硬直。
 /// 着地点は跳ぶ瞬間に一度だけ確定する（空中で追尾しない＝着地点を見て離れればかわせる）。
-/// プレイヤーの真上に着地すると衝撃波が発生と同時に当たって理不尽なので、手前 landShortDistance_ に降りる。
+/// プレイヤーの真上に着地すると衝撃波が発生と同時に当たって理不尽なので、手前 params_.landShortDistance に降りる。
 /// </summary>
 class BossAttackSlam : public BossActionState {
 	enum class Phase { Crouch, Jump, Recover, Done };
@@ -17,8 +17,9 @@ public:
 	/// <summary>叩きつけを作る</summary>
 	/// <param name="waveBulletCount">着地の衝撃波リングの弾数</param>
 	/// <param name="crouchTime">沈み込み（予兆）の長さ [秒]</param>
-	BossAttackSlam(int waveBulletCount = 24, float crouchTime = 0.5f)
-		: waveBulletCount_(waveBulletCount), crouchTime_(crouchTime) {}
+	/// <param name="params">沈み・跳躍・衝撃波・硬直（BossAttack.json の actions.Slam）</param>
+	BossAttackSlam(int waveBulletCount = 24, float crouchTime = 0.5f, const BossSlamParams& params = {})
+		: waveBulletCount_(waveBulletCount), crouchTime_(crouchTime), params_(params) {}
 
 	/// <summary>沈み込みから始め、戻す高さとして今の高さを控える</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -47,14 +48,14 @@ public:
 			if (t > 1.0f) {
 				t = 1.0f;
 			}
-			bp->y = baselineY_ - crouchDepth_ * std::sin(kPi * 0.5f * t);
+			bp->y = baselineY_ - params_.crouchDepth * std::sin(kPi * 0.5f * t);
 			if (t >= 1.0f) {
 				if (!BeginJump(ctx)) { bp->y = baselineY_; phase_ = Phase::Done; return; }
 				phase_ = Phase::Jump;
 				timer_ = 0.0f;
 			}
 		} else if (phase_ == Phase::Jump) {
-			float t = (jumpDuration_ > kMinDuration) ? (timer_ / jumpDuration_) : 1.0f;
+			float t = (params_.jumpDuration > kMinDuration) ? (timer_ / params_.jumpDuration) : 1.0f;
 			if (t > 1.0f) {
 				t = 1.0f;
 			}
@@ -67,8 +68,8 @@ public:
 			bp->x = startPos_.x + (goalPos_.x - startPos_.x) * t;
 			bp->z = startPos_.z + (goalPos_.z - startPos_.z) * t;
 			// 沈んだ位置から跳び、元の高さに着地する放物線
-			const float base = (baselineY_ - crouchDepth_) + crouchDepth_ * t;
-			bp->y = base + jumpHeight_ * std::sin(kPi * t);
+			const float base = (baselineY_ - params_.crouchDepth) + params_.crouchDepth * t;
+			bp->y = base + params_.jumpHeight * std::sin(kPi * t);
 			if (t >= 1.0f) {
 				bp->y = baselineY_;
 				FireShockwave(ctx, *bp);
@@ -77,10 +78,10 @@ public:
 			}
 		} else if (phase_ == Phase::Recover) {
 			// 叩きつけた腕を少しの間そのまま（地面を叩いた手応え）
-			if (timer_ < recoverTime_ * 0.5f) {
+			if (timer_ < params_.recoverTime * 0.5f) {
 				SetArms(ctx, kLandRaise, kLandSwing, kLandSmoothTime);
 			}
-			if (timer_ >= recoverTime_) {
+			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::Done;
 			}
 		}
@@ -140,7 +141,7 @@ private:
 			return false;
 		}
 		startPos_ = aim.origin;
-		const float len = (std::max)(0.0f, aim.distXZ - landShortDistance_);
+		const float len = (std::max)(0.0f, aim.distXZ - params_.landShortDistance);
 		goalPos_ = {
 			startPos_.x + std::sin(aim.yaw) * len,
 			baselineY_,
@@ -149,7 +150,7 @@ private:
 		ClampToBossArena(ctx, goalPos_);
 		// 衝撃波はプレイヤーの胸の高さを水平に走らせる（地面すれすれ＝地上のプレイヤーに当たる高さ）
 		const Vector3* pp = ctx.player ? ctx.player->GetEditableTranslate() : nullptr;
-		shockwaveY_ = pp ? pp->y + shockwaveHeight_ : baselineY_;
+		shockwaveY_ = pp ? pp->y + params_.shockwaveHeight : baselineY_;
 		return true;
 	}
 
@@ -178,7 +179,7 @@ private:
 		const float step = kTwoPi / static_cast<float>(waveBulletCount_);
 		for (int i = 0; i < waveBulletCount_; ++i) {
 			const Vector3 dir = BossDirFromYawPitch(step * static_cast<float>(i), 0.0f);
-			ctx.scene->SpawnEnemyBullet(origin, dir, shockwaveSpeed_, -1.0f, "EnemyBullet", nullptr, 0.0f);
+			ctx.scene->SpawnEnemyBullet(origin, dir, params_.shockwaveSpeed, -1.0f, "EnemyBullet", nullptr, 0.0f);
 		}
 	}
 
@@ -187,13 +188,7 @@ private:
 
 	int   waveBulletCount_ = 24;
 	float crouchTime_ = 0.5f;
-	float crouchDepth_ = 0.6f;
-	float jumpDuration_ = 0.9f;
-	float jumpHeight_ = 10.0f;
-	float landShortDistance_ = 5.0f;  // プレイヤーの手前に降りる距離 [m]
-	float shockwaveHeight_ = 1.0f;    // プレイヤー足元からの衝撃波の高さ [m]
-	float shockwaveSpeed_ = 25.0f;    // 衝撃波は通常弾より遅く、見て避けられる速さ
-	float recoverTime_ = 1.2f;
+	BossSlamParams params_; // 調整値（BossAttack.json の actions.Slam）
 
 	float baselineY_ = 0.0f;
 	float shockwaveY_ = 0.0f;

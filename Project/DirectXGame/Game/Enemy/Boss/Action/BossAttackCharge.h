@@ -14,8 +14,9 @@ class BossAttackCharge : public BossActionState {
 public:
 	/// <summary>突進を作る</summary>
 	/// <param name="telegraphTime">予兆（溜め）の長さ [秒]</param>
-	explicit BossAttackCharge(float telegraphTime = 0.9f)
-		: telegraphTime_(telegraphTime) {}
+	/// <param name="params">突進の調整値（BossAttack.json の actions.Charge）</param>
+	explicit BossAttackCharge(float telegraphTime = 0.9f, const BossChargeParams& params = {})
+		: telegraphTime_(telegraphTime), params_(params) {}
 
 	/// <summary>予兆から始める（タイマーを 0 に、自機の方を向く）</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -44,7 +45,7 @@ public:
 			// 突進中は向きを固定（振り向かない）。両腕を前へ突き出す
 			ctx.billboardToPlayer = false;
 			SetArms(ctx, kDashRaise, kDashSwing, kDashSmoothTime);
-			float t = (dashDuration_ > kMinDuration) ? (timer_ / dashDuration_) : 1.0f;
+			float t = (params_.dashDuration > kMinDuration) ? (timer_ / params_.dashDuration) : 1.0f;
 			if (t > 1.0f) {
 				t = 1.0f;
 			}
@@ -55,7 +56,7 @@ public:
 			}
 			if (hitVolume_) {
 				if (Vector3* hp = hitVolume_->GetEditableTranslate()) {
-					*hp = ResolveBossHitAnchor(ctx, hitLocalOffset_);
+					*hp = ResolveBossHitAnchor(ctx, params_.hitLocalOffset);
 				}
 			}
 			if (t >= 1.0f) {
@@ -65,7 +66,7 @@ public:
 			}
 		} else if (phase_ == Phase::Recover) {
 			ctx.billboardToPlayer = true;
-			if (timer_ >= recoverTime_) {
+			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::Done;
 			}
 		}
@@ -91,15 +92,15 @@ private:
 			return false;
 		}
 		startPos_ = aim.origin;
-		// プレイヤーの位置を overshoot_ だけ突き抜ける
-		const float len = aim.distXZ + overshoot_;
+		// プレイヤーの位置を params_.overshoot だけ突き抜ける
+		const float len = aim.distXZ + params_.overshoot;
 		goalPos_ = {
 			startPos_.x + std::sin(aim.yaw) * len,
 			startPos_.y,
 			startPos_.z + std::cos(aim.yaw) * len,
 		};
 		ClampToBossArena(ctx, goalPos_);
-		hitVolume_ = ctx.scene->SpawnEnemyAt("BossMeleeHit", ResolveBossHitAnchor(ctx, hitLocalOffset_));
+		hitVolume_ = ctx.scene->SpawnEnemyAt("BossMeleeHit", ResolveBossHitAnchor(ctx, params_.hitLocalOffset));
 		if (hitVolume_) {
 			hitVolume_->SetRotate({ 0.0f, aim.yaw, 0.0f });
 		}
@@ -150,11 +151,7 @@ private:
 	float timer_ = 0.0f;
 
 	float telegraphTime_ = 0.9f;
-	float dashDuration_ = 0.6f;
-	float overshoot_ = 6.0f;          // プレイヤー位置からさらに進む距離 [m]
-	float recoverTime_ = 0.8f;
-	// 胴の中心は脚の分だけ高い（地面から 3.4m）ので、判定は自機の胸の高さまで下げる
-	Vector3 hitLocalOffset_{ 0.0f, -1.6f, 1.5f };
+	BossChargeParams params_; // 調整値（BossAttack.json の actions.Charge）
 
 	Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
 	Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };

@@ -170,8 +170,9 @@ public:
 	/// <param name="changed">値を書き換えたら true にする（呼ぶ側が保存する）</param>
 	/// <param name="seekTo">"Jump" ボタンでその秒へシークするためのコールバック。</param>
 	void OnImGuiTuning(bool& changed, const std::function<void(float)>& seekTo);
-	/// <summary>雲のパラメータ（保存はしない。値が決まったら既定値かチューニング JSON へ移す）</summary>
-	void OnImGuiClouds();
+	/// <summary>遠景の雲のパラメータ（ステージの Save で root["cloudLayer"] に保存される）</summary>
+	/// <param name="changed">Save を押したら true にする（呼ぶ側が保存する）</param>
+	void OnImGuiClouds(bool& changed);
 	/// <summary>雲海のパラメータ（ステージの Save で root["raymarchClouds"] に保存される）</summary>
 	void OnImGuiRaymarchClouds();
 
@@ -218,6 +219,8 @@ private:
 	/// <param name="v">書き込む環境値</param>
 	/// <param name="applyTint">false なら Skybox の着色だけ書かない</param>
 	void ApplyValues(const StageEnvValues& v, bool applyTint);
+	/// <summary>遠景の雲の器を作る（まだ無い時だけ。高さはステージの既定値）。GPU の準備は InitializeClouds</summary>
+	void CreateCloudLayer();
 
 	Skybox* skybox_ = nullptr;
 	Object3DManager* object3DManager_ = nullptr;

@@ -2,12 +2,10 @@
 
 #include "Effect/EffectManager.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -15,8 +13,6 @@
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/PlayerBeam.json";
-	// JSON の字下げ
-	constexpr int kJsonIndentWidth = 2;
 	// 種類ごとの JSON のキー（PlayerBeamPart::Kind の順）
 	constexpr const char* kKindKeys[] = { "charge1", "charge2", "funnelLarge", "meleeB4" };
 	// ImGui の見出し（PlayerBeamPart::Kind の順）
@@ -66,13 +62,7 @@ namespace {
 		t = std::clamp(t, 0.0f, 1.0f);
 		return t * t * (kSmoothstepSquareCoef - kSmoothstepCubeCoef * t);
 	}
-	/// <summary>JSON の数を float で読む</summary>
-	/// <param name="node">読む欄</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先（無ければそのまま）</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& v) {
-		v = static_cast<float>(node[key].AsDouble(v));
-	}
+	using JsonTuning::ReadFloat;
 }
 
 void PlayerBeamPart::Initialize(IPlayerBeamHost* host) {
@@ -222,14 +212,11 @@ void PlayerBeamPart::Update(float dt) {
 }
 
 bool PlayerBeamPart::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	for (size_t i = 0; i < profiles_.size(); ++i) {
 		const JsonValue& n = root[kKindKeys[i]];
 		if (!n.IsObject()) {
@@ -264,12 +251,7 @@ void PlayerBeamPart::SaveTuning() const {
 		n["damageScale"] = JsonValue(static_cast<double>(p.damageScale));
 		root[kKindKeys[i]] = std::move(n);
 	}
-	std::filesystem::path path(kTuningPath);
-	if (path.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(path.parent_path(), ec);
-	}
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void PlayerBeamPart::OnImGui() {

@@ -1,5 +1,5 @@
 {
-  "_comment": "ボスの行動の選び方（BossIdleState）。brain＝クールタイム・確率・発狂（秒・確率 0〜1・HP 比率）。attacks＝ランダムに選ぶ攻撃の表。name は BossIdleState.cpp の kAttackTable の名前、nearWeight / farWeight は近接レンジ内 / 外の抽選の重み、telegraph は予兆の秒（発狂中は rageTelegraphScale 倍）、bullets は弾数 [通常, 発狂]、armLostTo は腕が両方壊れた時に重みを渡す先。抽選から漏れた時は最後の攻撃",
+  "_comment": "ボスの行動の選び方（BossIdleState）。brain＝クールタイム・確率・発狂（秒・確率 0〜1・HP 比率）。attacks＝ランダムに選ぶ攻撃の表。name は BossIdleState.cpp の kAttackTable の名前、nearWeight / farWeight は近接レンジ内 / 外の抽選の重み、telegraph は予兆の秒（発狂中は rageTelegraphScale 倍）、bullets は弾数 [通常, 発狂]、armLostTo は腕が両方壊れた時に重みを渡す先。抽選から漏れた時は最後の攻撃。actions＝行動ごとの調整値（キーは攻撃の名前と Approach 接近 / JumpOver 飛び越え / Roar 発狂の咆哮 / Stagger ひるみ。秒・m・m/秒・rad、hitLocalOffset は判定の位置 [x, y, z] m。各キーの意味は IBossState.h の Boss*Params）。afterStaggerAttackCooldown はひるみの後の最低のクールタイム [秒]",
   "brain": {
     "attackCooldownBase": 1.5,
     "attackChance": 0.5,
@@ -11,6 +11,7 @@
     "jumpCooldownBase": 4.0,
     "jumpChance": 0.3,
     "afterRoarAttackCooldown": 0.3,
+    "afterStaggerAttackCooldown": 0.6,
     "gravityOrbHpRatios": [ 0.7, 0.35 ]
   },
   "attacks": [
@@ -20,5 +21,17 @@
     { "name": "Charge", "nearWeight": 20, "farWeight": 15, "telegraph": 0.9 },
     { "name": "Spread", "nearWeight": 0,  "farWeight": 30, "telegraph": 0.8, "bullets": [ 7, 9 ] },
     { "name": "Ranged", "nearWeight": 0,  "farWeight": 20, "telegraph": 1.2 }
-  ]
+  ],
+  "actions": {
+    "Melee":    { "activeDuration": 0.25, "recoverTime": 0.5, "hitLocalOffset": [ 0.0, 0.0, 4.0 ] },
+    "Slam":     { "crouchDepth": 0.6, "jumpDuration": 0.9, "jumpHeight": 10.0, "landShortDistance": 5.0, "shockwaveHeight": 1.0, "shockwaveSpeed": 25.0, "recoverTime": 1.2 },
+    "Radial":   { "ringCount": 2, "ringInterval": 0.4, "recoverTime": 1.0 },
+    "Charge":   { "dashDuration": 0.6, "overshoot": 6.0, "recoverTime": 0.8, "hitLocalOffset": [ 0.0, -1.6, 1.5 ] },
+    "Spread":   { "spreadAngle": 1.047, "volleyCount": 3, "volleyInterval": 0.35, "recoverTime": 0.8 },
+    "Ranged":   { "recoverTime": 1.0 },
+    "Approach": { "duration": 1.2, "speed": 6.0, "stopDistance": 8.0 },
+    "JumpOver": { "duration": 0.8, "jumpHeight": 6.0, "landDistance": 6.0 },
+    "Roar":     { "duration": 1.5, "shakeIntensity": 0.35, "shakeDurationRate": 0.7, "blinkHz": 8.0, "blinkFadeRate": 0.5 },
+    "Stagger":  { "shakeIntensity": 0.25, "shakeDuration": 0.4, "sinkDepth": 0.8, "swaySpeed": 14.0, "swayAmplitude": 0.02, "blinkHz": 6.0, "blinkStrength": 0.8 }
+  }
 }

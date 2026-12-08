@@ -1,5 +1,5 @@
 #include "FeatherLandTransition.h"
-#include "TransitionTuning.h"
+#include "Json/JsonTuningIO.h"
 #include "TransitionManager.h"
 #include "SceneManager.h"
 #include "DirectXCore.h"
@@ -644,19 +644,19 @@ void FeatherLandTransition::OnImGui() {
 }
 
 void FeatherLandTransition::LoadTuning(const JsonValue& json) {
-	TransitionTuning::Load(json, settings_);
+	JsonTuning::Load(json, settings_);
 	ScreenWaterSurface::Settings water = water_.GetSettings();
-	TransitionTuning::Load(json["water"], water);
+	JsonTuning::Load(json["water"], water);
 	water_.SetSettings(water);
 	FeatherRenderer::Settings feather = renderer_.GetSettings();
-	TransitionTuning::Load(json["feather"], feather);
+	JsonTuning::Load(json["feather"], feather);
 	renderer_.SetSettings(feather);
 	SetHoldDuration(static_cast<float>(json["holdDuration"].AsDouble(GetHoldDuration())));
 }
 
 void FeatherLandTransition::SaveTuning(JsonValue& json) const {
-	json = TransitionTuning::Save(settings_);
-	json["water"] = TransitionTuning::Save(water_.GetSettings());
-	json["feather"] = TransitionTuning::Save(renderer_.GetSettings());
+	json = JsonTuning::Save(settings_);
+	json["water"] = JsonTuning::Save(water_.GetSettings());
+	json["feather"] = JsonTuning::Save(renderer_.GetSettings());
 	json["holdDuration"] = JsonValue(static_cast<double>(GetHoldDuration()));
 }

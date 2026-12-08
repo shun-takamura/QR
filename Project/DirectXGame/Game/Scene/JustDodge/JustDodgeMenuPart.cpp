@@ -8,6 +8,7 @@
 #include "RandomGenerator.h"
 #include "WindowsApplication.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 
 #include <algorithm>
 #include <cmath>
@@ -45,10 +46,7 @@ namespace {
 		return 1.0f - inv * inv * inv;
 	}
 
-	/// <summary>数をあれば読む</summary>
-	void ReadFloat(const JsonValue& j, const char* key, float& v) {
-		v = static_cast<float>(j[key].AsDouble(v));
-	}
+	using JsonTuning::ReadFloat;
 	/// <summary>[x, y] をあれば読む</summary>
 	void ReadVec2(const JsonValue& j, const char* key, Vector2& v) {
 		const JsonValue& a = j[key];

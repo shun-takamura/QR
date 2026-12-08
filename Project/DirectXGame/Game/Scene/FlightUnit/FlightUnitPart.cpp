@@ -13,11 +13,9 @@
 #include "SoundManager.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <string>
 
 #ifdef _DEBUG
@@ -29,8 +27,6 @@ namespace {
 	constexpr float kMinCosPitch = 1e-6f;
 	// クールタイムの下限 [秒]（0 で割らないように）
 	constexpr float kMinCooldownSeconds = 1e-3f;
-	// 調整値の JSON を書き出すときの字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/FlightUnit.json";
 	constexpr const char* kBackpackDir = "Resources/Models/Weapons/FlightUnit/Backpack/Export";
@@ -452,14 +448,11 @@ bool FlightUnitPart::TryAbsorbHit(int damage) {
 }
 
 bool FlightUnitPart::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	const char* keys[] = { "", "assault", "guard", "mobility" };
 	for (size_t i = 1; i < skills_.size(); ++i) {
 		if (skills_[i] && root[keys[i]].IsObject()) {
@@ -508,12 +501,7 @@ void FlightUnitPart::SaveTuning() const {
 	bp["mount"] = FlightUnitSkill::WriteTransform(backpackMount_);
 	root["backpack"] = std::move(bp);
 
-	std::filesystem::path p(kTuningPath);
-	if (p.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(p.parent_path(), ec);
-	}
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void FlightUnitPart::OnImGui() {

@@ -10,14 +10,12 @@
 #include "SoundManager.h"
 #include "RandomGenerator.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdio>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -25,8 +23,6 @@
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/EnemyBall.json";
-	// JSON の字下げ
-	constexpr int kJsonIndentWidth = 2;
 	// 文字列の入力欄の長さ
 	constexpr size_t kNameBufferSize = 64;
 	// これより短いベクトルは長さ 0 とみなす
@@ -62,20 +58,8 @@ namespace {
 		return Normalized(Add(Mul(from, 1.0f - t), Mul(to, t)), to);
 	}
 
-	/// <summary>JSON の数を float で読む</summary>
-	/// <param name="node">読む欄</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先（無ければそのまま）</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& v) {
-		v = static_cast<float>(node[key].AsDouble(v));
-	}
-	/// <summary>JSON の数を int で読む</summary>
-	/// <param name="node">読む欄</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先（無ければそのまま）</param>
-	void ReadInt(const JsonValue& node, const char* key, int& v) {
-		v = static_cast<int>(node[key].AsDouble(static_cast<double>(v)));
-	}
+	using JsonTuning::ReadFloat;
+	using JsonTuning::ReadInt;
 #ifdef _DEBUG
 	/// <summary>文字列の入力欄</summary>
 	/// <param name="label">見出し</param>
@@ -420,14 +404,11 @@ bool EnemyBallPart::FindThrownBallInReach(const Vector3& center, float reach, Ve
 }
 
 bool EnemyBallPart::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& n = result.value;
+	const JsonValue& n = loaded;
 	ballPrefab_ = n["ballPrefab"].AsString(ballPrefab_);
 	ReadFloat(n, "speed", speed_);
 	followCamera_ = n["followCamera"].AsBool(followCamera_);
@@ -470,12 +451,7 @@ void EnemyBallPart::SaveTuning() const {
 	n["breakEffect"] = JsonValue(breakEffect_);
 	n["guardEffect"] = JsonValue(guardEffect_);
 	n["guardSparkInterval"] = JsonValue(static_cast<double>(guardSparkInterval_));
-	std::filesystem::path path(kTuningPath);
-	if (path.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(path.parent_path(), ec);
-	}
-	JsonWriter::WriteFile(kTuningPath, n, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, n);
 }
 
 void EnemyBallPart::OnImGui() {

@@ -44,7 +44,7 @@ public:
 		float edgeWidth = 0.08f;                       // ディゾルブの縁の幅
 		float noiseScale = 1.5f;                       // ディゾルブのノイズの細かさ
 
-		// JSON との行き来（TransitionTuning.h）。項目を足したらここにも足す
+		// JSON との行き来（Json/JsonTuningIO.h の JsonTuning::Load / Save）。項目を足したらここにも足す
 		template <class V>
 		void Visit(V& v) {
 			v("lightDirection", lightDirection);

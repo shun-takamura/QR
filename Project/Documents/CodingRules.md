@@ -11,6 +11,7 @@
 ## 目次
 
 1. [データ駆動](#1-データ駆動)
+2. [調整データの外部ファイル化](#2-調整データの外部ファイル化)
 
 ---
 
@@ -47,12 +48,7 @@
    - `{ 名前, 作る関数 }` の配列にして、前から探す。
    - 作る関数には、キャプチャなしのラムダか関数を入れる。
 5. **JSON に出す調整値**
-   - 置き場は `Resources/Json/Tuning/`。
-   - JSON の読み込みは自作の `JsonParser` だけを使う（外部ライブラリは使わない）。
-   - 読むのは起動時かオブジェクトを作る時の 1 回だけで、毎フレームは読まない。
-   - キーが無い時はコード側の既定値を使い、エラーにはしない。
-   - `_comment` に各キーの意味と単位を書く。
-   - パスは組み立てず、フルパスの文字列で書く。
+   - 置き場・読み書きの関数・保存の決まりは、第 2 章「[調整データの外部ファイル化](#2-調整データの外部ファイル化)」に従う。
 
 ### このプロジェクトでの例
 
@@ -78,3 +74,83 @@
   - 大きくなったらステートパターンなどで分ける（例：ボスの `IBossState`）。
 - **条件が 1〜2 個で、データの違いではない分岐**（範囲チェック、null チェックなど）。
 - **ImGui のスライダーの最小・最大・刻み。**
+
+---
+
+## 2. 調整データの外部ファイル化
+
+### 決まり
+
+- **ゲームの手触りを決める値はコードに埋めない。** 速さ・時間・距離・ダメージ・確率・色・カメラ・UI の配置は JSON に出し、コードを直さずに変えられるようにする。
+- **置き場は `Resources/Json/Tuning/`。** 持ち主のクラスが決まっている値は、その持ち主の JSON（または持ち主の欄）に入れ、同じ値を 2 か所に書かない。
+- **読み書きは `GameEngine/Utility/Json/JsonTuningIO.h` の `JsonTuning` だけを使う。** ファイルを読む・保存する・キーを読む関数を、クラスごとに書かない。
+- **キーと変数の組は 1 か所（Visit）にだけ書く。** 同じ一覧を読みと書きの両方に通し、読みと書きでキーがずれないようにする。
+- **ImGui で変えられる値は、必ず保存できるようにする。** Save ボタンを付けるか、StagePlay の自動保存（`changed`）に乗せる。閉じたら消える調整 UI は作らない。
+- **キーが無い・型が違う時は、コードの初期値のまま。** エラーにしない。コードの初期値と JSON の値は同じにしておく。
+- JSON の読み書きは自作の `JsonValue` / `JsonParser` / `JsonWriter` だけで行う（外部ライブラリは使わない）。バイナリにはしない。
+- 読むのは起動時かオブジェクトを作る時（と ImGui の Load ボタン）だけで、毎フレームは読まない。
+- パスは組み立てず、フルパスの文字列を定数で書く。
+
+### なぜ
+
+- プランナーがコードを読まずに、ファイルとツールだけで値を変えて保存できる。
+- 同じ「読む・保存する」の写しが 17 か所以上にあり、字下げや例外の扱いがそろっていなかった。
+- ImGui で詰めた値がゲームを閉じると消え、コードに写し直す手間と写し間違いが起きていた。
+
+### やり方
+
+1. **ファイルを読む・書く**
+   - `JsonTuning::LoadFile(パス, 読み込み先)`：ファイルが無い・読めない時は false。
+   - 読んだ値は必ず `const JsonValue&` で引く。const でない `operator[]` は、無いキーを足してしまう。
+     ```cpp
+     JsonValue loaded;
+     if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+         return;
+     }
+     const JsonValue& root = loaded;
+     ```
+   - `JsonTuning::SaveFile(パス, 値)`：フォルダが無ければ作り、字下げ 2 で書く。今のファイルの `_comment` は引き継ぐ（保存で説明が消えない）。
+2. **キーと変数の一覧（Visit）**
+   - 構造体にまとまっている値は、構造体にメンバ関数 `template <class Visitor> void Visit(Visitor& v)` を書き、`v("キー", メンバ);` を並べる。
+     - 読む：`JsonTuning::Load(json, 構造体)`。書く：`json = JsonTuning::Save(構造体)`。
+     - GPU の定数バッファの構造体に足してもよい（メンバ関数はメモリの並びを変えない）。実行中に決まる値（位置など）は並べない。
+   - クラスのメンバのままの値は、`template <class Self, class Visitor> static void VisitTuning(Self& self, const Visitor& visitor)` を書く。
+     - 読む：`VisitTuning(*this, JsonTuning::Reader(json))`。書く：`VisitTuning(*this, JsonTuning::Writer(json))`。
+   - 型は float・int・bool・std::string・Vector2/3/4。色は Vector4（`[r, g, b, a]`）で書く。
+   - 1 つだけ読む時は `JsonTuning::ReadFloat` / `ReadInt` / `ReadBool` / `ReadString` / `GetFloat`、書く時は `WriteFloat` / `WriteInt`。
+3. **部品の欄**
+   - シーンの JSON に部品の欄を作る時は、部品に `LoadTuning(const JsonValue&)` / `SaveTuning(JsonValue&) const` を持たせ、シーンが `root["欄の名前"]` を渡す。
+   - シーンの調整値を読んだ後に作る部品（後回しの初期化など）は、作った直後に自分の欄を読む。
+4. **ImGui からの保存**
+   - StagePlay の部品は `OnImGui(bool& changed)` にし、値を確定した所で `changed |= ImGui::IsItemDeactivatedAfterEdit();` とする。`changed` が立つと StagePlay.json に自動で保存される。
+   - それ以外は「Save」「Load」のボタンを付ける。
+5. **ファイル単位の UI の配置**
+   - 定数がまとまっている UI のファイルは、無名名前空間に配置の構造体（Visit 付き）と、その変数を 1 つ置く。
+   - 定数を参照していた所は、その変数のメンバに置き換える。読むのはシーン・部品の初期化か LoadTuning。
+6. **新しい JSON を作る時**
+   - 中身はコードの初期値と同じにする。数が多い・入れ子が深いものは、手で書かずにゲームの Save ボタンで書き出す。
+   - `_comment` に各キーの意味と単位を書く（各キーの意味がコードの構造体に書いてある時は、構造体の名前を書けばよい）。
+
+### このプロジェクトでの例
+
+- **共通の関数**：`GameEngine/Utility/Json/JsonTuningIO.h` の `JsonTuning`（`LoadFile`・`SaveFile`・`Reader`・`Writer`・`Load`・`Save`）。
+- **構造体の Visit**
+  - `AttractMode.h` の `Settings` → `Resources/Json/Tuning/AttractMode.json`。
+  - `WaterSurface.h`・`CloudLayer.h` の `Params`（タイトル・ボス戦の床の水・雲海で使う）。
+  - `IBossState.h` の `BossMeleeParams` など行動ごとの構造体 → `BossAttack.json` の `actions` 欄（攻撃・接近・飛び越え・咆哮・ひるみ）。
+- **クラスの VisitTuning**
+  - `TitleScene.cpp` → `Title.json`。
+  - `BossClearSequence.cpp`・`StageClearBanner.cpp`・`BossLockOnMarker.cpp`・`StripeTransition.cpp`。
+  - `StagePlayScene.cpp` の `VisitBossHpBarTuning` → `StagePlay.json` の `bossHpBar` 欄。
+- **部品の欄**：`StagePlay.json` の `clearSequence`・`bossLockOnMarker`・`bossWater`（`bossWater` と `bossLockOnMarker` は後から作るので、作った直後に自分の欄を読む）。
+- **UI の配置**：`ResultScene.cpp` の `ResultLayout` → `Result.json`、`LoadoutScreen.cpp` の `LoadoutLayout` → `Hub.json` の `loadoutScreen.layout`、`CockpitConsole.cpp` の `ConsoleLayout`、`LaunchControlBoard.cpp` の `LaunchBoardLayout`。
+
+### 対象外
+
+- **計算のための定数**：イプシロン・0 割りよけの下限・成分の数・配列の大きさ・ビット演算・単位の換算（秒 ⇔ 分など）・数学の定数。
+- **メッシュや点の分割数**（ループの回数で、見た目の調整ではないもの）。
+- **JSON にキーが無い時の既定値**（`kDefault…`・`kFallback…`）。既定値そのものはコードに残す。
+- **ImGui のスライダーの最小・最大・刻み、メンバの初期値、添字。**
+- **アニメーションの代わりのポーズの形**（ボスの腕の構えの角度と寄る時間など）。モーションのデータとして扱う。
+- **文字列**（画面の文言・エフェクト名・サウンド名）。
+- **開発用のシーン**（DemoScene）と、シーンと一緒に保存される値（カメラのキー・スプライン・プレハブ）。

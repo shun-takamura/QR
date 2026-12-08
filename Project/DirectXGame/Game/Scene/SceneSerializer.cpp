@@ -1,11 +1,10 @@
 #include "SceneSerializer.h"
 
-#include <filesystem>
-
 #include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
 #include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 
 namespace {
 	// シーンの JSON を書き出すときの字下げ [スペースの数]
@@ -183,12 +182,7 @@ namespace {
 namespace SceneSerializer {
 
 	bool WriteFile(const std::string& filePath, const SceneData& data) {
-		std::filesystem::path path(filePath);
-		if (path.has_parent_path()) {
-			std::error_code ec;
-			std::filesystem::create_directories(path.parent_path(), ec);
-		}
-		return JsonWriter::WriteFile(filePath, BuildRoot(data), { true, kJsonIndentWidth });
+		return JsonTuning::SaveFile(filePath, BuildRoot(data));
 	}
 
 	std::string ToString(const SceneData& data) {

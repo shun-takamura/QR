@@ -6,6 +6,7 @@
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -15,6 +16,169 @@
 #endif
 
 namespace {
+	/// <summary>コクピットの画面の細かい配置（UI 座標 [px]）・崩れる演出・輪の点（Hub.json の cockpitConsole.layout）</summary>
+	struct ConsoleLayout {
+		float collapseSquashEnd = 0.6f; // 切れる演出の前半（縦に潰れる）が終わる進み（0〜1）
+		float collapseShrinkSpan = 0.4f; // 切れる演出の後半（横線が縮む）の長さ（進み 0〜1）
+		float collapsedScaleY = 0.004f; // 縦に潰れ切ったときの縦の倍率
+		float minCollapseScaleX = 0.002f; // 横線が縮み切ったときの横の倍率の下限
+		float collapseBrightnessBoost = 1.5f; // 縦に潰れるときに明るさに足す量
+		float collapseLineWidthRatio = 0.92f; // 潰れていく間の横線の幅（画面の幅に対する割合）
+		float collapseLineMinHeight = 3.0f; // 潰れていく間の横線の最小の太さ [px]
+		float collapseLineExtraHeight = 4.0f; // 潰れ始めの横線に足す太さ [px]
+		float collapseLineShrinkFade = 0.3f; // 横線が縮む間に薄くする割合
+		float collapseLineGlow = 2.5f; // 潰れていく間の横線の光の強さ
+		float collapseDotExtraSize = 10.0f; // 最後の点の縮み始めに足す大きさ [px]
+		float collapseDotMinSize = 4.0f; // 最後の点の最小の大きさ [px]
+		float collapseDotGlow = 4.0f; // 最後の点の光の強さ
+		float backgroundLineAlpha = 0.8f; // 背景の枠の線の不透明度
+		float backgroundFaintAlpha = 0.45f; // 背景の薄い飾りの不透明度
+		float frameLeft = 0.03f; // 枠の線の左端（画面の幅に対する割合）。飾りの文字の左端も同じ
+		float frameStepStart = 0.30f; // 枠の線の中央の段の下がり始め（画面の幅に対する割合）
+		float frameInnerLeft = 0.32f; // 枠の線の中央の段の左端（画面の幅に対する割合）
+		float frameInnerRight = 0.68f; // 枠の線の中央の段の右端（画面の幅に対する割合）
+		float frameStepEnd = 0.70f; // 枠の線の中央の段の上がり終わり（画面の幅に対する割合）
+		float frameRight = 0.97f; // 枠の線の右端（画面の幅に対する割合）
+		float topFrameY = 0.075f; // 上の枠の線の高さ（画面の高さに対する割合）
+		float frameInwardStep = 10.0f; // 枠の線の中央を内側へ下げる量 [px]
+		float bottomFrameY = 0.925f; // 下の枠の線の高さ（画面の高さに対する割合）
+		int outerDotsPerSegment = 30; // 外の輪の 1 区切りの点の数
+		int outerDotsShownPerSegment = 26; // 外の輪の 1 区切りのうち描く点の数（残りが切れ目）
+		int outerMajorDotInterval = 10; // 外の輪で大きい点を置く間隔 [点]
+		float outerMajorDotSize = 5.0f; // 外の輪の大きい点の大きさ [px]
+		float outerMinorDotSize = 3.0f; // 外の輪の小さい点の大きさ [px]
+		float outerDotGlow = 0.8f; // 外の輪の点の光の強さ
+		float innerRingRadiusRatio = 0.84f; // 内の輪の半径（外の輪に対する割合）
+		float innerRingSpeedRatio = 0.6f; // 内の輪の回る速さ（外の輪に対する割合）
+		Vector2 innerDotSize{ 2.0f, 2.0f }; // 内の輪の点の大きさ [px]
+		float tickLeftStart = 1.16f; // 左の目盛りの外端（輪の半径に対する割合）
+		float tickHorizontalLength = 0.12f; // 左右の目盛りの長さ（輪の半径に対する割合）
+		float tickGlow = 0.6f; // 目盛りの光の強さ
+		float tickNearStart = 1.04f; // 右・下の目盛りの内端（輪の半径に対する割合）
+		float tickTopStart = 1.12f; // 上の目盛りの外端（輪の半径に対する割合）
+		float tickVerticalLength = 0.08f; // 上下の目盛りの長さ（輪の半径に対する割合）
+		float decorLabelScale = 0.5f; // 飾りの文字の大きさ
+		float decorLabelBelowFrame = 10.0f; // 上の飾りの文字を上の枠の線からどれだけ下に置くか [px]
+		float decorRightLabelX = 0.80f; // 右上の飾りの文字の左端（画面の幅に対する割合）
+		float decorLabelAboveFrame = 26.0f; // 下の飾りの文字を下の枠の線からどれだけ上に置くか [px]
+		float timeCodeX = 0.90f; // 時刻の飾りの文字の左端（画面の幅に対する割合）
+		float panelFlickerSeconds = 0.2f; // メニューの枠がチカチカして出る長さ [秒]
+		float panelExtraHeight = 70.0f; // メニューの枠の高さに足す上下の余白の合計 [px]
+		float panelOffsetY = 8.0f; // メニューの枠を下へずらす量 [px]
+		float panelFillRed = 0.01f; // メニューの枠の薄い塗りの赤
+		float panelFillGreen = 0.05f; // メニューの枠の薄い塗りの緑
+		float panelFillBlue = 0.03f; // メニューの枠の薄い塗りの青
+		float panelFillAlpha = 0.55f; // メニューの枠の薄い塗りの不透明度
+		float panelLineThickness = 1.5f; // メニューの枠の細い線の太さ [px]
+		float tabWidthRatio = 0.4f; // 見出しの札の幅（枠の幅に対する割合）
+		float tabHeight = 24.0f; // 見出しの札の高さ [px]
+		float tabAlpha = 0.8f; // 見出しの札の不透明度
+		float tabGlow = 0.6f; // 見出しの札の光の強さ
+		float headingScale = 0.6f; // 見出しの文字の大きさ
+		float headingTextGreen = 0.08f; // 見出しの文字（札の上の暗い緑）の緑
+		float headingTextBlue = 0.04f; // 見出しの文字（札の上の暗い緑）の青
+		float itemAppearDelay = 0.12f; // 枠が出てから最初の項目が出るまで [秒]
+		float itemFlickerSeconds = 0.15f; // 項目がチカチカして出る長さ [秒]
+		float highlightInsetX = 12.0f; // 選んだ項目の帯の左の余白 [px]
+		float highlightOffsetY = 4.0f; // 選んだ項目の帯を文字から上へずらす量 [px]
+		float highlightWidthTrim = 24.0f; // 選んだ項目の帯を枠の幅から縮める量（左右の余白の合計）[px]
+		float highlightHeightRatio = 0.78f; // 選んだ項目の帯の高さ（行の高さに対する割合）
+		float highlightAlpha = 0.16f; // 選んだ項目の帯の不透明度
+		float highlightGlow = 0.15f; // 選んだ項目の帯の光の強さ
+		float unselectedAlpha = 0.75f; // 選んでいない項目の文字の不透明度
+		float unselectedGlowRatio = 0.35f; // 選んでいない項目の文字の光の強さ（選んだ項目に対する割合）
+		float lockedLabelOffsetX = 90.0f; // LOCKED を枠の右端からどれだけ左に置くか [px]
+		float lockedLabelOffsetY = 14.0f; // LOCKED を項目の文字からどれだけ下に置くか [px]
+		float lockedLabelScale = 0.5f; // LOCKED の文字の大きさ
+		float thick = 2.0f;
+		float corner = 18.0f;
+		float cornerThick = 3.0f;
+
+		/// <summary>キーと変数の一覧（JsonTuning::Load / Save に通す）</summary>
+		/// <param name="v">JsonTuning::Reader か Writer</param>
+		template <class Visitor>
+		void Visit(Visitor& v) {
+			v("collapseSquashEnd", collapseSquashEnd);
+			v("collapseShrinkSpan", collapseShrinkSpan);
+			v("collapsedScaleY", collapsedScaleY);
+			v("minCollapseScaleX", minCollapseScaleX);
+			v("collapseBrightnessBoost", collapseBrightnessBoost);
+			v("collapseLineWidthRatio", collapseLineWidthRatio);
+			v("collapseLineMinHeight", collapseLineMinHeight);
+			v("collapseLineExtraHeight", collapseLineExtraHeight);
+			v("collapseLineShrinkFade", collapseLineShrinkFade);
+			v("collapseLineGlow", collapseLineGlow);
+			v("collapseDotExtraSize", collapseDotExtraSize);
+			v("collapseDotMinSize", collapseDotMinSize);
+			v("collapseDotGlow", collapseDotGlow);
+			v("backgroundLineAlpha", backgroundLineAlpha);
+			v("backgroundFaintAlpha", backgroundFaintAlpha);
+			v("frameLeft", frameLeft);
+			v("frameStepStart", frameStepStart);
+			v("frameInnerLeft", frameInnerLeft);
+			v("frameInnerRight", frameInnerRight);
+			v("frameStepEnd", frameStepEnd);
+			v("frameRight", frameRight);
+			v("topFrameY", topFrameY);
+			v("frameInwardStep", frameInwardStep);
+			v("bottomFrameY", bottomFrameY);
+			v("outerDotsPerSegment", outerDotsPerSegment);
+			v("outerDotsShownPerSegment", outerDotsShownPerSegment);
+			v("outerMajorDotInterval", outerMajorDotInterval);
+			v("outerMajorDotSize", outerMajorDotSize);
+			v("outerMinorDotSize", outerMinorDotSize);
+			v("outerDotGlow", outerDotGlow);
+			v("innerRingRadiusRatio", innerRingRadiusRatio);
+			v("innerRingSpeedRatio", innerRingSpeedRatio);
+			v("innerDotSize", innerDotSize);
+			v("tickLeftStart", tickLeftStart);
+			v("tickHorizontalLength", tickHorizontalLength);
+			v("tickGlow", tickGlow);
+			v("tickNearStart", tickNearStart);
+			v("tickTopStart", tickTopStart);
+			v("tickVerticalLength", tickVerticalLength);
+			v("decorLabelScale", decorLabelScale);
+			v("decorLabelBelowFrame", decorLabelBelowFrame);
+			v("decorRightLabelX", decorRightLabelX);
+			v("decorLabelAboveFrame", decorLabelAboveFrame);
+			v("timeCodeX", timeCodeX);
+			v("panelFlickerSeconds", panelFlickerSeconds);
+			v("panelExtraHeight", panelExtraHeight);
+			v("panelOffsetY", panelOffsetY);
+			v("panelFillRed", panelFillRed);
+			v("panelFillGreen", panelFillGreen);
+			v("panelFillBlue", panelFillBlue);
+			v("panelFillAlpha", panelFillAlpha);
+			v("panelLineThickness", panelLineThickness);
+			v("tabWidthRatio", tabWidthRatio);
+			v("tabHeight", tabHeight);
+			v("tabAlpha", tabAlpha);
+			v("tabGlow", tabGlow);
+			v("headingScale", headingScale);
+			v("headingTextGreen", headingTextGreen);
+			v("headingTextBlue", headingTextBlue);
+			v("itemAppearDelay", itemAppearDelay);
+			v("itemFlickerSeconds", itemFlickerSeconds);
+			v("highlightInsetX", highlightInsetX);
+			v("highlightOffsetY", highlightOffsetY);
+			v("highlightWidthTrim", highlightWidthTrim);
+			v("highlightHeightRatio", highlightHeightRatio);
+			v("highlightAlpha", highlightAlpha);
+			v("highlightGlow", highlightGlow);
+			v("unselectedAlpha", unselectedAlpha);
+			v("unselectedGlowRatio", unselectedGlowRatio);
+			v("lockedLabelOffsetX", lockedLabelOffsetX);
+			v("lockedLabelOffsetY", lockedLabelOffsetY);
+			v("lockedLabelScale", lockedLabelScale);
+			v("thick", thick);
+			v("corner", corner);
+			v("cornerThick", cornerThick);
+		}
+	};
+
+	// 今の細かい配置（LoadTuning で Hub.json の cockpitConsole の layout 欄から読む）
+	ConsoleLayout consoleLayout;
+
 	// 緑ネオンの色の初期値
 	constexpr Vector4 kDefaultColor = { 0.35f, 1.0f, 0.6f, 1.0f };
 	// 暗い緑の色の初期値
@@ -37,150 +201,6 @@ namespace {
 	constexpr float kDefaultRingRadius = 0.36f;
 	// 中央の円の計器が回る速さの初期値 [rad/秒]
 	constexpr float kDefaultRingSpeed = 0.15f;
-	// 切れる演出の前半（縦に潰れる）が終わる進み（0〜1）
-	constexpr float kCollapseSquashEnd = 0.6f;
-	// 切れる演出の後半（横線が縮む）の長さ（進み 0〜1）
-	constexpr float kCollapseShrinkSpan = 0.4f;
-	// 縦に潰れ切ったときの縦の倍率
-	constexpr float kCollapsedScaleY = 0.004f;
-	// 横線が縮み切ったときの横の倍率の下限
-	constexpr float kMinCollapseScaleX = 0.002f;
-	// 縦に潰れるときに明るさに足す量
-	constexpr float kCollapseBrightnessBoost = 1.5f;
-	// 潰れていく間の横線の幅（画面の幅に対する割合）
-	constexpr float kCollapseLineWidthRatio = 0.92f;
-	// 潰れていく間の横線の最小の太さ [px]
-	constexpr float kCollapseLineMinHeight = 3.0f;
-	// 潰れ始めの横線に足す太さ [px]
-	constexpr float kCollapseLineExtraHeight = 4.0f;
-	// 横線が縮む間に薄くする割合
-	constexpr float kCollapseLineShrinkFade = 0.3f;
-	// 潰れていく間の横線の光の強さ
-	constexpr float kCollapseLineGlow = 2.5f;
-	// 最後の点の縮み始めに足す大きさ [px]
-	constexpr float kCollapseDotExtraSize = 10.0f;
-	// 最後の点の最小の大きさ [px]
-	constexpr float kCollapseDotMinSize = 4.0f;
-	// 最後の点の光の強さ
-	constexpr float kCollapseDotGlow = 4.0f;
-	// 背景の枠の線の不透明度
-	constexpr float kBackgroundLineAlpha = 0.8f;
-	// 背景の薄い飾りの不透明度
-	constexpr float kBackgroundFaintAlpha = 0.45f;
-	// 枠の線の左端（画面の幅に対する割合）。飾りの文字の左端も同じ
-	constexpr float kFrameLeft = 0.03f;
-	// 枠の線の中央の段の下がり始め（画面の幅に対する割合）
-	constexpr float kFrameStepStart = 0.30f;
-	// 枠の線の中央の段の左端（画面の幅に対する割合）
-	constexpr float kFrameInnerLeft = 0.32f;
-	// 枠の線の中央の段の右端（画面の幅に対する割合）
-	constexpr float kFrameInnerRight = 0.68f;
-	// 枠の線の中央の段の上がり終わり（画面の幅に対する割合）
-	constexpr float kFrameStepEnd = 0.70f;
-	// 枠の線の右端（画面の幅に対する割合）
-	constexpr float kFrameRight = 0.97f;
-	// 上の枠の線の高さ（画面の高さに対する割合）
-	constexpr float kTopFrameY = 0.075f;
-	// 枠の線の中央を内側へ下げる量 [px]
-	constexpr float kFrameInwardStep = 10.0f;
-	// 下の枠の線の高さ（画面の高さに対する割合）
-	constexpr float kBottomFrameY = 0.925f;
-	// 外の輪の 1 区切りの点の数
-	constexpr int kOuterDotsPerSegment = 30;
-	// 外の輪の 1 区切りのうち描く点の数（残りが切れ目）
-	constexpr int kOuterDotsShownPerSegment = 26;
-	// 外の輪で大きい点を置く間隔 [点]
-	constexpr int kOuterMajorDotInterval = 10;
-	// 外の輪の大きい点の大きさ [px]
-	constexpr float kOuterMajorDotSize = 5.0f;
-	// 外の輪の小さい点の大きさ [px]
-	constexpr float kOuterMinorDotSize = 3.0f;
-	// 外の輪の点の光の強さ
-	constexpr float kOuterDotGlow = 0.8f;
-	// 内の輪の半径（外の輪に対する割合）
-	constexpr float kInnerRingRadiusRatio = 0.84f;
-	// 内の輪の回る速さ（外の輪に対する割合）
-	constexpr float kInnerRingSpeedRatio = 0.6f;
-	// 内の輪の点の大きさ [px]
-	constexpr Vector2 kInnerDotSize = { 2.0f, 2.0f };
-	// 左の目盛りの外端（輪の半径に対する割合）
-	constexpr float kTickLeftStart = 1.16f;
-	// 左右の目盛りの長さ（輪の半径に対する割合）
-	constexpr float kTickHorizontalLength = 0.12f;
-	// 目盛りの光の強さ
-	constexpr float kTickGlow = 0.6f;
-	// 右・下の目盛りの内端（輪の半径に対する割合）
-	constexpr float kTickNearStart = 1.04f;
-	// 上の目盛りの外端（輪の半径に対する割合）
-	constexpr float kTickTopStart = 1.12f;
-	// 上下の目盛りの長さ（輪の半径に対する割合）
-	constexpr float kTickVerticalLength = 0.08f;
-	// 飾りの文字の大きさ
-	constexpr float kDecorLabelScale = 0.5f;
-	// 上の飾りの文字を上の枠の線からどれだけ下に置くか [px]
-	constexpr float kDecorLabelBelowFrame = 10.0f;
-	// 右上の飾りの文字の左端（画面の幅に対する割合）
-	constexpr float kDecorRightLabelX = 0.80f;
-	// 下の飾りの文字を下の枠の線からどれだけ上に置くか [px]
-	constexpr float kDecorLabelAboveFrame = 26.0f;
-	// 時刻の飾りの文字の左端（画面の幅に対する割合）
-	constexpr float kTimeCodeX = 0.90f;
-	// メニューの枠がチカチカして出る長さ [秒]
-	constexpr float kPanelFlickerSeconds = 0.2f;
-	// メニューの枠の高さに足す上下の余白の合計 [px]
-	constexpr float kPanelExtraHeight = 70.0f;
-	// メニューの枠を下へずらす量 [px]
-	constexpr float kPanelOffsetY = 8.0f;
-	// メニューの枠の薄い塗りの赤
-	constexpr float kPanelFillRed = 0.01f;
-	// メニューの枠の薄い塗りの緑
-	constexpr float kPanelFillGreen = 0.05f;
-	// メニューの枠の薄い塗りの青
-	constexpr float kPanelFillBlue = 0.03f;
-	// メニューの枠の薄い塗りの不透明度
-	constexpr float kPanelFillAlpha = 0.55f;
-	// メニューの枠の細い線の太さ [px]
-	constexpr float kPanelLineThickness = 1.5f;
-	// 見出しの札の幅（枠の幅に対する割合）
-	constexpr float kTabWidthRatio = 0.4f;
-	// 見出しの札の高さ [px]
-	constexpr float kTabHeight = 24.0f;
-	// 見出しの札の不透明度
-	constexpr float kTabAlpha = 0.8f;
-	// 見出しの札の光の強さ
-	constexpr float kTabGlow = 0.6f;
-	// 見出しの文字の大きさ
-	constexpr float kHeadingScale = 0.6f;
-	// 見出しの文字（札の上の暗い緑）の緑
-	constexpr float kHeadingTextGreen = 0.08f;
-	// 見出しの文字（札の上の暗い緑）の青
-	constexpr float kHeadingTextBlue = 0.04f;
-	// 枠が出てから最初の項目が出るまで [秒]
-	constexpr float kItemAppearDelay = 0.12f;
-	// 項目がチカチカして出る長さ [秒]
-	constexpr float kItemFlickerSeconds = 0.15f;
-	// 選んだ項目の帯の左の余白 [px]
-	constexpr float kHighlightInsetX = 12.0f;
-	// 選んだ項目の帯を文字から上へずらす量 [px]
-	constexpr float kHighlightOffsetY = 4.0f;
-	// 選んだ項目の帯を枠の幅から縮める量（左右の余白の合計）[px]
-	constexpr float kHighlightWidthTrim = 24.0f;
-	// 選んだ項目の帯の高さ（行の高さに対する割合）
-	constexpr float kHighlightHeightRatio = 0.78f;
-	// 選んだ項目の帯の不透明度
-	constexpr float kHighlightAlpha = 0.16f;
-	// 選んだ項目の帯の光の強さ
-	constexpr float kHighlightGlow = 0.15f;
-	// 選んでいない項目の文字の不透明度
-	constexpr float kUnselectedAlpha = 0.75f;
-	// 選んでいない項目の文字の光の強さ（選んだ項目に対する割合）
-	constexpr float kUnselectedGlowRatio = 0.35f;
-	// LOCKED を枠の右端からどれだけ左に置くか [px]
-	constexpr float kLockedLabelOffsetX = 90.0f;
-	// LOCKED を項目の文字からどれだけ下に置くか [px]
-	constexpr float kLockedLabelOffsetY = 14.0f;
-	// LOCKED の文字の大きさ
-	constexpr float kLockedLabelScale = 0.5f;
 
 	enum ConsoleItem : int {
 		kItemTutorial = 0,
@@ -297,11 +317,11 @@ void CockpitConsole::Draw(const Vector2& screenSize, float backgroundAlpha, floa
 
 	const Vector2 center = { screenSize.x * 0.5f, screenSize.y * 0.5f };
 	// ブラウン管が切れるように：前半で縦に潰れて横線になり、後半で横線が縮んで点になる
-	const float squash = Clamp01(collapse / kCollapseSquashEnd);
-	const float shrink = Clamp01((collapse - kCollapseSquashEnd) / kCollapseShrinkSpan);
-	const float scaleY = 1.0f + (kCollapsedScaleY - 1.0f) * squash * squash;
-	const float scaleX = (std::max)(1.0f - shrink * shrink, kMinCollapseScaleX);
-	brightness_ = 1.0f + kCollapseBrightnessBoost * squash;
+	const float squash = Clamp01(collapse / consoleLayout.collapseSquashEnd);
+	const float shrink = Clamp01((collapse - consoleLayout.collapseSquashEnd) / consoleLayout.collapseShrinkSpan);
+	const float scaleY = 1.0f + (consoleLayout.collapsedScaleY - 1.0f) * squash * squash;
+	const float scaleX = (std::max)(1.0f - shrink * shrink, consoleLayout.minCollapseScaleX);
+	brightness_ = 1.0f + consoleLayout.collapseBrightnessBoost * squash;
 	if (collapse > 0.0f) {
 		tr->SetTransform(center, { scaleX, scaleY });
 	}
@@ -316,14 +336,14 @@ void CockpitConsole::Draw(const Vector2& screenSize, float backgroundAlpha, floa
 
 	// 潰れていく間の横線と、最後の点
 	if (collapse > 0.0f) {
-		const float lineWidth = screenSize.x * kCollapseLineWidthRatio * scaleX;
-		const float lineHeight = kCollapseLineMinHeight + kCollapseLineExtraHeight * (1.0f - squash);
-		const float alpha = squash * (1.0f - shrink * kCollapseLineShrinkFade);
+		const float lineWidth = screenSize.x * consoleLayout.collapseLineWidthRatio * scaleX;
+		const float lineHeight = consoleLayout.collapseLineMinHeight + consoleLayout.collapseLineExtraHeight * (1.0f - squash);
+		const float alpha = squash * (1.0f - shrink * consoleLayout.collapseLineShrinkFade);
 		Rect({ center.x - lineWidth * 0.5f, center.y - lineHeight * 0.5f }, { lineWidth, lineHeight },
-			WithAlpha(color_, alpha), kCollapseLineGlow);
+			WithAlpha(color_, alpha), consoleLayout.collapseLineGlow);
 		if (shrink > 0.0f) {
-			const float dot = kCollapseDotExtraSize * (1.0f - shrink) + kCollapseDotMinSize;
-			Rect({ center.x - dot * 0.5f, center.y - dot * 0.5f }, { dot, dot }, WithAlpha(color_, 1.0f - shrink), kCollapseDotGlow);
+			const float dot = consoleLayout.collapseDotExtraSize * (1.0f - shrink) + consoleLayout.collapseDotMinSize;
+			Rect({ center.x - dot * 0.5f, center.y - dot * 0.5f }, { dot, dot }, WithAlpha(color_, 1.0f - shrink), consoleLayout.collapseDotGlow);
 		}
 	}
 	brightness_ = 1.0f;
@@ -332,113 +352,110 @@ void CockpitConsole::Draw(const Vector2& screenSize, float backgroundAlpha, floa
 void CockpitConsole::DrawBackground(const Vector2& screen, float alpha, float time) {
 	const float w = screen.x;
 	const float h = screen.y;
-	const Vector4 line = WithAlpha(color_, kBackgroundLineAlpha * alpha);
-	const Vector4 faint = WithAlpha(color_, kBackgroundFaintAlpha * alpha);
+	const Vector4 line = WithAlpha(color_, consoleLayout.backgroundLineAlpha * alpha);
+	const Vector4 faint = WithAlpha(color_, consoleLayout.backgroundFaintAlpha * alpha);
 	const Vector4 dim = WithAlpha(dimColor_, alpha);
-	constexpr float kThick = 2.0f;
 
 	// 上下の枠の線：中央だけ内側へ段になって下がる（台形の出っ張り）
 	auto drawFrame = [&](float y, float inward) {
-		const float x0 = w * kFrameLeft, x1 = w * kFrameStepStart, x2 = w * kFrameInnerLeft, x3 = w * kFrameInnerRight, x4 = w * kFrameStepEnd, x5 = w * kFrameRight;
-		Rect({ x0, y }, { x1 - x0, kThick }, line, lineGlow_);
-		Rect({ x4, y }, { x5 - x4, kThick }, line, lineGlow_);
-		Rect({ x2, y + inward }, { x3 - x2, kThick }, line, lineGlow_);
+		const float x0 = w * consoleLayout.frameLeft, x1 = w * consoleLayout.frameStepStart, x2 = w * consoleLayout.frameInnerLeft, x3 = w * consoleLayout.frameInnerRight, x4 = w * consoleLayout.frameStepEnd, x5 = w * consoleLayout.frameRight;
+		Rect({ x0, y }, { x1 - x0, consoleLayout.thick }, line, lineGlow_);
+		Rect({ x4, y }, { x5 - x4, consoleLayout.thick }, line, lineGlow_);
+		Rect({ x2, y + inward }, { x3 - x2, consoleLayout.thick }, line, lineGlow_);
 		// 斜めのつなぎは小さな段で
 		constexpr int kSteps = 6;
 		for (int i = 0; i < kSteps; ++i) {
 			const float t = static_cast<float>(i) / kSteps;
 			const float stepW = (x2 - x1) / kSteps + 1.0f;
-			Rect({ x1 + (x2 - x1) * t, y + inward * t }, { stepW, kThick }, line, lineGlow_);
-			Rect({ x4 - (x4 - x3) * t - stepW, y + inward * t }, { stepW, kThick }, line, lineGlow_);
+			Rect({ x1 + (x2 - x1) * t, y + inward * t }, { stepW, consoleLayout.thick }, line, lineGlow_);
+			Rect({ x4 - (x4 - x3) * t - stepW, y + inward * t }, { stepW, consoleLayout.thick }, line, lineGlow_);
 		}
 	};
-	drawFrame(h * kTopFrameY, kFrameInwardStep);
-	drawFrame(h * kBottomFrameY, -kFrameInwardStep);
+	drawFrame(h * consoleLayout.topFrameY, consoleLayout.frameInwardStep);
+	drawFrame(h * consoleLayout.bottomFrameY, -consoleLayout.frameInwardStep);
 
 	// 中央の円の計器：点を並べた輪を 2 本（外は回り、内は逆に回る）
 	const Vector2 c = { w * 0.5f, h * 0.5f };
 	const float radius = ringRadius_ * h;
 	constexpr int kOuterDots = 120;
 	for (int i = 0; i < kOuterDots; ++i) {
-		if (i % kOuterDotsPerSegment >= kOuterDotsShownPerSegment) { // 4 か所の切れ目
+		if (i % consoleLayout.outerDotsPerSegment >= consoleLayout.outerDotsShownPerSegment) { // 4 か所の切れ目
 			continue;
 		}
 		const float a = static_cast<float>(i) / kOuterDots * 2.0f * kPi + time * ringSpeed_;
-		const float size = (i % kOuterMajorDotInterval == 0) ? kOuterMajorDotSize : kOuterMinorDotSize;
+		const float size = (i % consoleLayout.outerMajorDotInterval == 0) ? consoleLayout.outerMajorDotSize : consoleLayout.outerMinorDotSize;
 		Rect({ c.x + std::cos(a) * radius - size * 0.5f, c.y + std::sin(a) * radius - size * 0.5f }, { size, size },
-			faint, kOuterDotGlow);
+			faint, consoleLayout.outerDotGlow);
 	}
 	constexpr int kInnerDots = 72;
-	const float inner = radius * kInnerRingRadiusRatio;
+	const float inner = radius * consoleLayout.innerRingRadiusRatio;
 	for (int i = 0; i < kInnerDots; ++i) {
-		const float a = static_cast<float>(i) / kInnerDots * 2.0f * kPi - time * ringSpeed_ * kInnerRingSpeedRatio;
-		Rect({ c.x + std::cos(a) * inner - 1.0f, c.y + std::sin(a) * inner - 1.0f }, kInnerDotSize, dim, 0.0f);
+		const float a = static_cast<float>(i) / kInnerDots * 2.0f * kPi - time * ringSpeed_ * consoleLayout.innerRingSpeedRatio;
+		Rect({ c.x + std::cos(a) * inner - 1.0f, c.y + std::sin(a) * inner - 1.0f }, consoleLayout.innerDotSize, dim, 0.0f);
 	}
 	// 輪の外の十字の目盛り
-	Rect({ c.x - radius * kTickLeftStart, c.y - 1.0f }, { radius * kTickHorizontalLength, kThick }, faint, kTickGlow);
-	Rect({ c.x + radius * kTickNearStart, c.y - 1.0f }, { radius * kTickHorizontalLength, kThick }, faint, kTickGlow);
-	Rect({ c.x - 1.0f, c.y - radius * kTickTopStart }, { kThick, radius * kTickVerticalLength }, faint, kTickGlow);
-	Rect({ c.x - 1.0f, c.y + radius * kTickNearStart }, { kThick, radius * kTickVerticalLength }, faint, kTickGlow);
+	Rect({ c.x - radius * consoleLayout.tickLeftStart, c.y - 1.0f }, { radius * consoleLayout.tickHorizontalLength, consoleLayout.thick }, faint, consoleLayout.tickGlow);
+	Rect({ c.x + radius * consoleLayout.tickNearStart, c.y - 1.0f }, { radius * consoleLayout.tickHorizontalLength, consoleLayout.thick }, faint, consoleLayout.tickGlow);
+	Rect({ c.x - 1.0f, c.y - radius * consoleLayout.tickTopStart }, { consoleLayout.thick, radius * consoleLayout.tickVerticalLength }, faint, consoleLayout.tickGlow);
+	Rect({ c.x - 1.0f, c.y + radius * consoleLayout.tickNearStart }, { consoleLayout.thick, radius * consoleLayout.tickVerticalLength }, faint, consoleLayout.tickGlow);
 
 	// 飾りの文字
-	const float labelScale = kDecorLabelScale;
-	Text("MAIN VISION", { w * kFrameLeft, h * kTopFrameY + kDecorLabelBelowFrame }, labelScale, faint, 0.0f);
-	Text("EXTERIOR FEED // SANCTUM", { w * kDecorRightLabelX, h * kTopFrameY + kDecorLabelBelowFrame }, labelScale, faint, 0.0f);
-	Text("SYNC 100%  LINK STABLE", { w * kFrameLeft, h * kBottomFrameY - kDecorLabelAboveFrame }, labelScale, faint, 0.0f);
+	const float labelScale = consoleLayout.decorLabelScale;
+	Text("MAIN VISION", { w * consoleLayout.frameLeft, h * consoleLayout.topFrameY + consoleLayout.decorLabelBelowFrame }, labelScale, faint, 0.0f);
+	Text("EXTERIOR FEED // SANCTUM", { w * consoleLayout.decorRightLabelX, h * consoleLayout.topFrameY + consoleLayout.decorLabelBelowFrame }, labelScale, faint, 0.0f);
+	Text("SYNC 100%  LINK STABLE", { w * consoleLayout.frameLeft, h * consoleLayout.bottomFrameY - consoleLayout.decorLabelAboveFrame }, labelScale, faint, 0.0f);
 	char timeCode[32];
 	std::snprintf(timeCode, sizeof(timeCode), "T+%07.2f", time);
-	Text(timeCode, { w * kTimeCodeX, h * kBottomFrameY - kDecorLabelAboveFrame }, labelScale, faint, 0.0f);
+	Text(timeCode, { w * consoleLayout.timeCodeX, h * consoleLayout.bottomFrameY - consoleLayout.decorLabelAboveFrame }, labelScale, faint, 0.0f);
 }
 
 void CockpitConsole::DrawMenu(const Vector2& screen, float menuTime) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float panelAlpha = CockpitReveal::Flicker(menuTime, kPanelFlickerSeconds);
+	const float panelAlpha = CockpitReveal::Flicker(menuTime, consoleLayout.panelFlickerSeconds);
 	if (panelAlpha <= 0.0f) {
 		return;
 	}
 
 	const int count = menu_.GetItemCount();
 	const float panelW = screen.x * panelWidth_;
-	const float panelH = menuLineHeight_ * static_cast<float>(count) + kPanelExtraHeight;
+	const float panelH = menuLineHeight_ * static_cast<float>(count) + consoleLayout.panelExtraHeight;
 	const float x0 = (screen.x - panelW) * 0.5f;
-	const float y0 = screen.y * menuCenterY_ - panelH * 0.5f + kPanelOffsetY;
+	const float y0 = screen.y * menuCenterY_ - panelH * 0.5f + consoleLayout.panelOffsetY;
 	const float x1 = x0 + panelW;
 	const float y1 = y0 + panelH;
 
 	// 枠：薄い塗りと細い線、四隅だけ明るい鉤
-	Rect({ x0, y0 }, { panelW, panelH }, { kPanelFillRed, kPanelFillGreen, kPanelFillBlue, kPanelFillAlpha * panelAlpha }, 0.0f);
+	Rect({ x0, y0 }, { panelW, panelH }, { consoleLayout.panelFillRed, consoleLayout.panelFillGreen, consoleLayout.panelFillBlue, consoleLayout.panelFillAlpha * panelAlpha }, 0.0f);
 	const Vector4 frame = WithAlpha(dimColor_, panelAlpha);
-	Rect({ x0, y0 }, { panelW, kPanelLineThickness }, frame, 0.0f);
-	Rect({ x0, y1 - kPanelLineThickness }, { panelW, kPanelLineThickness }, frame, 0.0f);
-	Rect({ x0, y0 }, { kPanelLineThickness, panelH }, frame, 0.0f);
-	Rect({ x1 - kPanelLineThickness, y0 }, { kPanelLineThickness, panelH }, frame, 0.0f);
+	Rect({ x0, y0 }, { panelW, consoleLayout.panelLineThickness }, frame, 0.0f);
+	Rect({ x0, y1 - consoleLayout.panelLineThickness }, { panelW, consoleLayout.panelLineThickness }, frame, 0.0f);
+	Rect({ x0, y0 }, { consoleLayout.panelLineThickness, panelH }, frame, 0.0f);
+	Rect({ x1 - consoleLayout.panelLineThickness, y0 }, { consoleLayout.panelLineThickness, panelH }, frame, 0.0f);
 	const Vector4 corner = WithAlpha(color_, panelAlpha);
-	constexpr float kCorner = 18.0f;
-	constexpr float kCornerThick = 3.0f;
-	for (const float cx : { x0, x1 - kCorner }) {
-		for (const float cy : { y0, y1 - kCornerThick }) {
-			Rect({ cx, cy }, { kCorner, kCornerThick }, corner, lineGlow_);
+	for (const float cx : { x0, x1 - consoleLayout.corner }) {
+		for (const float cy : { y0, y1 - consoleLayout.cornerThick }) {
+			Rect({ cx, cy }, { consoleLayout.corner, consoleLayout.cornerThick }, corner, lineGlow_);
 		}
 	}
-	for (const float cx : { x0, x1 - kCornerThick }) {
-		for (const float cy : { y0, y1 - kCorner }) {
-			Rect({ cx, cy }, { kCornerThick, kCorner }, corner, lineGlow_);
+	for (const float cx : { x0, x1 - consoleLayout.cornerThick }) {
+		for (const float cy : { y0, y1 - consoleLayout.corner }) {
+			Rect({ cx, cy }, { consoleLayout.cornerThick, consoleLayout.corner }, corner, lineGlow_);
 		}
 	}
 
 	// 上の見出しの札
-	const float tabW = panelW * kTabWidthRatio;
-	const float tabH = kTabHeight;
-	Rect({ (screen.x - tabW) * 0.5f, y0 - tabH * 0.5f }, { tabW, tabH }, WithAlpha(color_, kTabAlpha * panelAlpha), kTabGlow);
+	const float tabW = panelW * consoleLayout.tabWidthRatio;
+	const float tabH = consoleLayout.tabHeight;
+	Rect({ (screen.x - tabW) * 0.5f, y0 - tabH * 0.5f }, { tabW, tabH }, WithAlpha(color_, consoleLayout.tabAlpha * panelAlpha), consoleLayout.tabGlow);
 	const char* heading = "SORTIE";
-	const float headingScale = kHeadingScale;
+	const float headingScale = consoleLayout.headingScale;
 	const float headingW = tr->MeasureWidth(heading, headingScale);
 	Text(heading, { (screen.x - headingW) * 0.5f, y0 - tabH * 0.5f + 1.0f }, headingScale,
-		{ 0.0f, kHeadingTextGreen, kHeadingTextBlue, panelAlpha }, 0.0f);
+		{ 0.0f, consoleLayout.headingTextGreen, consoleLayout.headingTextBlue, panelAlpha }, 0.0f);
 
 	// 項目：1 行ずつチラついて出る
 	for (int i = 0; i < count; ++i) {
-		const float appear = CockpitReveal::Flicker(menuTime - kItemAppearDelay - itemStagger_ * static_cast<float>(i), kItemFlickerSeconds);
+		const float appear = CockpitReveal::Flicker(menuTime - consoleLayout.itemAppearDelay - itemStagger_ * static_cast<float>(i), consoleLayout.itemFlickerSeconds);
 		if (appear <= 0.0f) {
 			continue;
 		}
@@ -446,15 +463,15 @@ void CockpitConsole::DrawMenu(const Vector2& screen, float menuTime) {
 		const bool enabled = menu_.IsItemEnabled(i);
 		const Vector2 pos = menu_.GetItemDrawPosition(i);
 		if (selected && enabled) {
-			Rect({ x0 + kHighlightInsetX, pos.y - kHighlightOffsetY }, { panelW - kHighlightWidthTrim, menuLineHeight_ * kHighlightHeightRatio },
-				WithAlpha(color_, kHighlightAlpha * appear), kHighlightGlow);
+			Rect({ x0 + consoleLayout.highlightInsetX, pos.y - consoleLayout.highlightOffsetY }, { panelW - consoleLayout.highlightWidthTrim, menuLineHeight_ * consoleLayout.highlightHeightRatio },
+				WithAlpha(color_, consoleLayout.highlightAlpha * appear), consoleLayout.highlightGlow);
 		}
 		const Vector4 textColor = !enabled ? WithAlpha(dimColor_, appear)
-			: WithAlpha(color_, (selected ? 1.0f : kUnselectedAlpha) * appear);
-		const float glow = !enabled ? 0.0f : (selected ? textGlow_ : textGlow_ * kUnselectedGlowRatio);
+			: WithAlpha(color_, (selected ? 1.0f : consoleLayout.unselectedAlpha) * appear);
+		const float glow = !enabled ? 0.0f : (selected ? textGlow_ : textGlow_ * consoleLayout.unselectedGlowRatio);
 		Text(menu_.GetItemLabel(i), pos, menuScale_, textColor, glow);
 		if (!enabled) {
-			Text("LOCKED", { x1 - kLockedLabelOffsetX, pos.y + kLockedLabelOffsetY }, kLockedLabelScale, WithAlpha(dimColor_, appear), 0.0f);
+			Text("LOCKED", { x1 - consoleLayout.lockedLabelOffsetX, pos.y + consoleLayout.lockedLabelOffsetY }, consoleLayout.lockedLabelScale, WithAlpha(dimColor_, appear), 0.0f);
 		}
 	}
 }
@@ -463,6 +480,8 @@ void CockpitConsole::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
+	// 細かい配置（無いキーは初期値のまま）
+	JsonTuning::Load(node["layout"], consoleLayout);
 	auto readFloat = [&node](const char* key, float& value) {
 		value = static_cast<float>(node[key].AsDouble(value));
 	};
@@ -481,6 +500,7 @@ void CockpitConsole::LoadTuning(const JsonValue& node) {
 
 void CockpitConsole::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
+	node["layout"] = JsonTuning::Save(consoleLayout);
 	node["color"] = MakeVector4(color_);
 	node["dimColor"] = MakeVector4(dimColor_);
 	auto write = [&node](const char* key, float value) {

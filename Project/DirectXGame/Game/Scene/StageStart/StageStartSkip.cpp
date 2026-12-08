@@ -4,13 +4,11 @@
 #include "InputAction.h"
 #include "Config/GameActions.h"
 #include "MathUtility.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -19,8 +17,6 @@
 namespace {
 	// Vector2 の JSON 配列に要る要素の数
 	constexpr int kVector2ComponentCount = 2;
-	// 調整値の JSON を書き出すときの字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 	// 長押しの長さの下限 [秒]（これ以下ならすぐ満ちたものとして扱う）
 	constexpr float kMinHoldSeconds = 1e-3f;
 	// 枠の高さに足す上下の余白の合計 [px]
@@ -54,14 +50,11 @@ StageStartSkip::StageStartSkip() {
 }
 
 void StageStartSkip::Load() {
-	if (!std::filesystem::exists(kPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kPath, loaded)) {
 		return;
 	}
-	const auto result = JsonParser::ParseFile(kPath);
-	if (!result.success) {
-		return;
-	}
-	const JsonValue& node = result.value;
+	const JsonValue& node = loaded;
 	auto read = [&node](const char* key, float& value) {
 		value = static_cast<float>(node[key].AsDouble(value));
 	};
@@ -96,7 +89,7 @@ void StageStartSkip::Save() const {
 	write("ringDot", ringDot_);
 	node["color"] = MakeVector4(color_);
 	node["outlineColor"] = MakeVector4(outlineColor_);
-	JsonWriter::WriteFile(kPath, node, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kPath, node);
 }
 
 bool StageStartSkip::Update(float deltaTime, bool held) {

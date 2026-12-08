@@ -1,7 +1,7 @@
 #include "MonochromeEffect.h"
 #include "DirectXCore.h"
 #include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <cassert>
 #include <cstring>
 #include <algorithm>
@@ -13,8 +13,6 @@
 #endif
 
 namespace {
-	// 設定の JSON を書き出す時の 1 段の字下げ [スペース数]
-	constexpr int kJsonIndentWidth = 2;
 	// 白黒の量がこれ以下なら通常の色とみなす（再生の終わりに自動で無効へ戻す判定）
 	constexpr float kColorEpsilon = 1e-3f;
 	// ImGui で並びの名前を編集する入力欄の大きさ [byte]
@@ -370,7 +368,7 @@ void MonochromeEffect::SaveSequences() const
 	}
 	JsonValue root = JsonValue::MakeObject();
 	root[kSequencesKey] = std::move(list);
-	JsonWriter::WriteFile(sequencesPath_, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(sequencesPath_, root);
 }
 
 const MonochromeSequence* MonochromeEffect::FindSequence(const std::string& sequenceName) const

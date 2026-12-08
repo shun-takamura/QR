@@ -1382,6 +1382,17 @@ private:
 	float bossHpBarHeight_ = 16.0f;
 	float bossHpBarPosY_ = 58.0f;
 	float bossHpDelaySpeed_ = 0.35f;   // 遅延ゲージが追う速さ（比率/秒）
+	Vector4 bossHpBackColor_{ 0.05f, 0.05f, 0.08f, 0.85f };   // 下地の色
+	Vector4 bossHpDelayColor_{ 1.0f, 0.95f, 0.85f, 1.0f };    // 遅れて減るゲージの色
+	Vector4 bossHpFillColor_{ 0.95f, 0.25f, 0.2f, 1.0f };     // ゲージの色（赤）
+	Vector4 bossHpRageFillColor_{ 0.9f, 0.1f, 0.6f, 1.0f };   // 発狂後のゲージの色（赤紫）
+	Vector4 bossHpRageMarkColor_{ 1.0f, 1.0f, 1.0f, 0.9f };   // 発狂の目印の色
+	float bossHpRageMarkWidth_ = 2.0f;                         // 発狂の目印の幅 [px]
+	/// <summary>ボスの HP バーの調整値のキーと変数の一覧（StagePlay.json の "bossHpBar" 欄。JsonTuning::Reader / Writer に通す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitBossHpBarTuning(Self& self, const Visitor& visitor);
 	/// <summary>ボス HP バーのスプライト（下地・遅延ゲージ・現在 HP・発狂ライン目盛り）を作る</summary>
 	void CreateBossHpBarUI();
 	/// <summary>ボスの HP の比率を読み、遅延ゲージを追わせてスプライトの大きさを更新する（ボス戦中だけ見せる）</summary>
@@ -1398,6 +1409,7 @@ private:
 	// ----- プレイヤー被弾・無敵関連 -----
 	float playerInvincibilityTimer_ = -2.0f;    // 被弾無敵残り時間（<=0 で通常）
 	float playerInvincibilityDuration_ = 1.0f;  // 無敵継続秒数（ImGui調整可）
+	int   defaultContactDamage_ = 10;           // ダメージの指定が無い（0 以下の）ときのダメージ
 	float shootLockoutTimer_ = 0.0f;            // 射撃禁止タイマー
 	float shootLockoutDuration_ = 0.5f;         // 被弾後の射撃禁止秒数（ImGui調整可）
 	float damageBlinkFrequency_ = 12.0f;        // 点滅周波数 [Hz]

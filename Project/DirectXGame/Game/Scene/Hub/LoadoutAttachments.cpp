@@ -10,9 +10,8 @@
 #include "Score/LoadoutState.h"
 #include "Score/MainWeaponCatalog.h"
 #include "Score/ShieldCatalog.h"
-#include "Json/JsonParser.h"
+#include "Json/JsonTuningIO.h"
 #include "Score/GameSession.h"
-#include <filesystem>
 
 namespace {
 	// 背中のユニットの狙いを体の中心から前へ置く距離（モデルの拡大率 1 のとき）[m]
@@ -105,11 +104,10 @@ void LoadoutAttachments::Initialize(Object3DManager* object3DManager, SkinningCo
 
 	wings_ = std::make_unique<PlayerWingUnit>();
 	wings_->Initialize(object3DManager, skinningComputeManager, dxCore, srvManager);
-	if (std::filesystem::exists(kStagePlayTuningPath)) {
-		const auto result = JsonParser::ParseFile(kStagePlayTuningPath);
-		if (result.success) {
-			wings_->LoadTuning(result.value["playerWings"]);
-		}
+	JsonValue loaded;
+	if (JsonTuning::LoadFile(kStagePlayTuningPath, loaded)) {
+		const JsonValue& root = loaded;
+		wings_->LoadTuning(root["playerWings"]);
 	}
 
 	Rebuild();

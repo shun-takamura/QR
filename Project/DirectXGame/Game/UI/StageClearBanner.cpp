@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <string>
 
+#include "Json/JsonTuningIO.h"
 #include "Text/TextRenderer.h"
 #include "Vector2.h"
 #include "Vector4.h"
@@ -202,30 +203,85 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 	}
 }
 
-void StageClearBanner::OnImGui() {
+void StageClearBanner::OnImGui([[maybe_unused]] bool& changed) {
 #ifdef _DEBUG
 	ImGui::SeparatorText("STAGE CLEAR Banner");
 	ImGui::DragFloat("Center Y Ratio", &centerYRatio_, 0.005f, 0.1f, 0.9f, "%.3f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Band Height", &bandHeight_, 1.0f, 20.0f, 400.0f, "%.0f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Band Open Time", &bandOpenTime_, 0.01f, 0.0f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Band Alpha", &bandAlpha_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Line Start", &lineStart_, 0.01f, 0.0f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Line Time", &lineTime_, 0.01f, 0.0f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Line Width Ratio", &lineWidthRatio_, 0.01f, 0.1f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Text Scale", &textScale_, 0.05f, 0.5f, 8.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Text Start", &textStart_, 0.01f, 0.0f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Text Time", &textTime_, 0.01f, 0.0f, 3.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Spacing From", &textSpacingFrom_, 0.5f, 0.0f, 200.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Spacing To", &textSpacingTo_, 0.5f, -20.0f, 100.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Font Px", &textFontPx_, 0.5f, 8.0f, 128.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Sweep Start", &sweepStart_, 0.01f, 0.0f, 3.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Sweep Time", &sweepTime_, 0.01f, 0.05f, 3.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Sweep Width", &sweepWidth_, 1.0f, 4.0f, 400.0f, "%.0f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Sweep Alpha", &sweepAlpha_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Sub Start", &subStart_, 0.01f, 0.0f, 3.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Sub Scale", &subScale_, 0.05f, 0.3f, 4.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	if (ImGui::Button("Replay Banner")) {
 		Start(clearTime_);
 	}
 #endif
+}
+
+template <class Self, class Visitor>
+void StageClearBanner::VisitTuning(Self& self, const Visitor& visitor) {
+	visitor("centerYRatio", self.centerYRatio_);
+	visitor("bandHeight", self.bandHeight_);
+	visitor("bandOpenTime", self.bandOpenTime_);
+	visitor("bandAlpha", self.bandAlpha_);
+	visitor("lineStart", self.lineStart_);
+	visitor("lineTime", self.lineTime_);
+	visitor("lineWidthRatio", self.lineWidthRatio_);
+	visitor("lineGap", self.lineGap_);
+	visitor("textScale", self.textScale_);
+	visitor("textStart", self.textStart_);
+	visitor("textTime", self.textTime_);
+	visitor("textSpacingFrom", self.textSpacingFrom_);
+	visitor("textSpacingTo", self.textSpacingTo_);
+	visitor("textFontPx", self.textFontPx_);
+	visitor("sweepStart", self.sweepStart_);
+	visitor("sweepTime", self.sweepTime_);
+	visitor("sweepWidth", self.sweepWidth_);
+	visitor("sweepAlpha", self.sweepAlpha_);
+	visitor("subStart", self.subStart_);
+	visitor("subTime", self.subTime_);
+	visitor("subScale", self.subScale_);
+}
+
+void StageClearBanner::LoadTuning(const JsonValue& json) {
+	if (!json.IsObject()) {
+		return;
+	}
+	VisitTuning(*this, JsonTuning::Reader(json));
+}
+
+void StageClearBanner::SaveTuning(JsonValue& json) const {
+	VisitTuning(*this, JsonTuning::Writer(json));
 }

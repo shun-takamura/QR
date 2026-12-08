@@ -40,8 +40,6 @@ namespace {
 	constexpr uint32_t kLcgIncrement = 1013904223u;
 	// 線形合同法の値の上の方のビットを使うためにずらす量 [ビット]
 	constexpr int kLcgHighBitsShift = 16;
-	// ファンネルの向きを寄せる速さ [1/秒]
-	constexpr float kAimTurnRate = 12.0f;
 	// smoothstep（3k² − 2k³）の 2 乗の項の係数
 	constexpr float kSmoothStepSquareCoef = 3.0f;
 	// smoothstep（3k² − 2k³）の 3 乗の項の係数
@@ -323,7 +321,7 @@ void FlightUnitAssault::UpdateFunnels(float dt, bool canAct) {
 			}
 		}
 		// 向きはすっと寄せる
-		const float turn = 1.0f - std::exp(-dt * kAimTurnRate);
+		const float turn = 1.0f - std::exp(-dt * funnelAimTurnRate_);
 		f.aimDir = Normalized(Lerp(f.aimDir, desired, turn), forward);
 
 		f.fireTimer -= dt;
@@ -411,6 +409,7 @@ void FlightUnitAssault::LoadTuning(const JsonValue& node) {
 	funnelSpin_ = static_cast<float>(node["funnelSpin"].AsDouble(funnelSpin_));
 	funnelDeploy_ = static_cast<float>(node["funnelDeploy"].AsDouble(funnelDeploy_));
 	funnelReturn_ = static_cast<float>(node["funnelReturn"].AsDouble(funnelReturn_));
+	funnelAimTurnRate_ = static_cast<float>(node["funnelAimTurnRate"].AsDouble(funnelAimTurnRate_));
 	turretTurnSpeed_ = static_cast<float>(node["turretTurnSpeed"].AsDouble(turretTurnSpeed_));
 	muzzleZ_ = static_cast<float>(node["muzzleZ"].AsDouble(muzzleZ_));
 	const JsonValue& mounts = node["mounts"];
@@ -432,6 +431,7 @@ void FlightUnitAssault::SaveTuning(JsonValue& node) const {
 	node["funnelSpin"] = JsonValue(static_cast<double>(funnelSpin_));
 	node["funnelDeploy"] = JsonValue(static_cast<double>(funnelDeploy_));
 	node["funnelReturn"] = JsonValue(static_cast<double>(funnelReturn_));
+	node["funnelAimTurnRate"] = JsonValue(static_cast<double>(funnelAimTurnRate_));
 	node["turretTurnSpeed"] = JsonValue(static_cast<double>(turretTurnSpeed_));
 	node["muzzleZ"] = JsonValue(static_cast<double>(muzzleZ_));
 	JsonValue mounts = JsonValue::MakeArray();
@@ -457,6 +457,7 @@ void FlightUnitAssault::OnImGui() {
 	ImGui::DragFloat("Spin##Assault", &funnelSpin_, 0.05f, -10.0f, 10.0f, "%.2f");
 	ImGui::DragFloat("Deploy##Assault", &funnelDeploy_, 0.01f, 0.0f, 2.0f, "%.2f");
 	ImGui::DragFloat("Return##Assault", &funnelReturn_, 0.01f, 0.0f, 2.0f, "%.2f");
+	ImGui::DragFloat("Aim Turn##Assault", &funnelAimTurnRate_, 0.1f, 0.0f, 50.0f, "%.1f");
 	ImGui::ColorEdit4("Color##Assault", &color_.x);
 	// 付いている所（バックパックのローカル）。攻撃系を付けているとゲームの中でそのまま見える
 	if (ImGui::TreeNode("Mounts (backpack local)##Assault")) {

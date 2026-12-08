@@ -6,11 +6,10 @@
 #include "SoundManager.h"
 #include "UIPointer.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
+#include "Json/JsonTuningIO.h"
 #include "Vector2.h"
 #include "Vector4.h"
 #include <algorithm>
-#include <filesystem>
 
 namespace {
 	constexpr const char* kPath = "Resources/Json/UI/ControlGuide.json";
@@ -171,14 +170,11 @@ void ControlGuide::Open() {
 }
 
 bool ControlGuide::Load() {
-	if (!std::filesystem::exists(kPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 
 	title_ = root["title"].AsString(title_);
 	if (const JsonValue& cols = root["columns"]; cols.IsArray() && cols.Size() >= kColumnCount) {

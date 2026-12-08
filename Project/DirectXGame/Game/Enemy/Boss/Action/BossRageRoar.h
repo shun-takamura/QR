@@ -15,6 +15,10 @@
 /// </summary>
 class BossRageRoar : public BossActionState {
 public:
+	/// <summary>咆哮を作る</summary>
+	/// <param name="params">長さ・揺れ・点滅（BossAttack.json の actions.Roar）</param>
+	explicit BossRageRoar(const BossRoarParams& params = {}) : params_(params) {}
+
 	/// <summary>画面を揺らし、音と爆発エフェクトを出す</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnEnter(BossStateContext& ctx) override {
@@ -22,7 +26,7 @@ public:
 		ctx.billboardToPlayer = true;
 		if (ctx.scene) {
 			if (Camera* cam = ctx.scene->GetCamera()) {
-				cam->Shake(kShakeIntensity, kDuration * kShakeDurationRate);
+				cam->Shake(params_.shakeIntensity, params_.duration * params_.shakeDurationRate);
 			}
 		}
 		SoundManager::GetInstance()->Play2DSound("se_shockwave");
@@ -42,21 +46,17 @@ public:
 		timer_ += dt;
 		ctx.billboardToPlayer = true;
 		// 終わりに向けて点滅を半分まで弱める
-		const float fade = 1.0f - kBlinkFadeRate * (std::min)(timer_ / kDuration, 1.0f);
-		const float blink = 0.5f + 0.5f * std::cos(kTwoPi * kBlinkHz * timer_);
+		const float fade = 1.0f - params_.blinkFadeRate * (std::min)(timer_ / params_.duration, 1.0f);
+		const float blink = 0.5f + 0.5f * std::cos(kTwoPi * params_.blinkHz * timer_);
 		ctx.tint = { 1.0f, 1.0f, 1.0f, blink * fade };
 	}
 
 	/// <summary>咆哮が終わったか</summary>
-	/// <returns>咆哮の長さ（kDuration）が過ぎたら true</returns>
-	bool IsFinished() const override { return timer_ >= kDuration; }
+	/// <returns>咆哮の長さ（params_.duration）が過ぎたら true</returns>
+	bool IsFinished() const override { return timer_ >= params_.duration; }
 
 private:
-	static constexpr float kDuration          = 1.5f;   // 咆哮の長さ [秒]
-	static constexpr float kShakeIntensity    = 0.35f;  // 画面の揺れの強さ
-	static constexpr float kShakeDurationRate = 0.7f;   // 揺れの長さ（咆哮の長さに対する割合）
-	static constexpr float kBlinkHz           = 8.0f;   // 白の点滅の速さ [回/秒]
-	static constexpr float kBlinkFadeRate     = 0.5f;   // 終わりまでに点滅を弱める割合
+	BossRoarParams params_; // 調整値（BossAttack.json の actions.Roar）
 
 	float timer_ = 0.0f;
 };

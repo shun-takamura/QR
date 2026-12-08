@@ -6,6 +6,7 @@ class DirectXCore;
 class SRVManager;
 class Object3DManager;
 class Camera;
+class JsonValue;
 class WaterSurface;
 struct Vector3;
 
@@ -49,7 +50,15 @@ public:
 	void Draw(const Camera& camera, const std::string& skyCubemapPath);
 
 	/// <summary>水深・床の水・海の調整 UI（Debug のみ中身あり）</summary>
-	void OnImGui();
+	/// <param name="changed">値を確定したら true にする（StagePlay.json の自動保存の合図）</param>
+	void OnImGui(bool& changed);
+
+	/// <summary>調整値を JSON の欄から読む（無いキーは今の値のまま。"floorWater" は床の水、"sea" は海の見た目）</summary>
+	/// <param name="json">読み込み元の欄</param>
+	void LoadTuning(const JsonValue& json);
+	/// <summary>調整値を JSON の欄へ書く</summary>
+	/// <param name="json">書き込み先の欄</param>
+	void SaveTuning(JsonValue& json) const;
 
 private:
 	/// <summary>水深を床の水に反映し、水面を石畳の高さ＋水深に置く</summary>

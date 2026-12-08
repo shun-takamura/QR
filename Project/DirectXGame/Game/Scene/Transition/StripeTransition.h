@@ -42,6 +42,13 @@ public:
 	/// <summary>帯の位置・大きさの調整とテスト表示を ImGui で行う</summary>
 	void OnImGui();
 
+	/// <summary>調整値を Transition.json の "Stripe" の欄から読む</summary>
+	/// <param name="json">"Stripe" の欄</param>
+	void LoadTuning(const JsonValue& json) override;
+	/// <summary>調整値を Transition.json の "Stripe" の欄へ書く</summary>
+	/// <param name="json">書き込み先の欄</param>
+	void SaveTuning(JsonValue& json) const override;
+
 protected:
 	/// <summary>必要なら帯を作り直し、全部の帯の進行度を 0 に戻す</summary>
 	void OnStartCover() override;
@@ -69,6 +76,11 @@ private:
 	/// <param name="index">帯の番号（0 から。番号が大きいほど stripeDelay_ ずつ遅れて動き始める）</param>
 	/// <returns>進行度（0〜1。まだ動き始めていなければ 0）</returns>
 	float CalcStripeProgress(size_t index) const;
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& visitor);
 
 	// 帯の設定
 	int stripeCount_ = 8;

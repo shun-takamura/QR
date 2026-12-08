@@ -5,7 +5,7 @@
 #include "PhysicalBinding.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include "Log.h"
 
 #define DIRECTINPUT_VERSION 0x0800
@@ -18,8 +18,6 @@
 namespace {
 	constexpr const char* kDefaultPath = "Resources/Json/Setting/keyconfig.default.json";
 	constexpr const char* kUserPath    = "Resources/Json/Setting/keyconfig.user.json";
-	// 書き出す JSON の字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 
 	/// <summary>1 行で「アクション名, スロット0, スロット1」をバインドする</summary>
 	/// <param name="map">書き込み先のアクションマップ</param>
@@ -208,5 +206,5 @@ bool KeyConfig::SaveUser(const InputActionMap& map, const Options& options) {
 	opts["precisionAimMode"] = options.precisionAimMode;
 	root["options"] = std::move(opts);
 
-	return JsonWriter::WriteFile(kUserPath, root, { true, kJsonIndentWidth });
+	return JsonTuning::SaveFile(kUserPath, root);
 }

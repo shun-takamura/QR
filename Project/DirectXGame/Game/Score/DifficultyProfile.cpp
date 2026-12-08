@@ -2,11 +2,9 @@
 
 #include "EtherState.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 #include <string>
 
 #ifdef _DEBUG
@@ -17,8 +15,6 @@ namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/DifficultyProfile.json";
 	// これより狭い純度の区間は端の倍率をそのまま使う
 	constexpr float kMinPurityRange = 1e-4f;
-	// 書き出す JSON の字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 	// 倍率を決める純度の点の数（I・V・IX）
 	constexpr int kCurvePointCount = 3;
 
@@ -78,14 +74,11 @@ float DifficultyProfile::EvaluateAt(const Curve& c, float purity) const {
 }
 
 bool DifficultyProfile::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	midPurity_ = static_cast<float>(root["midPurity"].AsDouble(midPurity_));
 	ReadCurve(root, "enemyHp", enemyHp_);
 	ReadCurve(root, "bossHp", bossHp_);
@@ -104,7 +97,7 @@ void DifficultyProfile::SaveTuning() const {
 	WriteCurve(root, "damage", damage_);
 	WriteCurve(root, "shootInterval", shootInterval_);
 	WriteCurve(root, "bossCooldown", bossCooldown_);
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void DifficultyProfile::OnImGui() {

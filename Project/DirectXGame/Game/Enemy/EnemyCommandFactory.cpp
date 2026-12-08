@@ -9,10 +9,9 @@
 #include "Commands/ObstacleCommand.h"
 #include "Commands/BeamAtPlayerCommand.h"
 #include "Commands/ThrowBallCommand.h"
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include "Log.h"
-#include <filesystem>
 
 namespace {
 	// 敵の行動のルールの表
@@ -70,16 +69,13 @@ namespace {
 	/// <returns>上から順のルール。読めなければ空</returns>
 	std::vector<BehaviorRule> LoadRules() {
 		std::vector<BehaviorRule> rules;
-		if (!std::filesystem::exists(kBehaviorPath)) {
-			Log(std::string("EnemyCommandFactory: ") + kBehaviorPath + " が無い");
+		JsonValue loaded;
+		if (!JsonTuning::LoadFile(kBehaviorPath, loaded)) {
+			Log(std::string("EnemyCommandFactory: ") + kBehaviorPath + " が無いか読めない");
 			return rules;
 		}
-		const auto result = JsonParser::ParseFile(kBehaviorPath);
-		if (!result.success) {
-			Log(std::string("EnemyCommandFactory: ") + kBehaviorPath + " を読めない");
-			return rules;
-		}
-		const JsonValue& list = result.value["rules"];
+		const JsonValue& root = loaded;
+		const JsonValue& list = root["rules"];
 		if (!list.IsArray()) {
 			return rules;
 		}

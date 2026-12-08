@@ -5,15 +5,13 @@
 #include "Components/PrefabManager.h"
 #include "Components/Prefab.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include "SoundManager.h"
 #include "RandomGenerator.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -31,8 +29,6 @@ namespace {
 		const size_t index = (std::min)(static_cast<size_t>(pick), kSwingSounds.size() - 1);
 		SoundManager::GetInstance()->Play2DSound(kSwingSounds[index]);
 	}
-	// JSON の字下げ
-	constexpr int kJsonIndentWidth = 2;
 	// 技のプレハブが空・見つからない時に使うプレハブ
 	constexpr const char* kFallbackPrefab = "TemporaryPlayerMelee";
 	// 既定の基本技のプレハブ（B=今までの弱 / Y=今までの強）
@@ -144,9 +140,7 @@ namespace {
 		return fallback;
 	}
 
-	void ReadFloat(const JsonValue& node, const char* key, float& v) {
-		v = static_cast<float>(node[key].AsDouble(v));
-	}
+	using JsonTuning::ReadFloat;
 
 	/// <summary>攻撃中の移動の種類を名前から（知らない名前は None）</summary>
 	/// <param name="name">JSON の名前</param>
@@ -975,14 +969,11 @@ void MeleeComboPart::ClearBuffer() {
 }
 
 bool MeleeComboPart::LoadTuning() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 	ReadFloat(root, "inputBuffer", inputBuffer_);
 	ReadFloat(root, "chordWindow", chordWindow_);
 	ReadFloat(root, "clipFade", clipFade_);
@@ -1143,12 +1134,7 @@ void MeleeComboPart::SaveTuning() const {
 	buff["levels"] = std::move(buffLevels);
 	root["buff"] = std::move(buff);
 
-	std::filesystem::path path(kTuningPath);
-	if (path.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(path.parent_path(), ec);
-	}
-	JsonWriter::WriteFile(kTuningPath, root, { true, kJsonIndentWidth });
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void MeleeComboPart::OnImGui() {

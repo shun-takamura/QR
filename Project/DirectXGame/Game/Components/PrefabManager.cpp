@@ -3,7 +3,7 @@
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
 #include "Json/JsonParser.h"
-#include "Json/JsonWriter.h"
+#include "Json/JsonTuningIO.h"
 #include "IImGuiEditable.h"
 #include "Object3DInstance.h"
 #include "AnimatedObject3DInstance.h"
@@ -19,8 +19,6 @@ namespace {
 	constexpr double kDefaultCapsuleRadius = 0.5;
 	// 撃破スコアの既定値（これと違うときだけ書き出す。PrefabDef::scoreValue の初期値と同じ）
 	constexpr int kDefaultScoreValue = 10;
-	// 書き出す JSON の字下げの幅 [文字]
-	constexpr int kJsonIndentWidth = 2;
 
 	// ===== Primitive 形状パラメータの JSON IO =====
 
@@ -219,7 +217,7 @@ bool PrefabManager::SaveLook(const std::string& name, const PrefabLook& look) {
 	}
 	JsonValue root = std::move(result.value);
 	root["look"] = LookToJson(look);
-	return JsonWriter::WriteFile(filePath, root, { true, kJsonIndentWidth });
+	return JsonTuning::SaveFile(filePath, root);
 }
 
 void PrefabManager::ApplyLook(IImGuiEditable* e, const PrefabLook& look) {
@@ -660,10 +658,5 @@ bool PrefabManager::Save(const PrefabDef& def, const std::string& filePath) {
 	}
 
 	// ディレクトリ作成
-	std::filesystem::path path(filePath);
-	if (path.has_parent_path()) {
-		std::error_code ec;
-		std::filesystem::create_directories(path.parent_path(), ec);
-	}
-	return JsonWriter::WriteFile(filePath, root, { true, kJsonIndentWidth });
+	return JsonTuning::SaveFile(filePath, root);
 }

@@ -14,9 +14,12 @@ class BossAttackRanged : public BossActionState {
 public:
 	/// <summary>遠距離攻撃を作る</summary>
 	/// <param name="telegraphTime">予兆の長さ [秒]</param>
-	/// <param name="recoverTime">硬直の長さ [秒]</param>
-	explicit BossAttackRanged(float telegraphTime = 1.2f, float recoverTime = 1.0f)
-		: telegraphTime_(telegraphTime), recoverTime_(recoverTime) {}
+	/// <param name="params">硬直（BossAttack.json の actions.Ranged）</param>
+	explicit BossAttackRanged(float telegraphTime = kDefaultTelegraphTime, const BossRangedParams& params = {})
+		: telegraphTime_(telegraphTime), params_(params) {}
+
+	// 攻撃の表が空の時に使う予兆の長さ [秒]
+	static constexpr float kDefaultTelegraphTime = 1.2f;
 
 	/// <summary>予兆から始める（タイマーを 0 に、自機の方を向く）</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -45,7 +48,7 @@ public:
 			phase_ = Phase::Recover;
 			timer_ = 0.0f;
 		} else if (phase_ == Phase::Recover) {
-			if (timer_ >= recoverTime_) {
+			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::Done;
 			}
 		}
@@ -87,5 +90,5 @@ private:
 	Phase phase_         = Phase::Telegraph;
 	float timer_         = 0.0f;
 	float telegraphTime_ = 1.2f;
-	float recoverTime_   = 1.0f;
+	BossRangedParams params_; // 調整値（BossAttack.json の actions.Ranged）
 };

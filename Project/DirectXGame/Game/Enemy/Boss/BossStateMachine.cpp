@@ -1,9 +1,8 @@
 #include "Enemy/Boss/BossStateMachine.h"
 #include "Enemy/Boss/BossIdleState.h"
-#include "Json/JsonParser.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include "Log.h"
-#include <filesystem>
 
 namespace {
 	// ボスの行動の選び方の調整値
@@ -11,13 +10,7 @@ namespace {
 	// 弾数の並び（通常 / 発狂）の数
 	constexpr size_t kBulletLevelCount = 2;
 
-	/// <summary>JSON の数を float で読む</summary>
-	/// <param name="node">読むオブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="value">書き込み先（無いキーは元の値のまま）</param>
-	void ReadFloat(const JsonValue& node, const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	}
+	using JsonTuning::ReadFloat;
 
 	/// <summary>攻撃 1 種類ぶんを読む</summary>
 	/// <param name="node">attacks[] の 1 要素</param>
@@ -44,16 +37,13 @@ BossStateMachine::BossStateMachine()
 
 BossTuning BossStateMachine::LoadTuning() {
 	BossTuning tuning;
-	if (!std::filesystem::exists(kTuningPath)) {
-		Log(std::string("BossStateMachine: ") + kTuningPath + " が無い");
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+		Log(std::string("BossStateMachine: ") + kTuningPath + " が無いか読めない");
 		return tuning;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		Log(std::string("BossStateMachine: ") + kTuningPath + " を読めない");
-		return tuning;
-	}
-	const JsonValue& brain = result.value["brain"];
+	const JsonValue& root = loaded;
+	const JsonValue& brain = root["brain"];
 	if (brain.IsObject()) {
 		ReadFloat(brain, "attackCooldownBase", tuning.attackCooldownBase);
 		ReadFloat(brain, "attackChance", tuning.attackChance);
@@ -65,6 +55,7 @@ BossTuning BossStateMachine::LoadTuning() {
 		ReadFloat(brain, "jumpCooldownBase", tuning.jumpCooldownBase);
 		ReadFloat(brain, "jumpChance", tuning.jumpChance);
 		ReadFloat(brain, "afterRoarAttackCooldown", tuning.afterRoarAttackCooldown);
+		ReadFloat(brain, "afterStaggerAttackCooldown", tuning.afterStaggerAttackCooldown);
 		const JsonValue& ratios = brain["gravityOrbHpRatios"];
 		if (ratios.IsArray()) {
 			tuning.gravityOrbHpRatios.clear();
@@ -73,12 +64,24 @@ BossTuning BossStateMachine::LoadTuning() {
 			}
 		}
 	}
-	const JsonValue& attacks = result.value["attacks"];
+	const JsonValue& attacks = root["attacks"];
 	for (size_t i = 0; attacks.IsArray() && i < attacks.Size(); ++i) {
 		if (attacks[i].IsObject()) {
 			tuning.attacks.push_back(ReadAttack(attacks[i]));
 		}
 	}
+	// 行動ごとの調整値（無い欄・キーは構造体の初期値のまま）
+	const JsonValue& actions = root["actions"];
+	JsonTuning::Load(actions["Melee"], tuning.melee);
+	JsonTuning::Load(actions["Slam"], tuning.slam);
+	JsonTuning::Load(actions["Radial"], tuning.radial);
+	JsonTuning::Load(actions["Charge"], tuning.charge);
+	JsonTuning::Load(actions["Spread"], tuning.spread);
+	JsonTuning::Load(actions["Ranged"], tuning.ranged);
+	JsonTuning::Load(actions["Approach"], tuning.approach);
+	JsonTuning::Load(actions["JumpOver"], tuning.jumpOver);
+	JsonTuning::Load(actions["Roar"], tuning.roar);
+	JsonTuning::Load(actions["Stagger"], tuning.stagger);
 	return tuning;
 }
 

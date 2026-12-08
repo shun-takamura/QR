@@ -4,6 +4,7 @@
 #include "DirectXCore.h"
 #include "TextureManager.h"
 #include "MathUtility.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
 #include <imgui.h>
@@ -20,6 +21,29 @@ namespace {
 
 	// transitionDuration_ を 0 にされても割り算が壊れない下限 [秒]
 	constexpr float kMinTransitionDuration = 0.001f;
+}
+
+template <class Self, class Visitor>
+void StripeTransition::VisitTuning(Self& self, const Visitor& visitor) {
+	visitor("stripeCount", self.stripeCount_);
+	visitor("stripeAngle", self.stripeAngle_);
+	visitor("transitionDuration", self.transitionDuration_);
+	visitor("stripeDelay", self.stripeDelay_);
+}
+
+void StripeTransition::LoadTuning(const JsonValue& json) {
+	if (!json.IsObject()) {
+		return;
+	}
+	VisitTuning(*this, JsonTuning::Reader(json));
+	SetHoldDuration(JsonTuning::GetFloat(json, "holdDuration", GetHoldDuration()));
+	// 本数が変わったかもしれないので、次に覆い始める時に帯を作り直す
+	needsRecreate_ = true;
+}
+
+void StripeTransition::SaveTuning(JsonValue& json) const {
+	VisitTuning(*this, JsonTuning::Writer(json));
+	JsonTuning::WriteFloat(json, "holdDuration", GetHoldDuration());
 }
 
 void StripeTransition::OnInitialize() {
@@ -250,7 +274,12 @@ void StripeTransition::OnImGui() {
 		ImGui::SliderFloat("Duration", &transitionDuration_, 0.05f, 2.0f);
 		ImGui::SliderFloat("Delay", &stripeDelay_, 0.0f, 0.3f);
 		ImGui::SliderFloat("Angle (deg)", &stripeAngle_, -60.0f, 60.0f);
-		{ float hold = GetHoldDuration(); if (ImGui::SliderFloat("Hold Duration", &hold, 0.0f, 1.0f)) SetHoldDuration(hold); }
+		{
+			float hold = GetHoldDuration();
+			if (ImGui::SliderFloat("Hold Duration", &hold, 0.0f, 1.0f)) {
+				SetHoldDuration(hold);
+			}
+		}
 
 		ImGui::Separator();
 		ImGui::Text("=== Stripe Count ===");

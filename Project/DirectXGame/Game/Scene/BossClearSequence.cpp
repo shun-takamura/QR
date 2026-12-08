@@ -6,6 +6,7 @@
 
 #include "Camera.h"
 #include "MathUtility.h"
+#include "Json/JsonTuningIO.h"
 #include "Text/TextRenderer.h"
 #include "Vector2.h"
 #include "Vector4.h"
@@ -337,7 +338,7 @@ void BossClearSequence::DrawOverlay(float screenW, float screenH) const {
 	banner_.Draw(screenW, screenH);
 }
 
-void BossClearSequence::OnImGui() {
+void BossClearSequence::OnImGui([[maybe_unused]] bool& changed) {
 #ifdef _DEBUG
 	if (!ImGui::TreeNode("Clear Sequence (23 B)")) {
 		return;
@@ -345,33 +346,103 @@ void BossClearSequence::OnImGui() {
 	static const char* kStageNames[] = { "Idle", "HitStop", "Slow", "Collapse", "Banner", "Done" };
 	ImGui::Text("Stage: %s  t=%.2f", kStageNames[static_cast<int>(stage_)], time_);
 	ImGui::DragFloat("HitStop Time", &hitStopTime_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Slow Time", &slowTime_, 0.05f, 0.0f, 6.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Slow Scale", &slowScale_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Restore Time", &restoreTime_, 0.05f, 0.0f, 4.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Banner Delay", &bannerDelay_, 0.05f, 0.0f, 4.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Banner Hold", &bannerHold_, 0.05f, 0.5f, 10.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Flash Time", &flashTime_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Flash Alpha", &flashAlpha_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Collapse Flash Alpha", &collapseFlashAlpha_, 0.01f, 0.0f, 1.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::SeparatorText("Camera");
 	ImGui::DragFloat("Shot Distance", &shotDistance_, 0.1f, 2.0f, 40.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Shot Height", &shotHeight_, 0.05f, -5.0f, 10.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Shot Yaw Offset", &shotYawOffset_, 0.01f, -3.14f, 3.14f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Look Up", &lookUp_, 0.05f, -5.0f, 5.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Orbit Speed", &orbitSpeed_, 0.005f, -1.0f, 1.0f, "%.3f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Pull Back", &pullBack_, 0.1f, 0.0f, 30.0f, "%.1f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Pull Back Time", &pullBackTime_, 0.05f, 0.1f, 6.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("HitStop Shake", &hitStopShake_, 0.01f, 0.0f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Collapse Shake", &collapseShake_, 0.01f, 0.0f, 3.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Collapse Shake Time", &collapseShakeTime_, 0.05f, 0.0f, 3.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::SeparatorText("Bursts");
 	ImGui::DragFloat("Burst Interval", &burstInterval_, 0.01f, 0.02f, 2.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Burst Radius", &burstRadius_, 0.05f, 0.0f, 10.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Burst Height", &burstHeight_, 0.05f, 0.0f, 10.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragInt("Collapse Bursts", &collapseBurstCount_, 1.0f, 0, 20);
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Collapse Burst Span", &collapseBurstSpan_, 0.01f, 0.0f, 3.0f, "%.2f");
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
 	ImGui::DragFloat("Collapse Burst Radius", &collapseBurstRadius_, 0.05f, 0.0f, 15.0f, "%.2f");
-	banner_.OnImGui();
+	changed |= ImGui::IsItemDeactivatedAfterEdit();
+	banner_.OnImGui(changed);
 	ImGui::TreePop();
 #endif
+}
+
+template <class Self, class Visitor>
+void BossClearSequence::VisitTuning(Self& self, const Visitor& visitor) {
+	visitor("hitStopTime", self.hitStopTime_);
+	visitor("slowTime", self.slowTime_);
+	visitor("slowScale", self.slowScale_);
+	visitor("restoreTime", self.restoreTime_);
+	visitor("bannerDelay", self.bannerDelay_);
+	visitor("bannerHold", self.bannerHold_);
+	visitor("flashTime", self.flashTime_);
+	visitor("flashAlpha", self.flashAlpha_);
+	visitor("collapseFlashAlpha", self.collapseFlashAlpha_);
+	visitor("shotDistance", self.shotDistance_);
+	visitor("shotHeight", self.shotHeight_);
+	visitor("shotYawOffset", self.shotYawOffset_);
+	visitor("lookUp", self.lookUp_);
+	visitor("orbitSpeed", self.orbitSpeed_);
+	visitor("pullBack", self.pullBack_);
+	visitor("pullBackTime", self.pullBackTime_);
+	visitor("minEyeAboveGround", self.minEyeAboveGround_);
+	visitor("hitStopShake", self.hitStopShake_);
+	visitor("collapseShake", self.collapseShake_);
+	visitor("collapseShakeTime", self.collapseShakeTime_);
+	visitor("smallBurstEffect", self.smallBurstEffect_);
+	visitor("bigBurstEffect", self.bigBurstEffect_);
+	visitor("burstInterval", self.burstInterval_);
+	visitor("burstRadius", self.burstRadius_);
+	visitor("burstHeight", self.burstHeight_);
+	visitor("collapseBurstCount", self.collapseBurstCount_);
+	visitor("collapseBurstSpan", self.collapseBurstSpan_);
+	visitor("collapseBurstRadius", self.collapseBurstRadius_);
+}
+
+void BossClearSequence::LoadTuning(const JsonValue& json) {
+	if (!json.IsObject()) {
+		return;
+	}
+	VisitTuning(*this, JsonTuning::Reader(json));
+	banner_.LoadTuning(json["banner"]);
+}
+
+void BossClearSequence::SaveTuning(JsonValue& json) const {
+	VisitTuning(*this, JsonTuning::Writer(json));
+	banner_.SaveTuning(json["banner"]);
 }

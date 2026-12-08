@@ -23,10 +23,9 @@ class BossAttackMelee : public BossActionState {
 public:
 	/// <summary>近接攻撃を作る</summary>
 	/// <param name="telegraphTime">予兆の長さ [秒]</param>
-	/// <param name="activeDuration">判定が出ている時間 [秒]（腕で薙ぐ時は薙ぐ時間以上に延ばす）</param>
-	/// <param name="recoverTime">硬直の長さ [秒]</param>
-	explicit BossAttackMelee(float telegraphTime = 0.6f, float activeDuration = 0.25f, float recoverTime = 0.5f)
-		: telegraphTime_(telegraphTime), activeDuration_(activeDuration), recoverTime_(recoverTime) {}
+	/// <param name="params">判定の時間・硬直（BossAttack.json の actions.Melee。腕で薙ぐ時は判定を薙ぐ時間以上に延ばす）</param>
+	explicit BossAttackMelee(float telegraphTime = 0.6f, const BossMeleeParams& params = {})
+		: telegraphTime_(telegraphTime), params_(params) {}
 
 	/// <summary>予兆から始め、薙ぐ腕を選ぶ（両方あれば交互）。手足があるのに腕が両方無ければ何もせず終わる</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -46,7 +45,7 @@ public:
 				side_ = second;
 			} else { phase_ = Phase::Done; return; }
 			useArm_ = true;
-			activeDuration_ = (std::max)(activeDuration_, kArmSweepTime);
+			params_.activeDuration = (std::max)(params_.activeDuration, kArmSweepTime);
 		}
 	}
 
@@ -75,20 +74,20 @@ public:
 		} else if (phase_ == Phase::Active) {
 			// 外から内へ低く薙ぐ。判定は拳に付いていく
 			if (useArm_ && ctx.rig) {
-				const float t = (activeDuration_ > kMinDuration) ? (std::min)(timer_ / activeDuration_, 1.0f) : 1.0f;
+				const float t = (params_.activeDuration > kMinDuration) ? (std::min)(timer_ / params_.activeDuration, 1.0f) : 1.0f;
 				ctx.rig->SetArmTarget(side_, kSweepRaise, kWindSwing + (kSweepEndSwing - kWindSwing) * t, kSweepSmoothTime);
 			}
 			UpdateHitVolume(ctx);
-			if (timer_ >= activeDuration_) {
+			if (timer_ >= params_.activeDuration) {
 				DestroyHitVolume(ctx);
 				phase_ = Phase::Recover;
 				timer_ = 0.0f;
 			}
 		} else if (phase_ == Phase::Recover) {
-			if (useArm_ && ctx.rig && timer_ < recoverTime_ * kRecoverHoldRate) {
+			if (useArm_ && ctx.rig && timer_ < params_.recoverTime * kRecoverHoldRate) {
 				ctx.rig->SetArmTarget(side_, kSweepRaise, kSweepEndSwing, kRecoverSmoothTime);
 			}
-			if (timer_ >= recoverTime_) {
+			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::Done;
 			}
 		}
@@ -148,7 +147,7 @@ private:
 		if (useArm_ && ctx.rig && ctx.rig->IsArmAlive(side_)) {
 			return ctx.rig->GetFistPos(side_);
 		}
-		return ResolveBossHitAnchor(ctx, hitLocalOffset_);
+		return ResolveBossHitAnchor(ctx, params_.hitLocalOffset);
 	}
 
 	/// <summary>ボス→自機の水平方向へ向くオイラー角を求める</summary>
@@ -173,9 +172,7 @@ private:
 	Phase phase_          = Phase::Telegraph;
 	float timer_          = 0.0f;
 	float telegraphTime_  = 0.6f;
-	float activeDuration_ = 0.25f;
-	float recoverTime_    = 0.5f;
-	Vector3 hitLocalOffset_{ 0.0f, 0.0f, 4.0f }; // アンカーからの前方オフセット（間合い）
+	BossMeleeParams params_; // 調整値（BossAttack.json の actions.Melee）
 
 	IImGuiEditable* hitVolume_ = nullptr;
 

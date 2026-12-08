@@ -1,8 +1,7 @@
 #include "CraftingCatalog.h"
 
 #include "Json/JsonValue.h"
-#include "Json/JsonParser.h"
-#include <filesystem>
+#include "Json/JsonTuningIO.h"
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Crafting.json";
@@ -74,14 +73,11 @@ const CraftCost* CraftingCatalog::FindFlightUnit(const std::string& unitId, int 
 }
 
 bool CraftingCatalog::Load() {
-	if (!std::filesystem::exists(kTuningPath)) {
+	JsonValue loaded;
+	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
 		return false;
 	}
-	const auto result = JsonParser::ParseFile(kTuningPath);
-	if (!result.success) {
-		return false;
-	}
-	const JsonValue& root = result.value;
+	const JsonValue& root = loaded;
 
 	// 武器・盾：{ id, initial | materials+ether }。飛行ユニット：{ id, initial } か { id, levels:[...] }
 	auto readList = [&root](const char* key, std::vector<Entry>& out) {

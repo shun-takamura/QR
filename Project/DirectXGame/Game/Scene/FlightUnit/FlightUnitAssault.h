@@ -136,6 +136,7 @@ private:
 	float funnelSpin_ = 1.2f;         // 輪の回る速さ（rad/s）
 	float funnelDeploy_ = 0.25f;      // バックパックから輪へ出ていく時間
 	float funnelReturn_ = 0.4f;       // 輪からバックパックへ戻る時間
+	float funnelAimTurnRate_ = 12.0f; // ファンネルの向きをレティクルへ寄せる速さ [1/秒]
 	Vector4 color_{ 1.0f, 0.55f, 0.25f, 1.0f };
 
 	bool active_ = false;
