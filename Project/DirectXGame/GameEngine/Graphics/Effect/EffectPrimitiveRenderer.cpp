@@ -1,8 +1,31 @@
 #include "EffectPrimitiveRenderer.h"
 #include "PrimitiveGenerator.h"
 #include "TextureManager.h"
+#include "RandomGenerator.h"
+#include <format>
 
 namespace {
+    // 種 0（毎回違う形）の雷は、この数の形を作って共有し、出すたびにどれかを選ぶ
+    // （弾の尾が 1 発で 20 本の雷を作り、1 本ごとに頂点バッファを作って重かった。2026-12-09）
+    constexpr uint32_t kLightningShapeVariants = 8;
+    // 形の候補 n 番の種（0 は「毎回違う形」の意味なので 1 から）
+    constexpr uint32_t kLightningVariantSeedBase = 1;
+
+    /// <summary>雷の形の共有バッファの鍵（形が決まる値を全部並べる）</summary>
+    /// <param name="p">雷の形状パラメータ（randomSeed は 0 以外）</param>
+    /// <returns>鍵</returns>
+    std::string LightningGeometryKey(const PrimitiveGenerator::LightningBoltParams& p) {
+        const PrimitiveGenerator::BeamAppearance& a = p.appearance;
+        return std::format("Lightning|{},{},{}|{},{},{}|{},{},{},{},{}|{},{},{},{}|{},{},{},{}|{},{}|{},{},{}|{},{},{},{},{}",
+            p.startPos.x, p.startPos.y, p.startPos.z, p.endPos.x, p.endPos.y, p.endPos.z,
+            a.startWidth, a.endWidth, a.planeCount, a.fadeStartLength, a.fadeEndLength,
+            a.startColor.x, a.startColor.y, a.startColor.z, a.startColor.w,
+            a.endColor.x, a.endColor.y, a.endColor.z, a.endColor.w,
+            a.uvWrapByLength, a.uvTilesPerUnit,
+            p.generations, p.maxOffsetRatio, p.randomSeed,
+            p.branchProbability, p.branchLengthScale, p.branchMaxAngle, p.branchWidthScale, p.branchColorScale);
+    }
+
     /// <summary>
     /// primitiveType（EffectMeshType の値）から MeshData を生成する
     /// </summary>
@@ -60,6 +83,16 @@ void EffectPrimitiveRenderer::Initialize(int primitiveType, const std::string& t
     };
     if (sharedKey) {
         mesh_.InitializeShared(sharedKey, make);
+    } else if (primitiveType == EffectMeshType::Lightning) {
+        // 雷は形の値ごとに共有する。種 0 は候補の中からどれかを選ぶ（見た目は毎回違うまま）
+        PrimitiveGenerator::LightningBoltParams shaped = lightningParams;
+        if (shaped.randomSeed == 0) {
+            shaped.randomSeed = kLightningVariantSeedBase
+                + RandomGenerator::GetInstance()->NextVisualSeed() % kLightningShapeVariants;
+        }
+        mesh_.InitializeShared(LightningGeometryKey(shaped), [&]() {
+            return PrimitiveGenerator::CreateLightningBolt(shaped);
+        });
     } else {
         mesh_.Initialize(make());
     }

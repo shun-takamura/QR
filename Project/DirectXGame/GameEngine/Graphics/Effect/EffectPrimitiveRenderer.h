@@ -73,6 +73,8 @@ public:
     /// <param name="vertices">新しい頂点の配列</param>
     /// <param name="count">頂点数（Initialize の数を超えた分は捨てる）</param>
     void UpdateVertices(const MeshVertex* vertices, uint32_t count) { mesh_.UpdateVertices(vertices, count); }
+    /// <summary>使い回しの置き場から出した時に、前の持ち主の状態を戻す（形とバッファはそのまま）</summary>
+    void ResetForReuse() { mesh_.ResetForReuse(); }
 
     /// <summary>メッシュの行列・UV スクロールを進める</summary>
     /// <param name="camera">ビルボードと WVP に使うカメラ</param>

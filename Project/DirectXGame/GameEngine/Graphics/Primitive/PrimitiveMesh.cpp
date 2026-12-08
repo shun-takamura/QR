@@ -68,6 +68,17 @@ void PrimitiveMesh::ReleaseSharedGeometry() {
     SharedGeometryCache().clear();
 }
 
+void PrimitiveMesh::ResetForReuse() {
+    uvScrollAccumulated_ = { 0.0f, 0.0f };
+    distortionUVScrollAccumulated_ = { 0.0f, 0.0f };
+    for (TransformationMatrix* data : { transformData_, transformPreviewData_, transformReflectionData_ }) {
+        if (data) {
+            data->WVP = MakeZero4x4();
+            data->World = MakeZero4x4();
+        }
+    }
+}
+
 void PrimitiveMesh::UpdateVertices(const MeshVertex* vertices, uint32_t count) {
     if (sharedGeometry_ || !vertexResource_ || !vertices || vertexCount_ == 0) {
         return;

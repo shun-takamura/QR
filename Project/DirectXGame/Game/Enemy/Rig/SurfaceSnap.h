@@ -8,7 +8,9 @@ class Object3DInstance;
 /// <summary>
 /// 近くの地形・置物のメッシュの面に吸着する（Turret の三脚を地面・壁に付ける。27_EnemyModels.md §4.1）。
 /// メッシュの頂点は CPU 側にも残っている（ModelData）ので、三角形の最近点を探す。
-/// 谷の地形は約 140 万三角形あるので、モデルごとにローカルの XZ の格子へ三角形を振り分けた索引を最初の 1 回だけ作り、使い回す
+/// 谷の地形は約 140 万三角形あるので、モデルごとにローカルの XZ の格子へ三角形を振り分けた索引を最初の 1 回だけ作り、使い回す。
+/// 索引は Prewarm で裏のスレッドに作らせておく（砲台が初めて出た時に 2 秒止まっていた。2026-12-09）。
+/// モデルは ModelManager が最後まで持っているので、敵を消しても・地形の配置を消しても索引は捨てない
 /// </summary>
 namespace SurfaceSnap {
 
@@ -29,7 +31,14 @@ namespace SurfaceSnap {
 	/// <returns>見つかれば true</returns>
 	bool FindNearest(const std::vector<std::unique_ptr<Object3DInstance>>& objects, const Vector3& pos, float maxDistance, Result& out);
 
-	/// <summary>作った索引を全部捨てる（モデルが読み直される前・シーンの終わり）</summary>
+	/// <summary>
+	/// 吸着してよい物のうち、まだ索引の無いモデルの索引を裏のスレッドで作り始める（地形の配置を作った直後に呼ぶ）。
+	/// 作り終わる前に FindNearest が来たら、そこで作り終わるのを待つ
+	/// </summary>
+	/// <param name="objects">シーンの Object3D の一覧</param>
+	void Prewarm(const std::vector<std::unique_ptr<Object3DInstance>>& objects);
+
+	/// <summary>作った索引を全部捨てる（裏で作っている途中の物は終わるのを待つ。シーンの終わり）</summary>
 	void ClearCache();
 
 } // namespace SurfaceSnap

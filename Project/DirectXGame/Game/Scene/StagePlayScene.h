@@ -441,10 +441,10 @@ private:
 	void BeginCloudTop() override;
 
 	// ----- IStageStreamingHost 実装（private override。StageStreaming 経由のみ）-----
-	/// <summary>取っておいた group の配置を今すぐ作る（GameScene::LoadStreamGroup の委譲）</summary>
+	/// <summary>取っておいた group の配置を今すぐ作り（GameScene::LoadStreamGroup の委譲）、地形の吸着の索引を裏で作り始める</summary>
 	/// <param name="group">streamGroup 名</param>
 	/// <returns>作った配置の数</returns>
-	size_t CreateStreamGroup(const std::string& group) override { return LoadStreamGroup(group); }
+	size_t CreateStreamGroup(const std::string& group) override;
 	/// <summary>まだ作っていない group の配置の数（GameScene::GetPendingStreamCount の委譲）</summary>
 	/// <param name="group">streamGroup 名</param>
 	/// <returns>まだ作っていない配置の数</returns>

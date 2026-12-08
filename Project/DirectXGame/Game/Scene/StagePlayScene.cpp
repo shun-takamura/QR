@@ -283,6 +283,8 @@ namespace {
 	constexpr float kMeleeClipMarginFree = 10.0f;
 	// 今の位置を含むマージンに足す余裕・押し戻す先をマージンより内側にする量（NDC）
 	constexpr float kClipMarginSlack = 0.05f;
+	// 画面端の判定で、動かない軸の NDC の計算の誤差として見逃す量
+	constexpr float kClipNdcTolerance = 1e-4f;
 	// カメラの上方向の Y がこれより大きいときだけ床まで持ち上げる
 	constexpr float kMinCameraUpY = 0.1f;
 	// チャージの 2 段目のレベル
@@ -3887,6 +3889,8 @@ void StagePlayScene::Initialize() {
 		return ApplySceneLoadStep(kSceneApplyBudgetMs);
 	} });
 	deferredInit_.push_back({ "StagePlay/SceneJsonPlayer", [this]() {
+		// 最初から置く地形の吸着の索引を裏で作り始める（streamGroup 付きの物は作った時に CreateStreamGroup で）
+		SurfaceSnap::Prewarm(GetDynamicObjects());
 		// 配置を読んだときは OnAfterSceneLoad と同じ（自機を貼り直す）。読めなかったときは既定の自機のプレハブ
 		if (deferredSceneLoaded_) {
 			RelinkPlayerAfterSceneLoad();
@@ -4127,6 +4131,15 @@ void StagePlayScene::Finalize() {
 		gravityOrb_->Finalize();
 		gravityOrb_.reset();
 	}
+	// 地形の吸着の索引（裏で作っている途中なら終わるのを待つ）
+	SurfaceSnap::ClearCache();
+}
+
+size_t StagePlayScene::CreateStreamGroup(const std::string& group) {
+	const size_t count = LoadStreamGroup(group);
+	// 作った地形の吸着の索引を裏で作り始める（谷の地形は 140 万三角形あり、砲台が初めて出た時に 2 秒止まっていた）
+	SurfaceSnap::Prewarm(GetDynamicObjects());
+	return count;
 }
 
 bool StagePlayScene::IsPlayerAttacking(InputActionMap* actions) const {
@@ -5404,15 +5417,35 @@ void StagePlayScene::MoveRailPlayerInsideScreen(float dt) {
 		}
 	}
 
-	// 候補位置でコライダーの 8 つの角が許容枠に収まるか
-	auto isInsideClip = [&](float ox, float oy) {
+	// コライダーの中心のずれはカメラの向きで回す（自機の回転＝カメラの回転の前提）。
+	// ワールドの上向きのまま足すと、カメラが真下を向いた時にずれが画面の下・手前へ移り、
+	// 画面の端にいた自機の判定が枠の外へはみ出して動けなくなっていた（雲の上からの降下。2026-12-09）
+	const Vector3 colOffset{
+		axes[0].x * col.offset.x + axes[1].x * col.offset.y + axes[2].x * col.offset.z,
+		axes[0].y * col.offset.x + axes[1].y * col.offset.y + axes[2].y * col.offset.z,
+		axes[0].z * col.offset.x + axes[1].z * col.offset.y + axes[2].z * col.offset.z,
+	};
+	// 候補位置でコライダーの 8 つの角が画面のどこまで届くか（NDC の絶対値の最大）
+	auto colliderNdcAt = [&](float ox, float oy, float& outMaxX, float& outMaxY) {
 		const Vector3 p = placeAt(ox, oy);
-		const Vector3 center{ p.x + col.offset.x, p.y + col.offset.y, p.z + col.offset.z };
-		float maxX = 0.0f, maxY = 0.0f;
-		if (!ColliderMaxAbsNdc(center, axes, he, vp, maxX, maxY)) {
+		const Vector3 center{ p.x + colOffset.x, p.y + colOffset.y, p.z + colOffset.z };
+		return ColliderMaxAbsNdc(center, axes, he, vp, outMaxX, outMaxY);
+	};
+	// from から to へ動いてよいか。許容枠に収まるか、枠の外にいても「はみ出しが今より増えない」なら通す
+	// （FOV やシェイク等で枠の外に出ても、内側へ戻る向きなら動ける。動かない軸は計算の誤差だけ見逃す）
+	auto acceptsMove = [&](float fromX, float fromY, float toX, float toY) {
+		float toNdcX = 0.0f, toNdcY = 0.0f;
+		if (!colliderNdcAt(toX, toY, toNdcX, toNdcY)) {
 			return false;
 		}
-		return maxX <= 1.0f + effMargin.x && maxY <= 1.0f + effMargin.y;
+		float limitX = 1.0f + effMargin.x;
+		float limitY = 1.0f + effMargin.y;
+		float fromNdcX = 0.0f, fromNdcY = 0.0f;
+		if (colliderNdcAt(fromX, fromY, fromNdcX, fromNdcY)) {
+			limitX = (std::max)(limitX, fromNdcX + (toX == fromX ? kClipNdcTolerance : 0.0f));
+			limitY = (std::max)(limitY, fromNdcY + (toY == fromY ? kClipNdcTolerance : 0.0f));
+		}
+		return toNdcX <= limitX && toNdcY <= limitY;
 	};
 
 	// 水面の床（大河の上だけ。窓の外は -FLT_MAX）。コライダーのワールド Y 方向の下端で比べる。
@@ -5422,14 +5455,14 @@ void StagePlayScene::MoveRailPlayerInsideScreen(float dt) {
 		const float extentY = std::fabs(camRot.m[0][1]) * he.x
 		                    + std::fabs(camRot.m[1][1]) * he.y
 		                    + std::fabs(camRot.m[2][1]) * he.z;
-		return p.y + col.offset.y - extentY;
+		return p.y + colOffset.y - extentY;
 	};
 
 	// 軸ごとに採否判定（X 単独・Y 単独で押し戻し）
 	Vector2 next = playerInputOffset_;
 	bool blockedX = false;
 	bool blockedY = false;
-	if (isInsideClip(candidate.x, playerInputOffset_.y)) {
+	if (acceptsMove(playerInputOffset_.x, playerInputOffset_.y, candidate.x, playerInputOffset_.y)) {
 		next.x = candidate.x;
 	} else {
 		playerVelocity_.x = 0.0f;
@@ -5438,7 +5471,7 @@ void StagePlayScene::MoveRailPlayerInsideScreen(float dt) {
 	// 床より下へ動く候補は不可（上へ動くのは常に可＝床の下に入っても抜け出せる）
 	const bool sinksBelowFloor = candidate.y < playerInputOffset_.y
 		&& colliderBottomY(next.x, candidate.y) < playerFloorY;
-	if (isInsideClip(next.x, candidate.y) && !sinksBelowFloor) {
+	if (acceptsMove(next.x, playerInputOffset_.y, next.x, candidate.y) && !sinksBelowFloor) {
 		next.y = candidate.y;
 	} else {
 		playerVelocity_.y = 0.0f;
@@ -5488,7 +5521,12 @@ void StagePlayScene::PushRailPlayerBackAfterDodge(float dt) {
 		{ rot.m[2][0], rot.m[2][1], rot.m[2][2] },
 	};
 	const Collider& col = Gameplay::Of(player_).GetCollider();
-	const Vector3 center{ worldPos.x + col.offset.x, worldPos.y + col.offset.y, worldPos.z + col.offset.z };
+	// 中心のずれは MoveRailPlayerInsideScreen と同じくカメラの向きで回す（判定の食い違いで押し戻しが終わらなくならないように）
+	const Vector3 center{
+		worldPos.x + axes[0].x * col.offset.x + axes[1].x * col.offset.y + axes[2].x * col.offset.z,
+		worldPos.y + axes[0].y * col.offset.x + axes[1].y * col.offset.y + axes[2].y * col.offset.z,
+		worldPos.z + axes[0].z * col.offset.x + axes[1].z * col.offset.y + axes[2].z * col.offset.z,
+	};
 	float maxAbsX = 0.0f, maxAbsY = 0.0f;
 	if (!ColliderMaxAbsNdc(center, axes, ColliderHalfExtents(col), vp, maxAbsX, maxAbsY)) {
 		return;
