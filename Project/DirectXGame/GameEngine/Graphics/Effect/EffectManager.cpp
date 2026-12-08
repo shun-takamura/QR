@@ -44,6 +44,8 @@ void EffectManager::Finalize() {
     // シーン終了時は GPU が待たれている前提なので pendingDelete もここで安全に解放
     pendingDelete_.clear();
     previewPendingDelete_.clear();
+    // インスタンスが返したレンダラの置き場も GPU を止める前に捨てる
+    EffectInstance::ClearRendererPool();
     defs_.clear();
     handleToInstance_.clear();
     previewHandleToInstance_.clear();

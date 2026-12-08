@@ -417,7 +417,6 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Scene\Transition\BaseTransition.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Transition\FadeTransition.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Transition\InkTransition.h" />
-    <ClInclude Include="DirectXGame\Game\Scene\Transition\TransitionTuning.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Transition\FeatherRiseTransition.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Transition\FeatherLandTransition.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Transition\FeatherRenderer.h" />

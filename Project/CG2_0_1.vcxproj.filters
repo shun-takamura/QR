@@ -944,9 +944,6 @@
     <ClInclude Include="DirectXGame\Game\Scene\Transition\InkTransition.h">
       <Filter>DirectXGame\Game\Scene\Transition</Filter>
     </ClInclude>
-    <ClInclude Include="DirectXGame\Game\Scene\Transition\TransitionTuning.h">
-      <Filter>DirectXGame\Game\Scene\Transition</Filter>
-    </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\Transition\FeatherRiseTransition.h">
       <Filter>DirectXGame\Game\Scene\Transition</Filter>
     </ClInclude>

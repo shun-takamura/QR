@@ -34,6 +34,11 @@ public:
     void InitializeShared(const std::string& geometryKey, const std::function<MeshData()>& make);
     /// <summary>InitializeShared の共有バッファを捨てる（終了時。PrimitivePipeline::Finalize から）</summary>
     static void ReleaseSharedGeometry();
+    /// <summary>
+    /// 使い回す前に、前の持ち主の時間で溜まった状態（UV の流れの累積）を戻し、
+    /// 最初の Update までは描かれないよう変換行列を 0 にする（バッファは作り直さない）
+    /// </summary>
+    void ResetForReuse();
 
     /// <summary>
     /// 頂点の中身だけ書き換える（ひも・雷など毎フレーム形が変わるもの用）。頂点数とインデックスは Initialize のまま。

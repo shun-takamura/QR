@@ -7,27 +7,56 @@
 #include "Components/Gameplay.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <exception>
+#include <future>
 #include <limits>
 #include <unordered_map>
+#include <utility>
 
 namespace {
 	// 索引の格子の 1 マスの大きさ（ローカルの XZ）[m]。谷の岩・壁の三角形が 1〜4 マスに収まるくらい
 	constexpr float kCellSize = 8.0f;
+	// 格子のマスの数の上限（広い地形はマスを大きくしてこの数に収める。4M マス × 4 byte = 16MB）
+	constexpr size_t kMaxCellCount = size_t{ 1 } << 22;
+	// マスの数が上限を超えた時に 1 マスを広げる倍率
+	constexpr float kCellSizeGrowth = 2.0f;
 	// 三角形の頂点の数
 	constexpr uint32_t kTriangleVertexCount = 3;
 	// これより短いベクトルは長さ 0 とみなす
 	constexpr float kNearZeroLength = 1e-6f;
-	// マスの番号を 1 つの 64bit の鍵にまとめるときの、Z の番号のずらし幅
-	constexpr int kCellKeyShift = 32;
 
-	/// <summary>モデル 1 つ分の三角形の索引（ローカルの XZ の格子）</summary>
+	/// <summary>
+	/// モデル 1 つ分の三角形の索引（ローカルの XZ の格子）。
+	/// マスごとの三角形の番号を 1 本の配列に詰め、cellStart でマスの始まりを引く（unordered_map に 1 つずつ足すと Debug で 2 秒かかった）
+	/// </summary>
 	struct TriangleGrid {
-		size_t vertexCount = 0; // 作った時の頂点数（読み直されて別物になっていないかの目印）
-		std::unordered_map<int64_t, std::vector<uint32_t>> cells; // マスの鍵 → そのマスにかかる三角形の番号
+		float cellSize = kCellSize;
+		int originX = 0; // いちばん小さい X のマスの番号
+		int originZ = 0; // いちばん小さい Z のマスの番号
+		int countX = 0;  // X のマスの数
+		int countZ = 0;  // Z のマスの数
+		std::vector<uint32_t> cellStart; // マスの通し番号 → triangles の始まり（末尾に全体の数を足して countX*countZ+1 個）
+		std::vector<uint32_t> triangles; // マスの順に並べた三角形の番号
+
+		/// <summary>座標からマスの番号を求める</summary>
+		/// <param name="v">ローカルの座標</param>
+		/// <returns>マスの番号</returns>
+		int CellIndex(float v) const { return static_cast<int>(std::floor(v / cellSize)); }
 	};
-	std::unordered_map<const ModelInstance*, TriangleGrid> gGrids;
+	using GridPtr = std::shared_ptr<const TriangleGrid>;
+
+	/// <summary>モデル 1 つ分の索引の置き場（裏で作っている途中なら grid は未完了）</summary>
+	struct GridEntry {
+		size_t vertexCount = 0; // 作り始めた時の頂点数（読み直されて別物になっていないかの目印）
+		size_t indexCount = 0;  // 作り始めた時のインデックス数
+		std::shared_future<GridPtr> grid;
+	};
+	std::unordered_map<const ModelInstance*, GridEntry> gGrids;
+	// 裏で索引を作っているタスク（ClearCache で終わるのを待つ）
+	std::vector<std::future<void>> gBuildTasks;
 
 	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
 	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
@@ -48,48 +77,118 @@ namespace {
 			v.x * m.m[0][2] + v.y * m.m[1][2] + v.z * m.m[2][2] };
 	}
 
-	/// <summary>マスの番号から鍵を作る</summary>
-	/// <param name="cx">X のマスの番号</param>
-	/// <param name="cz">Z のマスの番号</param>
-	/// <returns>鍵</returns>
-	int64_t CellKey(int cx, int cz) {
-		return (static_cast<int64_t>(cz) << kCellKeyShift) ^ static_cast<int64_t>(static_cast<uint32_t>(cx));
-	}
-	/// <summary>座標からマスの番号を求める</summary>
-	/// <param name="v">ローカルの座標</param>
-	/// <returns>マスの番号</returns>
-	int CellIndex(float v) { return static_cast<int>(std::floor(v / kCellSize)); }
-
 	/// <summary>頂点の位置（ローカル）</summary>
 	/// <param name="vd">頂点</param>
 	/// <returns>位置</returns>
 	Vector3 PositionOf(const VertexData& vd) { return { vd.position.x, vd.position.y, vd.position.z }; }
 
-	/// <summary>モデルの索引を返す（無ければ作る）</summary>
-	/// <param name="model">モデル</param>
+	/// <summary>
+	/// モデルの索引を作る（数える → 足し合わせて始まりを決める → 詰める）。
+	/// ModelData を読むだけでどの表にも触らないので、裏のスレッドから呼んでよい
+	/// </summary>
+	/// <param name="md">モデルのデータ（作り終わるまで書き換えないこと）</param>
 	/// <returns>索引</returns>
-	const TriangleGrid& GridOf(const ModelInstance* model) {
-		const ModelData& md = model->GetModelData();
-		TriangleGrid& g = gGrids[model];
-		if (g.vertexCount == md.vertices.size() && !g.cells.empty()) {
+	GridPtr BuildGrid(const ModelData& md) {
+		auto g = std::make_shared<TriangleGrid>();
+		const uint32_t triCount = static_cast<uint32_t>(md.indices.size() / kTriangleVertexCount);
+		if (triCount == 0 || md.vertices.empty()) {
 			return g;
 		}
-		g.cells.clear();
-		g.vertexCount = md.vertices.size();
-		const uint32_t triCount = static_cast<uint32_t>(md.indices.size() / kTriangleVertexCount);
-		for (uint32_t t = 0; t < triCount; ++t) {
+		float minX = (std::numeric_limits<float>::max)(), maxX = std::numeric_limits<float>::lowest();
+		float minZ = minX, maxZ = maxX;
+		for (const VertexData& v : md.vertices) {
+			minX = (std::min)(minX, v.position.x);
+			maxX = (std::max)(maxX, v.position.x);
+			minZ = (std::min)(minZ, v.position.z);
+			maxZ = (std::max)(maxZ, v.position.z);
+		}
+		// 広い地形はマスを広げて、マスの数を上限に収める
+		for (;;) {
+			g->originX = g->CellIndex(minX);
+			g->originZ = g->CellIndex(minZ);
+			g->countX = g->CellIndex(maxX) - g->originX + 1;
+			g->countZ = g->CellIndex(maxZ) - g->originZ + 1;
+			if (static_cast<size_t>(g->countX) * static_cast<size_t>(g->countZ) <= kMaxCellCount) {
+				break;
+			}
+			g->cellSize *= kCellSizeGrowth;
+		}
+		const size_t cellCount = static_cast<size_t>(g->countX) * static_cast<size_t>(g->countZ);
+
+		// 三角形がかかるマスの範囲（格子の中の番号）
+		auto cellRange = [&](uint32_t t, int& x0, int& x1, int& z0, int& z1) {
 			const Vector3 a = PositionOf(md.vertices[md.indices[t * kTriangleVertexCount + 0]]);
 			const Vector3 b = PositionOf(md.vertices[md.indices[t * kTriangleVertexCount + 1]]);
 			const Vector3 c = PositionOf(md.vertices[md.indices[t * kTriangleVertexCount + 2]]);
-			const int x0 = CellIndex((std::min)({ a.x, b.x, c.x })), x1 = CellIndex((std::max)({ a.x, b.x, c.x }));
-			const int z0 = CellIndex((std::min)({ a.z, b.z, c.z })), z1 = CellIndex((std::max)({ a.z, b.z, c.z }));
+			x0 = g->CellIndex((std::min)({ a.x, b.x, c.x })) - g->originX;
+			x1 = g->CellIndex((std::max)({ a.x, b.x, c.x })) - g->originX;
+			z0 = g->CellIndex((std::min)({ a.z, b.z, c.z })) - g->originZ;
+			z1 = g->CellIndex((std::max)({ a.z, b.z, c.z })) - g->originZ;
+		};
+
+		// 1 回目：マスごとの数を cellStart[マス + 1] に数える
+		g->cellStart.assign(cellCount + 1, 0);
+		for (uint32_t t = 0; t < triCount; ++t) {
+			int x0, x1, z0, z1;
+			cellRange(t, x0, x1, z0, z1);
 			for (int cz = z0; cz <= z1; ++cz) {
 				for (int cx = x0; cx <= x1; ++cx) {
-					g.cells[CellKey(cx, cz)].push_back(t);
+					++g->cellStart[static_cast<size_t>(cz) * g->countX + cx + 1];
+				}
+			}
+		}
+		// 足し合わせてマスの始まりにする
+		for (size_t i = 1; i <= cellCount; ++i) {
+			g->cellStart[i] += g->cellStart[i - 1];
+		}
+		// 2 回目：マスの始まりから詰める
+		g->triangles.resize(g->cellStart[cellCount]);
+		std::vector<uint32_t> cursor(g->cellStart.begin(), g->cellStart.end() - 1);
+		for (uint32_t t = 0; t < triCount; ++t) {
+			int x0, x1, z0, z1;
+			cellRange(t, x0, x1, z0, z1);
+			for (int cz = z0; cz <= z1; ++cz) {
+				for (int cx = x0; cx <= x1; ++cx) {
+					g->triangles[cursor[static_cast<size_t>(cz) * g->countX + cx]++] = t;
 				}
 			}
 		}
 		return g;
+	}
+
+	/// <summary>索引の置き場が今のモデルのデータと合っているか（読み直されていないか）</summary>
+	/// <param name="e">置き場</param>
+	/// <param name="md">モデルのデータ</param>
+	/// <returns>合っていれば true</returns>
+	bool IsEntryValid(const GridEntry& e, const ModelData& md) {
+		return e.grid.valid() && e.vertexCount == md.vertices.size() && e.indexCount == md.indices.size();
+	}
+
+	/// <summary>吸着の対象として索引を作れるモデルか</summary>
+	/// <param name="model">モデル（null 可）</param>
+	/// <returns>三角形を持っていれば true</returns>
+	bool HasTriangles(const ModelInstance* model) {
+		if (!model) {
+			return false;
+		}
+		const ModelData& md = model->GetModelData();
+		return md.indices.size() >= kTriangleVertexCount && !md.vertices.empty();
+	}
+
+	/// <summary>モデルの索引を返す（無ければその場で作る。裏で作っている途中なら終わるのを待つ）</summary>
+	/// <param name="model">モデル</param>
+	/// <returns>索引（作れなかったら null）</returns>
+	GridPtr GridOf(const ModelInstance* model) {
+		const ModelData& md = model->GetModelData();
+		GridEntry& e = gGrids[model];
+		if (!IsEntryValid(e, md)) {
+			std::promise<GridPtr> built;
+			built.set_value(BuildGrid(md));
+			e.vertexCount = md.vertices.size();
+			e.indexCount = md.indices.size();
+			e.grid = built.get_future().share();
+		}
+		return e.grid.get();
 	}
 
 	/// <summary>三角形の上で点 p にいちばん近い点（Ericson「Real-Time Collision Detection」5.1.5）</summary>
@@ -153,13 +252,10 @@ namespace SurfaceSnap {
 				continue;
 			}
 			const ModelInstance* model = obj->GetModelInstance();
-			if (!model) {
+			if (!HasTriangles(model)) {
 				continue;
 			}
 			const ModelData& md = model->GetModelData();
-			if (md.indices.size() < kTriangleVertexCount || md.vertices.empty()) {
-				continue;
-			}
 			// 包む球で遠い物を先に外す
 			Vector3 sphereCenter{};
 			float sphereRadius = 0.0f;
@@ -182,16 +278,21 @@ namespace SurfaceSnap {
 			const float minScale = (std::max)((std::min)({ sx, sy, sz }), kNearZeroLength);
 			const float localRange = bestDist / minScale;
 
-			const TriangleGrid& grid = GridOf(model);
-			const int x0 = CellIndex(localPos.x - localRange), x1 = CellIndex(localPos.x + localRange);
-			const int z0 = CellIndex(localPos.z - localRange), z1 = CellIndex(localPos.z + localRange);
+			const GridPtr gridPtr = GridOf(model);
+			if (!gridPtr || gridPtr->countX <= 0 || gridPtr->countZ <= 0) {
+				continue;
+			}
+			const TriangleGrid& grid = *gridPtr;
+			// 探す範囲のマス（格子の外は三角形が無いので切り詰める）
+			const int x0 = (std::max)(grid.CellIndex(localPos.x - localRange) - grid.originX, 0);
+			const int x1 = (std::min)(grid.CellIndex(localPos.x + localRange) - grid.originX, grid.countX - 1);
+			const int z0 = (std::max)(grid.CellIndex(localPos.z - localRange) - grid.originZ, 0);
+			const int z1 = (std::min)(grid.CellIndex(localPos.z + localRange) - grid.originZ, grid.countZ - 1);
 			for (int cz = z0; cz <= z1; ++cz) {
 				for (int cx = x0; cx <= x1; ++cx) {
-					auto it = grid.cells.find(CellKey(cx, cz));
-					if (it == grid.cells.end()) {
-						continue;
-					}
-					for (uint32_t t : it->second) {
+					const size_t cell = static_cast<size_t>(cz) * grid.countX + cx;
+					for (uint32_t k = grid.cellStart[cell]; k < grid.cellStart[cell + 1]; ++k) {
+						const uint32_t t = grid.triangles[k];
 						const VertexData& va = md.vertices[md.indices[t * kTriangleVertexCount + 0]];
 						const VertexData& vb = md.vertices[md.indices[t * kTriangleVertexCount + 1]];
 						const VertexData& vc = md.vertices[md.indices[t * kTriangleVertexCount + 2]];
@@ -230,7 +331,57 @@ namespace SurfaceSnap {
 		return found;
 	}
 
+	void Prewarm(const std::vector<std::unique_ptr<Object3DInstance>>& objects) {
+		// 作り終わったタスクを片付ける
+		std::erase_if(gBuildTasks, [](std::future<void>& f) {
+			return f.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+		});
+
+		// 作る物を集めて、裏のスレッド 1 本で順に作る（物ごとにスレッドを立てない）
+		using Job = std::pair<const ModelData*, std::shared_ptr<std::promise<GridPtr>>>;
+		std::vector<Job> jobs;
+		for (const auto& obj : objects) {
+			if (!obj || !IsSnapTarget(obj.get())) {
+				continue;
+			}
+			const ModelInstance* model = obj->GetModelInstance();
+			if (!HasTriangles(model)) {
+				continue;
+			}
+			const ModelData& md = model->GetModelData();
+			GridEntry& e = gGrids[model];
+			if (IsEntryValid(e, md)) {
+				continue; // 作ってある・作っている途中（同じモデルを置いた別の物も含む）
+			}
+			auto promise = std::make_shared<std::promise<GridPtr>>();
+			e.vertexCount = md.vertices.size();
+			e.indexCount = md.indices.size();
+			e.grid = promise->get_future().share();
+			jobs.emplace_back(&md, std::move(promise));
+		}
+		if (jobs.empty()) {
+			return;
+		}
+		gBuildTasks.push_back(std::async(std::launch::async, [jobs = std::move(jobs)]() {
+			for (const Job& job : jobs) {
+				try {
+					job.second->set_value(BuildGrid(*job.first));
+				} catch (...) {
+					// 作れなかった物（メモリ不足など）は索引なし＝吸着しない扱いにする
+					job.second->set_value(nullptr);
+				}
+			}
+		}));
+	}
+
 	void ClearCache() {
+		// 裏で作っている途中の物が ModelData を読み終えるまで待ってから捨てる
+		for (std::future<void>& f : gBuildTasks) {
+			if (f.valid()) {
+				f.wait();
+			}
+		}
+		gBuildTasks.clear();
 		gGrids.clear();
 	}
 

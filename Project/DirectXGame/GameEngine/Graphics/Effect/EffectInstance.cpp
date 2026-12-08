@@ -11,7 +11,9 @@
 #include "Camera.h"
 #include "RandomGenerator.h"
 #include <algorithm>
+#include <format>
 #include <random>
+#include <unordered_map>
 #define NOMINMAX
 #include<cmath>
 
@@ -425,6 +427,136 @@ namespace {
         r.SetDepthWrite(false);
         r.SetCullBackface(false);
     }
+
+    // ----- レンダラの使い回しの置き場 -----
+    // 弾の尾のように 1 秒に何十個も出るエフェクトで、出すたびにレンダラ（定数バッファ 4 つ＋形）を作って壊すと
+    // 1 個 1ms かかっていた（ボス戦で 1 秒に 650 個。2026-12-09）。終わったら壊さずに置いておき、同じ部品が出る時に渡す
+
+    // 1 つの鍵あたりに置いておく上限（同時に出ている数の山を超えた分は壊す）
+    constexpr size_t kMaxPooledRenderersPerKey = 256;
+
+    /// <summary>置き場の 1 つの鍵（エフェクト名＋部品の番号）の中身</summary>
+    template <class Component>
+    struct RendererPoolSlot {
+        Component reference{};      // 置いてあるレンダラを作った時の定義（メッシュが同じかの比較用）
+        bool hasReference = false;
+        std::vector<std::unique_ptr<EffectPrimitiveRenderer>> renderers;
+    };
+    template <class Component>
+    using RendererPoolMap = std::unordered_map<std::string, RendererPoolSlot<Component>>;
+    template <class Component>
+    using MeshNeedsRebuildFn = bool (*)(const Component&, const Component&);
+
+    /// <summary>Primitive のレンダラの置き場</summary>
+    /// <returns>鍵 → 置いてあるレンダラ</returns>
+    RendererPoolMap<EffectPrimitiveComponent>& PrimitiveRendererPool() {
+        static RendererPoolMap<EffectPrimitiveComponent> pool;
+        return pool;
+    }
+    /// <summary>Ribbon のレンダラの置き場</summary>
+    /// <returns>鍵 → 置いてあるレンダラ</returns>
+    RendererPoolMap<EffectRibbonComponent>& RibbonRendererPool() {
+        static RendererPoolMap<EffectRibbonComponent> pool;
+        return pool;
+    }
+
+    /// <summary>置き場の鍵</summary>
+    /// <param name="defName">エフェクト名</param>
+    /// <param name="index">部品の番号</param>
+    /// <returns>"名前#番号"</returns>
+    std::string RendererPoolKey(const std::string& defName, size_t index) {
+        return std::format("{}#{}", defName, index);
+    }
+
+    /// <summary>置き場からレンダラを 1 つ出す（メッシュの違う定義で作った物しか無ければ全部捨てて null）</summary>
+    /// <param name="pool">置き場</param>
+    /// <param name="key">鍵</param>
+    /// <param name="component">これから使う定義</param>
+    /// <param name="needsRebuild">メッシュを作り直す必要がある違いか</param>
+    /// <returns>使い回せるレンダラ（無ければ null）</returns>
+    template <class Component>
+    std::unique_ptr<EffectPrimitiveRenderer> AcquirePooledRenderer(RendererPoolMap<Component>& pool, const std::string& key,
+        const Component& component, MeshNeedsRebuildFn<Component> needsRebuild) {
+        auto it = pool.find(key);
+        if (it == pool.end() || it->second.renderers.empty()) {
+            return nullptr;
+        }
+        RendererPoolSlot<Component>& slot = it->second;
+        if (needsRebuild(slot.reference, component)) {
+            // 定義が書き換えられた（ホットリロード等）。古い形の物は使えない
+            slot.renderers.clear();
+            slot.hasReference = false;
+            return nullptr;
+        }
+        std::unique_ptr<EffectPrimitiveRenderer> r = std::move(slot.renderers.back());
+        slot.renderers.pop_back();
+        r->ResetForReuse();
+        return r;
+    }
+
+    /// <summary>レンダラを置き場へ返す（上限を超えたら壊す）</summary>
+    /// <param name="pool">置き場</param>
+    /// <param name="key">鍵</param>
+    /// <param name="component">レンダラを作った時の定義</param>
+    /// <param name="needsRebuild">メッシュを作り直す必要がある違いか</param>
+    /// <param name="renderer">返すレンダラ</param>
+    template <class Component>
+    void ReturnPooledRenderer(RendererPoolMap<Component>& pool, const std::string& key,
+        const Component& component, MeshNeedsRebuildFn<Component> needsRebuild,
+        std::unique_ptr<EffectPrimitiveRenderer> renderer) {
+        if (!renderer) {
+            return;
+        }
+        RendererPoolSlot<Component>& slot = pool[key];
+        if (slot.hasReference && needsRebuild(slot.reference, component)) {
+            slot.renderers.clear();
+            slot.hasReference = false;
+        }
+        if (!slot.hasReference) {
+            slot.reference = component;
+            slot.hasReference = true;
+        }
+        if (slot.renderers.size() >= kMaxPooledRenderersPerKey) {
+            return; // renderer はここで壊れる
+        }
+        slot.renderers.push_back(std::move(renderer));
+    }
+}
+
+EffectInstance::~EffectInstance() {
+    for (size_t i = 0; i < primitives_.size(); ++i) {
+        ReleasePrimitiveRenderer(i);
+    }
+    for (size_t i = 0; i < ribbons_.size(); ++i) {
+        ReleaseRibbonRenderer(i);
+    }
+}
+
+void EffectInstance::ClearRendererPool() {
+    PrimitiveRendererPool().clear();
+    RibbonRendererPool().clear();
+}
+
+void EffectInstance::ReleasePrimitiveRenderer(size_t index) {
+    if (index >= primitives_.size() || !primitives_[index].renderer) {
+        return;
+    }
+    std::unique_ptr<EffectPrimitiveRenderer> renderer = std::move(primitives_[index].renderer);
+    if (UsesRendererPool() && index < def_.primitives.size()) {
+        ReturnPooledRenderer(PrimitiveRendererPool(), RendererPoolKey(def_.name, index), def_.primitives[index],
+            &PrimitiveMeshNeedsRebuild, std::move(renderer));
+    }
+}
+
+void EffectInstance::ReleaseRibbonRenderer(size_t index) {
+    if (index >= ribbons_.size() || !ribbons_[index].renderer) {
+        return;
+    }
+    std::unique_ptr<EffectPrimitiveRenderer> renderer = std::move(ribbons_[index].renderer);
+    if (UsesRendererPool() && index < def_.ribbons.size()) {
+        ReturnPooledRenderer(RibbonRendererPool(), RendererPoolKey(def_.name, index), def_.ribbons[index],
+            &RibbonMeshNeedsRebuild, std::move(renderer));
+    }
 }
 
 void EffectInstance::Initialize(const EffectDef& def, const Vector3& worldPos, GPUParticleManager* gpu) {
@@ -526,9 +658,16 @@ void EffectInstance::UpdateRibbons(Camera* camera, const GroupDt& groupDt) {
         // メッシュ（mode・点の数・テクスチャが変わったら作り直す）
         const uint32_t capacity = RibbonCapacity(rc);
         if (!rt.renderer || rt.capacity != capacity || rt.meshMode != rc.mode) {
-            PEPPER_SCOPE("EffectInstance::CreateRibbon");
-            rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
-            rt.renderer->InitializeDynamic(CreateRibbonMesh(capacity), rc.texturePath);
+            rt.renderer.reset();
+            if (UsesRendererPool()) {
+                rt.renderer = AcquirePooledRenderer(RibbonRendererPool(), RendererPoolKey(def_.name, i), rc,
+                    &RibbonMeshNeedsRebuild);
+            }
+            if (!rt.renderer) {
+                PEPPER_SCOPE("EffectInstance::CreateRibbon");
+                rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
+                rt.renderer->InitializeDynamic(CreateRibbonMesh(capacity), rc.texturePath);
+            }
             rt.capacity = capacity;
             rt.meshMode = rc.mode;
             rt.vertices.assign(static_cast<size_t>(capacity) * kRibbonVertsPerPoint, MeshVertex{});
@@ -718,7 +857,7 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
         }
         // 出し終わり：弾の頭の光などはすぐ消す
         if (releasing_) {
-            rt.renderer.reset();
+            ReleasePrimitiveRenderer(i);
             rt.finished = true;
             continue;
         }
@@ -734,6 +873,10 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
         // 開始：レンダラ生成（ループの 2 周目からは前の周のレンダラを使い回す。
         // 作り直すとスラスターのような 30 秒ループが周ごとに 13〜26ms 止まっていた＝14 番 §4.7）
         if (!rt.started) {
+            if (!rt.renderer && UsesRendererPool()) {
+                rt.renderer = AcquirePooledRenderer(PrimitiveRendererPool(), RendererPoolKey(def_.name, i), pc,
+                    &PrimitiveMeshNeedsRebuild);
+            }
             if (!rt.renderer) {
                 PEPPER_SCOPE("EffectInstance::CreatePrimitive");
                 rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
@@ -849,7 +992,7 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
         if (local >= life || elapsedTime_ >= def_.totalDuration) {
             // ループするエフェクトは次の周で使い回すので残す（finished の間は描かない）
             if (!def_.loop) {
-                rt.renderer.reset();
+                ReleasePrimitiveRenderer(i);
             }
             rt.finished = true;
         }

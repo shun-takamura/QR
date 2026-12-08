@@ -18,6 +18,18 @@ class GPUParticleManager;
 /// </summary>
 class EffectInstance {
 public:
+    EffectInstance() = default;
+    /// <summary>
+    /// Primitive / Ribbon のレンダラを使い回しの置き場へ返す（壊さない）。
+    /// EffectManager が 1 フレーム遅らせて破棄するので、ここに来た時は GPU が使い終えている
+    /// </summary>
+    ~EffectInstance();
+    EffectInstance(const EffectInstance&) = delete;
+    EffectInstance& operator=(const EffectInstance&) = delete;
+
+    /// <summary>使い回しの置き場のレンダラを全部捨てる（終了時。EffectManager::Finalize から）</summary>
+    static void ClearRendererPool();
+
     /// <summary>
     /// 初期化。defはインスタンスにコピーして所有する（呼び出し元のdef破棄に依存しない）。
     /// </summary>
@@ -201,6 +213,15 @@ private:
     Vector3 RotateByWorld(const Vector3& v) const;
     /// <summary>Ribbon を全部まだ出していない状態に戻す（点を捨てる）</summary>
     void ResetRibbons();
+    /// <summary>レンダラを使い回すか（プレビューは編集途中の定義で作るので使い回さない）</summary>
+    /// <returns>使い回すなら true</returns>
+    bool UsesRendererPool() const { return !isPreview_ && !def_.name.empty(); }
+    /// <summary>Primitive の index 番のレンダラを置き場へ返す（使い回さない時は壊す）</summary>
+    /// <param name="index">def_.primitives の添字</param>
+    void ReleasePrimitiveRenderer(size_t index);
+    /// <summary>Ribbon の index 番のレンダラを置き場へ返す（使い回さない時は壊す）</summary>
+    /// <param name="index">def_.ribbons の添字</param>
+    void ReleaseRibbonRenderer(size_t index);
 
     EffectDef def_{};
     Vector3 worldPos_ = { 0.0f, 0.0f, 0.0f };

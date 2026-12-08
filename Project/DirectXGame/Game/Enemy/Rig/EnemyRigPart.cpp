@@ -1,7 +1,6 @@
 #include "EnemyRigPart.h"
 
 #include "IEnemyRigHost.h"
-#include "SurfaceSnap.h"
 #include "IImGuiEditable.h"
 #include "Object3DInstance.h"
 #include "Components/Gameplay.h"
@@ -367,7 +366,7 @@ void EnemyRigPart::Clear() {
 	rigs_.clear();
 	owners_.clear();
 	pieces_.clear();
-	SurfaceSnap::ClearCache();
+	// 地形の吸着の索引は捨てない（Seek のたびに谷の索引を作り直して止まっていた。シーンの終わりに StagePlayScene が捨てる）
 }
 
 bool EnemyRigPart::IsRigEntity(const IImGuiEditable* e) const {
