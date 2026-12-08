@@ -1,6 +1,10 @@
 #pragma once
 
 #include <cstddef>
+#include <iterator>
+#include <string_view>
+
+#include "EnumNameTable.h"
 
 /// <summary>
 /// 時間スケールのグループ識別子。
@@ -24,15 +28,21 @@ enum class TimeGroup : int {
     Count
 };
 
-/// <summary>グループの表示名（ImGui・ログ用）</summary>
+// グループの名前（添字 = TimeGroup の値）。保存・ImGui のコンボ・ログで共通に使う
+inline constexpr const char* kTimeGroupNames[] = { "World", "Player", "UI", "Effect" };
+static_assert(std::size(kTimeGroupNames) == static_cast<std::size_t>(TimeGroup::Count), "kTimeGroupNames が TimeGroup と合っていない");
+
+/// <summary>グループの名前を取得する（保存・ImGui・ログ用）</summary>
 /// <param name="g">グループ</param>
 /// <returns>名前（範囲外なら空文字）</returns>
 inline const char* GetTimeGroupName(TimeGroup g) {
-    switch (g) {
-    case TimeGroup::World:  return "World";
-    case TimeGroup::Player: return "Player";
-    case TimeGroup::UI:     return "UI";
-    case TimeGroup::Effect: return "Effect";
-    default:                return "";
-    }
+    return EnumNameTable::ToName(kTimeGroupNames, g);
+}
+
+/// <summary>名前からグループを引く（GetTimeGroupName の逆）</summary>
+/// <param name="name">名前</param>
+/// <param name="fallback">どれにも当たらない時の値</param>
+/// <returns>グループ。当たらなければ fallback</returns>
+inline TimeGroup TimeGroupFromName(std::string_view name, TimeGroup fallback) {
+    return EnumNameTable::FromName(kTimeGroupNames, name, fallback);
 }

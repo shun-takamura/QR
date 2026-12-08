@@ -4,6 +4,8 @@
 #include <cmath>
 #include <memory>
 #include <random>
+#include <string>
+#include <vector>
 #include "RandomGenerator.h"
 #include "Vector3.h"
 #include "Vector4.h"
@@ -12,6 +14,34 @@
 class GameScene;
 class BossRig;
 class IBossState;
+
+/// <summary>ボスの攻撃 1 種類ぶんのデータ（BossAttack.json の attacks[] の 1 要素）</summary>
+struct BossAttackDef {
+	std::string name;           // 攻撃の名前（BossIdleState の生成表のキー）
+	float nearWeight = 0.0f;    // 近接レンジ内の抽選の重み
+	float farWeight  = 0.0f;    // 近接レンジ外の抽選の重み
+	float telegraph  = 1.0f;    // 予兆の長さ [秒]（発狂中は rageTelegraphScale を掛ける）
+	int   bullets[2] = { 0, 0 }; // 弾数（通常 / 発狂）。弾を撃たない攻撃は使わない
+	std::string armLostTo;      // 腕が両方壊れた時に、この攻撃の重みを渡す先の攻撃の名前（空なら渡さない）
+};
+
+/// <summary>ボスの行動の選び方の調整値（BossAttack.json）。BossStateMachine が作る時に読む</summary>
+struct BossTuning {
+	float attackCooldownBase = 1.5f; // 攻撃を選ぶたびにクールタイムをこの値へ
+	float attackChance       = 0.5f; // クールタイム明けに攻撃を選ぶ確率（残りは移動系）
+	float rageHpRatio        = 0.5f; // 発狂（HP 比率がこれ以下）：攻撃間隔を詰め、頻度・弾数を上げ、予兆を短くする
+	float rageAttackCooldown = 0.9f;
+	float rageAttackChance   = 0.7f;
+	float rageTelegraphScale = 0.8f;
+	float meleeRange         = 9.0f; // このXZ距離以内なら近接攻撃を選択肢に入れる
+	float jumpCooldownBase   = 4.0f; // ジャンプの連発防止（飛び道具ほど頻発させない）
+	float jumpChance         = 0.3f; // 攻撃しないとき、移動系の中でジャンプを選ぶ確率（残りは接近）
+	float afterRoarAttackCooldown = 0.3f; // 咆哮の直後はすぐ攻撃に移れるよう、クールタイムを短くする [秒]
+	// 必殺技 GravityOrb を使う HP の比率（上から順に、切るたびに 1 回。ランダムな攻撃とは別枠）
+	std::vector<float> gravityOrbHpRatios = { 0.7f, 0.35f };
+	// ランダムに選ぶ攻撃の表（上から順。抽選から漏れた時は最後の攻撃）
+	std::vector<BossAttackDef> attacks;
+};
 
 /// <summary>
 /// 状態をまたいで使う、行動を選ぶための共有データ（黒板）。BossStateMachine が持ち、状態クラスが読み書きする。
@@ -26,18 +56,8 @@ struct BossBrain {
 	// 行動の抽選用。種はゲーム用の乱数からもらう（同じシードなら同じ行動の並びになり、リプレイで再現できる）
 	std::mt19937 rng{ RandomGenerator::GetInstance()->NextSeed() };
 
-	// ----- 選び方の調整値 -----
-	float attackCooldownBase = 1.5f; // 攻撃を選ぶたびにクールタイムをこの値へ
-	float attackChance       = 0.5f; // クールタイム明けに攻撃を選ぶ確率（残りは移動系）
-	float rageHpRatio        = 0.5f; // 発狂（HP 比率がこれ以下）：攻撃間隔を詰め、頻度・弾数を上げ、予兆を短くする
-	float rageAttackCooldown = 0.9f;
-	float rageAttackChance   = 0.7f;
-	float rageTelegraphScale = 0.8f;
-	float meleeRange         = 9.0f; // このXZ距離以内なら近接攻撃を選択肢に入れる
-	float jumpCooldownBase   = 4.0f; // ジャンプの連発防止（飛び道具ほど頻発させない）
-	float jumpChance         = 0.3f; // 攻撃しないとき、移動系の中でジャンプを選ぶ確率（残りは接近）
-	// 必殺技 GravityOrb を使う HP の比率（上から順に、切るたびに 1 回。ランダムな攻撃とは別枠）
-	float gravityOrbHpRatios[2] = { 0.7f, 0.35f };
+	// 選び方の調整値（BossAttack.json）
+	BossTuning tuning;
 };
 
 /// <summary>

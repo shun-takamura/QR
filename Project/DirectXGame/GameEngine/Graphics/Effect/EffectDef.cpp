@@ -9,8 +9,6 @@ namespace {
     constexpr float kMinCurveSpan = 1e-6f;
     // カーブとして補間するのに要る点の数の下限
     constexpr size_t kMinCurvePoints = 2;
-    // 数値で書かれた BillboardMode の最大値（YAxis）
-    constexpr int kMaxBillboardModeIndex = 2;
     // JSON を書き出す時の字下げの幅 [文字]
     constexpr int kJsonIndentWidth = 2;
 }
@@ -106,19 +104,11 @@ namespace {
     /// <returns>読んだ種類。読めなければ fallback</returns>
     BillboardMode AsBillboardMode(const JsonValue& v, BillboardMode fallback) {
         if (v.IsString()) {
-            const std::string& s = v.AsString();
-            if (s == "None") {
-                return BillboardMode::None;
-            }
-            if (s == "Full") {
-                return BillboardMode::Full;
-            }
-            if (s == "YAxis") {
-                return BillboardMode::YAxis;
-            }
-        } else if (v.IsNumber()) {
-            int i = static_cast<int>(v.AsInt(static_cast<int64_t>(fallback)));
-            if (i >= 0 && i <= kMaxBillboardModeIndex) {
+            return BillboardModeFromName(v.AsString(), fallback);
+        }
+        if (v.IsNumber()) {
+            const int i = static_cast<int>(v.AsInt(static_cast<int64_t>(fallback)));
+            if (i >= 0 && i < static_cast<int>(std::size(kBillboardModeNames))) {
                 return static_cast<BillboardMode>(i);
             }
         }
@@ -131,13 +121,7 @@ namespace {
     /// <returns>読んだ種類。読めなければ fallback</returns>
     EffectLightKind AsLightKind(const JsonValue& v, EffectLightKind fallback) {
         if (v.IsString()) {
-            const std::string& s = v.AsString();
-            if (s == "Point") {
-                return EffectLightKind::Point;
-            }
-            if (s == "Spot") {
-                return EffectLightKind::Spot;
-            }
+            return EnumNameTable::FromName(kEffectLightKindNames, v.AsString(), fallback);
         }
         return fallback;
     }
@@ -714,24 +698,6 @@ namespace EffectDefIO {
             o["points"] = std::move(pts);
             return o;
         }
-        /// <summary>ビルボードの種類を保存用の文字列にする</summary>
-        /// <param name="m">ビルボードの種類</param>
-        /// <returns>"None" / "Full" / "YAxis"（不明なら "Full"）</returns>
-        const char* BillboardModeStr(BillboardMode m) {
-            switch (m) {
-            case BillboardMode::None:  return "None";
-            case BillboardMode::Full:  return "Full";
-            case BillboardMode::YAxis: return "YAxis";
-            }
-            return "Full";
-        }
-        /// <summary>ライトの種類を保存用の文字列にする</summary>
-        /// <param name="k">ライトの種類</param>
-        /// <returns>"Spot" か "Point"</returns>
-        const char* LightKindStr(EffectLightKind k) {
-            return k == EffectLightKind::Spot ? "Spot" : "Point";
-        }
-
         /// <summary>リングの形状パラメータを JSON にする</summary>
         /// <param name="p">書き出すパラメータ</param>
         /// <returns>JSON オブジェクト</returns>
@@ -881,7 +847,7 @@ namespace EffectDefIO {
             o["texturePath"] = c.texturePath;
             o["blendMode"]   = static_cast<int64_t>(c.blendMode);
             o["timeGroup"]   = static_cast<int64_t>(c.timeGroup);
-            o["billboardMode"] = std::string(BillboardModeStr(c.billboardMode));
+            o["billboardMode"] = std::string(GetBillboardModeName(c.billboardMode));
             // 静的マテリアル
             o["depthWrite"]     = c.depthWrite;
             o["alphaReference"] = static_cast<double>(c.alphaReference);
@@ -938,7 +904,7 @@ namespace EffectDefIO {
             o["startTime"]  = static_cast<double>(c.startTime);
             o["duration"]   = static_cast<double>(c.duration);
             o["burstCount"] = static_cast<int64_t>(c.burstCount);
-            o["billboardMode"] = std::string(BillboardModeStr(c.billboardMode));
+            o["billboardMode"] = std::string(GetBillboardModeName(c.billboardMode));
             o["blendMode"]  = static_cast<int64_t>(c.blendMode);
             o["timeGroup"]  = static_cast<int64_t>(c.timeGroup);
             o["colorMode"]  = static_cast<int64_t>(c.colorMode);
@@ -1004,7 +970,7 @@ namespace EffectDefIO {
         for (const auto& c : def.lights) {
             JsonValue o = JsonValue::MakeObject();
             o["displayName"] = c.displayName;
-            o["kind"]      = std::string(LightKindStr(c.kind));
+            o["kind"]      = std::string(EnumNameTable::ToName(kEffectLightKindNames, c.kind));
             o["offset"]    = MakeVector3(c.offset);
             o["direction"] = MakeVector3(c.direction);
             o["startTime"] = static_cast<double>(c.startTime);

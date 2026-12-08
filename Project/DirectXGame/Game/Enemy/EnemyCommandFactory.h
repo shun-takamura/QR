@@ -10,10 +10,8 @@ struct PrefabDef;
 namespace EnemyCommandFactory {
 	/// <summary>
 	/// コマンド列を生成して返す。
-	/// 移動方法は prefab の movementType が優先（ScreenHover 等）。
-	/// movementType が SplineFollow（または prefab=nullptr / hasMovement=false）の場合は
-	/// 従来通り WaveEntry の enemyType（Drone/Carrier/Rusher/CreateBall。Static の Turret もここで分ける）でコマンド列を決める。
-	/// 未知の場合は空リストを返す（エラーにはしない）。
+	/// どの敵に何を積むかは Resources/Json/Tuning/EnemyBehavior.json のルール（enemyType とプレハブの movementType の組）で決める。
+	/// ルールは上から順に見て、最初に当たったものを使う。どれにも当たらなければ空リストを返す（エラーにはしない）。
 	/// </summary>
 	/// <param name="entry">Wave のエントリ（enemyType で分ける）</param>
 	/// <param name="prefab">敵のプレハブ（movementType を見る。nullptr ならエントリだけで決める）</param>

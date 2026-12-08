@@ -1,5 +1,12 @@
 {
-  "_comment": "22_ItemDrop.md。items＝素材の定義（prefab は落ちている間の見た目、color は拾ったときの表示とリザルトの印、description と rarity(1〜5) はリザルトの説明欄、sellPrice はリザルトで売ったときの 1 個あたりのエーテル。23_StageClear.md §2）。ether はエーテルの見た目。drops＝敵のプレハブ名ごとに落とす物（ether はエーテルの量、items は chance の確率で count 個）。boss は撃破でそのまま集計へ入る。motion は落ちた物の動き（秒・m）",
+  "_comment": "22_ItemDrop.md。items＝素材の定義（prefab は落ちている間の見た目、color は拾ったときの表示とリザルトの印、description と rarity(1〜5) はリザルトの説明欄（色は rarityColors の rarity 番目）、sellPrice はリザルトで売ったときの 1 個あたりのエーテル。23_StageClear.md §2）。ether はエーテルの見た目。drops＝敵のプレハブ名ごとに落とす物（ether はエーテルの量、items は chance の確率で count 個）。boss は撃破でそのまま集計へ入る。motion は落ちた物の動き（秒・m）",
+  "rarityColors": [
+    [0.92, 0.92, 0.92, 1.0],
+    [0.55, 0.95, 0.55, 1.0],
+    [0.45, 0.75, 1.0, 1.0],
+    [0.8, 0.55, 1.0, 1.0],
+    [1.0, 0.62, 0.25, 1.0]
+  ],
   "items": [
     {
       "id": "Cog",

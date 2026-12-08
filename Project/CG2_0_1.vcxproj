@@ -164,6 +164,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClCompile Include="DirectXGame\Game\Scene\Hub\HubEtherBet.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\Hub\HubLoadoutSequence.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\Hub\LoadoutScreen.cpp" />
+    <ClCompile Include="DirectXGame\Game\Scene\Hub\LoadoutTab.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\Hub\LoadoutAttachments.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\StageStart\StageStartGeometry.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\Cockpit\CockpitModel.cpp" />
@@ -290,6 +291,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Scene\Hub\HubEtherBet.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Hub\HubLoadoutSequence.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Hub\LoadoutScreen.h" />
+    <ClInclude Include="DirectXGame\Game\Scene\Hub\LoadoutTab.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Hub\LoadoutAttachments.h" />
     <ClInclude Include="DirectXGame\Game\Scene\StageStart\StageStartGeometry.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Cockpit\CockpitModel.h" />

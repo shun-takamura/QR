@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <iterator>
 #include <string>
 
 struct MainWeaponDef;
@@ -13,6 +15,10 @@ enum class FlightUnitKind : int {
 	Mobility,  // 機動系
 	Count
 };
+
+// 飛行ユニットの系統の名前（添字 = FlightUnitKind の値）。CraftingCatalog などのキーと Debug の ImGui に使う
+inline constexpr const char* kFlightUnitNames[] = { "Wings", "Assault", "Guard", "Mobility" };
+static_assert(std::size(kFlightUnitNames) == static_cast<std::size_t>(FlightUnitKind::Count), "kFlightUnitNames が FlightUnitKind と合っていない");
 
 /// <summary>
 /// いま付けている装備（20_Loadout.md）。飛行ユニットの系統と系統ごとの段階、メイン武器（id。一覧は MainWeaponCatalog）、盾（id。一覧は ShieldCatalog）。

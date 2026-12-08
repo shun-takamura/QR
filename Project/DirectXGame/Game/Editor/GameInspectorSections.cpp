@@ -250,9 +250,8 @@ void DrawGameComponents(IImGuiEditable* selected) {
                 MovementParams mv = Gameplay::Of(selected).GetMovementParams();
                 ImGui::Checkbox("MovementParams Enabled", &mv.enabled);
                 if (mv.enabled) {
-                    const char* kMovementNames[] = { "SplineFollow", "ScreenHover", "Drift", "Static" };
                     int mtIdx = static_cast<int>(mv.movementType);
-                    if (ImGui::Combo("Movement Type", &mtIdx, kMovementNames, IM_ARRAYSIZE(kMovementNames))) {
+                    if (ImGui::Combo("Movement Type", &mtIdx, kMovementTypeNames, IM_ARRAYSIZE(kMovementTypeNames))) {
                         mv.movementType = static_cast<MovementType>(mtIdx);
                     }
                     ImGui::DragFloat("Move Speed", &mv.moveSpeed, 0.5f, 0.0f, 200.0f, "%.1f /sec");

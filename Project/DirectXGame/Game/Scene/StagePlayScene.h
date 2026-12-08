@@ -1376,6 +1376,7 @@ private:
 	std::unique_ptr<SpriteInstance> bossHpBarRageMark_;
 	bool  bossHpBarVisible_ = false;
 	float bossHpRatio_ = 1.0f;
+	float bossRageMarkRatio_ = 0.5f; // 発狂ライン（BossAttack.json の rageHpRatio。CreateBossHpBarUI で読む）
 	float bossHpDelayRatio_ = 1.0f;
 	float bossHpBarWidth_ = 800.0f;
 	float bossHpBarHeight_ = 16.0f;

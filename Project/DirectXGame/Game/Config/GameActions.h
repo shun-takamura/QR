@@ -1,6 +1,10 @@
 #pragma once
 
+#include <cstddef>
+#include <iterator>
 #include <string_view>
+
+#include "EnumNameTable.h"
 
 /// <summary>
 /// ゲーム固有の論理アクション。
@@ -32,35 +36,21 @@ enum class Action : int {
 	Count
 };
 
+// アクションの名前（添字 = Action の値）。JSON の保存/復元・UI 表示に使う。アクションを足したらここにも足す
+inline constexpr const char* kActionNames[] = {
+	"Fire", "PrecisionAim", "MeleeStrong", "MeleeWeak", "Dodge", "Heal", "Ultimate", "FlightSkill",
+	"LockCamButton", "ShieldGuard", "Pause", "ViewToggle", "Launch", "SkipIntro",
+	"MenuConfirm", "MenuCancel", "MenuUp", "MenuDown", "MenuLeft", "MenuRight",
+};
+static_assert(std::size(kActionNames) == static_cast<std::size_t>(Action::Count), "kActionNames が Action と合っていない");
+
 /// <summary>
 /// アクションの名前（JSON保存/復元・UI表示に使用）
 /// </summary>
 /// <param name="a">アクション</param>
 /// <returns>アクション名。範囲外なら空文字列</returns>
 inline std::string_view GetActionName(Action a) {
-	switch (a) {
-	case Action::Fire:           return "Fire";
-	case Action::PrecisionAim:   return "PrecisionAim";
-	case Action::MeleeStrong:    return "MeleeStrong";
-	case Action::MeleeWeak:      return "MeleeWeak";
-	case Action::Dodge:          return "Dodge";
-	case Action::Heal:           return "Heal";
-	case Action::Ultimate:       return "Ultimate";
-	case Action::FlightSkill:    return "FlightSkill";
-	case Action::LockCamButton:  return "LockCamButton";
-	case Action::ShieldGuard:    return "ShieldGuard";
-	case Action::Pause:          return "Pause";
-	case Action::ViewToggle:     return "ViewToggle";
-	case Action::Launch:         return "Launch";
-	case Action::SkipIntro:      return "SkipIntro";
-	case Action::MenuConfirm:    return "MenuConfirm";
-	case Action::MenuCancel:     return "MenuCancel";
-	case Action::MenuUp:         return "MenuUp";
-	case Action::MenuDown:       return "MenuDown";
-	case Action::MenuLeft:       return "MenuLeft";
-	case Action::MenuRight:      return "MenuRight";
-	default:                     return "";
-	}
+	return EnumNameTable::ToName(kActionNames, a);
 }
 
 /// <summary>
@@ -69,11 +59,5 @@ inline std::string_view GetActionName(Action a) {
 /// <param name="name">アクション名</param>
 /// <returns>アクション。当たらなければ Action::Count</returns>
 inline Action ActionFromName(std::string_view name) {
-	for (int i = 0; i < static_cast<int>(Action::Count); ++i) {
-		Action a = static_cast<Action>(i);
-		if (GetActionName(a) == name) {
-			return a;
-		}
-	}
-	return Action::Count;
+	return EnumNameTable::FromName(kActionNames, name, Action::Count);
 }

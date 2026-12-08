@@ -811,9 +811,6 @@ void GPUParticleManager::OnImGui()
     ImGui::Text("Groups: %zu", groups_.size());
     ImGui::Separator();
 
-    const char* billboardItems[] = { "None", "Full", "YAxis" };
-    const char* timeGroupItems[] = { "World", "Player", "UI", "Effect" };
-
     for (auto& pair : groups_) {
         GPUParticleGroup& g = pair.second;
         ImGui::PushID(pair.first.c_str());
@@ -822,11 +819,11 @@ void GPUParticleManager::OnImGui()
             ImGui::Text("Elapsed: %.2f s", g.elapsedTime);
 
             int bIdx = static_cast<int>(g.billboardMode);
-            if (ImGui::Combo("Billboard", &bIdx, billboardItems, IM_ARRAYSIZE(billboardItems))) {
+            if (ImGui::Combo("Billboard", &bIdx, kBillboardModeNames, IM_ARRAYSIZE(kBillboardModeNames))) {
                 g.billboardMode = static_cast<BillboardMode>(bIdx);
             }
             int tg = static_cast<int>(g.timeGroup);
-            if (ImGui::Combo("Time Group", &tg, timeGroupItems, IM_ARRAYSIZE(timeGroupItems))) {
+            if (ImGui::Combo("Time Group", &tg, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames))) {
                 g.timeGroup = static_cast<TimeGroup>(tg);
             }
 

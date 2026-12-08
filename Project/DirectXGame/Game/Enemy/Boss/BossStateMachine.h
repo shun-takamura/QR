@@ -9,7 +9,7 @@
 /// </summary>
 class BossStateMachine {
 public:
-	/// <summary>待機（BossIdleState）から始める</summary>
+	/// <summary>待機（BossIdleState）から始める。行動の選び方の調整値は BossAttack.json から読む</summary>
 	BossStateMachine();
 	/// <summary>破棄（IBossState の派生を完全型で消すため .cpp で定義）</summary>
 	~BossStateMachine();
@@ -25,6 +25,10 @@ public:
 	/// <summary>true の間は次の行動を選ばない（今の行動は最後までやる）。自機の死亡演出の間（19 番 G3）</summary>
 	/// <param name="standDown">選ばないなら true</param>
 	void SetStandDown(bool standDown) { brain_.standDown = standDown; }
+
+	/// <summary>Resources/Json/Tuning/BossAttack.json から行動の選び方の調整値を読む</summary>
+	/// <returns>調整値。ファイルが無い・読めない時は BossTuning の初期値（攻撃の表は空）</returns>
+	static BossTuning LoadTuning();
 
 	/// <summary>部位が壊れた：次の Update で今の状態に知らせ、ひるむ</summary>
 	/// <param name="seconds">ひるむ時間 [秒]</param>

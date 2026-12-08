@@ -9,36 +9,45 @@
 #include "SceneRoutes.h"
 #include "TransitionManager.h"
 
-std::unique_ptr<Scene> SceneFactory::CreateScene(const std::string& sceneName) {
+#include <string_view>
 
-    if (sceneName == "TITLE") {
-        return std::make_unique<TitleScene>();
-    }
-    else if (sceneName == "HUB") {
-        // 入口は来た道で決める（18_HubTransitions.md ⑦）。開く側をシーンに任せる道（今はステージからデバッグの F3）なら
-        // 真っ暗なコクピットから降りる。タイトルから（白フェード）・デバッグの起動は神殿で待機から。
+namespace {
+    // シーン名と作り方の組
+    struct SceneEntry {
+        std::string_view name;
+        std::unique_ptr<Scene> (*create)();
+    };
+
+    /// <summary>HUB を作る。入口は来た道で決める（18_HubTransitions.md ⑦）</summary>
+    /// <returns>作った HubScene</returns>
+    std::unique_ptr<Scene> CreateHubScene() {
+        // 開く側をシーンに任せる道（今はステージからデバッグの F3）なら真っ暗なコクピットから降りる。
+        // タイトルから（白フェード）・デバッグの起動は神殿で待機から。
         // ここではまだ切り替える前なので、今のシーン名＝前のシーン
         const std::string& from = SceneManager::GetInstance()->GetCurrentSceneName();
-        const bool revealByScene = SceneRoutes::Find(from, sceneName).reveal == TransitionManager::kRevealByScene;
+        const bool revealByScene = SceneRoutes::Find(from, "HUB").reveal == TransitionManager::kRevealByScene;
         return std::make_unique<HubScene>(revealByScene ? HubScene::Entry::Disembark : HubScene::Entry::Temple);
     }
-    else if (sceneName == "STAGESELECT") {
-        // ステージ選択は HUB のコクピットの中（18_HubTransitions.md ①「C で決まったこと」）。起動から始める
-        return std::make_unique<HubScene>(HubScene::Entry::Cockpit);
-    }
-    else if (sceneName == "STAGEPLAY") {
-        return std::make_unique<StagePlayScene>();
-    }
-    else if (sceneName == "RESULT") {
-        return std::make_unique<ResultScene>();
-    }
-    else if (sceneName == "GAMEOVER") {
-        return std::make_unique<GameOverScene>();
-    }
-    else if (sceneName == "DEMO") {
-        // 技術開発用：絶対に削除しない
-        return std::make_unique<DemoScene>();
-    }
 
+    // シーン名ごとの作り方。シーンを足す時はここへ 1 行足す
+    const SceneEntry kSceneEntries[] = {
+        { "TITLE", [] () -> std::unique_ptr<Scene> { return std::make_unique<TitleScene>(); } },
+        { "HUB", &CreateHubScene },
+        // ステージ選択は HUB のコクピットの中（18_HubTransitions.md ①「C で決まったこと」）。起動から始める
+        { "STAGESELECT", [] () -> std::unique_ptr<Scene> { return std::make_unique<HubScene>(HubScene::Entry::Cockpit); } },
+        { "STAGEPLAY", [] () -> std::unique_ptr<Scene> { return std::make_unique<StagePlayScene>(); } },
+        { "RESULT", [] () -> std::unique_ptr<Scene> { return std::make_unique<ResultScene>(); } },
+        { "GAMEOVER", [] () -> std::unique_ptr<Scene> { return std::make_unique<GameOverScene>(); } },
+        // 技術開発用：絶対に削除しない
+        { "DEMO", [] () -> std::unique_ptr<Scene> { return std::make_unique<DemoScene>(); } },
+    };
+}
+
+std::unique_ptr<Scene> SceneFactory::CreateScene(const std::string& sceneName) {
+    for (const SceneEntry& entry : kSceneEntries) {
+        if (entry.name == sceneName) {
+            return entry.create();
+        }
+    }
     return nullptr;
 }

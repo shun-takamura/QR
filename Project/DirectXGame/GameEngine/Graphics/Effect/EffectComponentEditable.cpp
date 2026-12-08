@@ -15,10 +15,6 @@
 namespace {
     const char* MeshTypeNames[] = { "Plane", "Box", "Sphere", "Ring", "Cylinder", "Helix", "Beam", "Lightning", "Hemisphere", "Frame" };
     const char* BlendModeNames[] = { "None", "Normal", "Add", "Subtract", "Multiply", "Screen" };
-    const char* BillboardNames[] = { "None", "Full", "YAxis" };
-    // TimeGroup（World/Player/UI/Effect）。Effect は必殺技の全停止中でも動く（既定 1.0）。
-    const char* TimeGroupNames[] = { "World", "Player", "UI", "Effect" };
-    const char* LightKindNames[] = { "Point", "Spot" };
     const char* BeamAnchorNames[] = { "Origin", "Beam End" };
     const char* RibbonModeNames[] = { "Trail (尾)", "Beam (ビーム)" };
     // Ribbon の色キーの中間キーの最大数
@@ -170,7 +166,7 @@ void EffectComponentEditable::OnImGuiInspector() {
                 dirty |= ImGui::DragFloat("Hue Speed (rev/s)", &c.hueShiftSpeed, 0.01f, -5.0f, 5.0f, "%.2f");
             }
             int bb = static_cast<int>(c.billboardMode);
-            if (ImGui::Combo("Billboard", &bb, BillboardNames, IM_ARRAYSIZE(BillboardNames))) {
+            if (ImGui::Combo("Billboard", &bb, kBillboardModeNames, IM_ARRAYSIZE(kBillboardModeNames))) {
                 c.billboardMode = static_cast<BillboardMode>(bb);
                 dirty = true;
             }
@@ -321,7 +317,7 @@ void EffectComponentEditable::OnImGuiInspector() {
         // ===== Material（PrimitiveInstance Inspector と同等） =====
         if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
             dirty |= ImGui::Combo("BlendMode", &c.blendMode, BlendModeNames, IM_ARRAYSIZE(BlendModeNames));
-            dirty |= ImGui::Combo("Time Group", &c.timeGroup, TimeGroupNames, IM_ARRAYSIZE(TimeGroupNames));
+            dirty |= ImGui::Combo("Time Group", &c.timeGroup, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames));
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("アニメ進行の時間グループ。World=シーンのスローに従う / Effect=必殺技の全停止中でも動く");
             }
@@ -589,12 +585,12 @@ void EffectComponentEditable::OnImGuiInspector() {
             dirty = true;
         }
         int bb = static_cast<int>(c.billboardMode);
-        if (ImGui::Combo("Billboard", &bb, BillboardNames, IM_ARRAYSIZE(BillboardNames))) {
+        if (ImGui::Combo("Billboard", &bb, kBillboardModeNames, IM_ARRAYSIZE(kBillboardModeNames))) {
             c.billboardMode = static_cast<BillboardMode>(bb);
             dirty = true;
         }
         dirty |= ImGui::Combo("BlendMode", &c.blendMode, BlendModeNames, IM_ARRAYSIZE(BlendModeNames));
-        dirty |= ImGui::Combo("Time Group", &c.timeGroup, TimeGroupNames, IM_ARRAYSIZE(TimeGroupNames));
+        dirty |= ImGui::Combo("Time Group", &c.timeGroup, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames));
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip("粒子シミュの時間グループ。World=シーンのスローに従う / Effect=必殺技の全停止中でも動く");
         }
@@ -863,7 +859,7 @@ void EffectComponentEditable::OnImGuiInspector() {
         if (index_ < 0 || index_ >= static_cast<int>(buf.lights.size())) { ImGui::Text("(removed)"); return; }
         auto& c = buf.lights[index_];
         int kind = static_cast<int>(c.kind);
-        if (ImGui::Combo("Kind", &kind, LightKindNames, IM_ARRAYSIZE(LightKindNames))) {
+        if (ImGui::Combo("Kind", &kind, kEffectLightKindNames, IM_ARRAYSIZE(kEffectLightKindNames))) {
             c.kind = static_cast<EffectLightKind>(kind);
             dirty = true;
         }
@@ -910,7 +906,7 @@ void EffectComponentEditable::OnImGuiInspector() {
             dirty |= ImGui::DragFloat3("Offset##Ribbon", &c.offset.x, 0.05f);
             dirty |= ImGui::DragFloat("Start Time##Ribbon", &c.startTime, 0.01f, 0.0f, 60.0f);
             dirty |= ImGui::DragFloat("Lifetime##Ribbon", &c.lifetime, 0.01f, 0.0f, 60.0f, "%.2f (0=止められるまで)");
-            dirty |= ImGui::Combo("Time Group##Ribbon", &c.timeGroup, TimeGroupNames, IM_ARRAYSIZE(TimeGroupNames));
+            dirty |= ImGui::Combo("Time Group##Ribbon", &c.timeGroup, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames));
         }
 
         if (c.mode == EffectRibbonMode::Trail) {

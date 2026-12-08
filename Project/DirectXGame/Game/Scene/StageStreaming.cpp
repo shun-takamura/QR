@@ -4,8 +4,10 @@
 #include "SessionLogger.h"
 #include "Profiling/LoadProfiler.h"
 #include "Json/JsonValue.h"
+#include "EnumNameTable.h"
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include "imgui.h"
 
 namespace {
@@ -235,15 +237,10 @@ void StageStreaming::SaveTuning(JsonValue& node) const {
 }
 
 const char* StageStreaming::StateName(State s) {
-	switch (s) {
-	case State::Waiting:    return "待ち";
-	case State::Queued:     return "先読みの順番待ち";
-	case State::Preloading: return "先読み中";
-	case State::Ready:      return "先読み済み";
-	case State::Created:    return "作成済み";
-	case State::Unloaded:   return "捨てた";
-	}
-	return "";
+	// 状態の表示名（添字 = State の値）
+	static constexpr const char* kStateNames[] = { "待ち", "先読みの順番待ち", "先読み中", "先読み済み", "作成済み", "捨てた" };
+	static_assert(std::size(kStateNames) == static_cast<std::size_t>(State::Unloaded) + 1, "kStateNames が State と合っていない");
+	return EnumNameTable::ToName(kStateNames, s);
 }
 
 bool StageStreaming::OnImGui() {

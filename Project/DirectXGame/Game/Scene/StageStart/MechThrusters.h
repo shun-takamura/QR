@@ -23,6 +23,8 @@ class JsonValue;
 class MechThrusters {
 public:
 	enum class Size { Off, Small, Medium, Large };
+	// Size の数（Off を含む）
+	static constexpr std::size_t kSizeCount = static_cast<std::size_t>(Size::Large) + 1;
 	enum Index { kBackLeft, kBackRight, kCalfLeft, kCalfRight, kCount };
 	using Sizes = std::array<Size, kCount>;
 
@@ -87,9 +89,8 @@ private:
 	std::array<Size, kCount> playing_{};
 
 	// 調整値
-	std::string smallEffect_ = "Thruster_S";
-	std::string mediumEffect_ = "Thruster_M";
-	std::string largeEffect_ = "Thruster_L";
+	// 大きさごとのエフェクトの名前（添字 = Size の値。Off は使わない）
+	std::array<std::string, kSizeCount> effects_ = { "", "Thruster_S", "Thruster_M", "Thruster_L" };
 	float smallBelow_ = 0.34f;    // 射出の出力がこれ未満で小
 	float mediumBelow_ = 0.67f;   // これ未満で中、以上で大
 	int neutralLevel_ = 1;        // 移動のニュートラルのポイント（0 小 / 1 中 / 2 大）

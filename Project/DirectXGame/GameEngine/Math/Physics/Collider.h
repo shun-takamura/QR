@@ -1,8 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
+#include <iterator>
 
 #include "Vector3.h"
+#include "EnumNameTable.h"
 
 class IImGuiEditable;
 
@@ -14,6 +17,10 @@ enum class ColliderShape : int {
 	OBB     = 1,
 	Capsule = 2,
 };
+
+// コライダー形状の名前（添字 = ColliderShape の値）。プリファブの保存と Inspector のコンボで共通に使う
+inline constexpr const char* kColliderShapeNames[] = { "Sphere", "OBB", "Capsule" };
+static_assert(std::size(kColliderShapeNames) == static_cast<std::size_t>(ColliderShape::Capsule) + 1, "kColliderShapeNames が ColliderShape と合っていない");
 
 /// <summary>
 /// 形状を選べる汎用コライダー。

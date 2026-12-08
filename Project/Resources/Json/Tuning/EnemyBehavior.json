@@ -1,0 +1,13 @@
+{
+  "_comment": "敵の行動の組み立て（EnemyCommandFactory）。rules を上から順に見て、最初に当たったルールの commands を実行順に積む。enemyType は Wave の enemy_type（省略＝問わない）、movement はプレハブの movement.type（省略＝問わない。プレハブに movement が無ければ当たらない）。commands に書ける名前は EnemyCommandFactory.cpp の kCommandTable。どれにも当たらなければ何も積まない",
+  "rules": [
+    { "enemyType": "Obstacle", "commands": [ "Obstacle" ] },
+    { "movement": "ScreenHover", "commands": [ "HoverStation", "Retreat" ] },
+    { "movement": "Static", "enemyType": "Turret", "commands": [ "BeamAtPlayer" ] },
+    { "movement": "Static", "commands": [ "ShootAtPlayer" ] },
+    { "enemyType": "Drone", "commands": [ "ShootAtPlayer", "Retreat" ] },
+    { "enemyType": "Carrier", "commands": [ "SpawnDrone", "Retreat" ] },
+    { "enemyType": "CreateBall", "commands": [ "ThrowBall", "Retreat" ] },
+    { "enemyType": "Rusher", "commands": [ "ChargeRush" ] }
+  ]
+}

@@ -929,6 +929,9 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\EngineTime.h">
       <Filter>DirectXGame\GameEngine\Utility</Filter>
     </ClInclude>
+    <ClInclude Include="..\DirectXGame\GameEngine\Utility\EnumNameTable.h">
+      <Filter>DirectXGame\GameEngine\Utility</Filter>
+    </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\ITimeScaleProvider.h">
       <Filter>DirectXGame\GameEngine\Utility</Filter>
     </ClInclude>

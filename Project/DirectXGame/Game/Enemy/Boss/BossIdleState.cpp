@@ -18,26 +18,49 @@
 #include "Scene/GameScene.h"
 
 namespace {
-	// 攻撃の種類（重み付き抽選の添字）
-	enum AttackKind { kMelee, kSlam, kRadial, kCharge, kSpread, kRanged, kAttackKindCount };
-	// 重み。近接レンジ内は近距離技中心、レンジ外は弾幕中心
-	constexpr float kNearWeights[kAttackKindCount] = { 35.0f, 20.0f, 25.0f, 20.0f, 0.0f, 0.0f };
-	constexpr float kFarWeights[kAttackKindCount]  = { 0.0f, 15.0f, 20.0f, 15.0f, 30.0f, 20.0f };
+	// 攻撃を 1 つ作る関数（予兆の長さ [秒]、弾数）
+	using AttackMaker = std::unique_ptr<IBossState>(*)(float telegraph, int bullets);
 
-	// 弾数（通常 / 発狂）
-	constexpr int kSlamShockwaveBullets[2]  = { 24, 32 };
-	constexpr int kRadialBurstBullets[2]    = { 20, 28 };
-	constexpr int kSpreadVolleyBullets[2]   = { 7, 9 };
-	// 予兆の長さ [秒]（発狂中は BossBrain::rageTelegraphScale を掛けて短くする）
-	constexpr float kMeleeTelegraph  = 0.6f;
-	constexpr float kSlamTelegraph   = 0.5f;
-	constexpr float kRadialTelegraph = 1.0f;
-	constexpr float kChargeTelegraph = 0.9f;
-	constexpr float kSpreadTelegraph = 0.8f;
-	constexpr float kRangedTelegraph = 1.2f;
+	/// <summary>BossAttack.json に書く攻撃の名前と、それを作る関数の組</summary>
+	struct AttackEntry {
+		const char* name;
+		AttackMaker make;
+	};
 
-	// 咆哮の直後はすぐ攻撃に移れるよう、クールタイムを短くする [秒]
-	constexpr float kAfterRoarAttackCooldown = 0.3f;
+	// 攻撃の名前の表。BossAttack.json の attacks[].name に書ける名前。攻撃を足したらここに 1 行足す
+	constexpr AttackEntry kAttackTable[] = {
+		{ "Melee",  [](float telegraph, int) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackMelee>(telegraph); } },
+		{ "Slam",   [](float telegraph, int bullets) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackSlam>(bullets, telegraph); } },
+		{ "Radial", [](float telegraph, int bullets) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackRadialBurst>(bullets, telegraph); } },
+		{ "Charge", [](float telegraph, int) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackCharge>(telegraph); } },
+		{ "Spread", [](float telegraph, int bullets) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackSpread>(bullets, telegraph); } },
+		{ "Ranged", [](float telegraph, int) -> std::unique_ptr<IBossState> { return std::make_unique<BossAttackRanged>(telegraph); } },
+	};
+
+	/// <summary>名前から攻撃を作る関数を引く</summary>
+	/// <param name="name">攻撃の名前</param>
+	/// <returns>作る関数。知らない名前なら nullptr</returns>
+	AttackMaker FindAttackMaker(const std::string& name) {
+		for (const AttackEntry& e : kAttackTable) {
+			if (name == e.name) {
+				return e.make;
+			}
+		}
+		return nullptr;
+	}
+
+	/// <summary>名前で攻撃の番号を引く</summary>
+	/// <param name="attacks">攻撃の表</param>
+	/// <param name="name">攻撃の名前</param>
+	/// <returns>番号。見つからなければ -1</returns>
+	int FindAttackIndex(const std::vector<BossAttackDef>& attacks, const std::string& name) {
+		for (size_t i = 0; i < attacks.size(); ++i) {
+			if (attacks[i].name == name) {
+				return static_cast<int>(i);
+			}
+		}
+		return -1;
+	}
 
 	/// <summary>
 	/// 必殺技 GravityOrb を使うか。HP がしきい値を切ったら 1 回（一撃で複数のしきい値を越えたら 1 回にまとめる）。
@@ -61,12 +84,13 @@ namespace {
 			return false;
 		}
 		BossBrain& brain = *ctx.brain;
-		constexpr int kThresholdCount = static_cast<int>(sizeof(BossBrain::gravityOrbHpRatios) / sizeof(float));
+		const std::vector<float>& thresholds = brain.tuning.gravityOrbHpRatios;
+		const int thresholdCount = static_cast<int>(thresholds.size());
 		const float ratio = static_cast<float>(hp.currentHP) / static_cast<float>(hp.maxHP);
-		if (brain.gravityOrbUses >= kThresholdCount || ratio > brain.gravityOrbHpRatios[brain.gravityOrbUses]) {
+		if (brain.gravityOrbUses >= thresholdCount || ratio > thresholds[brain.gravityOrbUses]) {
 			return false;
 		}
-		while (brain.gravityOrbUses < kThresholdCount && ratio <= brain.gravityOrbHpRatios[brain.gravityOrbUses]) {
+		while (brain.gravityOrbUses < thresholdCount && ratio <= thresholds[brain.gravityOrbUses]) {
 			++brain.gravityOrbUses;
 		}
 		return true;
@@ -85,24 +109,24 @@ std::unique_ptr<IBossState> BossIdleState::Update(float dt, BossStateContext& ct
 
 	// 必殺技 GravityOrb（HP のしきい値で。終わった後はいつもの間隔を空ける）
 	if (ShouldUseGravityOrb(ctx)) {
-		brain.attackCooldown = brain.attackCooldownBase;
+		brain.attackCooldown = brain.tuning.attackCooldownBase;
 		return std::make_unique<BossAttackGravityOrb>();
 	}
 	// 発狂した最初の 1 回は咆哮
 	if (rage && !brain.rageEntered) {
 		brain.rageEntered = true;
-		brain.attackCooldown = kAfterRoarAttackCooldown;
+		brain.attackCooldown = brain.tuning.afterRoarAttackCooldown;
 		return std::make_unique<BossRageRoar>();
 	}
 	// クールタイムが明けていれば確率で攻撃
-	if (brain.attackCooldown <= 0.0f && dist(brain.rng) < (rage ? brain.rageAttackChance : brain.attackChance)) {
-		brain.attackCooldown = (rage ? brain.rageAttackCooldown : brain.attackCooldownBase)
+	if (brain.attackCooldown <= 0.0f && dist(brain.rng) < (rage ? brain.tuning.rageAttackChance : brain.tuning.attackChance)) {
+		brain.attackCooldown = (rage ? brain.tuning.rageAttackCooldown : brain.tuning.attackCooldownBase)
 			* ctx.scene->GetGameSession()->GetDifficultyProfile()->GetBossCooldownScale();
 		return SelectAttack(ctx, rage);
 	}
 	// 攻撃しないときは移動（ジャンプで飛び越える or 近づく）
-	if (brain.jumpCooldown <= 0.0f && dist(brain.rng) < brain.jumpChance) {
-		brain.jumpCooldown = brain.jumpCooldownBase;
+	if (brain.jumpCooldown <= 0.0f && dist(brain.rng) < brain.tuning.jumpChance) {
+		brain.jumpCooldown = brain.tuning.jumpCooldownBase;
 		return std::make_unique<BossMoveJumpOver>();
 	}
 	return std::make_unique<BossMoveApproach>();
@@ -110,36 +134,57 @@ std::unique_ptr<IBossState> BossIdleState::Update(float dt, BossStateContext& ct
 
 std::unique_ptr<IBossState> BossIdleState::SelectAttack(BossStateContext& ctx, bool rage) {
 	BossBrain& brain = *ctx.brain;
-	float weights[kAttackKindCount];
-	const float* base = IsPlayerInMeleeRange(ctx) ? kNearWeights : kFarWeights;
-	for (int i = 0; i < kAttackKindCount; ++i) weights[i] = base[i];
-	// 腕が両方壊れたら腕の薙ぎ払いは無い（その分は突進へ）
+	const std::vector<BossAttackDef>& attacks = brain.tuning.attacks;
+	if (attacks.empty()) {
+		return std::make_unique<BossAttackRanged>();
+	}
+
+	// 重み。近接レンジ内は近距離技中心、レンジ外は弾幕中心
+	const bool inMeleeRange = IsPlayerInMeleeRange(ctx);
+	std::vector<float> weights(attacks.size());
+	for (size_t i = 0; i < attacks.size(); ++i) {
+		weights[i] = inMeleeRange ? attacks[i].nearWeight : attacks[i].farWeight;
+	}
+	// 腕が両方壊れたら、腕を使う攻撃の重みは armLostTo の攻撃へ渡す
 	if (ctx.rig && !ctx.rig->HasAnyArm()) {
-		weights[kCharge] += weights[kMelee];
-		weights[kMelee] = 0.0f;
+		for (size_t i = 0; i < attacks.size(); ++i) {
+			if (attacks[i].armLostTo.empty()) {
+				continue;
+			}
+			const int to = FindAttackIndex(attacks, attacks[i].armLostTo);
+			if (to >= 0) {
+				weights[static_cast<size_t>(to)] += weights[i];
+			}
+			weights[i] = 0.0f;
+		}
 	}
 
 	float total = 0.0f;
-	for (int i = 0; i < kAttackKindCount; ++i) total += weights[i];
-	std::uniform_real_distribution<float> dist(0.0f, total);
-	float r = dist(brain.rng);
-	int kind = kRanged;
-	for (int i = 0; i < kAttackKindCount; ++i) {
-		if (r < weights[i]) { kind = i; break; }
-		r -= weights[i];
+	for (float w : weights) {
+		total += w;
+	}
+	// 抽選から漏れた時（重みが全部 0・誤差）は最後の攻撃
+	size_t kind = attacks.size() - 1;
+	if (total > 0.0f) {
+		std::uniform_real_distribution<float> dist(0.0f, total);
+		float r = dist(brain.rng);
+		for (size_t i = 0; i < weights.size(); ++i) {
+			if (r < weights[i]) {
+				kind = i;
+				break;
+			}
+			r -= weights[i];
+		}
 	}
 
-	const float tele = rage ? brain.rageTelegraphScale : 1.0f;
-	const int level = rage ? 1 : 0;
+	const BossAttackDef& def = attacks[kind];
+	const float telegraph = def.telegraph * (rage ? brain.tuning.rageTelegraphScale : 1.0f);
+	const int bullets = def.bullets[rage ? 1 : 0];
 	SoundManager::GetInstance()->Play2DSound("se_boss_telegraph");
-	switch (kind) {
-	case kMelee:  return std::make_unique<BossAttackMelee>(kMeleeTelegraph * tele);
-	case kSlam:   return std::make_unique<BossAttackSlam>(kSlamShockwaveBullets[level], kSlamTelegraph * tele);
-	case kRadial: return std::make_unique<BossAttackRadialBurst>(kRadialBurstBullets[level], kRadialTelegraph * tele);
-	case kCharge: return std::make_unique<BossAttackCharge>(kChargeTelegraph * tele);
-	case kSpread: return std::make_unique<BossAttackSpread>(kSpreadVolleyBullets[level], kSpreadTelegraph * tele);
-	default:      return std::make_unique<BossAttackRanged>(kRangedTelegraph * tele);
+	if (AttackMaker make = FindAttackMaker(def.name)) {
+		return make(telegraph, bullets);
 	}
+	return std::make_unique<BossAttackRanged>(telegraph);
 }
 
 bool BossIdleState::IsRage(const BossStateContext& ctx) {
@@ -150,7 +195,7 @@ bool BossIdleState::IsRage(const BossStateContext& ctx) {
 	if (!hp.enabled || hp.maxHP <= 0) {
 		return false;
 	}
-	return static_cast<float>(hp.currentHP) <= static_cast<float>(hp.maxHP) * ctx.brain->rageHpRatio;
+	return static_cast<float>(hp.currentHP) <= static_cast<float>(hp.maxHP) * ctx.brain->tuning.rageHpRatio;
 }
 
 bool BossIdleState::IsPlayerInMeleeRange(const BossStateContext& ctx) {
@@ -164,6 +209,6 @@ bool BossIdleState::IsPlayerInMeleeRange(const BossStateContext& ctx) {
 	}
 	const float dx = pp->x - bp->x;
 	const float dz = pp->z - bp->z;
-	const float range = ctx.brain->meleeRange;
+	const float range = ctx.brain->tuning.meleeRange;
 	return (dx * dx + dz * dz) <= range * range;
 }

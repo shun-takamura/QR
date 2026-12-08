@@ -111,6 +111,15 @@ const LootTable* LootCatalog::FindTable(const std::string& prefab) const {
 	return nullptr;
 }
 
+Vector4 LootCatalog::GetRarityColor(int rarity) const {
+	// レア度は 1 から（添字は 0 から）
+	const int index = rarity - 1;
+	if (index < 0 || index >= static_cast<int>(rarityColors_.size())) {
+		return rarityColors_.empty() ? Vector4{ 1.0f, 1.0f, 1.0f, 1.0f } : rarityColors_.front();
+	}
+	return rarityColors_[static_cast<size_t>(index)];
+}
+
 bool LootCatalog::Load() {
 	if (!std::filesystem::exists(kTuningPath)) {
 		return false;
@@ -147,6 +156,15 @@ bool LootCatalog::Load() {
 	}
 	tables_ = std::move(tables);
 	boss_ = ReadTable(root["boss"]);
+
+	const JsonValue& rarity = root["rarityColors"];
+	if (rarity.IsArray() && rarity.Size() > 0) {
+		std::vector<Vector4> colors;
+		for (size_t i = 0; i < rarity.Size(); ++i) {
+			colors.push_back(ReadVector4(rarity[i], Vector4{ 1.0f, 1.0f, 1.0f, 1.0f }));
+		}
+		rarityColors_ = std::move(colors);
+	}
 
 	const JsonValue& m = root["motion"];
 	if (m.IsObject()) {

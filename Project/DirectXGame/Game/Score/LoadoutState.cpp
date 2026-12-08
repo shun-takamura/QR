@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <string>
 
+#include "EnumNameTable.h"
+
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
@@ -18,13 +20,7 @@ namespace {
 }
 
 const char* LoadoutState::GetFlightUnitName(FlightUnitKind kind) {
-	switch (kind) {
-	case FlightUnitKind::Wings:    return "Wings";
-	case FlightUnitKind::Assault:  return "Assault";
-	case FlightUnitKind::Guard:    return "Guard";
-	case FlightUnitKind::Mobility: return "Mobility";
-	default:                       return "";
-	}
+	return EnumNameTable::ToName(kFlightUnitNames, kind);
 }
 
 void LoadoutState::SetFlightUnit(FlightUnitKind kind) {
@@ -54,14 +50,13 @@ bool LoadoutState::OnImGui() {
 	bool changed = false;
 #ifdef _DEBUG
 	int kind = static_cast<int>(flightUnit_);
-	const char* names[] = { "Wings (none)", "Assault", "Guard", "Mobility" };
-	if (ImGui::Combo("Flight Unit##Loadout", &kind, names, IM_ARRAYSIZE(names))) {
+	if (ImGui::Combo("Flight Unit##Loadout", &kind, kFlightUnitNames, IM_ARRAYSIZE(kFlightUnitNames))) {
 		SetFlightUnit(static_cast<FlightUnitKind>(kind));
 		changed = true;
 	}
 	for (int i = static_cast<int>(FlightUnitKind::Assault); i < static_cast<int>(FlightUnitKind::Count); ++i) {
 		int lv = flightUnitLevels_[i];
-		const std::string label = std::string("Level ") + names[i] + "##Loadout";
+		const std::string label = std::string("Level ") + kFlightUnitNames[i] + "##Loadout";
 		if (ImGui::SliderInt(label.c_str(), &lv, 1, kMaxFlightUnitLevel)) {
 			SetFlightUnitLevel(static_cast<FlightUnitKind>(i), lv);
 			changed = true;

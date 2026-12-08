@@ -367,6 +367,7 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\ConvertString.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\EditorDropPayload.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\EngineTime.h" />
+    <ClInclude Include="..\DirectXGame\GameEngine\Utility\EnumNameTable.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\ITimeScaleProvider.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\Log.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\SessionLogger.h" />

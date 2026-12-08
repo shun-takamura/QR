@@ -25,6 +25,11 @@ enum class EffectLightKind {
     Spot,
 };
 
+// ライトの種類の名前（添字 = EffectLightKind の値）。保存・ImGui のコンボで共通に使う
+inline constexpr const char* kEffectLightKindNames[] = { "Point", "Spot" };
+static_assert(std::size(kEffectLightKindNames) == static_cast<std::size_t>(EffectLightKind::Spot) + 1,
+    "kEffectLightKindNames が EffectLightKind と合っていない");
+
 /// <summary>
 /// アニメーションカーブ（イージング）。
 /// 横軸 x=正規化時間(0..1)、縦軸 y=出力(0..1)。制御点は x 昇順、x/y は 0..1。

@@ -75,9 +75,8 @@ void InspectorWindow::OnDraw() {
                 ImGui::Checkbox("OnCollision", &c.enabled);
                 if (c.enabled) {
                     // 形状コンボ
-                    const char* shapeNames[] = { "Sphere", "OBB", "Capsule" };
                     int shapeIdx = static_cast<int>(c.shape);
-                    if (ImGui::Combo("Shape", &shapeIdx, shapeNames, IM_ARRAYSIZE(shapeNames))) {
+                    if (ImGui::Combo("Shape", &shapeIdx, kColliderShapeNames, IM_ARRAYSIZE(kColliderShapeNames))) {
                         c.shape = static_cast<ColliderShape>(shapeIdx);
                     }
 

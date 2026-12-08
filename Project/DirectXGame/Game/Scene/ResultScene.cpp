@@ -60,32 +60,6 @@ namespace {
 	constexpr int kPartBreakSlotRows = 1;
 	constexpr float kButtonH = 44.0f;
 	constexpr int kHandDisplayMax = 99999;   // 所持の表示の上限（賭ける画面と同じ）
-	// レア度 2（緑）
-	constexpr int kRarityGreen = 2;
-	// レア度 3（青）
-	constexpr int kRarityBlue = 3;
-	// レア度 4（紫）
-	constexpr int kRarityPurple = 4;
-	// レア度 5（橙）
-	constexpr int kRarityOrange = 5;
-	// レア度 2 の色の R と B
-	constexpr float kRarityGreenColorRB = 0.55f;
-	// レア度 2 の色の G
-	constexpr float kRarityGreenColorG = 0.95f;
-	// レア度 3 の色の R
-	constexpr float kRarityBlueColorR = 0.45f;
-	// レア度 3 の色の G
-	constexpr float kRarityBlueColorG = 0.75f;
-	// レア度 4 の色の R
-	constexpr float kRarityPurpleColorR = 0.8f;
-	// レア度 4 の色の G
-	constexpr float kRarityPurpleColorG = 0.55f;
-	// レア度 5 の色の G
-	constexpr float kRarityOrangeColorG = 0.62f;
-	// レア度 5 の色の B
-	constexpr float kRarityOrangeColorB = 0.25f;
-	// レア度 1（それ以外も）の白の明るさ
-	constexpr float kRarityWhiteGray = 0.92f;
 	// 数字をカンマで区切る桁の数
 	constexpr size_t kDigitGroupSize = 3;
 	// カメラを原点から手前（−Z）へ離す距離 [m]
@@ -452,19 +426,6 @@ namespace {
 	/// <param name="rows">段の数</param>
 	/// <returns>高さ [px]</returns>
 	float GridHeight(int rows) { return rows * kSlotSize + (rows - 1) * kSlotGap; }
-
-	/// <summary>レア度の色（1 白 → 2 緑 → 3 青 → 4 紫 → 5 橙）</summary>
-	/// <param name="rarity">レア度（1〜5。それ以外は白）</param>
-	/// <returns>色</returns>
-	Vector4 RarityColor(int rarity) {
-		switch (rarity) {
-		case kRarityGreen: return { kRarityGreenColorRB, kRarityGreenColorG, kRarityGreenColorRB, 1.0f };
-		case kRarityBlue: return { kRarityBlueColorR, kRarityBlueColorG, 1.0f, 1.0f };
-		case kRarityPurple: return { kRarityPurpleColorR, kRarityPurpleColorG, 1.0f, 1.0f };
-		case kRarityOrange: return { 1.0f, kRarityOrangeColorG, kRarityOrangeColorB, 1.0f };
-		default: return { kRarityWhiteGray, kRarityWhiteGray, kRarityWhiteGray, 1.0f };
-		}
-	}
 
 	/// <summary>"\n" で行に分ける（TextRenderer は改行を扱わない）</summary>
 	/// <param name="text">文</param>
@@ -1286,7 +1247,7 @@ void ResultScene::DrawDescription(const PanelLayout& layout, float uiAlpha) {
 
 	char rarityBuf[32];
 	std::snprintf(rarityBuf, sizeof(rarityBuf), "レア度 %d", item.rarity);
-	tr->DrawText(rarityBuf, { origin.x + kDescRarityX, origin.y + kDescSecondRowY }, kDescSmallScale, WithAlpha(RarityColor(item.rarity), a), kTextOutline,
+	tr->DrawText(rarityBuf, { origin.x + kDescRarityX, origin.y + kDescSecondRowY }, kDescSmallScale, WithAlpha(LootCatalog::GetInstance()->GetRarityColor(item.rarity), a), kTextOutline,
 		textShadow);
 
 	char countBuf[48];
