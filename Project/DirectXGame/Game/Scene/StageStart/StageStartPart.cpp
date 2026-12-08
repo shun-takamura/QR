@@ -33,8 +33,10 @@
 #include "Json/JsonVector.h"
 #include "Profiling/LoadProfiler.h"
 #include "SoundManager.h"
+#include "EnumNameTable.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -91,6 +93,19 @@ namespace {
 	// 射出口でのけり出し（0.9 秒：0.15 秒で沈む → 0.45 秒にけり出す → 最後のコマは飛ぶ姿勢）
 	constexpr const char* kMechLaunchClip = "Resources/Models/Player/PlayerModel/PlayerModel_Launch.anim";
 
+	/// <summary>機体の姿勢 1 つ分のクリップ</summary>
+	struct MechPoseClip {
+		const char* path; // クリップのパス
+		bool loop;        // くり返すか
+	};
+	// 姿勢ごとのクリップ（添字 = StageStartPart::MechPose の値：Stand / Ignite / Catapult / Launch）
+	constexpr MechPoseClip kMechPoseClips[] = {
+		{ kMechStandClip, true },
+		{ kMechIgniteClip, false },
+		{ kMechCatapultClip, true },
+		{ kMechLaunchClip, false },
+	};
+
 	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
 	/// <param name="u">入力</param>
 	/// <returns>0〜1 のなめらかな値</returns>
@@ -128,31 +143,24 @@ namespace {
 		SoundManager::GetInstance()->Play2DSound(name);
 	}
 
+	// 機体確認の項目の名前（添字 = 項目の番号）
+	constexpr const char* kInspectionStepNames[] = { "Checking", "PowerUp", "Ready" };
+	// 状態の名前（添字 = StageStartPart::State の値）
+	constexpr const char* kStateNames[] = { "Descent", "Inspection", "Launch", "WhiteOut", "CloudTop", "Finished" };
+	static_assert(std::size(kStateNames) == static_cast<std::size_t>(StageStartPart::State::Finished) + 1, "kStateNames が State と合っていない");
+
 	/// <summary>機体確認の項目の名前を返す（ImGui の表示用）</summary>
 	/// <param name="step">項目の番号 0〜2</param>
 	/// <returns>名前。範囲外なら空文字</returns>
 	const char* InspectionStepName(int step) {
-		switch (step) {
-		case 0: return "Checking";
-		case 1: return "PowerUp";
-		case 2: return "Ready";
-		}
-		return "";
+		return EnumNameTable::ToName(kInspectionStepNames, step);
 	}
 
 	/// <summary>状態の名前を返す（ImGui の表示用）</summary>
 	/// <param name="state">状態</param>
 	/// <returns>名前。知らない値なら空文字</returns>
 	const char* StateName(StageStartPart::State state) {
-		switch (state) {
-		case StageStartPart::State::Descent:    return "Descent";
-		case StageStartPart::State::Inspection: return "Inspection";
-		case StageStartPart::State::Launch:     return "Launch";
-		case StageStartPart::State::WhiteOut:   return "WhiteOut";
-		case StageStartPart::State::CloudTop:   return "CloudTop";
-		case StageStartPart::State::Finished:   return "Finished";
-		}
-		return "";
+		return EnumNameTable::ToName(kStateNames, state);
 	}
 }
 
@@ -387,12 +395,14 @@ void StageStartPart::PlayMechPose(MechPose pose) {
 	if (!mech_) {
 		return;
 	}
-	switch (pose) {
-	case MechPose::Stand:    mech_->PlayAnimation(kMechStandClip, 0.0f);    mech_->SetLoop(true);  break;
-	case MechPose::Ignite:   mech_->PlayAnimation(kMechIgniteClip, 0.0f);   mech_->SetLoop(false); break;
-	case MechPose::Catapult: mech_->PlayAnimation(kMechCatapultClip, 0.0f); mech_->SetLoop(true);  break;
-	case MechPose::Launch:   mech_->PlayAnimation(kMechLaunchClip, 0.0f);   mech_->SetLoop(false); break;
+	static_assert(std::size(kMechPoseClips) == static_cast<std::size_t>(MechPose::Launch) + 1, "kMechPoseClips が MechPose と合っていない");
+	const std::size_t index = static_cast<std::size_t>(pose);
+	if (index >= std::size(kMechPoseClips)) {
+		return;
 	}
+	const MechPoseClip& clip = kMechPoseClips[index];
+	mech_->PlayAnimation(clip.path, 0.0f);
+	mech_->SetLoop(clip.loop);
 }
 
 void StageStartPart::UpdateMechPose(float deltaTime) {

@@ -9,7 +9,9 @@
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
+#include "EnumNameTable.h"
 #include <algorithm>
+#include <iterator>
 #include <string>
 
 #ifdef _DEBUG
@@ -56,14 +58,10 @@ namespace {
 	/// <param name="state">状態</param>
 	/// <returns>名前。知らない値なら空文字</returns>
 	const char* StateName(PlayerWingUnit::State state) {
-		switch (state) {
-		case PlayerWingUnit::State::Hidden:    return "Hidden";
-		case PlayerWingUnit::State::Deploying: return "Deploying";
-		case PlayerWingUnit::State::Deployed:  return "Deployed";
-		case PlayerWingUnit::State::Stowing:   return "Stowing";
-		case PlayerWingUnit::State::Burning:   return "Burning";
-		}
-		return "";
+		// 状態の名前（添字 = State の値）
+		static constexpr const char* kStateNames[] = { "Hidden", "Deploying", "Deployed", "Stowing", "Burning" };
+		static_assert(std::size(kStateNames) == static_cast<std::size_t>(PlayerWingUnit::State::Burning) + 1, "kStateNames が State と合っていない");
+		return EnumNameTable::ToName(kStateNames, state);
 	}
 }
 

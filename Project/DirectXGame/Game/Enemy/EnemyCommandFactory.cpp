@@ -9,65 +9,142 @@
 #include "Commands/ObstacleCommand.h"
 #include "Commands/BeamAtPlayerCommand.h"
 #include "Commands/ThrowBallCommand.h"
+#include "Json/JsonParser.h"
+#include "Json/JsonValue.h"
+#include "Log.h"
+#include <filesystem>
+
+namespace {
+	// 敵の行動のルールの表
+	constexpr const char* kBehaviorPath = "Resources/Json/Tuning/EnemyBehavior.json";
+
+	// コマンドを 1 つ作る関数
+	using CommandMaker = std::unique_ptr<IEnemyCommand>(*)();
+
+	/// <summary>コマンドを既定の値で作る</summary>
+	/// <returns>作ったコマンド</returns>
+	template <class T>
+	std::unique_ptr<IEnemyCommand> MakeCommand() {
+		return std::make_unique<T>();
+	}
+
+	/// <summary>JSON に書くコマンドの名前と、それを作る関数の組</summary>
+	struct CommandEntry {
+		const char* name;
+		CommandMaker make;
+	};
+
+	// コマンドの名前の表。EnemyBehavior.json の commands に書ける名前。コマンドを足したらここに 1 行足す
+	constexpr CommandEntry kCommandTable[] = {
+		{ "Obstacle",      &MakeCommand<ObstacleCommand> },       // 谷の障害物（撃たない）
+		{ "HoverStation",  &MakeCommand<HoverStationCommand> },   // 飛来→停止して攻撃
+		{ "BeamAtPlayer",  &MakeCommand<BeamAtPlayerCommand> },   // 赤黒のビームを撃つ（27 番 §4）
+		{ "ShootAtPlayer", &MakeCommand<ShootAtPlayerCommand> },  // 弾を撃ち続ける
+		{ "SpawnDrone",    &MakeCommand<SpawnDroneCommand> },     // ザコを生成し続ける
+		{ "ThrowBall",     &MakeCommand<ThrowBallCommand> },      // 抱えた球を投げ続ける（27 番 §6）
+		{ "ChargeRush",    &MakeCommand<ChargeRushCommand> },     // スプライン終端で溜め→突進
+		{ "Retreat",       &MakeCommand<RetreatCommand> },        // 退避トリガーで画面外へ
+	};
+
+	/// <summary>行動のルール 1 つ（EnemyBehavior.json の rules[] の 1 要素）</summary>
+	struct BehaviorRule {
+		std::string enemyType;                         // 空なら問わない
+		bool hasMovement = false;                      // true なら movement が一致するプレハブだけに当たる
+		MovementType movement = MovementType::SplineFollow;
+		std::vector<CommandMaker> commands;            // 実行順
+	};
+
+	/// <summary>名前からコマンドを作る関数を引く</summary>
+	/// <param name="name">コマンドの名前</param>
+	/// <returns>作る関数。知らない名前なら nullptr</returns>
+	CommandMaker FindCommandMaker(const std::string& name) {
+		for (const CommandEntry& e : kCommandTable) {
+			if (name == e.name) {
+				return e.make;
+			}
+		}
+		return nullptr;
+	}
+
+	/// <summary>EnemyBehavior.json からルールを読む</summary>
+	/// <returns>上から順のルール。読めなければ空</returns>
+	std::vector<BehaviorRule> LoadRules() {
+		std::vector<BehaviorRule> rules;
+		if (!std::filesystem::exists(kBehaviorPath)) {
+			Log(std::string("EnemyCommandFactory: ") + kBehaviorPath + " が無い");
+			return rules;
+		}
+		const auto result = JsonParser::ParseFile(kBehaviorPath);
+		if (!result.success) {
+			Log(std::string("EnemyCommandFactory: ") + kBehaviorPath + " を読めない");
+			return rules;
+		}
+		const JsonValue& list = result.value["rules"];
+		if (!list.IsArray()) {
+			return rules;
+		}
+		for (size_t i = 0; i < list.Size(); ++i) {
+			const JsonValue& r = list[i];
+			if (!r.IsObject()) {
+				continue;
+			}
+			BehaviorRule rule;
+			rule.enemyType = r["enemyType"].AsString(std::string());
+			const std::string& movement = r["movement"].AsString();
+			rule.hasMovement = !movement.empty();
+			rule.movement = MovementTypeFromStr(movement);
+			const JsonValue& commands = r["commands"];
+			for (size_t c = 0; commands.IsArray() && c < commands.Size(); ++c) {
+				const std::string& name = commands[c].AsString();
+				if (CommandMaker make = FindCommandMaker(name)) {
+					rule.commands.push_back(make);
+				} else {
+					Log("EnemyCommandFactory: 知らないコマンド " + name);
+				}
+			}
+			rules.push_back(std::move(rule));
+		}
+		return rules;
+	}
+
+	/// <summary>ルールの表を取得する（初めて呼ばれた時に 1 度だけ読む）</summary>
+	/// <returns>上から順のルール</returns>
+	const std::vector<BehaviorRule>& GetRules() {
+		static const std::vector<BehaviorRule> rules = LoadRules();
+		return rules;
+	}
+
+	/// <summary>ルールがこの敵に当たるか</summary>
+	/// <param name="rule">ルール</param>
+	/// <param name="entry">Wave のエントリ</param>
+	/// <param name="prefab">敵のプレハブ（nullptr 可）</param>
+	/// <returns>当たれば true</returns>
+	bool Matches(const BehaviorRule& rule, const WaveEntry& entry, const PrefabDef* prefab) {
+		if (!rule.enemyType.empty() && rule.enemyType != entry.enemyType) {
+			return false;
+		}
+		if (rule.hasMovement) {
+			if (!prefab || !prefab->hasMovement || prefab->movementType != rule.movement) {
+				return false;
+			}
+		}
+		return true;
+	}
+}
 
 namespace EnemyCommandFactory {
 
 	std::vector<std::unique_ptr<IEnemyCommand>> Create(const WaveEntry& entry, const PrefabDef* prefab) {
 		std::vector<std::unique_ptr<IEnemyCommand>> cmds;
-
-		// 谷の障害物はプレハブの移動方法（Static）より先に分ける（撃たせない）
-		if (entry.enemyType == "Obstacle") {
-			cmds.push_back(std::make_unique<ObstacleCommand>());
-			return cmds;
-		}
-
-		// 移動方法はプレハブが優先（hasMovement なら movementType で分岐）
-		if (prefab && prefab->hasMovement) {
-			switch (prefab->movementType) {
-			case MovementType::ScreenHover:
-				// 飛来→停止して攻撃→退避
-				cmds.push_back(std::make_unique<HoverStationCommand>());
-				cmds.push_back(std::make_unique<RetreatCommand>());
-				return cmds;
-			case MovementType::Static:
-				// 固定砲台: 置かれた場所（SpawnEnemyAt の座標）から動かず撃ち続ける。
-				// 移動コマンドを積まないので位置は不変、退避もしない（撃破されるまで居座る）。
-				// Blender でワールド座標に配置する地上設置物を想定。
-				// Turret は弾でなく赤黒のビームを撃つ（近くの地形・物に吸着するのは EnemyRigPart。27 番 §4）
-				if (entry.enemyType == "Turret") {
-					cmds.push_back(std::make_unique<BeamAtPlayerCommand>());
-				} else {
-					cmds.push_back(std::make_unique<ShootAtPlayerCommand>());
-				}
-				return cmds;
-			case MovementType::SplineFollow:
-			case MovementType::Drift:
-			default:
-				// 以下の enemyType ベースのフォールバックへ
-				break;
+		for (const BehaviorRule& rule : GetRules()) {
+			if (!Matches(rule, entry, prefab)) {
+				continue;
 			}
+			for (CommandMaker make : rule.commands) {
+				cmds.push_back(make());
+			}
+			break;
 		}
-
-		if (entry.enemyType == "Drone") {
-			// 射撃し続け、退避トリガーで RetreatCommand へジャンプ
-			cmds.push_back(std::make_unique<ShootAtPlayerCommand>());
-			cmds.push_back(std::make_unique<RetreatCommand>());
-
-		} else if (entry.enemyType == "Carrier") {
-			// ザコを生成し続け、退避トリガーで RetreatCommand へジャンプ
-			cmds.push_back(std::make_unique<SpawnDroneCommand>());
-			cmds.push_back(std::make_unique<RetreatCommand>());
-
-		} else if (entry.enemyType == "CreateBall") {
-			// 抱えた球を投げ続け、退避トリガーで RetreatCommand へジャンプ（27 番 §6）
-			cmds.push_back(std::make_unique<ThrowBallCommand>());
-			cmds.push_back(std::make_unique<RetreatCommand>());
-
-		} else if (entry.enemyType == "Rusher") {
-			// スプライン終端到達後に溜め→突進（退避なし）
-			cmds.push_back(std::make_unique<ChargeRushCommand>());
-		}
-
 		return cmds;
 	}
 

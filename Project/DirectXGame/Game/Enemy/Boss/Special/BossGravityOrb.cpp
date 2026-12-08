@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <iterator>
 
 #ifdef USE_IMGUI
 #include "imgui.h"
@@ -39,6 +40,28 @@ namespace {
 	constexpr const char* kPhaseNames[] = {
 		"Idle", "Rise", "RocksRise", "Crumble", "Drop", "Charge", "Fall", "Impact", "Whiteout", "Aftermath", "Done",
 	};
+
+	// 段階の長さを作る調整値の欄（段階ごとに 2 つまで足す。使わない欄は nullptr）
+	struct PhaseDurationFields {
+		float BossGravityOrb::Tuning::* first;
+		float BossGravityOrb::Tuning::* second;
+	};
+	// 段階ごとの長さ（添字 = BossGravityOrb::Phase の値。Idle と Done は長さ無し）
+	constexpr PhaseDurationFields kPhaseDurations[] = {
+		{ nullptr, nullptr },                                                              // Idle
+		{ &BossGravityOrb::Tuning::riseTime, nullptr },                                    // Rise
+		{ &BossGravityOrb::Tuning::rocksRiseTime, nullptr },                               // RocksRise
+		{ &BossGravityOrb::Tuning::crumbleTime, nullptr },                                 // Crumble
+		{ &BossGravityOrb::Tuning::dropTime, nullptr },                                    // Drop
+		{ &BossGravityOrb::Tuning::chargeTime, nullptr },                                  // Charge
+		{ &BossGravityOrb::Tuning::fallTime, nullptr },                                    // Fall
+		{ &BossGravityOrb::Tuning::impactDelay, &BossGravityOrb::Tuning::impactTime },     // Impact
+		{ &BossGravityOrb::Tuning::whiteoutTime, nullptr },                                // Whiteout
+		{ &BossGravityOrb::Tuning::aftermathTime, nullptr },                               // Aftermath
+		{ nullptr, nullptr },                                                              // Done
+	};
+	static_assert(std::size(kPhaseDurations) == static_cast<std::size_t>(BossGravityOrb::Phase::Done) + 1,
+		"kPhaseDurations が Phase と合っていない");
 
 	// 調整値の float と JSON のキー・ImGui の名前の組
 	struct FloatField {
@@ -118,18 +141,19 @@ void BossGravityOrb::Abort() {
 }
 
 float BossGravityOrb::PhaseDuration(Phase phase) const {
-	switch (phase) {
-	case Phase::Rise: return tuning_.riseTime;
-	case Phase::RocksRise: return tuning_.rocksRiseTime;
-	case Phase::Crumble: return tuning_.crumbleTime;
-	case Phase::Drop: return tuning_.dropTime;
-	case Phase::Charge: return tuning_.chargeTime;
-	case Phase::Fall: return tuning_.fallTime;
-	case Phase::Impact: return tuning_.impactDelay + tuning_.impactTime;
-	case Phase::Whiteout: return tuning_.whiteoutTime;
-	case Phase::Aftermath: return tuning_.aftermathTime;
-	default: return 0.0f;
+	const std::size_t index = static_cast<std::size_t>(phase);
+	if (index >= std::size(kPhaseDurations)) {
+		return 0.0f;
 	}
+	const PhaseDurationFields& fields = kPhaseDurations[index];
+	float duration = 0.0f;
+	if (fields.first) {
+		duration += tuning_.*fields.first;
+	}
+	if (fields.second) {
+		duration += tuning_.*fields.second;
+	}
+	return duration;
 }
 
 float BossGravityOrb::GetPhaseProgress() const {

@@ -1,0 +1,24 @@
+{
+  "_comment": "ボスの行動の選び方（BossIdleState）。brain＝クールタイム・確率・発狂（秒・確率 0〜1・HP 比率）。attacks＝ランダムに選ぶ攻撃の表。name は BossIdleState.cpp の kAttackTable の名前、nearWeight / farWeight は近接レンジ内 / 外の抽選の重み、telegraph は予兆の秒（発狂中は rageTelegraphScale 倍）、bullets は弾数 [通常, 発狂]、armLostTo は腕が両方壊れた時に重みを渡す先。抽選から漏れた時は最後の攻撃",
+  "brain": {
+    "attackCooldownBase": 1.5,
+    "attackChance": 0.5,
+    "rageHpRatio": 0.5,
+    "rageAttackCooldown": 0.9,
+    "rageAttackChance": 0.7,
+    "rageTelegraphScale": 0.8,
+    "meleeRange": 9.0,
+    "jumpCooldownBase": 4.0,
+    "jumpChance": 0.3,
+    "afterRoarAttackCooldown": 0.3,
+    "gravityOrbHpRatios": [ 0.7, 0.35 ]
+  },
+  "attacks": [
+    { "name": "Melee",  "nearWeight": 35, "farWeight": 0,  "telegraph": 0.6, "armLostTo": "Charge" },
+    { "name": "Slam",   "nearWeight": 20, "farWeight": 15, "telegraph": 0.5, "bullets": [ 24, 32 ] },
+    { "name": "Radial", "nearWeight": 25, "farWeight": 20, "telegraph": 1.0, "bullets": [ 20, 28 ] },
+    { "name": "Charge", "nearWeight": 20, "farWeight": 15, "telegraph": 0.9 },
+    { "name": "Spread", "nearWeight": 0,  "farWeight": 30, "telegraph": 0.8, "bullets": [ 7, 9 ] },
+    { "name": "Ranged", "nearWeight": 0,  "farWeight": 20, "telegraph": 1.2 }
+  ]
+}

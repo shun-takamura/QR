@@ -52,6 +52,7 @@
 #include "UI/BossLockOnMarker.h"
 #include "Enemy/EnemyController.h"
 #include "Enemy/EnemyCommandFactory.h"
+#include "Enemy/Boss/BossStateMachine.h"
 #include "Enemy/EnemyContext.h"
 #include "Score/ScoreManager.h"
 #include "Score/BossRetryState.h"
@@ -83,6 +84,8 @@
 #include "Json/JsonParser.h"
 #include "Json/JsonWriter.h"
 #include <filesystem>
+#include <iterator>
+#include <string_view>
 #include <format>
 #include "Cloud/CloudRaymarcher.h"
 #include "Profiling/LoadProfiler.h"
@@ -123,6 +126,26 @@ namespace {
 	constexpr size_t kJdCloneCountSize = 4;
 	// 分身の数（上・右・下・左）
 	constexpr int kJdCloneCount = 4;
+	/// <summary>分身 1 体分の置き場所の向き（縦の軸・横の軸それぞれの符号）</summary>
+	struct JdCloneDirection {
+		float vertical;   // 縦の軸（STG＝カメラ上、ボス戦＝地上の前）に掛ける符号
+		float horizontal; // 横の軸（STG＝カメラ右、ボス戦＝地上の右）に掛ける符号
+	};
+	// 分身の置き場所の向き（添字 = 分身の番号。並びは CounterDir の Up / Right / Down / Left）
+	constexpr JdCloneDirection kJdCloneDirections[kJdCloneCount] = {
+		{  1.0f,  0.0f }, // Up   （奥／カメラ上）
+		{  0.0f,  1.0f }, // Right（右）
+		{ -1.0f,  0.0f }, // Down （手前／カメラ下）
+		{  0.0f, -1.0f }, // Left （左）
+	};
+	// CounterDir の値から分身の番号を引く時に引く数（CounterDir::None の分）
+	constexpr int kJdFirstCounterDir = 1;
+
+	// 実行中に作る UI のスプライト名（シーンの save に混ざっていても読み込みで作らない）
+	constexpr std::string_view kRuntimeSpriteNames[] = {
+		"HPBarBackground", "HPBarForeground",
+		"SpecialGaugeBackground", "SpecialGaugeForeground",
+	};
 	// justDodge.presentation の値（24 番 §16.3）
 	constexpr const char* kJdPresentationClones = "clones";
 	constexpr const char* kJdPresentationCamera = "camera";
@@ -1677,12 +1700,11 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 	jdReturnOffset_ = playerInputOffset_;
 
 	// プレイヤーを選択された分身位置へテレポート（視覚的に分身→プレイヤーへ切替）。案 B は分身がいないのでその場
-	switch (IsJdCameraPresentation() ? CounterDir::None : dir) {
-		case CounterDir::Up:    playerInputOffset_.y += jdCloneOffset_; break;
-		case CounterDir::Right: playerInputOffset_.x += jdCloneOffset_; break;
-		case CounterDir::Down:  playerInputOffset_.y -= jdCloneOffset_; break;
-		case CounterDir::Left:  playerInputOffset_.x -= jdCloneOffset_; break;
-		default: break;
+	const int cloneIndex = static_cast<int>(dir) - kJdFirstCounterDir;
+	if (!IsJdCameraPresentation() && cloneIndex >= 0 && cloneIndex < kJdCloneCount) {
+		const JdCloneDirection& d = kJdCloneDirections[cloneIndex];
+		playerInputOffset_.x += d.horizontal * jdCloneOffset_;
+		playerInputOffset_.y += d.vertical * jdCloneOffset_;
 	}
 
 	jdChosen_               = dir;
@@ -1959,20 +1981,16 @@ void StagePlayScene::UpdateJustDodgeClones(InputActionMap* actions, const Vector
 		axisH = { rot.m[1][0], rot.m[1][1], rot.m[1][2] }; // カメラ上
 	}
 	const float o = jdCloneOffset_ * spread;
-	const Vector3 dirOff[4] = {
-		{  axisH.x * o,  axisH.y * o,  axisH.z * o }, // Up   （奥／カメラ上）
-		{  axisV.x * o,  axisV.y * o,  axisV.z * o }, // Right（右）
-		{ -axisH.x * o, -axisH.y * o, -axisH.z * o }, // Down （手前／カメラ下）
-		{ -axisV.x * o, -axisV.y * o, -axisV.z * o }, // Left （左）
-	};
 	for (int i = 0; i < static_cast<int>(jdClones_.size()) && i < kJdCloneCount; ++i) {
 		if (!jdClones_[i]) {
 			continue;
 		}
 		if (Vector3* t = jdClones_[i]->GetEditableTranslate()) {
-			t->x = ppos.x + dirOff[i].x;
-			t->y = ppos.y + dirOff[i].y;
-			t->z = ppos.z + dirOff[i].z;
+			const float v = kJdCloneDirections[i].vertical * o;
+			const float h = kJdCloneDirections[i].horizontal * o;
+			t->x = ppos.x + axisH.x * v + axisV.x * h;
+			t->y = ppos.y + axisH.y * v + axisV.y * h;
+			t->z = ppos.z + axisH.z * v + axisV.z * h;
 		}
 		// ImGui で色を編集中でもライブ反映するため毎フレーム適用（clones は AnimatedObject3DInstance）
 		auto* anim = static_cast<AnimatedObject3DInstance*>(jdClones_[i]);
@@ -4112,15 +4130,12 @@ void StagePlayScene::ApplyCameraIdleSway(float dt) {
 	});
 }
 
-namespace {
-	// 発狂ライン（BossBrain::rageHpRatio と合わせる）
-	constexpr float kBossRageMarkRatio = 0.5f;
-}
-
 void StagePlayScene::CreateBossHpBarUI() {
 	if (!GetSpriteManager()) {
 		return;
 	}
+	// 発狂ラインはボスの行動と同じ値（BossAttack.json）から取る
+	bossRageMarkRatio_ = BossStateMachine::LoadTuning().rageHpRatio;
 	auto make = [&](const char* name, const Vector4& color) {
 		auto s = std::make_unique<SpriteInstance>();
 		s->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", name);
@@ -4182,9 +4197,9 @@ void StagePlayScene::UpdateBossHpBarUI(float dt) {
 	bossHpBarFill_->SetPosition({ left, top });
 	bossHpBarFill_->SetSize({ w * bossHpRatio_, h });
 	// 発狂後はゲージ色を変えて「本気モード」を示す
-	const bool rage = bossHpRatio_ <= kBossRageMarkRatio;
+	const bool rage = bossHpRatio_ <= bossRageMarkRatio_;
 	bossHpBarFill_->SetColor(rage ? Vector4{ kBossHpRageFillR, kBossHpRageFillG, kBossHpRageFillB, 1.0f } : Vector4{ kBossHpFillR, kBossHpFillG, kBossHpFillB, 1.0f });
-	bossHpBarRageMark_->SetPosition({ left + w * kBossRageMarkRatio - 1.0f, top - kFrame });
+	bossHpBarRageMark_->SetPosition({ left + w * bossRageMarkRatio_ - 1.0f, top - kFrame });
 	bossHpBarRageMark_->SetSize({ kBossHpRageMarkWidth, h + kFrame * 2.0f });
 
 	bossHpBarBack_->Update();
@@ -7112,8 +7127,7 @@ bool StagePlayScene::ShouldSkipOnLoad(const SceneEntityDesc& desc) const {
 		return true;
 	}
 	if (desc.kind == SceneEntityDesc::Kind::Sprite &&
-		(desc.name == "HPBarBackground" || desc.name == "HPBarForeground" ||
-		 desc.name == "SpecialGaugeBackground" || desc.name == "SpecialGaugeForeground")) {
+		std::ranges::find(kRuntimeSpriteNames, desc.name) != std::end(kRuntimeSpriteNames)) {
 		return true;
 	}
 	return false;

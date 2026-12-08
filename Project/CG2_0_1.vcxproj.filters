@@ -195,6 +195,9 @@
     <ClCompile Include="DirectXGame\Game\Scene\Hub\LoadoutScreen.cpp">
       <Filter>DirectXGame\Game\Scene\Hub</Filter>
     </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Scene\Hub\LoadoutTab.cpp">
+      <Filter>DirectXGame\Game\Scene\Hub</Filter>
+    </ClCompile>
     <ClCompile Include="DirectXGame\Game\Scene\Hub\LoadoutAttachments.cpp">
       <Filter>DirectXGame\Game\Scene\Hub</Filter>
     </ClCompile>
@@ -561,6 +564,9 @@
       <Filter>DirectXGame\Game\Scene\Hub</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\Hub\LoadoutScreen.h">
+      <Filter>DirectXGame\Game\Scene\Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Scene\Hub\LoadoutTab.h">
       <Filter>DirectXGame\Game\Scene\Hub</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\Hub\LoadoutAttachments.h">

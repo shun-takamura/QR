@@ -3,7 +3,9 @@
 #include "Vector3.h"
 #include "Vector4.h"
 #include "Score/LoadoutState.h"
+#include "LoadoutTab.h"
 #include <array>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -100,53 +102,26 @@ private:
 		/// <returns>中（縁を含む）なら true</returns>
 		bool Contains(const Vector2& p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
 	};
-	// 飛行ユニットの表示の文字（系統ごと。Hub.json で書き換えられる）
-	struct UnitText {
-		std::string name;
-		std::string skillName;     // RB の技（Wings は空）
-		std::string description;
-	};
 	// フレームの合計
 	struct FrameStats {
 		int attack = 0;
 		int maxHp = 0;
 		float moveScale = 1.0f;
 	};
-	struct StatLine {
-		std::string label;
-		std::string value;
-	};
 
 	// 一覧
-	/// <summary>タブの一覧の数を返す</summary>
-	/// <param name="tab">タブ</param>
-	/// <returns>数（範囲外のタブは 0）</returns>
-	int ItemCount(int tab) const;
-	/// <summary>タブの中で付けている物の番号を返す</summary>
-	/// <param name="tab">タブ</param>
-	/// <returns>番号（範囲外のタブは -1）</returns>
-	int EquippedIndex(int tab) const;
-	/// <summary>一覧の物の表示名を返す</summary>
-	/// <param name="tab">タブ</param>
-	/// <param name="index">一覧の番号</param>
-	/// <returns>表示名（無ければ空）</returns>
-	std::string ItemName(int tab, int index) const;
-	/// <summary>一覧の物の一行の要約（攻撃力とチャージ / HP 上限と軽減 / RB の技）を返す</summary>
-	/// <param name="tab">タブ</param>
-	/// <param name="index">一覧の番号</param>
-	/// <param name="unit">飛行ユニット（今は使わない）</param>
-	/// <returns>要約（無ければ空）</returns>
-	std::string ItemSummary(int tab, int index, const FlightUnitPart* unit) const;
-	/// <summary>飛行ユニットのタブの一覧の番号を系統にする</summary>
-	/// <param name="index">一覧の番号</param>
-	/// <returns>系統</returns>
-	FlightUnitKind UnitKindAt(int index) const { return static_cast<FlightUnitKind>(index); }
-	/// <summary>一覧の物を付ける（LoadoutState を書き換える）</summary>
-	/// <param name="tab">タブ</param>
+	/// <summary>選んでいるタブを取得する</summary>
+	/// <returns>タブ</returns>
+	const LoadoutTab& CurrentTab() const;
+	/// <summary>タブが一覧の文字を作るときに読むものをまとめる</summary>
+	/// <param name="unit">飛行ユニット（段階ごとの値を読む）</param>
+	/// <returns>読むもの</returns>
+	LoadoutTabView MakeTabView(const FlightUnitPart* unit) const;
+	/// <summary>選んでいるタブの一覧の物を付ける（LoadoutState を書き換える）</summary>
 	/// <param name="index">一覧の番号</param>
 	/// <returns>付け替えたら true（付けている物・無い物なら false）</returns>
-	bool Equip(int tab, int index);
-	/// <summary>飛行ユニットの段階を変える（初期の羽根は変えない）</summary>
+	bool Equip(int index);
+	/// <summary>選んでいるタブの一覧の物の段階を変える（段階の無い物は変えない）</summary>
 	/// <param name="index">一覧の番号</param>
 	/// <param name="delta">変える量（+1 / -1）</param>
 	/// <returns>段階が変わったら true</returns>
@@ -154,28 +129,10 @@ private:
 
 	// 値
 	/// <summary>フレームの合計（攻撃力・HP 上限・移動速度）をゲームと同じ計算で求める</summary>
-	/// <param name="tab">替えるタブ</param>
-	/// <param name="index">替える物の番号（負なら付けている物のまま）</param>
+	/// <param name="index">選んでいるタブで替える物の番号（負なら付けている物のまま）</param>
 	/// <param name="unit">飛行ユニット（系統ごとの補正を読む）</param>
 	/// <returns>合計</returns>
-	FrameStats ComputeFrame(int tab, int index, const FlightUnitPart* unit) const;
-	/// <summary>一覧の物の性能の行を作る</summary>
-	/// <param name="tab">タブ</param>
-	/// <param name="index">一覧の番号</param>
-	/// <param name="unit">飛行ユニット（段階ごとの値を読む）</param>
-	/// <returns>見出しと値の行の一覧</returns>
-	std::vector<StatLine> ItemStats(int tab, int index, const FlightUnitPart* unit) const;
-	/// <summary>一覧の物の説明文を返す</summary>
-	/// <param name="tab">タブ</param>
-	/// <param name="index">一覧の番号</param>
-	/// <returns>説明文（無ければ空）</returns>
-	std::string ItemDescription(int tab, int index) const;
-	/// <summary>作る・強めるのに要る物を CraftingCatalog から探す（段階の無い物は Lv1 の欄を見る）</summary>
-	/// <param name="tab">タブ</param>
-	/// <param name="index">一覧の番号</param>
-	/// <param name="level">見た段階の受け取り先（飛行ユニットの段階。他は 1）</param>
-	/// <returns>要る物。表に無ければ nullptr</returns>
-	const CraftCost* ItemCost(int tab, int index, int& level) const;
+	FrameStats ComputeFrame(int index, const FlightUnitPart* unit) const;
 
 	// 配置（UI の仮想解像度のピクセル）
 	/// <summary>タブの四角を求める（UI の仮想解像度のピクセル。以下の Rect も同じ）</summary>
@@ -258,12 +215,14 @@ private:
 	std::string FlightSkillKeyName() const;
 
 	const InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
+	// タブ（添字 = Tab の値）。タブごとに違う所はこの中
+	std::array<std::unique_ptr<LoadoutTab>, kTabCount> tabs_;
 	int tab_ = kTabMain;
 	std::array<int, kTabCount> cursor_{};
 	int hoverArrow_ = 0;          // マウスが段階の ◀(-1) ▶(+1) の上
 	bool hoverBack_ = false;
 	bool glow_ = true;
-	std::array<UnitText, static_cast<size_t>(FlightUnitKind::Count)> unitTexts_;
+	LoadoutUnitTexts unitTexts_;
 
 	// 調整値
 	Vector4 color_ = { 0.35f, 1.0f, 0.6f, 1.0f };       // 緑のネオン（コクピットと同じ）

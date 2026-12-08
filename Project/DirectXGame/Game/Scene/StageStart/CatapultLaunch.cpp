@@ -1,8 +1,10 @@
 #include "CatapultLaunch.h"
 
 #include "Json/JsonValue.h"
+#include "EnumNameTable.h"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -26,13 +28,10 @@ namespace {
 	/// <param name="phase">段階</param>
 	/// <returns>名前。知らない値なら空文字</returns>
 	const char* PhaseName(CatapultLaunch::Phase phase) {
-		switch (phase) {
-		case CatapultLaunch::Phase::Idle:      return "Idle";
-		case CatapultLaunch::Phase::Charging:  return "Charging";
-		case CatapultLaunch::Phase::Charged:   return "Charged";
-		case CatapultLaunch::Phase::Launching: return "Launching";
-		}
-		return "";
+		// 段階の名前（添字 = Phase の値）
+		static constexpr const char* kPhaseNames[] = { "Idle", "Charging", "Charged", "Launching" };
+		static_assert(std::size(kPhaseNames) == static_cast<std::size_t>(CatapultLaunch::Phase::Launching) + 1, "kPhaseNames が Phase と合っていない");
+		return EnumNameTable::ToName(kPhaseNames, phase);
 	}
 }
 

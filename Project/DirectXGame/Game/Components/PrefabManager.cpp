@@ -22,90 +22,6 @@ namespace {
 	// 書き出す JSON の字下げの幅 [文字]
 	constexpr int kJsonIndentWidth = 2;
 
-	/// <summary>プリファブの種別を保存用の文字列にする</summary>
-	/// <param name="k">種別</param>
-	/// <returns>"Animated" / "Primitive" / "Object3D"（不明なら "Object3D"）</returns>
-	const char* PrefabKindToStr(PrefabKind k) {
-		switch (k) {
-		case PrefabKind::Animated:  return "Animated";
-		case PrefabKind::Primitive: return "Primitive";
-		case PrefabKind::Object3D:
-		default:                    return "Object3D";
-		}
-	}
-	/// <summary>文字列からプリファブの種別を読む</summary>
-	/// <param name="s">種別の文字列</param>
-	/// <param name="fallback">どれにも当たらない時の値</param>
-	/// <returns>種別。読めなければ fallback</returns>
-	PrefabKind PrefabKindFromStr(const std::string& s, PrefabKind fallback) {
-		if (s == "Animated") {
-			return PrefabKind::Animated;
-		}
-		if (s == "Primitive") {
-			return PrefabKind::Primitive;
-		}
-		if (s == "Object3D") {
-			return PrefabKind::Object3D;
-		}
-		return fallback;
-	}
-
-	/// <summary>ビルボードの種類を保存用の文字列にする</summary>
-	/// <param name="m">ビルボードの種類</param>
-	/// <returns>"Full" / "YAxis" / "None"（不明なら "None"）</returns>
-	const char* BillboardModeToStr(BillboardMode m) {
-		switch (m) {
-		case BillboardMode::Full:  return "Full";
-		case BillboardMode::YAxis: return "YAxis";
-		case BillboardMode::None:
-		default:                   return "None";
-		}
-	}
-	/// <summary>文字列からビルボードの種類を読む</summary>
-	/// <param name="s">種類の文字列</param>
-	/// <param name="fallback">どれにも当たらない時の値</param>
-	/// <returns>種類。読めなければ fallback</returns>
-	BillboardMode BillboardModeFromStr(const std::string& s, BillboardMode fallback) {
-		if (s == "Full") {
-			return BillboardMode::Full;
-		}
-		if (s == "YAxis") {
-			return BillboardMode::YAxis;
-		}
-		if (s == "None") {
-			return BillboardMode::None;
-		}
-		return fallback;
-	}
-
-	/// <summary>時間グループを保存用の文字列にする</summary>
-	/// <param name="g">時間グループ</param>
-	/// <returns>"Player" / "UI" / "World"（不明なら "World"）</returns>
-	const char* TimeGroupToStr(TimeGroup g) {
-		switch (g) {
-		case TimeGroup::Player: return "Player";
-		case TimeGroup::UI:     return "UI";
-		case TimeGroup::World:
-		default:                return "World";
-		}
-	}
-	/// <summary>文字列から時間グループを読む</summary>
-	/// <param name="s">時間グループの文字列</param>
-	/// <param name="fallback">どれにも当たらない時の値</param>
-	/// <returns>時間グループ。読めなければ fallback</returns>
-	TimeGroup TimeGroupFromStr(const std::string& s, TimeGroup fallback) {
-		if (s == "Player") {
-			return TimeGroup::Player;
-		}
-		if (s == "UI") {
-			return TimeGroup::UI;
-		}
-		if (s == "World") {
-			return TimeGroup::World;
-		}
-		return fallback;
-	}
-
 	// ===== Primitive 形状パラメータの JSON IO =====
 
 	/// <summary>リングの形状パラメータを JSON にする</summary>
@@ -339,7 +255,7 @@ bool PrefabManager::LoadFile(const std::string& filePath, PrefabDef& out) const 
 
 	// kind（後方互換：未指定なら model.animated を見て Object3D/Animated を判定）
 	if (root["kind"].IsString()) {
-		out.kind = PrefabKindFromStr(root["kind"].AsString(), PrefabKind::Object3D);
+		out.kind = EnumNameTable::FromName(kPrefabKindNames, root["kind"].AsString(), PrefabKind::Object3D);
 	} else {
 		bool animated = root["model"]["animated"].AsBool(false);
 		out.kind = animated ? PrefabKind::Animated : PrefabKind::Object3D;
@@ -380,8 +296,8 @@ bool PrefabManager::LoadFile(const std::string& filePath, PrefabDef& out) const 
 		pr.uvScale        = ReadVector2(pp["uvScale"], pr.uvScale);
 		pr.uvFlipU        = pp["uvFlipU"].AsBool(pr.uvFlipU);
 		pr.uvFlipV        = pp["uvFlipV"].AsBool(pr.uvFlipV);
-		pr.billboardMode  = BillboardModeFromStr(pp["billboardMode"].AsString(BillboardModeToStr(pr.billboardMode)), pr.billboardMode);
-		pr.timeGroup      = TimeGroupFromStr(pp["timeGroup"].AsString(TimeGroupToStr(pr.timeGroup)), pr.timeGroup);
+		pr.billboardMode  = BillboardModeFromName(pp["billboardMode"].AsString(GetBillboardModeName(pr.billboardMode)), pr.billboardMode);
+		pr.timeGroup      = TimeGroupFromName(pp["timeGroup"].AsString(GetTimeGroupName(pr.timeGroup)), pr.timeGroup);
 		if (pp["ring"].IsObject()) {
 			RingParamsFromJson(pp["ring"], pr.ringParams);
 		}
@@ -397,14 +313,7 @@ bool PrefabManager::LoadFile(const std::string& filePath, PrefabDef& out) const 
 	out.hasCollider = col.IsObject() && col.GetType() != JsonValue::Type::Null;
 	if (out.hasCollider) {
 		// shape: "Sphere" / "OBB" / "Capsule"。未指定なら Sphere（旧形式互換）。
-		std::string shapeStr = col["shape"].AsString("Sphere");
-		if (shapeStr == "OBB") {
-			out.colliderShape = ColliderShape::OBB;
-		} else if (shapeStr == "Capsule") {
-			out.colliderShape = ColliderShape::Capsule;
-		} else {
-			out.colliderShape = ColliderShape::Sphere;
-		}
+		out.colliderShape = EnumNameTable::FromName(kColliderShapeNames, col["shape"].AsString(), ColliderShape::Sphere);
 
 		out.colliderOffset = ReadVector3(col["offset"], { 0,0,0 });
 		out.colliderRadius = static_cast<float>(col["radius"].AsDouble(1.0));
@@ -487,7 +396,7 @@ bool PrefabManager::LoadFile(const std::string& filePath, PrefabDef& out) const 
 	const JsonValue& mvJ = root["movement"];
 	if (mvJ.IsObject()) {
 		out.hasMovement        = true;
-		out.movementType       = MovementTypeFromStr(mvJ["type"].AsString("SplineFollow"), out.movementType);
+		out.movementType       = MovementTypeFromStr(mvJ["type"].AsString(MovementTypeToStr(out.movementType)), out.movementType);
 		out.moveSpeed          = static_cast<float>(mvJ["moveSpeed"].AsDouble(out.moveSpeed));
 		out.hoverApproachSpeed = static_cast<float>(mvJ["hoverApproachSpeed"].AsDouble(out.hoverApproachSpeed));
 		out.hoverHoldDuration  = static_cast<float>(mvJ["hoverHoldDuration"].AsDouble(out.hoverHoldDuration));
@@ -568,7 +477,7 @@ bool PrefabManager::LoadFile(const std::string& filePath, PrefabDef& out) const 
 bool PrefabManager::Save(const PrefabDef& def, const std::string& filePath) {
 	JsonValue root = JsonValue::MakeObject();
 
-	root["kind"] = std::string(PrefabKindToStr(def.kind));
+	root["kind"] = std::string(EnumNameTable::ToName(kPrefabKindNames, def.kind, kPrefabKindNames[static_cast<std::size_t>(PrefabKind::Object3D)]));
 
 	JsonValue modelObj = JsonValue::MakeObject();
 	modelObj["dir"] = def.modelDir;
@@ -603,8 +512,8 @@ bool PrefabManager::Save(const PrefabDef& def, const std::string& filePath) {
 		pp["uvScale"]       = MakeVector2(pr.uvScale);
 		pp["uvFlipU"]       = pr.uvFlipU;
 		pp["uvFlipV"]       = pr.uvFlipV;
-		pp["billboardMode"] = std::string(BillboardModeToStr(pr.billboardMode));
-		pp["timeGroup"]     = std::string(TimeGroupToStr(pr.timeGroup));
+		pp["billboardMode"] = std::string(GetBillboardModeName(pr.billboardMode));
+		pp["timeGroup"]     = std::string(GetTimeGroupName(pr.timeGroup));
 		pp["ring"]     = RingParamsToJson(pr.ringParams);
 		pp["cylinder"] = CylinderParamsToJson(pr.cylinderParams);
 		pp["helix"]    = HelixParamsToJson(pr.helixParams);
@@ -613,13 +522,8 @@ bool PrefabManager::Save(const PrefabDef& def, const std::string& filePath) {
 
 	if (def.hasCollider) {
 		JsonValue colObj = JsonValue::MakeObject();
-		const char* shapeStr = "Sphere";
-		switch (def.colliderShape) {
-		case ColliderShape::OBB:     shapeStr = "OBB"; break;
-		case ColliderShape::Capsule: shapeStr = "Capsule"; break;
-		case ColliderShape::Sphere:  shapeStr = "Sphere"; break;
-		}
-		colObj["shape"] = std::string(shapeStr);
+		colObj["shape"] = std::string(EnumNameTable::ToName(kColliderShapeNames, def.colliderShape,
+			kColliderShapeNames[static_cast<std::size_t>(ColliderShape::Sphere)]));
 		colObj["offset"] = MakeVector3(def.colliderOffset);
 		colObj["radius"] = static_cast<double>(def.colliderRadius);
 		colObj["halfExtents"] = MakeVector3(def.colliderHalfExtents);

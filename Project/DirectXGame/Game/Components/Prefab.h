@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstddef>
+#include <iterator>
 #include <string>
 #include <unordered_map>
 
@@ -11,6 +13,7 @@
 #include "PrimitiveGenerator.h" // RingParams / CylinderParams / HelixParams
 #include "BillboardMode.h"
 #include "TimeGroup.h"
+#include "EnumNameTable.h"
 #include "Primitive/PrimitivePrefabParams.h" // PrimitivePrefabParams（エンジン側へ移設）
 
 /// <summary>
@@ -33,36 +36,26 @@ enum class MovementType {
 	Static,        // その場（カメラ相対固定）に即出現
 };
 
+// プリファブの種別の名前（添字 = PrefabKind の値）。JSON の "kind" に書く
+inline constexpr const char* kPrefabKindNames[] = { "Object3D", "Animated", "Primitive" };
+static_assert(std::size(kPrefabKindNames) == static_cast<std::size_t>(PrefabKind::Primitive) + 1, "kPrefabKindNames が PrefabKind と合っていない");
+
+// 移動方法の名前（添字 = MovementType の値）。JSON の "movement.type" と Inspector のコンボで共通に使う
+inline constexpr const char* kMovementTypeNames[] = { "SplineFollow", "ScreenHover", "Drift", "Static" };
+static_assert(std::size(kMovementTypeNames) == static_cast<std::size_t>(MovementType::Static) + 1, "kMovementTypeNames が MovementType と合っていない");
+
 /// <summary>移動方法を JSON 保存用の文字列にする</summary>
 /// <param name="m">移動方法</param>
-/// <returns>"ScreenHover" / "Drift" / "Static" / "SplineFollow"（不明なら "SplineFollow"）</returns>
+/// <returns>名前（不明なら "SplineFollow"）</returns>
 inline const char* MovementTypeToStr(MovementType m) {
-	switch (m) {
-	case MovementType::ScreenHover: return "ScreenHover";
-	case MovementType::Drift:       return "Drift";
-	case MovementType::Static:      return "Static";
-	case MovementType::SplineFollow:
-	default:                        return "SplineFollow";
-	}
+	return EnumNameTable::ToName(kMovementTypeNames, m, kMovementTypeNames[static_cast<std::size_t>(MovementType::SplineFollow)]);
 }
 /// <summary>JSON の文字列から移動方法を読む</summary>
 /// <param name="s">移動方法の文字列</param>
 /// <param name="fallback">どれにも当たらない時の値</param>
 /// <returns>移動方法。読めなければ fallback</returns>
 inline MovementType MovementTypeFromStr(const std::string& s, MovementType fallback = MovementType::SplineFollow) {
-	if (s == "ScreenHover") {
-		return MovementType::ScreenHover;
-	}
-	if (s == "Drift") {
-		return MovementType::Drift;
-	}
-	if (s == "Static") {
-		return MovementType::Static;
-	}
-	if (s == "SplineFollow") {
-		return MovementType::SplineFollow;
-	}
-	return fallback;
+	return EnumNameTable::FromName(kMovementTypeNames, s, fallback);
 }
 
 /// <summary>

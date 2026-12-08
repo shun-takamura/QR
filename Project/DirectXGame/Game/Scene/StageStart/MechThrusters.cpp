@@ -15,6 +15,8 @@
 #endif
 
 namespace {
+	// 大きさごとのエフェクトの名前の JSON のキー（添字 = MechThrusters::Size の値。Off は書かない）
+	constexpr const char* kEffectKeys[MechThrusters::kSizeCount] = { nullptr, "smallEffect", "mediumEffect", "largeEffect" };
 	// 向きと真下の内積がこれより大きければ、すでに真下を向いているとみなす
 	constexpr float kAlreadyDownCos = 0.9999f;
 	// 回転軸の長さがこれ以下なら X 軸を使う（真上を向いているとき）
@@ -76,9 +78,7 @@ MechThrusters::MechThrusters(Preset preset) {
 		// ずらしは機体の向き（+Z が前）で持ち、機体の回転で回す
 		constexpr float kScale = 1.0f / 10.625f;
 		for (Mount& m : mounts_) m.offset = { m.offset.x * kScale, m.offset.y * kScale, m.offset.z * kScale };
-		smallEffect_ = "PlayerThruster_S";
-		mediumEffect_ = "PlayerThruster_M";
-		largeEffect_ = "PlayerThruster_L";
+		effects_ = { "", "PlayerThruster_S", "PlayerThruster_M", "PlayerThruster_L" };
 		followBody_ = true;
 	}
 	handles_.fill(kInvalidEffectHandle);
@@ -88,11 +88,11 @@ MechThrusters::MechThrusters(Preset preset) {
 MechThrusters::~MechThrusters() = default;
 
 const std::string& MechThrusters::EffectName(Size size) const {
-	switch (size) {
-	case Size::Small:  return smallEffect_;
-	case Size::Large:  return largeEffect_;
-	default:           return mediumEffect_;
+	const std::size_t index = static_cast<std::size_t>(size);
+	if (size == Size::Off || index >= effects_.size()) {
+		return effects_[static_cast<std::size_t>(Size::Medium)];
 	}
+	return effects_[index];
 }
 
 void MechThrusters::StopAll() {
@@ -178,9 +178,11 @@ void MechThrusters::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	smallEffect_ = node["smallEffect"].AsString(smallEffect_);
-	mediumEffect_ = node["mediumEffect"].AsString(mediumEffect_);
-	largeEffect_ = node["largeEffect"].AsString(largeEffect_);
+	for (std::size_t i = 0; i < kSizeCount; ++i) {
+		if (kEffectKeys[i]) {
+			effects_[i] = node[kEffectKeys[i]].AsString(effects_[i]);
+		}
+	}
 	smallBelow_ = static_cast<float>(node["smallBelow"].AsDouble(smallBelow_));
 	mediumBelow_ = static_cast<float>(node["mediumBelow"].AsDouble(mediumBelow_));
 	neutralLevel_ = static_cast<int>(node["neutralLevel"].AsDouble(neutralLevel_));
@@ -199,9 +201,11 @@ void MechThrusters::LoadTuning(const JsonValue& node) {
 
 void MechThrusters::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	node["smallEffect"] = JsonValue(smallEffect_);
-	node["mediumEffect"] = JsonValue(mediumEffect_);
-	node["largeEffect"] = JsonValue(largeEffect_);
+	for (std::size_t i = 0; i < kSizeCount; ++i) {
+		if (kEffectKeys[i]) {
+			node[kEffectKeys[i]] = JsonValue(effects_[i]);
+		}
+	}
 	node["smallBelow"] = JsonValue(static_cast<double>(smallBelow_));
 	node["mediumBelow"] = JsonValue(static_cast<double>(mediumBelow_));
 	node["neutralLevel"] = JsonValue(static_cast<double>(neutralLevel_));
@@ -226,7 +230,7 @@ void MechThrusters::OnImGui() {
 	ImGui::SliderInt("Neutral Level (0 S / 1 M / 2 L)", &neutralLevel_, 0, 2);
 	ImGui::SliderFloat("Move Threshold (axis)", &moveThreshold_, 0.05f, 0.95f);
 	ImGui::Checkbox("Follow Body Rotation", &followBody_);
-	ImGui::Text("effects: %s / %s / %s", smallEffect_.c_str(), mediumEffect_.c_str(), largeEffect_.c_str());
+	ImGui::Text("effects: %s / %s / %s", effects_[static_cast<std::size_t>(Size::Small)].c_str(), effects_[static_cast<std::size_t>(Size::Medium)].c_str(), effects_[static_cast<std::size_t>(Size::Large)].c_str());
 	for (int i = 0; i < kCount; ++i) {
 		ImGui::PushID(i);
 		ImGui::TextDisabled("%s (%s)", kMountNames[i], mounts_[i].bone.c_str());

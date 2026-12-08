@@ -455,12 +455,11 @@ void ParticleManager::OnImGui()
 #ifdef _DEBUG
     if (!particleGroups_.empty()) {
         if (ImGui::CollapsingHeader("Particle Groups")) {
-            const char* timeGroupItems[] = { "World", "Player", "UI", "Effect" };
             for (auto& pair : particleGroups_) {
                 ImGui::PushID(pair.first.c_str());
                 ImGui::Text("%s (%zu)", pair.first.c_str(), pair.second.particles.size());
                 int tg = static_cast<int>(pair.second.timeGroup);
-                if (ImGui::Combo("Time Group", &tg, timeGroupItems, IM_ARRAYSIZE(timeGroupItems))) {
+                if (ImGui::Combo("Time Group", &tg, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames))) {
                     pair.second.timeGroup = static_cast<TimeGroup>(tg);
                 }
                 ImGui::PopID();

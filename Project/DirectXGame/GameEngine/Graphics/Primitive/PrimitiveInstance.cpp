@@ -185,18 +185,16 @@ void PrimitiveInstance::OnImGuiInspector() {
 
     // TimeGroup（UVスクロール等の進行倍率に影響）
     {
-        const char* items[] = { "World", "Player", "UI", "Effect" };
         int idx = static_cast<int>(timeGroup_);
-        if (ImGui::Combo("Time Group", &idx, items, IM_ARRAYSIZE(items))) {
+        if (ImGui::Combo("Time Group", &idx, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames))) {
             timeGroup_ = static_cast<TimeGroup>(idx);
         }
     }
 
     // Billboard（面プリミティブのみ：Plane / Ring）
     if (primitiveType_ == PrimitiveType::Plane || primitiveType_ == PrimitiveType::Ring) {
-        const char* billboardItems[] = { "None", "Full", "YAxis" };
         int bIdx = static_cast<int>(mesh_.GetBillboardMode());
-        if (ImGui::Combo("Billboard", &bIdx, billboardItems, IM_ARRAYSIZE(billboardItems))) {
+        if (ImGui::Combo("Billboard", &bIdx, kBillboardModeNames, IM_ARRAYSIZE(kBillboardModeNames))) {
             mesh_.SetBillboardMode(static_cast<BillboardMode>(bIdx));
         }
     }

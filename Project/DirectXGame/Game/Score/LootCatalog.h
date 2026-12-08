@@ -87,6 +87,10 @@ public:
 	/// <summary>落ちた物の動きの調整値を取得する</summary>
 	/// <returns>動きの調整値</returns>
 	const LootMotionParams& GetMotion() const { return motion_; }
+	/// <summary>レア度の色を取得する（Loot.json の rarityColors。1 白 → 2 緑 → 3 青 → 4 紫 → 5 橙）</summary>
+	/// <param name="rarity">レア度（1 から）</param>
+	/// <returns>色。表に無いレア度はレア度 1 の色</returns>
+	Vector4 GetRarityColor(int rarity) const;
 
 	/// <summary>Resources/Json/Tuning/Loot.json を読む</summary>
 	/// <returns>読めたら true。ファイルが無い・パースに失敗したら false</returns>
@@ -104,4 +108,9 @@ private:
 	std::vector<LootTable> tables_;
 	LootTable boss_;
 	LootMotionParams motion_;
+	// レア度の色（添字 = レア度 - 1）。Loot.json の rarityColors で書き換える
+	std::vector<Vector4> rarityColors_ = {
+		{ 0.92f, 0.92f, 0.92f, 1.0f }, { 0.55f, 0.95f, 0.55f, 1.0f }, { 0.45f, 0.75f, 1.0f, 1.0f },
+		{ 0.8f, 0.55f, 1.0f, 1.0f }, { 1.0f, 0.62f, 0.25f, 1.0f },
+	};
 };
