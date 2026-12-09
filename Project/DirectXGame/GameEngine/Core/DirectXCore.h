@@ -273,6 +273,12 @@ public:
 		ID3D12GraphicsCommandList* commandList,
 		D3D12_RESOURCE_STATES finalState);
 
+	/// <summary>ルートシグネチャをシリアライズして作る（失敗したらエラーをログに出して止める）</summary>
+	/// <param name="device">デバイス</param>
+	/// <param name="desc">ルートシグネチャの記述</param>
+	/// <returns>作ったルートシグネチャ</returns>
+	static Microsoft::WRL::ComPtr<ID3D12RootSignature> CreateRootSignature(ID3D12Device* device, const D3D12_ROOT_SIGNATURE_DESC& desc);
+
 	/// <summary>
 	/// アップロード用中間バッファをこのフレームの fenceValue とペアで保持する
 	/// （次フレーム以降の TickIntermediateResources で GPU 完了後に解放される）

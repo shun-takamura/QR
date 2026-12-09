@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cmath>
 #include <vector>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -29,10 +30,6 @@ namespace {
 		kRootCount
 	};
 
-	/// <summary>0〜1 に切り詰める</summary>
-	/// <param name="v">値</param>
-	/// <returns>切り詰めた値</returns>
-	float Clamp01(float v) { return (std::min)((std::max)(v, 0.0f), 1.0f); }
 	// 球の中の波のシミュレーションの設定（速さ [m/s]・1 刻みの減衰・1 秒あたりの刻み・縁で吸収する幅の割合）
 	constexpr float kRippleWaveSpeed = 0.4f;
 	constexpr float kRippleDamping = 0.995f;
@@ -164,18 +161,7 @@ void LiquidGlassSphere::CreateRootSignature()
 	desc.pStaticSamplers = samplers;
 	desc.NumStaticSamplers = _countof(samplers);
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-	Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-		signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 Microsoft::WRL::ComPtr<ID3D12PipelineState> LiquidGlassSphere::CreatePipelineState(bool bloomPass)
@@ -280,7 +266,7 @@ void LiquidGlassSphere::CreateMesh(uint32_t divisions)
 float LiquidGlassSphere::FillToHeight(float amount)
 {
 	// 半径 1 の球で、底から高さ h までの体積の割合 = h²(3 - h) / 4。単調増加なので二分法で解く
-	const float target = Clamp01(amount);
+	const float target = Easing::Clamp01(amount);
 	float lo = 0.0f;
 	float hi = kUnitSphereDiameter;
 	for (int i = 0; i < kFillBisectionSteps; ++i) {
@@ -297,7 +283,7 @@ float LiquidGlassSphere::FillToHeight(float amount)
 
 void LiquidGlassSphere::SetFill(float amount, bool immediate)
 {
-	fillTarget_ = Clamp01(amount);
+	fillTarget_ = Easing::Clamp01(amount);
 	if (immediate) {
 		fill_ = fillTarget_;
 	}

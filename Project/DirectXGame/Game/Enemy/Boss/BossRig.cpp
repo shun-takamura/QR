@@ -38,12 +38,10 @@ namespace {
 
 	// 左右の数（腕・脚）
 	constexpr int kSideCount = 2;
-	// これより短いベクトル・水平成分は長さ 0 とみなす
-	constexpr float kNearZeroLength = 1e-6f;
+	// 向きが決まらない時の向き（真下）
+	constexpr Vector3 kNormalizeFallbackDir{ 0.0f, -1.0f, 0.0f };
 	// IK で肩から目標までの距離を、届く範囲の端から少し内側に収める余裕 [m]
 	constexpr float kIkReachMargin = 1e-3f;
-	// これより短い寄る時間は即座に寄せる [秒]
-	constexpr float kMinSmoothTime = 1e-4f;
 	// これより短い経過時間では歩きを更新しない [秒]
 	constexpr float kMinWalkDeltaTime = 1e-5f;
 	// 胴の向きが本体の向きへ寄る時間 [秒]
@@ -92,64 +90,6 @@ namespace {
 	/// <returns>右なら +1、左なら −1</returns>
 	float SideSign(BossRig::Side side) { return side == BossRig::Side::Right ? 1.0f : -1.0f; }
 
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <returns>単位ベクトル。長さがほぼ 0 なら真下 (0, −1, 0)</returns>
-	Vector3 SafeNormalize(const Vector3& v) {
-		const float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-		return l > kNearZeroLength ? Vector3{ v.x / l, v.y / l, v.z / l } : Vector3{ 0.0f, -1.0f, 0.0f };
-	}
-
-	/// <summary>指数で目標へ寄せる時の、このフレームの補間率を求める</summary>
-	/// <param name="dt">経過時間 [秒]</param>
-	/// <param name="smoothTime">寄る時間の目安 [秒]（0 に近ければ即座に寄る）</param>
-	/// <returns>補間率（0〜1）</returns>
-	float ExpBlend(float dt, float smoothTime) {
-		return smoothTime > kMinSmoothTime ? 1.0f - std::exp(-dt / smoothTime) : 1.0f;
-	}
-
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	Vector3 Mul(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
-	float Dot3(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-	Vector3 Cross3(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	float Length3(const Vector3& v) { return std::sqrt(Dot3(v, v)); }
-	/// <summary>正規化する（長さがほぼ 0 なら fallback）</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="fallback">長さ 0 のときに返す向き</param>
-	/// <returns>単位ベクトル</returns>
-	Vector3 NormalizedOr(const Vector3& v, const Vector3& fallback) {
-		const float l = Length3(v);
-		return l > kNearZeroLength ? Mul(v, 1.0f / l) : fallback;
-	}
-	/// <summary>v から axis 方向の成分を除いて正規化する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="axis">除く向き（単位ベクトル）</param>
-	/// <param name="fallback">残りがほぼ 0 のときに返す向き</param>
-	/// <returns>axis に直交する単位ベクトル</returns>
-	Vector3 PerpendicularTo(const Vector3& v, const Vector3& axis, const Vector3& fallback) {
-		return NormalizedOr(Sub(v, Mul(axis, Dot3(v, axis))), fallback);
-	}
-	/// <summary>単位軸まわりに回す（ロドリゲスの式）</summary>
-	/// <param name="v">回すベクトル</param>
-	/// <param name="k">回転軸（単位ベクトル）</param>
-	/// <param name="angle">角度 [ラジアン]</param>
-	/// <returns>回したベクトル</returns>
-	Vector3 RotateAround(const Vector3& v, const Vector3& k, float angle) {
-		const float c = std::cos(angle), s = std::sin(angle);
-		return Add(Add(Mul(v, c), Mul(Cross3(k, v), s)), Mul(k, Dot3(k, v) * (1.0f - c)));
-	}
-
-	/// <summary>角度を −π〜π に収める</summary>
-	/// <param name="a">角度 [ラジアン]</param>
-	/// <returns>収めた角度 [ラジアン]</returns>
-	float WrapAngle(float a) {
-		while (a > kPi) a -= kTwoPi;
-		while (a < -kPi) a += kTwoPi;
-		return a;
-	}
 }
 
 void BossRig::Initialize(IBossRigHost* host) {
@@ -376,10 +316,10 @@ Vector3 BossRig::ShoulderLocal(Side side) const {
 Vector3 BossRig::ArmDirLocal(Side side, float raise, float swing) const {
 	const float s = SideSign(side);
 	// 垂らした腕を前へ上げ（raise）、外へ少し開く。そこから体の内側へ薙ぐ向き（swing）に Y まわりで回す
-	Vector3 d = SafeNormalize({ s * armSplay_, -std::cos(raise), std::sin(raise) });
+	Vector3 d = SafeNormalize({ s * armSplay_, -std::cos(raise), std::sin(raise) }, kNormalizeFallbackDir);
 	const float a = -s * swing;
 	const float ca = std::cos(a), sa = std::sin(a);
-	return SafeNormalize({ d.x * ca + d.z * sa, d.y, -d.x * sa + d.z * ca });
+	return SafeNormalize({ d.x * ca + d.z * sa, d.y, -d.x * sa + d.z * ca }, kNormalizeFallbackDir);
 }
 
 BossRig::PiecePose BossRig::MakePiecePose(const Vector3& joint, const Vector3& dir, const Vector3& frontHint, float length, float thickness) const {
@@ -389,10 +329,10 @@ BossRig::PiecePose BossRig::MakePiecePose(const Vector3& joint, const Vector3& d
 	p.modelLength = length;
 	p.thickness = thickness;
 	// モデルは付け根から −Y へ伸びるので、上 = 伸びる向きの逆
-	p.up = Mul(SafeNormalize(dir), -1.0f);
+	p.up = Scale(SafeNormalize(dir, kNormalizeFallbackDir), -1.0f);
 	p.forward = PerpendicularTo(frontHint, p.up, PerpendicularTo(ToWorldDir({ 0.0f, 0.0f, 1.0f }), p.up, ToWorldDir({ 0.0f, 1.0f, 0.0f })));
 	// 左手系：右 = 上 × 前
-	p.right = Cross3(p.up, p.forward);
+	p.right = Cross(p.up, p.forward);
 	return p;
 }
 
@@ -413,7 +353,7 @@ void BossRig::ApplyPiecePose(IImGuiEditable* e, const PiecePose& pose, bool with
 		return;
 	}
 	// 位置（ロックオン・エフェクト・Shatterline が見る）は部品の中心
-	const Vector3 center = Sub(pose.joint, Mul(pose.up, pose.length * 0.5f));
+	const Vector3 center = Subtract(pose.joint, Scale(pose.up, pose.length * 0.5f));
 	if (Vector3* t = e->GetEditableTranslate()) {
 		*t = center;
 	}
@@ -454,7 +394,7 @@ void BossRig::ApplyPiecePose(IImGuiEditable* e, const PiecePose& pose, bool with
 	c.capsuleHeight = (std::max)(pose.length * pose.colliderLengthScale - c.capsuleRadius * 2.0f, 0.0f);
 	const Vector3 axes[3] = { pose.right, pose.up, pose.forward };
 	// 先の方 = 伸びる向き = 上の逆
-	g.SetColliderPose(Sub(center, Mul(pose.up, pose.colliderShift)), axes);
+	g.SetColliderPose(Subtract(center, Scale(pose.up, pose.colliderShift)), axes);
 }
 
 void BossRig::SetArmTarget(Side side, float raise, float swing, float smoothTime) {
@@ -582,37 +522,37 @@ void BossRig::SolveArm(Side side, float dt) {
 	const float s = SideSign(side);
 	const Vector3 sh = ToWorldPoint(ShoulderLocal(side));
 	const Vector3 dl = ArmDirLocal(side, a.raise, a.swing);
-	const Vector3 target = Add(sh, ToWorldDir(Mul(dl, fistOffset_)));
+	const Vector3 target = Add(sh, ToWorldDir(Scale(dl, fistOffset_)));
 
 	// 2 関節 IK：肩→目標の線と、肘を出す向き（pole）の作る面で、上腕と前腕（拳まで）の長さを満たす肘を求める
 	const float l1 = upperArmLength_;
 	const float l2 = foreArmLength_ * fistAlong_;
-	const Vector3 toTarget = Sub(target, sh);
-	const Vector3 reachDir = NormalizedOr(toTarget, ToWorldDir(dl));
+	const Vector3 toTarget = Subtract(target, sh);
+	const Vector3 reachDir = SafeNormalize(toTarget, ToWorldDir(dl));
 	const float minReach = std::abs(l1 - l2) + kIkReachMargin;
 	const float maxReach = (std::max)(l1 + l2 - kIkReachMargin, minReach);
-	const float d = std::clamp(Length3(toTarget), minReach, maxReach);
+	const float d = std::clamp(Length(toTarget), minReach, maxReach);
 	const float along = (l1 * l1 - l2 * l2 + d * d) / (2.0f * d);
 	const float out = std::sqrt((std::max)(l1 * l1 - along * along, 0.0f));
 	const Vector3 pole = ToWorldDir({ s * elbowPole_.x, elbowPole_.y, elbowPole_.z });
 	const Vector3 bend = PerpendicularTo(pole, reachDir, PerpendicularTo(ToWorldDir({ 0.0f, -1.0f, 0.0f }), reachDir, ToWorldDir({ 0.0f, 0.0f, -1.0f })));
-	const Vector3 elbowIk = Add(sh, Add(Mul(reachDir, along), Mul(bend, out)));
+	const Vector3 elbowIk = Add(sh, Add(Scale(reachDir, along), Scale(bend, out)));
 
 	// 肘は少し遅れて付いてくる（長さは上腕に保つ）。最初は遅らせずに置く
 	// 時間が止まっている間（ポーズ中の調整）は遅らせずに IK の位置へ置く
 	if (a.poseInit && dt > 0.0f) {
-		a.elbow = Add(a.elbow, Mul(Sub(elbowIk, a.elbow), ExpBlend(dt, elbowLagTime_)));
-		a.elbow = Add(sh, Mul(NormalizedOr(Sub(a.elbow, sh), reachDir), l1));
+		a.elbow = Add(a.elbow, Scale(Subtract(elbowIk, a.elbow), ExpBlend(dt, elbowLagTime_)));
+		a.elbow = Add(sh, Scale(SafeNormalize(Subtract(a.elbow, sh), reachDir), l1));
 	} else {
 		a.elbow = elbowIk;
 		a.poseInit = true;
 	}
-	const Vector3 upperDir = NormalizedOr(Sub(a.elbow, sh), reachDir);
-	const Vector3 foreDir = NormalizedOr(Sub(target, a.elbow), upperDir);
-	a.fistPos = Add(a.elbow, Mul(foreDir, l2));
+	const Vector3 upperDir = SafeNormalize(Subtract(a.elbow, sh), reachDir);
+	const Vector3 foreDir = SafeNormalize(Subtract(target, a.elbow), upperDir);
+	a.fistPos = Add(a.elbow, Scale(foreDir, l2));
 
 	// 部品の前は、肘が出る向きの逆（腕の内側）にそろえる
-	const Vector3 front = Mul(bend, -1.0f);
+	const Vector3 front = Scale(bend, -1.0f);
 	a.upperPose = MakePiecePose(sh, upperDir, front, upperArmLength_, upperArmThickness_);
 	a.forePose = MakePiecePose(a.elbow, foreDir, front, foreArmLength_, foreArmThickness_);
 	ApplyAdjust(a.upperPose, upperArmAdjust_, upperArmCollider_, side);
@@ -745,7 +685,7 @@ void BossRig::DrawBones() const {
 		if (!l.leg) {
 			continue;
 		}
-		const Vector3 foot = Sub(l.pose.joint, Mul(l.pose.up, l.pose.length));
+		const Vector3 foot = Subtract(l.pose.joint, Scale(l.pose.up, l.pose.length));
 		DebugDraw::Line(l.pose.joint, foot, kBoneColor);
 		DebugDraw::Cross(foot, kJointCrossSize, kBoneColor);
 		drawAxes(l.pose);
@@ -812,7 +752,7 @@ void BossRig::SpawnDebris(const std::string& prefab, const PiecePose& pose, cons
 	if (!host_) {
 		return;
 	}
-	const Vector3 center = Sub(pose.joint, Mul(pose.up, pose.length * 0.5f));
+	const Vector3 center = Subtract(pose.joint, Scale(pose.up, pose.length * 0.5f));
 	IImGuiEditable* e = host_->SpawnRigPiece(prefab, center);
 	if (!e) {
 		return;
@@ -830,7 +770,7 @@ void BossRig::SpawnDebris(const std::string& prefab, const PiecePose& pose, cons
 	d.velocity = kick;
 	d.spin = kDebrisSpinSpeed;
 	// 外へ弾かれる向きを軸の目安に、少し斜めに回す
-	d.spinAxis = NormalizedOr(Cross3({ 0.0f, 1.0f, 0.0f }, { kick.x, kDebrisSpinAxisUp, kick.z }), pose.right);
+	d.spinAxis = SafeNormalize(Cross({ 0.0f, 1.0f, 0.0f }, { kick.x, kDebrisSpinAxisUp, kick.z }), pose.right);
 	d.pose = pose;
 	d.life = debrisLife_;
 	ApplyPiecePose(e, pose, false);
@@ -847,7 +787,7 @@ void BossRig::UpdateDebris(float dt) {
 		}
 		d.life -= dt;
 		d.velocity.y -= debrisGravity_ * dt;
-		d.center = Add(d.center, Mul(d.velocity, dt));
+		d.center = Add(d.center, Scale(d.velocity, dt));
 		// 足場の上で止まる（転がるように少しだけ滑る）
 		const float floorY = groundY_ + kDebrisFloorOffset;
 		if (d.center.y < floorY) {
@@ -861,10 +801,10 @@ void BossRig::UpdateDebris(float dt) {
 		}
 		// 中心まわりに回す
 		const float angle = d.spin * dt;
-		d.pose.right = RotateAround(d.pose.right, d.spinAxis, angle);
-		d.pose.up = RotateAround(d.pose.up, d.spinAxis, angle);
-		d.pose.forward = RotateAround(d.pose.forward, d.spinAxis, angle);
-		d.pose.joint = Add(d.center, Mul(d.pose.up, d.pose.length * 0.5f));
+		d.pose.right = RotateAroundUnitAxis(d.pose.right, d.spinAxis, angle);
+		d.pose.up = RotateAroundUnitAxis(d.pose.up, d.spinAxis, angle);
+		d.pose.forward = RotateAroundUnitAxis(d.pose.forward, d.spinAxis, angle);
+		d.pose.joint = Add(d.center, Scale(d.pose.up, d.pose.length * 0.5f));
 		ApplyPiecePose(d.entity, d.pose, false);
 	}
 	for (Debris& d : debris_) {

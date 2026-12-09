@@ -37,6 +37,7 @@
 #include <Windows.h>
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -45,8 +46,6 @@
 namespace {
 	// タイトルの調整値（ImGui の「Title Tuning」で保存 / 読み直し）
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Title.json";
-	// なめらかな補間 3t²−2t³ の t² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// 水面：待機中のごく小さな波の高さ [m]
 	constexpr float kIdleRingAmplitude = 0.013f;
 	// 水面：待機中の波が出る間隔 [秒]
@@ -127,48 +126,6 @@ namespace {
 	// TextRenderer のフォントの高さ（Framework::Initialize の MPLUS1p 32px）
 	constexpr float kFontPixelHeight = 32.0f;
 
-	/// <summary>終端で少しだけ行き過ぎて戻る ease-out-back（ロゴの「ポン」と出る感じ）</summary>
-	/// <param name="t">進み具合（0〜1）</param>
-	/// <returns>補間した値（途中で 1 を少し超える）</returns>
-	float EaseOutBack(float t) {
-		const float c1 = 1.70158f;
-		const float c3 = c1 + 1.0f;
-		const float u = t - 1.0f;
-		return 1.0f + c3 * u * u * u + c1 * u * u;
-	}
-
-	/// <summary>3 次のイーズアウト</summary>
-	/// <param name="t">進み具合（0〜1）</param>
-	/// <returns>補間した値</returns>
-	float EaseOutCubic(float t) {
-		const float u = 1.0f - t;
-		return 1.0f - u * u * u;
-	}
-
-	/// <summary>経過時間を長さで割った進み具合</summary>
-	/// <param name="time">経過時間 [秒]</param>
-	/// <param name="duration">長さ [秒]</param>
-	/// <returns>0〜1 に収めた進み具合（長さが 0 以下なら 1）</returns>
-	float Progress(float time, float duration) {
-		return (duration > 0.0f) ? std::clamp(time / duration, 0.0f, 1.0f) : 1.0f;
-	}
-
-	/// <summary>Y 軸まわりに yaw だけ回す（Yaw=θ の前方 (sinθ, 0, cosθ) と同じ向きの取り方）</summary>
-	/// <param name="v">回すベクトル</param>
-	/// <param name="yaw">回す角度 [rad]</param>
-	/// <returns>回したベクトル</returns>
-	Vector3 RotateYaw(const Vector3& v, float yaw) {
-		const float c = std::cos(yaw);
-		const float s = std::sin(yaw);
-		return { v.x * c + v.z * s, v.y, -v.x * s + v.z * c };
-	}
-
-	/// <summary>0〜1 のなめらかな補間（3t²−2t³）</summary>
-	/// <param name="t">進み具合（0〜1）</param>
-	/// <returns>補間した値</returns>
-	float SmoothStep01(float t) {
-		return t * t * (kSmoothStepCubicCoeff - 2.0f * t);
-	}
 }
 
 TitleScene::TitleScene() = default;
@@ -387,8 +344,8 @@ void TitleScene::UpdatePhase(float dt) {
 	switch (phase_) {
 	case Phase::LogoVanish: {
 		// ノイズのディゾルブで消す（波に合わせた揺らぎは A-5 で足す）
-		const float t = Progress(phaseTime_, logoVanishSeconds_);
-		logoDissolve_ = 1.0f - SmoothStep01(t);
+		const float t = Easing::Progress01(phaseTime_, logoVanishSeconds_);
+		logoDissolve_ = 1.0f - Easing::SmoothStep01(t);
 		if (t >= 1.0f) {
 			SetLogoVisible(false);
 			ChangePhase(Phase::DoorOutline);
@@ -397,7 +354,7 @@ void TitleScene::UpdatePhase(float dt) {
 	}
 
 	case Phase::DoorOutline:
-		doorLineDissolve_ = SmoothStep01(Progress(phaseTime_, doorOutlineSeconds_));
+		doorLineDissolve_ = Easing::SmoothStep01(Easing::Progress01(phaseTime_, doorOutlineSeconds_));
 		if (phaseTime_ >= doorOutlineSeconds_) {
 			ChangePhase(Phase::DoorForm);
 		}
@@ -405,12 +362,12 @@ void TitleScene::UpdatePhase(float dt) {
 
 	case Phase::DoorForm: {
 		// 置いてある位置で、下からディゾルブで実体化する（光の粒の収束は A-7 で足す）
-		const float t = Progress(phaseTime_, doorFormSeconds_);
-		doorDissolve_ = SmoothStep01(t);
+		const float t = Easing::Progress01(phaseTime_, doorFormSeconds_);
+		doorDissolve_ = Easing::SmoothStep01(t);
 		// 扉が出きるまでに、水面近くへ下がって見上げる構図へ
-		framingBlend_ = SmoothStep01(t);
+		framingBlend_ = Easing::SmoothStep01(t);
 		// 実体化していく扉の形を、光るアウトラインで縁取る
-		doorOutlineIntensity_ = Progress(phaseTime_, doorOutlineFadeInSeconds_);
+		doorOutlineIntensity_ = Easing::Progress01(phaseTime_, doorOutlineFadeInSeconds_);
 		if (t >= 1.0f) {
 			ChangePhase(Phase::Ready);
 		}
@@ -420,7 +377,7 @@ void TitleScene::UpdatePhase(float dt) {
 	case Phase::Ready:
 		// 扉が出きったら、線画とアウトラインをそろって消す
 		if (doorLinesVisible_ || doorOutlineIntensity_ > 0.0f) {
-			const float t = Progress(phaseTime_, doorLineFadeSeconds_);
+			const float t = Easing::Progress01(phaseTime_, doorLineFadeSeconds_);
 			doorLineAlpha_ = 1.0f - t;
 			doorOutlineIntensity_ = 1.0f - t;
 			if (t >= 1.0f) {
@@ -660,7 +617,7 @@ bool TitleScene::PickWaterPoint(Vector3& out) const {
 	const Matrix4x4 inverseViewProjection = Inverse(camera_->GetViewProjectionMatrix());
 	const Vector3 nearPoint = TransformCoordinate({ ndcX, ndcY, 0.0f }, inverseViewProjection);
 	const Vector3 farPoint = TransformCoordinate({ ndcX, ndcY, 1.0f }, inverseViewProjection);
-	const Vector3 dir{ farPoint.x - nearPoint.x, farPoint.y - nearPoint.y, farPoint.z - nearPoint.z };
+	const Vector3 dir = Subtract(farPoint, nearPoint);
 	if (std::abs(dir.y) < kRayParallelEpsilon) {
 		return false;
 	}
@@ -723,7 +680,7 @@ void TitleScene::UpdateCameraAndLogo(float dt) {
 	case Phase::DoorOutline:
 	case Phase::DoorForm: {
 		orbitStopElapsed_ += dt;
-		const float t = Progress(orbitStopElapsed_, doorOutlineSeconds_ + doorFormSeconds_);
+		const float t = Easing::Progress01(orbitStopElapsed_, doorOutlineSeconds_ + doorFormSeconds_);
 		const float eased = 1.0f - (1.0f - t) * (1.0f - t);
 		orbitAngle_ = orbitStopStartAngle_ + (orbitStopEndAngle_ - orbitStopStartAngle_) * eased;
 		break;
@@ -756,7 +713,7 @@ void TitleScene::UpdateCameraAndLogo(float dt) {
 	// ロゴ：周回中心の真上に固定。板の表は -Z なので、カメラと同じ回転で常にカメラを向く
 	const float bob = std::sin(elapsed_ * logoBobSpeed_) * logoBobAmplitude_;
 	const float sway = std::sin(elapsed_ * logoSwaySpeed_) * logoSwayAmplitude_;
-	const float s = logoScale_ * EaseOutBack(Progress(elapsed_, introDuration_));
+	const float s = logoScale_ * Easing::EaseOutBack(Easing::Progress01(elapsed_, introDuration_));
 	logo_->SetTranslate({ orbitCenter_.x, waterHeight + logoHeight_ + bob, orbitCenter_.z });
 	logo_->SetRotate({ pitch, orbitAngle_ + sway, 0.0f });
 	logo_->SetScale({ s, s, s });
@@ -912,11 +869,11 @@ void TitleScene::DrawExtraIdPassObjects() {
 
 void TitleScene::UpdateEnter() {
 	// 扉が開く（ease-out）。開く量で中の光を強くする
-	enterOpenRatio_ = EaseOutCubic(Progress(phaseTime_, enterOpenSeconds_));
+	enterOpenRatio_ = Easing::EaseOutCubic(Easing::Progress01(phaseTime_, enterOpenSeconds_));
 	doorOpenDegrees_ = doorOpenTargetDegrees_ * enterOpenRatio_;
 
 	// 少し遅れてカメラが扉の中へ前進する（ease-in で吸い込まれるように加速）
-	const float move = Progress(phaseTime_ - enterMoveDelay_, enterMoveSeconds_);
+	const float move = Easing::Progress01(phaseTime_ - enterMoveDelay_, enterMoveSeconds_);
 	enterBlend_ = move * move * move;
 	if (!enterMoveSoundPlayed_ && phaseTime_ >= enterMoveDelay_) {
 		enterMoveSoundPlayed_ = true;
@@ -924,7 +881,7 @@ void TitleScene::UpdateEnter() {
 	}
 
 	// BGM をフェードアウト（止めるのはシーンの Finalize）
-	const float bgm = 1.0f - Progress(phaseTime_, enterBgmFadeSeconds_);
+	const float bgm = 1.0f - Easing::Progress01(phaseTime_, enterBgmFadeSeconds_);
 	SoundManager::GetInstance()->Set2DSoundVolume(kTitleBgm, bgmVolume_ * bgm);
 
 	// カメラが光の部屋に届く前に真っ白になるよう、途中で白フェードを始める
@@ -1075,7 +1032,7 @@ float TitleScene::GetPostEffectFade() const {
 	if (phase_ != Phase::Enter || !enterTransitionStarted_) {
 		return 1.0f;
 	}
-	return 1.0f - SmoothStep01(Progress(phaseTime_ - enterTransitionDelay_, whiteFadeSeconds_));
+	return 1.0f - Easing::SmoothStep01(Easing::Progress01(phaseTime_ - enterTransitionDelay_, whiteFadeSeconds_));
 }
 
 void TitleScene::UpdatePostEffect() {
@@ -1115,20 +1072,10 @@ void TitleScene::Draw() {
 	}
 
 	// Skybox を最初に描画（深度書き込みなしの ReadOnly DSV）
-	auto rtvHandle = Game::GetPostEffect()->GetSceneRenderTarget()->GetRTVHandle();
-	auto readOnlyDsv = GetDxCore()->GetReadOnlyDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &readOnlyDsv);
+	BindSceneTarget(true);
+	DrawSkybox(skybox_.get());
 
-	GetSkyboxManager()->DrawSetting();
-	if (skybox_) {
-		skybox_->Draw(GetDxCore());
-	}
-
-	auto normalDsv = GetDxCore()->GetDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &normalDsv);
-
-	GetObject3DManager()->DrawSetting();
-	LightManager::GetInstance()->BindLights(commandList);
+	BeginSceneObjects();
 	if (doorVisible_) {
 		if (doorFrame_) {
 			doorFrame_->Draw(GetDxCore());
@@ -1171,13 +1118,13 @@ void TitleScene::Draw() {
 
 	// 放置デモの黒い幕と映像は、文字も含めた全部の上に重ねる。文字が RT を替えることがあるので付け直す
 	if (demoMovie_) {
-		commandList->OMSetRenderTargets(1, &rtvHandle, false, &normalDsv);
+		BindSceneTarget(false);
 		demoMovie_->Draw();
 	}
 
 	// 展示ロック・全能モードの案内（右上）。放置デモの映像より上に出す
 	if (tr->IsInitialized()) {
-		commandList->OMSetRenderTargets(1, &rtvHandle, false, &normalDsv);
+		BindSceneTarget(false);
 		AttractMode::GetInstance()->DrawExhibitionLabels(static_cast<float>(GetDxCore()->GetUIWidth()));
 	}
 }
@@ -1307,215 +1254,233 @@ void TitleScene::SaveTuning() const {
 void TitleScene::OnImGuiTuning() {
 #ifdef _DEBUG
 	if (ImGui::Begin("Title Tuning")) {
-		// Title.json・AttractMode.json・TitleDemo.json をまとめて保存 / 読み直し（水面・雲の値も含む）
-		if (ImGui::Button("Save##TitleTuning")) {
-			SaveTuning();
-			AttractMode::GetInstance()->SaveSettings();
-			if (demoMovie_) {
-				demoMovie_->SaveTuning();
-			}
-		}
-		ImGui::SameLine();
-		if (ImGui::Button("Load##TitleTuning")) {
-			LoadTuning();
-			AttractMode::GetInstance()->LoadSettings();
-		}
-		static const char* kPhaseNames[] = { "1 Idle", "2 LogoVanish", "3 DoorOutline", "4 DoorForm", "5 Ready", "6 Enter" };
-		ImGui::Text("Phase: %s  (%.2f s)", kPhaseNames[static_cast<int>(phase_)], phaseTime_);
-		if (ImGui::Button("Restart Sequence")) {
-			ResetSequence();
-		}
-		ImGui::SameLine();
-		if (ImGui::Button("Skip to Ready")) {
-			// 演出を飛ばして ⑤ の状態にする（カメラは今の角度で止め、扉をそこへ向ける）
-			SetLogoVisible(false);
-			SetDoorVisible(true);
-			SetDoorLinesVisible(false);
-			doorOutlineIntensity_ = 0.0f;
-			logoDissolve_ = 0.0f;
-			framingBlend_ = 1.0f;
-			orbitStopStartAngle_ = orbitStopEndAngle_ = orbitAngle_;
-			doorYaw_ = orbitAngle_ + kPi;
-			SetSunYaw(orbitAngle_);
-			ChangePhase(Phase::Ready);
-		}
-		if (ImGui::CollapsingHeader("Sequence")) {
-			ImGui::DragFloat("Logo Vanish (s)", &logoVanishSeconds_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Door Outline (s)", &doorOutlineSeconds_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Door Form (s)", &doorFormSeconds_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Enter Open (s)", &enterOpenSeconds_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Enter -> HUB Delay (s)", &enterTransitionDelay_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Burst Interval", &burstInterval_, 0.05f, 0.1f, 10.0f);
-			ImGui::DragFloat("Burst Amplitude", &burstAmplitude_, 0.005f, 0.0f, 1.0f);
-			ImGui::DragFloat("Burst Wavelength", &burstWavelength_, 0.05f, 0.1f, 10.0f);
-			// 進み具合を手で動かして確認する（② / ④ の間は毎フレーム上書きされる）
-			auto dissolveUi = [](const char* label, float& progress, DissolveStyle& style) {
-				ImGui::PushID(label);
-				ImGui::TextUnformatted(label);
-				ImGui::SliderFloat("Progress", &progress, 0.0f, 1.0f);
-				ImGui::DragFloat("Edge Width", &style.edgeWidth, 0.005f, 0.0f, 0.5f);
-				ImGui::DragFloat("Noise Scale", &style.noiseScale, 0.05f, 0.05f, 20.0f);
-				ImGui::SliderFloat("Noise Weight", &style.noiseWeight, 0.0f, 1.0f);
-				ImGui::ColorEdit3("Edge Color", &style.edgeColor.x);
-				ImGui::PopID();
-			};
-			dissolveUi("Door Dissolve", doorDissolve_, doorDissolveStyle_);
-			ImGui::DragFloat("Door Dissolve Height", &doorDissolveHeight_, 0.05f, 0.1f, 10.0f);
-			dissolveUi("Logo Dissolve", logoDissolve_, logoDissolveStyle_);
-			dissolveUi("Door Line Dissolve", doorLineDissolve_, doorLineDissolveStyle_);
-			bool linesVisible = doorLinesVisible_;
-			if (ImGui::Checkbox("Door Lines Visible", &linesVisible)) {
-				SetDoorLinesVisible(linesVisible);
-			}
-			ImGui::ColorEdit4("Door Line Color", &doorLineColor_.x);
-			ImGui::ColorEdit4("Door Outline Color", &doorOutlineColor_.x);
-			ImGui::SliderFloat("Door Outline Intensity", &doorOutlineIntensity_, 0.0f, 1.0f);
-			ImGui::DragFloat("Door Outline Edge Strength", &doorOutlineEdgeStrength_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Outline Fade In (s)", &doorOutlineFadeInSeconds_, 0.05f, 0.0f, 5.0f);
-			ImGui::DragFloat("Lines/Outline Fade Out (s)", &doorLineFadeSeconds_, 0.05f, 0.0f, 5.0f);
-			ImGui::SliderFloat("Door Open Target (deg)", &doorOpenTargetDegrees_, 0.0f, 90.0f);
-		}
-		if (ImGui::CollapsingHeader("Mouse Ripple / Attract")) {
-			// 波の伝わり方（速さ・減衰・範囲）は Water → Ripple Simulation (GPU)
-			ImGui::DragFloat("Ripple Radius [m]", &mouseRippleRadius_, 0.01f, 0.02f, 3.0f);
-			ImGui::DragFloat("Ripple Strength / m", &mouseRippleStrength_, 0.0005f, 0.0f, 0.2f, "%.4f");
-			ImGui::DragFloat("Ripple Max Strength", &mouseRippleMaxStrength_, 0.0005f, 0.0f, 0.2f, "%.4f");
-			ImGui::DragFloat("Ripple Spacing [m]", &mouseRippleSpacing_, 0.01f, 0.01f, 2.0f);
-			ImGui::Separator();
-			// 放置デモ（TitleDemo.json）。ボタンで始めるとクリックで即戻るので、待ち時間を短くして試す
-			if (demoMovie_) {
-				ImGui::DragFloat("Demo Movie Idle (s)", &demoMovie_->idleSeconds, 0.5f, 1.0f, 300.0f);
-			}
-			auto* attract = AttractMode::GetInstance();
-			bool attractOn = attract->IsEnabled();
-			if (ImGui::Checkbox("Attract Mode", &attractOn)) {
-				attract->SetEnabled(attractOn);
-			}
-			// 設定はコピーに書いて最後に戻す
-			AttractMode::Settings settings = attract->GetSettings();
-			ImGui::DragFloat("Title Idle Wait (s)", &settings.titleIdleWait, 0.1f, 0.0f, 30.0f);
-			ImGui::DragFloat("Title Ready Wait (s)", &settings.titleReadyWait, 0.1f, 0.0f, 30.0f);
-			ImGui::DragFloat("HUB Wait (s)", &settings.hubWait, 0.1f, 0.0f, 30.0f);
-			ImGui::DragFloat("Menu Wait (s)", &settings.menuWait, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Menu Confirm Delay (s)", &settings.menuConfirmDelay, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Stage Action Time (s)", &settings.stageActionTime, 0.1f, 0.0f, 60.0f);
-			attract->SetSettings(settings);
-			bool thirdPersonLap = attract->IsThirdPersonLap();
-			if (ImGui::Checkbox("Third Person Lap", &thirdPersonLap)) {
-				attract->SetThirdPersonLap(thirdPersonLap);
-			}
-		}
-		if (ImGui::CollapsingHeader("Enter (6)")) {
-			ImGui::DragFloat("Open (s)", &enterOpenSeconds_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Move Delay (s)", &enterMoveDelay_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("Move (s)", &enterMoveSeconds_, 0.05f, 0.1f, 10.0f);
-			ImGui::DragFloat("White Fade Start (s)", &enterTransitionDelay_, 0.05f, 0.0f, 10.0f);
-			ImGui::DragFloat("White Fade (s)", &whiteFadeSeconds_, 0.05f, 0.05f, 5.0f);
-			ImGui::DragFloat("White Hold (s)", &whiteHoldSeconds_, 0.05f, 0.0f, 5.0f);
-			ImGui::DragFloat("BGM Fade (s)", &enterBgmFadeSeconds_, 0.05f, 0.05f, 10.0f);
-			ImGui::SliderFloat("Light Shaft Intensity", &lightShaftIntensity_, 0.0f, 4.0f);
-			ImGui::ColorEdit3("Light Shaft Color", &lightShaftColor_.x);
-			ImGui::DragFloat("Light Center Height", &lightCenterHeight_, 0.05f, 0.0f, 4.0f);
-			ImGui::DragFloat("Light Center Depth", &lightCenterDepth_, 0.05f, 0.0f, 3.0f);
-			ImGui::DragFloat("Point Light Intensity", &doorPointLightIntensity_, 0.05f, 0.0f, 20.0f);
-			ImGui::DragFloat("Point Light Radius", &doorPointLightRadius_, 0.1f, 0.1f, 30.0f);
-			ImGui::ColorEdit3("Point Light Color", &doorPointLightColor_.x);
-			ImGui::TextUnformatted("Enter Framing");
-			ImGui::PushID("EnterFraming");
-			ImGui::SliderAngle("FovY", &enterFraming_.fovY, 10.0f, 120.0f);
-			ImGui::DragFloat("Radius", &enterFraming_.radius, 0.05f, 0.0f, 50.0f);
-			ImGui::DragFloat("Camera Height", &enterFraming_.height, 0.02f, 0.05f, 10.0f);
-			ImGui::DragFloat("Aim Height", &enterFraming_.aimHeight, 0.05f, -10.0f, 20.0f);
-			ImGui::PopID();
-			// 遷移せずに開く／光るところだけ確認する（White Fade Start を大きくしておく）
-			bool lightVisible = doorLightVisible_;
-			if (ImGui::Checkbox("Door Light Visible", &lightVisible)) {
-				SetDoorLightVisible(lightVisible);
-			}
-			if (auto* pe = Game::GetPostEffect(); pe && pe->lightShaft) {
-				pe->lightShaft->ShowImGui();
-			}
-		}
-		ImGui::Separator();
-		ImGui::DragFloat3("Orbit Center", &orbitCenter_.x, 0.1f);
-		ImGui::DragFloat("Orbit Speed", &orbitSpeed_, 0.005f, -1.0f, 1.0f);
-		ImGui::DragFloat("Orbit Angle", &orbitAngle_, 0.01f);
-		if (ImGui::CollapsingHeader("Camera Framing", ImGuiTreeNodeFlags_DefaultOpen)) {
-			// 0=ロゴ用 / 1=扉用。④ の間は毎フレーム上書きされる（⑤ で止めて調整する）
-			ImGui::SliderFloat("Framing Blend", &framingBlend_, 0.0f, 1.0f);
-			auto framingUi = [](const char* label, CameraFraming& f) {
-				ImGui::PushID(label);
-				ImGui::TextUnformatted(label);
-				ImGui::SliderAngle("FovY", &f.fovY, 10.0f, 100.0f);
-				ImGui::DragFloat("Radius", &f.radius, 0.1f, 1.0f, 100.0f);
-				ImGui::DragFloat("Camera Height", &f.height, 0.02f, 0.05f, 50.0f);
-				ImGui::DragFloat("Aim Height", &f.aimHeight, 0.05f, -10.0f, 20.0f);
-				ImGui::PopID();
-			};
-			framingUi("Logo Framing (1-3)", logoFraming_);
-			framingUi("Door Framing (5-6)", doorFraming_);
-		}
-		ImGui::Separator();
-		ImGui::DragFloat("Logo Height", &logoHeight_, 0.05f, -10.0f, 10.0f);
-		ImGui::DragFloat("Logo Scale", &logoScale_, 0.05f, 0.1f, 20.0f);
-		ImGui::DragFloat("Bob Amplitude", &logoBobAmplitude_, 0.01f, 0.0f, 2.0f);
-		ImGui::DragFloat("Bob Speed", &logoBobSpeed_, 0.05f, 0.0f, 10.0f);
-		ImGui::DragFloat("Sway Amplitude", &logoSwayAmplitude_, 0.01f, 0.0f, 1.0f);
-		ImGui::DragFloat("Sway Speed", &logoSwaySpeed_, 0.05f, 0.0f, 10.0f);
-		ImGui::Separator();
-		ImGui::DragFloat("Intro Duration", &introDuration_, 0.05f, 0.0f, 5.0f);
-		ImGui::DragFloat("Vignette", &vignetteIntensity_, 0.01f, 0.0f, 2.0f);
-		ImGui::DragFloat2("Quit Margin [px]", &quitMargin_.x, 0.5f, 0.0f, 400.0f);
-		ImGui::DragFloat("Quit Scale", &quitScale_, 0.01f, 0.2f, 4.0f);
-		ImGui::DragFloat("Quit Hit Padding [px]", &quitHitPadding_, 0.5f, 0.0f, 100.0f);
-		if (ImGui::CollapsingHeader("Door", ImGuiTreeNodeFlags_DefaultOpen)) {
-			bool logoVisible = logoVisible_;
-			if (ImGui::Checkbox("Logo Visible", &logoVisible)) {
-				SetLogoVisible(logoVisible);
-			}
-			bool doorVisible = doorVisible_;
-			if (ImGui::Checkbox("Door Visible", &doorVisible)) {
-				SetDoorVisible(doorVisible);
-			}
-			ImGui::SliderAngle("Door Yaw", &doorYaw_, -180.0f, 180.0f);
-			ImGui::SliderFloat("Door Open (deg)", &doorOpenDegrees_, 0.0f, 90.0f);
-			if (ImGui::SliderFloat("Sun Intensity", &sunIntensity_, 0.0f, 8.0f)) {
-				if (auto* lm = LightManager::GetInstance()) {
-					lm->SetDirectionalLightIntensity(sunIntensity_);
-				}
-			}
-			// マテリアルは UpdateDoor で毎フレーム反映される
-			ImGui::SliderFloat("Marble Env (IBL)", &doorMarbleEnvCoefficient_, 0.0f, 1.5f);
-			ImGui::SliderFloat("Gold Env (IBL)", &doorGold_.envCoefficient, 0.0f, 1.5f);
-			ImGui::SliderFloat("Gold Metallic", &doorGold_.metallic, 0.0f, 1.0f);
-			ImGui::SliderFloat("Gold Roughness", &doorGold_.roughness, 0.04f, 1.0f);
-			ImGui::ColorEdit3("Gold Color", &doorGold_.color.x);
-			ImGui::SliderFloat("Gold Cloud Reflect", &doorGold_.cloudReflection, 0.0f, 3.0f);
-		}
-		if (ImGui::CollapsingHeader("Water", ImGuiTreeNodeFlags_DefaultOpen)) {
-			if (GetUseDebugCamera()) {
-				int source = reflectFromDebugCamera_ ? 1 : 0;
-				const char* sources[] = { "Game Camera", "Debug Camera" };
-				if (ImGui::Combo("Reflection Source", &source, sources, IM_ARRAYSIZE(sources))) {
-					reflectFromDebugCamera_ = (source == 1);
-				}
-			}
-			if (water_) {
-				water_->OnImGui();
-			}
-			if (waterReflection_) {
-				waterReflection_->OnImGui();
-			}
-		}
-		if (ImGui::CollapsingHeader("Cloud")) {
-			if (cloudLayer_) {
-				cloudLayer_->OnImGui();
-			}
-		}
+		DrawTitleTuningControls();
+		DrawTitleSequenceSections();
+		DrawTitleCameraAndLayout();
+		DrawTitleScenerySections();
 	}
 	ImGui::End();
 #endif
 }
+
+#ifdef _DEBUG
+void TitleScene::DrawTitleTuningControls() {
+	// Title.json・AttractMode.json・TitleDemo.json をまとめて保存 / 読み直し（水面・雲の値も含む）
+	if (ImGui::Button("Save##TitleTuning")) {
+		SaveTuning();
+		AttractMode::GetInstance()->SaveSettings();
+		if (demoMovie_) {
+			demoMovie_->SaveTuning();
+		}
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Load##TitleTuning")) {
+		LoadTuning();
+		AttractMode::GetInstance()->LoadSettings();
+	}
+	static const char* kPhaseNames[] = { "1 Idle", "2 LogoVanish", "3 DoorOutline", "4 DoorForm", "5 Ready", "6 Enter" };
+	ImGui::Text("Phase: %s  (%.2f s)", kPhaseNames[static_cast<int>(phase_)], phaseTime_);
+	if (ImGui::Button("Restart Sequence")) {
+		ResetSequence();
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Skip to Ready")) {
+		// 演出を飛ばして ⑤ の状態にする（カメラは今の角度で止め、扉をそこへ向ける）
+		SetLogoVisible(false);
+		SetDoorVisible(true);
+		SetDoorLinesVisible(false);
+		doorOutlineIntensity_ = 0.0f;
+		logoDissolve_ = 0.0f;
+		framingBlend_ = 1.0f;
+		orbitStopStartAngle_ = orbitStopEndAngle_ = orbitAngle_;
+		doorYaw_ = orbitAngle_ + kPi;
+		SetSunYaw(orbitAngle_);
+		ChangePhase(Phase::Ready);
+	}
+}
+
+void TitleScene::DrawTitleSequenceSections() {
+	if (ImGui::CollapsingHeader("Sequence")) {
+		ImGui::DragFloat("Logo Vanish (s)", &logoVanishSeconds_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Door Outline (s)", &doorOutlineSeconds_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Door Form (s)", &doorFormSeconds_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Enter Open (s)", &enterOpenSeconds_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Enter -> HUB Delay (s)", &enterTransitionDelay_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Burst Interval", &burstInterval_, 0.05f, 0.1f, 10.0f);
+		ImGui::DragFloat("Burst Amplitude", &burstAmplitude_, 0.005f, 0.0f, 1.0f);
+		ImGui::DragFloat("Burst Wavelength", &burstWavelength_, 0.05f, 0.1f, 10.0f);
+		// 進み具合を手で動かして確認する（② / ④ の間は毎フレーム上書きされる）
+		auto dissolveUi = [](const char* label, float& progress, DissolveStyle& style) {
+			ImGui::PushID(label);
+			ImGui::TextUnformatted(label);
+			ImGui::SliderFloat("Progress", &progress, 0.0f, 1.0f);
+			ImGui::DragFloat("Edge Width", &style.edgeWidth, 0.005f, 0.0f, 0.5f);
+			ImGui::DragFloat("Noise Scale", &style.noiseScale, 0.05f, 0.05f, 20.0f);
+			ImGui::SliderFloat("Noise Weight", &style.noiseWeight, 0.0f, 1.0f);
+			ImGui::ColorEdit3("Edge Color", &style.edgeColor.x);
+			ImGui::PopID();
+		};
+		dissolveUi("Door Dissolve", doorDissolve_, doorDissolveStyle_);
+		ImGui::DragFloat("Door Dissolve Height", &doorDissolveHeight_, 0.05f, 0.1f, 10.0f);
+		dissolveUi("Logo Dissolve", logoDissolve_, logoDissolveStyle_);
+		dissolveUi("Door Line Dissolve", doorLineDissolve_, doorLineDissolveStyle_);
+		bool linesVisible = doorLinesVisible_;
+		if (ImGui::Checkbox("Door Lines Visible", &linesVisible)) {
+			SetDoorLinesVisible(linesVisible);
+		}
+		ImGui::ColorEdit4("Door Line Color", &doorLineColor_.x);
+		ImGui::ColorEdit4("Door Outline Color", &doorOutlineColor_.x);
+		ImGui::SliderFloat("Door Outline Intensity", &doorOutlineIntensity_, 0.0f, 1.0f);
+		ImGui::DragFloat("Door Outline Edge Strength", &doorOutlineEdgeStrength_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Outline Fade In (s)", &doorOutlineFadeInSeconds_, 0.05f, 0.0f, 5.0f);
+		ImGui::DragFloat("Lines/Outline Fade Out (s)", &doorLineFadeSeconds_, 0.05f, 0.0f, 5.0f);
+		ImGui::SliderFloat("Door Open Target (deg)", &doorOpenTargetDegrees_, 0.0f, 90.0f);
+	}
+	if (ImGui::CollapsingHeader("Mouse Ripple / Attract")) {
+		// 波の伝わり方（速さ・減衰・範囲）は Water → Ripple Simulation (GPU)
+		ImGui::DragFloat("Ripple Radius [m]", &mouseRippleRadius_, 0.01f, 0.02f, 3.0f);
+		ImGui::DragFloat("Ripple Strength / m", &mouseRippleStrength_, 0.0005f, 0.0f, 0.2f, "%.4f");
+		ImGui::DragFloat("Ripple Max Strength", &mouseRippleMaxStrength_, 0.0005f, 0.0f, 0.2f, "%.4f");
+		ImGui::DragFloat("Ripple Spacing [m]", &mouseRippleSpacing_, 0.01f, 0.01f, 2.0f);
+		ImGui::Separator();
+		// 放置デモ（TitleDemo.json）。ボタンで始めるとクリックで即戻るので、待ち時間を短くして試す
+		if (demoMovie_) {
+			ImGui::DragFloat("Demo Movie Idle (s)", &demoMovie_->idleSeconds, 0.5f, 1.0f, 300.0f);
+		}
+		auto* attract = AttractMode::GetInstance();
+		bool attractOn = attract->IsEnabled();
+		if (ImGui::Checkbox("Attract Mode", &attractOn)) {
+			attract->SetEnabled(attractOn);
+		}
+		// 設定はコピーに書いて最後に戻す
+		AttractMode::Settings settings = attract->GetSettings();
+		ImGui::DragFloat("Title Idle Wait (s)", &settings.titleIdleWait, 0.1f, 0.0f, 30.0f);
+		ImGui::DragFloat("Title Ready Wait (s)", &settings.titleReadyWait, 0.1f, 0.0f, 30.0f);
+		ImGui::DragFloat("HUB Wait (s)", &settings.hubWait, 0.1f, 0.0f, 30.0f);
+		ImGui::DragFloat("Menu Wait (s)", &settings.menuWait, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Menu Confirm Delay (s)", &settings.menuConfirmDelay, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Stage Action Time (s)", &settings.stageActionTime, 0.1f, 0.0f, 60.0f);
+		attract->SetSettings(settings);
+		bool thirdPersonLap = attract->IsThirdPersonLap();
+		if (ImGui::Checkbox("Third Person Lap", &thirdPersonLap)) {
+			attract->SetThirdPersonLap(thirdPersonLap);
+		}
+	}
+	if (ImGui::CollapsingHeader("Enter (6)")) {
+		ImGui::DragFloat("Open (s)", &enterOpenSeconds_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Move Delay (s)", &enterMoveDelay_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("Move (s)", &enterMoveSeconds_, 0.05f, 0.1f, 10.0f);
+		ImGui::DragFloat("White Fade Start (s)", &enterTransitionDelay_, 0.05f, 0.0f, 10.0f);
+		ImGui::DragFloat("White Fade (s)", &whiteFadeSeconds_, 0.05f, 0.05f, 5.0f);
+		ImGui::DragFloat("White Hold (s)", &whiteHoldSeconds_, 0.05f, 0.0f, 5.0f);
+		ImGui::DragFloat("BGM Fade (s)", &enterBgmFadeSeconds_, 0.05f, 0.05f, 10.0f);
+		ImGui::SliderFloat("Light Shaft Intensity", &lightShaftIntensity_, 0.0f, 4.0f);
+		ImGui::ColorEdit3("Light Shaft Color", &lightShaftColor_.x);
+		ImGui::DragFloat("Light Center Height", &lightCenterHeight_, 0.05f, 0.0f, 4.0f);
+		ImGui::DragFloat("Light Center Depth", &lightCenterDepth_, 0.05f, 0.0f, 3.0f);
+		ImGui::DragFloat("Point Light Intensity", &doorPointLightIntensity_, 0.05f, 0.0f, 20.0f);
+		ImGui::DragFloat("Point Light Radius", &doorPointLightRadius_, 0.1f, 0.1f, 30.0f);
+		ImGui::ColorEdit3("Point Light Color", &doorPointLightColor_.x);
+		ImGui::TextUnformatted("Enter Framing");
+		ImGui::PushID("EnterFraming");
+		ImGui::SliderAngle("FovY", &enterFraming_.fovY, 10.0f, 120.0f);
+		ImGui::DragFloat("Radius", &enterFraming_.radius, 0.05f, 0.0f, 50.0f);
+		ImGui::DragFloat("Camera Height", &enterFraming_.height, 0.02f, 0.05f, 10.0f);
+		ImGui::DragFloat("Aim Height", &enterFraming_.aimHeight, 0.05f, -10.0f, 20.0f);
+		ImGui::PopID();
+		// 遷移せずに開く／光るところだけ確認する（White Fade Start を大きくしておく）
+		bool lightVisible = doorLightVisible_;
+		if (ImGui::Checkbox("Door Light Visible", &lightVisible)) {
+			SetDoorLightVisible(lightVisible);
+		}
+		if (auto* pe = Game::GetPostEffect(); pe && pe->lightShaft) {
+			pe->lightShaft->ShowImGui();
+		}
+	}
+}
+
+void TitleScene::DrawTitleCameraAndLayout() {
+	ImGui::Separator();
+	ImGui::DragFloat3("Orbit Center", &orbitCenter_.x, 0.1f);
+	ImGui::DragFloat("Orbit Speed", &orbitSpeed_, 0.005f, -1.0f, 1.0f);
+	ImGui::DragFloat("Orbit Angle", &orbitAngle_, 0.01f);
+	if (ImGui::CollapsingHeader("Camera Framing", ImGuiTreeNodeFlags_DefaultOpen)) {
+		// 0=ロゴ用 / 1=扉用。④ の間は毎フレーム上書きされる（⑤ で止めて調整する）
+		ImGui::SliderFloat("Framing Blend", &framingBlend_, 0.0f, 1.0f);
+		auto framingUi = [](const char* label, CameraFraming& f) {
+			ImGui::PushID(label);
+			ImGui::TextUnformatted(label);
+			ImGui::SliderAngle("FovY", &f.fovY, 10.0f, 100.0f);
+			ImGui::DragFloat("Radius", &f.radius, 0.1f, 1.0f, 100.0f);
+			ImGui::DragFloat("Camera Height", &f.height, 0.02f, 0.05f, 50.0f);
+			ImGui::DragFloat("Aim Height", &f.aimHeight, 0.05f, -10.0f, 20.0f);
+			ImGui::PopID();
+		};
+		framingUi("Logo Framing (1-3)", logoFraming_);
+		framingUi("Door Framing (5-6)", doorFraming_);
+	}
+	ImGui::Separator();
+	ImGui::DragFloat("Logo Height", &logoHeight_, 0.05f, -10.0f, 10.0f);
+	ImGui::DragFloat("Logo Scale", &logoScale_, 0.05f, 0.1f, 20.0f);
+	ImGui::DragFloat("Bob Amplitude", &logoBobAmplitude_, 0.01f, 0.0f, 2.0f);
+	ImGui::DragFloat("Bob Speed", &logoBobSpeed_, 0.05f, 0.0f, 10.0f);
+	ImGui::DragFloat("Sway Amplitude", &logoSwayAmplitude_, 0.01f, 0.0f, 1.0f);
+	ImGui::DragFloat("Sway Speed", &logoSwaySpeed_, 0.05f, 0.0f, 10.0f);
+	ImGui::Separator();
+	ImGui::DragFloat("Intro Duration", &introDuration_, 0.05f, 0.0f, 5.0f);
+	ImGui::DragFloat("Vignette", &vignetteIntensity_, 0.01f, 0.0f, 2.0f);
+	ImGui::DragFloat2("Quit Margin [px]", &quitMargin_.x, 0.5f, 0.0f, 400.0f);
+	ImGui::DragFloat("Quit Scale", &quitScale_, 0.01f, 0.2f, 4.0f);
+	ImGui::DragFloat("Quit Hit Padding [px]", &quitHitPadding_, 0.5f, 0.0f, 100.0f);
+}
+
+void TitleScene::DrawTitleScenerySections() {
+	if (ImGui::CollapsingHeader("Door", ImGuiTreeNodeFlags_DefaultOpen)) {
+		bool logoVisible = logoVisible_;
+		if (ImGui::Checkbox("Logo Visible", &logoVisible)) {
+			SetLogoVisible(logoVisible);
+		}
+		bool doorVisible = doorVisible_;
+		if (ImGui::Checkbox("Door Visible", &doorVisible)) {
+			SetDoorVisible(doorVisible);
+		}
+		ImGui::SliderAngle("Door Yaw", &doorYaw_, -180.0f, 180.0f);
+		ImGui::SliderFloat("Door Open (deg)", &doorOpenDegrees_, 0.0f, 90.0f);
+		if (ImGui::SliderFloat("Sun Intensity", &sunIntensity_, 0.0f, 8.0f)) {
+			if (auto* lm = LightManager::GetInstance()) {
+				lm->SetDirectionalLightIntensity(sunIntensity_);
+			}
+		}
+		// マテリアルは UpdateDoor で毎フレーム反映される
+		ImGui::SliderFloat("Marble Env (IBL)", &doorMarbleEnvCoefficient_, 0.0f, 1.5f);
+		ImGui::SliderFloat("Gold Env (IBL)", &doorGold_.envCoefficient, 0.0f, 1.5f);
+		ImGui::SliderFloat("Gold Metallic", &doorGold_.metallic, 0.0f, 1.0f);
+		ImGui::SliderFloat("Gold Roughness", &doorGold_.roughness, 0.04f, 1.0f);
+		ImGui::ColorEdit3("Gold Color", &doorGold_.color.x);
+		ImGui::SliderFloat("Gold Cloud Reflect", &doorGold_.cloudReflection, 0.0f, 3.0f);
+	}
+	if (ImGui::CollapsingHeader("Water", ImGuiTreeNodeFlags_DefaultOpen)) {
+		if (GetUseDebugCamera()) {
+			int source = reflectFromDebugCamera_ ? 1 : 0;
+			const char* sources[] = { "Game Camera", "Debug Camera" };
+			if (ImGui::Combo("Reflection Source", &source, sources, IM_ARRAYSIZE(sources))) {
+				reflectFromDebugCamera_ = (source == 1);
+			}
+		}
+		if (water_) {
+			water_->OnImGui();
+		}
+		if (waterReflection_) {
+			waterReflection_->OnImGui();
+		}
+	}
+	if (ImGui::CollapsingHeader("Cloud")) {
+		if (cloudLayer_) {
+			cloudLayer_->OnImGui();
+		}
+	}
+}
+#endif
 
 Camera* TitleScene::GetCamera() {
 	return camera_.get();

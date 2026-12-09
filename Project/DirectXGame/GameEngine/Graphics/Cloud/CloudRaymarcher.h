@@ -313,6 +313,33 @@ private:
 	/// <summary>調整値・カメラ・風のずれ・縦穴・前のフレームの ViewProj を GPU の定数に書く</summary>
 	/// <param name="camera">描画に使うカメラ</param>
 	void WriteConstants(const Camera& camera);
+	/// <summary>雲海の形・穴・ノイズ・時間方向の積み重ねの定数を書く</summary>
+	/// <param name="c">書く先</param>
+	void WriteSeaConstants(ConstantsForGPU& c) const;
+	/// <summary>雲海の上の 3D ノイズのボリューム（vol*）の定数を書く</summary>
+	/// <param name="c">書く先</param>
+	void WriteVolumeConstants(ConstantsForGPU& c) const;
+	/// <summary>ハイトマップのボリューム（hv*）の定数を書く</summary>
+	/// <param name="c">書く先</param>
+	void WriteHeightVolumeConstants(ConstantsForGPU& c) const;
+	/// <summary>レイマーチの歩幅・距離・色・もや・LOD の定数を書く</summary>
+	/// <param name="c">書く先</param>
+	/// <param name="camera">描画に使うカメラ（LOD の計算に使う）</param>
+	void WriteMarchConstants(ConstantsForGPU& c, const Camera& camera) const;
+	/// <summary>縦穴の折れ線とその外接箱の定数を書く</summary>
+	/// <param name="c">書く先</param>
+	void WriteShaftConstants(ConstantsForGPU& c) const;
+	// OnImGui の中身（Debug だけ定義）
+	/// <summary>雲海の 3D ノイズのボリューム（上から見る雲海）</summary>
+	void DrawVolumeSeaTuning();
+	/// <summary>高さのボリューム（上から見る雲海）</summary>
+	void DrawHeightVolumeTuning();
+	/// <summary>層の上下・もやの深さと形（浸食）</summary>
+	void DrawLayerAndShapeTuning();
+	/// <summary>レイマーチの歩幅と光・距離</summary>
+	void DrawMarchAndLightTuning();
+	/// <summary>縦穴と、出入りのボリューム（B'）</summary>
+	void DrawShaftAndVolumeTuning();
 
 	DirectXCore* dxCore_ = nullptr;
 	SRVManager* srvManager_ = nullptr;

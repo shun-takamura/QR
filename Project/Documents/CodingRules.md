@@ -12,6 +12,7 @@
 
 1. [データ駆動](#1-データ駆動)
 2. [調整データの外部ファイル化](#2-調整データの外部ファイル化)
+3. [関数化](#3-関数化)
 
 ---
 
@@ -154,3 +155,97 @@
 - **アニメーションの代わりのポーズの形**（ボスの腕の構えの角度と寄る時間など）。モーションのデータとして扱う。
 - **文字列**（画面の文言・エフェクト名・サウンド名）。
 - **開発用のシーン**（DemoScene）と、シーンと一緒に保存される値（カメラのキー・スプライン・プレハブ）。
+
+---
+
+## 3. 関数化
+
+### 決まり
+
+- **同じ処理を 2 か所に書かない（OAOO：Once And Only Once）。** 3 行以上の同じ並びがもう 1 か所にあったら、関数にまとめて両方から呼ぶ。
+- **置き場は「使う範囲がいちばん狭い所」にする。**
+  - 1 つの関数の中だけで繰り返す → ラムダ。
+  - 1 つのファイルの中だけ → 無名名前空間の関数。
+  - 1 つのクラスの中だけ → private のメンバ関数。
+  - 派生クラスどうしで同じ → 基底クラスの protected のメンバ関数。
+  - いくつものクラス・ファイルで同じ → 共通の関数（名前空間の関数・static 関数）。ゲームに依存しない物はエンジン（`GameEngine/`）へ置く。
+- **型だけが違う写しはテンプレートにする。** Vector2 / Vector3 / Vector4 版を別々に書かない。
+- **数学の関数は `GameEngine/Math/` に集める。** 補間・イージング・クランプ・ベクトル演算・曲線を、各ファイルの無名名前空間に書かない。使う前に `MathUtility.h`・`Easing.h`・`Quaternion.h` に同じ物が無いか探す。
+- **まとめる時は振る舞いを変えない。** 写しの間に小さな違いがあったら、引数にして残す（違いを消さない）。消せない違いがある物は、まとめない（下の「対象外」）。
+- **1 つの関数は 150 行までにする。** 超えたら、処理のまとまり（段取りの 1 段・ImGui の 1 欄）ごとに関数へ分ける。分けた後の元の関数は「何を・どの順で」だけが読める長さにする。
+  - 分けた関数の置き場も上と同じ。メンバを触る物は private のメンバ関数、触らない物は無名名前空間の関数にする。
+  - いくつもの値を受け渡す時は、小さな構造体にまとめる（引数を 5 個も 6 個も並べない）。
+  - Debug だけの UI は、分けた関数の定義も同じ `#ifdef`（`_DEBUG`・`USE_IMGUI`）で囲む。
+- **新しいファイルにまとめる時は、プロジェクトに登録する。** `GameEngine/` 配下は `ArcanaEngine.vcxproj`、`Game/` 配下は `CG2_0_1.vcxproj` と、それぞれの `.filters` に足す。
+
+### なぜ
+
+- 写しは片方だけ直されて食い違う。読み込みの手順・GPU の作り方・JSON のキーの写しは、食い違うと見つけにくい不具合になる。
+- 同じ並びを何度も読ませると、違う所（本当に大事な所）が埋もれる。
+- 共通の関数にしておけば、直す・速くする・ログを足す時に 1 か所で済む。
+- 何百行もある関数は、どこで何をしているかを追うだけで時間がかかる。関数の名前が目次になれば、直す所へすぐ行ける。
+
+### やり方
+
+1. **写しを探す**
+   - 似た名前の関数（`ReadNode`・`CreateRootSignature`・`LoadXxx`）を grep し、中身を見比べる。
+   - 長い関数の中で、変数名だけ違う同じ並び（カメラの動かし始め、モデルの読み込みの後始末など）を探す。
+2. **関数内の繰り返し → ラムダ**
+   - キャプチャは使う物だけにする（`[&]` で全部取らない時は、名前を並べる）。
+   - ラムダが長くなる・ほかの関数でも使うようになったら、メンバ関数に上げる。
+3. **クラス内・ファイル内の写し → private のメンバ関数・無名名前空間の関数**
+   - ヘッダに宣言を足す時は `/// <summary>` と `<param>`・`<returns>` を付ける。
+   - メンバを読むだけの物は `const` にする。メンバを触らない物は無名名前空間に出す。
+4. **型違いの写し → テンプレート**
+   - 成分ごとの計算は `MathDetail::ComponentWise` で書き、Vector2/3/4 を 1 本で扱う。
+   - テンプレートを .cpp の中でしか使わない時は、定義を .cpp に置いてよい（ヘッダを重くしない）。
+5. **いくつものクラスの写し → 共通の関数**
+   - 状態を持たない物は名前空間の関数、デバイスなど持ち主のある物は持ち主のクラスの static 関数にする。
+   - 失敗時の扱い（ログ・assert）がそろっていなかったら、いちばん丁寧な物（null チェックのある物）に合わせる。
+6. **定数・文字列の写し**
+   - 同じパス・同じ定数を何か所にも書かない。共通のヘッダに `inline constexpr` で 1 つ置く。
+7. **JSON のキーの写し**
+   - 読みと書きで同じキーを並べない。第 2 章の Visit（`VisitTuning`・`Visit`）を使う。部品の構造体は `Part(キー, 構造体)` で入れ子にする。
+8. **長い関数を分ける**
+   - 見出し（`// ----`・`SeparatorText`・`CollapsingHeader`）や空行で区切られたまとまりを、そのまま 1 つの関数にする。名前はまとまりの見出しから付ける。
+   - まとまりの外で作った変数を中で使う時は、引数で渡す。中で作って外で使う物は、戻り値（いくつもあれば構造体）で返す。
+   - `changed` のような「書き換えたら true」は `bool&` で渡すか、`bool` を返して呼ぶ側で `|=` する。
+   - 早く戻る（`return`）所は、分けた関数の戻り値か、呼ぶ側の条件にして、元と同じ所で止まるようにする。
+   - 分けるだけにとどめ、並びや計算は変えない。ついでに直した所（括弧の無い `if` など）は、振る舞いが変わらない物だけにする。
+
+### このプロジェクトでの例
+
+- **数学（テンプレート）**：`GameEngine/Math/MathUtility.h` の `Add`・`Subtract`・`Scale`・`Dot`・`Lerp`・`CatmullRom`・`CubicBezier`（Vector2/3/4 を 1 本で扱う）、`Easing.h` の `Clamp01`・`SmoothStep01`・`Progress01`・`SpanProgress01`。各ファイルにあった補間・イージングの写しはここへ移した。
+- **モデルの読み込み**
+  - `GameEngine/Graphics/Object3D/MeshAssetReader.h`：.mesh のヘッダ・submesh・.mat のテクスチャのパスを読む、DirectStorage のバッファを作る。`ModelInstance`・`AnimatedModelInstance`・`AnimatedMeshCache` で共通。
+  - `GameEngine/Graphics/Object3D/AssimpModelReader.h`：assimp の頂点・インデックス・拡散テクスチャ・ノード階層を読む。`ModelInstance`・`AnimatedModelInstance` で共通（スキニングの重みはアニメ側だけに残す）。
+  - `TextureManager` の `LoadTextureOrWhite`・`LoadLinearTextureOrClear`（テクスチャが無い時は白・空にする）。
+- **描画のパイプライン**
+  - `DirectXCore::CreateRootSignature`：ルートシグネチャのシリアライズと作成（30 か所以上の写しをまとめた）。
+  - `GameEngine/Graphics/BlendModeDesc.h`：ブレンドモード別の設定。`Object3DManager`・`SpriteManager`・`ParticleManager`・`GPUParticleManager`・`PrimitivePipeline` の各 `BlendMode` は並びをそろえ、`static_assert` で確かめる。
+  - `GameEngine/Graphics/Primitive/GlowRibbon.h`：光る帯のメッシュの作り方と頂点の書き方（エーテルの柱・エーテルの糸・カタパルトの雷で共通）。
+  - `GameEngine/Graphics/DefaultTextures.h` の `kWhite`（白の 1×1 テクスチャのパス）。
+- **基底クラスへ上げた例**：`GameScene` の `SetSceneViewport`・`BindSceneTarget`・`DrawSkybox`・`BeginSceneObjects`（StagePlay / Title / Hub / Demo の描画の準備）。
+- **クラス内のメンバ関数**
+  - `ModelInstance::DrawAllIndices`、`AnimatedModelInstance::DrawSubmeshes`・`DrawAllIndices`（通常・スキニング・ID・影のパスで共通）。
+  - `GameScene::MakeBulletRuntime`・`RegisterBullet`（自機の弾と敵の弾）、`RailStagePart::SpawnWaveAtPositions`・`AttachWaveControllers`。
+  - `SoundManager` の `Start2DSound`・`CreateVoiceWithBuffer`、`BaseTransition::BeginCover`、`BossStagePart::ComputeAwayFromAttacker`。
+- **ラムダ**：`ShatterlinePart.cpp` の `beginCamMove`、`StripeTransition.cpp` の `refreshStripes`、`GameScene.cpp` の `finishModel`・`applyModelDesc`。
+- **長い関数を分けた例**
+  - 段取り：`StagePlayScene::Initialize`（パーツを作る・カメラと空・後回しの初期化・スタート演出）、`StagePlayScene::UpdatePlayerDamageAndUI`（当たりを探す・ガード・受ける を `IncomingHit` で受け渡す）、`StagePlayScene::Update`、`SkinCluster` の作成（無名名前空間の関数）、`TextureManager` のテクスチャ読み込み。
+  - ImGui：`EffectComponentEditable::OnImGuiInspector`（部品の種類ごと）、`StagePlayScene::OnImGuiTuning`、`SceneEditorWindow::OnDraw`（アセットの欄ごと）、`RailStagePart::DrawWaveEditorUI`（一覧で押されたボタンを `WaveListOps` で受け渡す）、`Gizmo::Draw`（判定・描画・ドラッグ）。
+- **ゲーム側の共通**：`Game/Score/CatalogFile.h`（装備のカタログの読み書き）、`Cockpit/CockpitScreenBoard` の static 関数（表示板のテクスチャとモデルを作る。HUB の `HatchSign` でも使う）、`ImGUIManager/ImGuiInputString.h`（std::string を ImGui で編集）。
+
+### 対象外
+
+- **読み方が違う JSON**：`WaveDef`（古いキーも読む）、`PrefabManager` の本体の読み書き（保存の時に既定値を省く）。読みと書きを 1 本にすると、出力が変わる。
+- **まとめるとタイミングが変わる物**：`BossAttackRanged` の連射（まとめると 1 フレームずれる）。
+- **ホストのインターフェースが違う数行の写し**：ボス戦とレールの `GetLootCollectPoint`（6 行ほど。まとめるとインターフェースが増える）。
+- **失敗時に止まらずに戻る物**：`FracturedMeshRenderer` のルートシグネチャ（失敗したら描かずに戻る）。共通の関数は assert で止めるので使わない。
+- **PSO の残りの設定**（入力レイアウト・ラスタライザ・深度）。描く物ごとに値が違い、まとめても引数が増えるだけになる。
+- **include の並び、ImGui の static な入力バッファ**、ImGui のウィジェットを並べる所。
+- **開発用のシーン**（DemoScene）の中だけの繰り返しと、`DemoScene::Update` の長さ。
+- **150 行を超えても分けない関数**
+  - `StagePlayScene::VisitTuning`：JSON のキーと変数の一覧。1 か所に並んでいることに意味がある（第 2 章）。分けると、キーを探す所が増える。
+  - `Inverse`・`MakeAffineMatrix`（`MathUtility.cpp`）：行列の成分を展開して書いた式。分けると式が追いにくくなるだけで、何も読みやすくならない。
+  - `PostEffect::CreateRootSignatures`・`Object3DManager::CreateRootSignature`：ルートシグネチャのレジスタを並べた表。並びそのものが仕様なので、1 か所で見られる方がよい。

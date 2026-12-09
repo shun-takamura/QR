@@ -2,6 +2,7 @@
 
 #include "Camera.h"
 #include "Primitive/PrimitiveMesh.h"
+#include "Primitive/GlowRibbon.h"
 #include "Primitive/MeshData.h"
 #include "Json/JsonValue.h"
 #include "MathUtility.h"   // kPi
@@ -13,10 +14,6 @@
 #endif
 
 namespace {
-	// 長さがこれ以下のベクトルは向きを決めない
-	constexpr float kMinNormalizeLength = 1e-6f;
-	// 筋の 1 点あたりの頂点の数（左の縁・芯・右の縁）
-	constexpr int kVertsPerPoint = 3;
 	// 体の大きさの下限
 	constexpr float kMinScale = 1e-3f;
 	// 筋の明るさのばらつきの最小
@@ -34,44 +31,9 @@ namespace {
 	// 真ん中へ向かって筋の太さに足す割合
 	constexpr float kEnvelopeWidthRatio = 0.65f;
 
-	constexpr const char* kWhiteTexture = "Resources/Textures/white1x1.dds";
 	constexpr int kPointsPerStrand = EtherStrands::kSegments + 1;
-	constexpr int kVertsPerStrand = kPointsPerStrand * 3;   // 帯の左の縁・芯・右の縁
+	constexpr int kVertsPerStrand = kPointsPerStrand * GlowRibbon::kVertsPerPoint;   // 帯の左の縁・芯・右の縁
 
-	/// <summary>2 つのベクトルを足す</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルを引く</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a − b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Mul(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
-	/// <summary>外積を求める</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a × b</returns>
-	Vector3 Cross(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	/// <summary>ベクトルの長さを求める</summary>
-	/// <param name="v">ベクトル</param>
-	/// <returns>長さ</returns>
-	float Len(const Vector3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <param name="fallback">長さがほぼ 0 のときに返す値</param>
-	/// <returns>長さ 1 のベクトル。長さがほぼ 0 なら fallback</returns>
-	Vector3 SafeNormalize(const Vector3& v, const Vector3& fallback) {
-		const float l = Len(v);
-		return l > kMinNormalizeLength ? Mul(v, 1.0f / l) : fallback;
-	}
 }
 
 EtherStrands::EtherStrands() = default;
@@ -80,26 +42,7 @@ EtherStrands::~EtherStrands() = default;
 void EtherStrands::Initialize() {
 	strands_.assign(kMaxStrands, Strand{});
 
-	MeshData data;
-	data.vertices.resize(static_cast<size_t>(kMaxStrands) * kVertsPerStrand);
-	for (auto& v : data.vertices) v.color = { 0.0f, 0.0f, 0.0f, 0.0f };
-	for (uint32_t s = 0; s < static_cast<uint32_t>(kMaxStrands); ++s) {
-		const uint32_t base = s * kVertsPerStrand;
-		for (uint32_t i = 0; i + 1 < static_cast<uint32_t>(kPointsPerStrand); ++i) {
-			const uint32_t p = base + i * kVertsPerPoint;
-			const uint32_t q = p + kVertsPerPoint;
-			// 左の縁〜芯、芯〜右の縁の 2 枚
-			data.indices.insert(data.indices.end(), { p, q, p + 1, p + 1, q, q + 1 });
-			data.indices.insert(data.indices.end(), { p + 1, q + 1, p + 2, p + 2, q + 1, q + 2 });
-		}
-	}
-	mesh_ = std::make_unique<PrimitiveMesh>();
-	mesh_->Initialize(data);
-	mesh_->SetTexture(kWhiteTexture);
-	mesh_->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
-	mesh_->SetDepthWrite(false);
-	mesh_->SetCullBackface(false);
-	vertices_ = data.vertices;
+	mesh_ = GlowRibbon::CreateMesh(kMaxStrands, kPointsPerStrand, vertices_);
 	Reset();
 }
 
@@ -129,7 +72,7 @@ void EtherStrands::Emit(const Vector3& root, float scale) {
 		}
 		nextSlot_ = (nextSlot_ + n + 1) % kMaxStrands;
 		s.alive = true;
-		s.root = Sub(root, anchor_);
+		s.root = Subtract(root, anchor_);
 		s.scale = (std::max)(scale, kMinScale);
 		s.age = 0.0f;
 		s.life = Rand(lifeMin_, lifeMax_);
@@ -176,7 +119,7 @@ Vector3 EtherStrands::SwayAt(const Strand& s, float h) const {
 	const float amp = (s.amplitude + amplitudeGrow_ * hu) * s.scale;
 	const float x = std::sin(s.freqA * hu - time_ * swaySpeed_ + s.phaseA) * amp;
 	const float z = std::sin(s.freqB * hu - time_ * swaySpeed_ * kSwaySpeedRatioB + s.phaseB) * amp;
-	return Add(Mul(s.flareDir, flare_ * h), { x, 0.0f, z });
+	return Add(Scale(s.flareDir, flare_ * h), { x, 0.0f, z });
 }
 
 void EtherStrands::BuildVertices(const Vector3& cameraPos, const Vector3& etherColor) {
@@ -214,25 +157,14 @@ void EtherStrands::BuildVertices(const Vector3& cameraPos, const Vector3& etherC
 			const float u = static_cast<float>(i) / static_cast<float>(kSegments);
 			// 両端を細く・暗く（糸の先がふっと消える）
 			const float envelope = std::sqrt((std::max)(std::sin(u * kPi), 0.0f));
-			const Vector3 tangent = SafeNormalize(Sub(points[(std::min)(i + 1, kSegments)], points[(std::max)(i - 1, 0)]),
+			const Vector3 tangent = SafeNormalize(Subtract(points[(std::min)(i + 1, kSegments)], points[(std::max)(i - 1, 0)]),
 				{ 0.0f, 1.0f, 0.0f });
-			const Vector3 view = SafeNormalize(Sub(cameraPos, points[i]), { 0.0f, 0.0f, -1.0f });
+			const Vector3 view = SafeNormalize(Subtract(cameraPos, points[i]), { 0.0f, 0.0f, -1.0f });
 			const float halfWidth = s.width * s.scale * (kRootWidthRatio + kEnvelopeWidthRatio * envelope) * 0.5f;
-			const Vector3 side = Mul(SafeNormalize(Cross(tangent, view), { 1.0f, 0.0f, 0.0f }), halfWidth);
+			const Vector3 side = Scale(SafeNormalize(Cross(tangent, view), { 1.0f, 0.0f, 0.0f }), halfWidth);
 			const float k = brightness_ * s.brightness * fade * envelope;
-			MeshVertex& left = v[i * kVertsPerPoint];
-			MeshVertex& mid = v[i * kVertsPerPoint + 1];
-			MeshVertex& right = v[i * kVertsPerPoint + 2];
-			left.position = Sub(points[i], side);
-			mid.position = points[i];
-			right.position = Add(points[i], side);
-			left.color = { etherColor.x * k * 0.5f, etherColor.y * k * 0.5f, etherColor.z * k * 0.5f, 0.0f };
-			right.color = left.color;
-			mid.color = { core.x * k, core.y * k, core.z * k, (std::min)(k, 1.0f) };
-			left.texcoord = { 0.0f, 0.0f };
-			mid.texcoord = { 0.5f, 0.0f };
-			right.texcoord = { 1.0f, 0.0f };
-			left.normal = mid.normal = right.normal = view;
+			GlowRibbon::WritePoint(&v[i * GlowRibbon::kVertsPerPoint], points[i], side, view,
+				{ etherColor.x * k * 0.5f, etherColor.y * k * 0.5f, etherColor.z * k * 0.5f }, { core.x * k, core.y * k, core.z * k, (std::min)(k, 1.0f) });
 		}
 	}
 }

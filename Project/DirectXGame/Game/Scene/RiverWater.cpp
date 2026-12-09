@@ -19,6 +19,7 @@
 #include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -33,8 +34,6 @@ namespace {
 	constexpr size_t kRgbComponentCount = 3;
 	// 補間の幅の下限（0 割りを避ける）
 	constexpr float kTinyEpsilon = 1e-4f;
-	// なめらかな補間 3t²−2t³ の t² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// 航跡の波のシミュレーションの範囲（1 辺）[m]
 	constexpr float kWakeSimSize = 64.0f;
 	// 航跡の波の速さ [m/s]（自機 26m/s で V 字の半分の角度 asin(7/26) ≈ 16°）
@@ -100,15 +99,6 @@ namespace {
 	// 反射 RT を波で傾いた反射の向きで引くときの、映る物までの想定距離 [m]（低空から山まで 300〜500m）
 	constexpr float kDefaultReflectionDistance = 300.0f;
 
-	/// <summary>edge0〜edge1 の間をなめらかに 0〜1 へ補間する（HLSL の smoothstep と同じ）</summary>
-	/// <param name="edge0">0 になる値</param>
-	/// <param name="edge1">1 になる値</param>
-	/// <param name="x">値</param>
-	/// <returns>0〜1 の値</returns>
-	float Smoothstep(float edge0, float edge1, float x) {
-		const float t = std::clamp((x - edge0) / (std::max)(edge1 - edge0, kTinyEpsilon), 0.0f, 1.0f);
-		return t * t * (kSmoothStepCubicCoeff - 2.0f * t);
-	}
 }
 
 RiverWater::RiverWater() = default;
@@ -255,9 +245,9 @@ void RiverWater::UpdateWake(const Vector3* playerPosition, float deltaTime) {
 	const float height = position.y - waterHeight_;
 	const float speed = deltaTime > 0.0f ? moved / deltaTime : 0.0f;
 	// 水面より下（縁を越えて谷へ落ちた後）は川の上ではないので出さない
-	const float factor = (1.0f - Smoothstep(wake_.fullHeight, wake_.maxHeight, height))
-	                   * Smoothstep(wake_.minSpeed, wake_.fullSpeed, speed)
-	                   * Smoothstep(-kWakeBelowWaterFadeDepth, 0.0f, height);
+	const float factor = (1.0f - Easing::SmoothStep(wake_.fullHeight, wake_.maxHeight, height, kTinyEpsilon))
+	                   * Easing::SmoothStep(wake_.minSpeed, wake_.fullSpeed, speed, kTinyEpsilon)
+	                   * Easing::SmoothStep(-kWakeBelowWaterFadeDepth, 0.0f, height, kTinyEpsilon);
 	wakeLastHeight_ = height;
 	wakeLastSpeed_ = speed;
 	wakeLastFactor_ = factor;
@@ -455,145 +445,119 @@ void RiverWater::Draw(const Camera& camera, const std::string& skyCubemapPath) {
 	water_->Draw(camera, skyCubemapPath, reflectionActive_ ? reflection_.get() : nullptr);
 }
 
+template <class Self, class Params, class Visitor>
+void RiverWater::VisitTuning(Self& self, Params& p, const Visitor& v) {
+	// 色は RGB の 3 要素で読み書きする（α は今の値のまま）
+	auto rgb = [](const auto& section, const char* key, auto& color) {
+		if constexpr (Visitor::kIsReader) {
+			color = ReadColor(section.Json()[key], color);
+		} else {
+			section.Json()[key] = WriteColor(color);
+		}
+	};
+
+	v("loadStartSec", self.loadStartSec_);
+
+	v.Section("river", [&](const auto& river) {
+		river("depthThreshold", p.riverDepthThreshold);
+		river("shoreFade", p.riverShoreFade);
+		river("opacity", p.riverOpacity);
+		river("minCos", p.riverMinCos);
+		rgb(river, "shallowColor", p.riverShallowColor);
+		rgb(river, "deepColor", p.riverDeepColor);
+		river("deepDepth", p.riverDeepDepth);
+	});
+
+	v.Section("surface", [&](const auto& surface) {
+		surface("fresnelF0", p.fresnelF0);
+		surface("reflectionIntensity", p.reflectionIntensity);
+		surface("skyIntensity", p.skyIntensity);
+		surface("ambient", p.ambient);
+		surface("noiseAmplitude", p.noiseAmplitude);
+		surface("noiseScale", p.noiseScale);
+		surface("noiseSpeed", p.noiseSpeed);
+		surface("distortion", p.distortion);
+		surface("reflectionDistance", p.reflectionDistance);
+	});
+
+	v.Section("reflection", [&](const auto& refl) {
+		refl("resolutionScale", self.reflectionScale_);
+		refl("farClip", self.reflectionFarClip_);
+		refl("cutoffHeight", self.reflectionCutoffHeight_);
+		refl("fadeWidth", self.reflectionFadeWidth_);
+		// 映すタグはタグの名前の配列
+		if constexpr (Visitor::kIsReader) {
+			const JsonValue& tags = refl.Json()["tags"];
+			if (tags.IsArray()) {
+				for (bool& b : self.reflectTags_) {
+					b = false;
+				}
+				for (size_t i = 0; i < tags.Size(); ++i) {
+					const EntityTag t = TagFromName(tags[i].AsString(""));
+					if (t != EntityTag::None) {
+						self.reflectTags_[static_cast<int>(t)] = true;
+					}
+				}
+			}
+		} else {
+			JsonValue tags = JsonValue::MakeArray();
+			for (int i = 0; i < static_cast<int>(EntityTag::Count); ++i) {
+				if (self.reflectTags_[i]) {
+					tags.Push(JsonValue(std::string(GetTagName(static_cast<EntityTag>(i)))));
+				}
+			}
+			refl.Json()["tags"] = std::move(tags);
+		}
+	});
+
+	v.Section("wake", [&](const auto& wake) {
+		auto& w = self.wake_;
+		wake("enabled", w.enabled);
+		wake("leadDistance", w.leadDistance);
+		wake("backOffset", w.backOffset);
+		wake("maxHeight", w.maxHeight);
+		wake("fullHeight", w.fullHeight);
+		wake("minSpeed", w.minSpeed);
+		wake("fullSpeed", w.fullSpeed);
+		wake("radius", w.radius);
+		wake("strengthPerMeter", w.strengthPerMeter);
+		wake("maxStrength", w.maxStrength);
+		wake("spacing", w.spacing);
+		wake("teleportDistance", w.teleportDistance);
+		// 波紋のシミュレーションの設定（値はシミュレーションの側が持つ）
+		auto visitSimulation = [&wake](auto& s) {
+			wake("simSize", s.simSize);
+			wake("waveSpeed", s.waveSpeed);
+			wake("damping", s.damping);
+			wake("stepsPerSecond", s.stepsPerSecond);
+			wake("edgeFade", s.edgeFade);
+			wake("normalScale", s.normalScale);
+		};
+		RippleSimulation* simulation = self.water_->GetRippleSimulation();
+		if constexpr (Visitor::kIsReader) {
+			RippleSimulation::Settings s = simulation->GetSettings();
+			visitSimulation(s);
+			simulation->SetSettings(s);
+		} else {
+			visitSimulation(simulation->GetSettings());
+		}
+		wake("maxSlope", p.simMaxSlope);
+	});
+}
+
 void RiverWater::LoadTuning() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kTuningPath, root)) {
 		return;
 	}
-	const JsonValue& root = loaded;
 	WaterSurface::Params p = water_->GetParams();
-
-	JsonTuning::ReadFloat(root, "loadStartSec", loadStartSec_);
-
-	const JsonValue& river = root["river"];
-	JsonTuning::ReadFloat(river, "depthThreshold", p.riverDepthThreshold);
-	JsonTuning::ReadFloat(river, "shoreFade", p.riverShoreFade);
-	JsonTuning::ReadFloat(river, "opacity", p.riverOpacity);
-	JsonTuning::ReadFloat(river, "minCos", p.riverMinCos);
-	p.riverShallowColor = ReadColor(river["shallowColor"], p.riverShallowColor);
-	p.riverDeepColor = ReadColor(river["deepColor"], p.riverDeepColor);
-	JsonTuning::ReadFloat(river, "deepDepth", p.riverDeepDepth);
-
-	const JsonValue& surface = root["surface"];
-	JsonTuning::ReadFloat(surface, "fresnelF0", p.fresnelF0);
-	JsonTuning::ReadFloat(surface, "reflectionIntensity", p.reflectionIntensity);
-	JsonTuning::ReadFloat(surface, "skyIntensity", p.skyIntensity);
-	JsonTuning::ReadFloat(surface, "ambient", p.ambient);
-	JsonTuning::ReadFloat(surface, "noiseAmplitude", p.noiseAmplitude);
-	JsonTuning::ReadFloat(surface, "noiseScale", p.noiseScale);
-	JsonTuning::ReadFloat(surface, "noiseSpeed", p.noiseSpeed);
-	JsonTuning::ReadFloat(surface, "distortion", p.distortion);
-	JsonTuning::ReadFloat(surface, "reflectionDistance", p.reflectionDistance);
-
-	const JsonValue& refl = root["reflection"];
-	JsonTuning::ReadFloat(refl, "resolutionScale", reflectionScale_);
-	JsonTuning::ReadFloat(refl, "farClip", reflectionFarClip_);
-	JsonTuning::ReadFloat(refl, "cutoffHeight", reflectionCutoffHeight_);
-	JsonTuning::ReadFloat(refl, "fadeWidth", reflectionFadeWidth_);
-	const JsonValue& tags = refl["tags"];
-	if (tags.IsArray()) {
-		for (bool& b : reflectTags_) b = false;
-		for (size_t i = 0; i < tags.Size(); ++i) {
-			const EntityTag t = TagFromName(tags[i].AsString(""));
-			if (t != EntityTag::None) {
-				reflectTags_[static_cast<int>(t)] = true;
-			}
-		}
-	}
-
-	const JsonValue& wake = root["wake"];
-	if (wake.IsObject()) {
-		WakeTuning& w = wake_;
-		w.enabled = wake["enabled"].AsBool(w.enabled);
-		JsonTuning::ReadFloat(wake, "leadDistance", w.leadDistance);
-		JsonTuning::ReadFloat(wake, "backOffset", w.backOffset);
-		JsonTuning::ReadFloat(wake, "maxHeight", w.maxHeight);
-		JsonTuning::ReadFloat(wake, "fullHeight", w.fullHeight);
-		JsonTuning::ReadFloat(wake, "minSpeed", w.minSpeed);
-		JsonTuning::ReadFloat(wake, "fullSpeed", w.fullSpeed);
-		JsonTuning::ReadFloat(wake, "radius", w.radius);
-		JsonTuning::ReadFloat(wake, "strengthPerMeter", w.strengthPerMeter);
-		JsonTuning::ReadFloat(wake, "maxStrength", w.maxStrength);
-		JsonTuning::ReadFloat(wake, "spacing", w.spacing);
-		JsonTuning::ReadFloat(wake, "teleportDistance", w.teleportDistance);
-		RippleSimulation::Settings s = water_->GetRippleSimulation()->GetSettings();
-		JsonTuning::ReadFloat(wake, "simSize", s.simSize);
-		JsonTuning::ReadFloat(wake, "waveSpeed", s.waveSpeed);
-		JsonTuning::ReadFloat(wake, "damping", s.damping);
-		JsonTuning::ReadFloat(wake, "stepsPerSecond", s.stepsPerSecond);
-		JsonTuning::ReadFloat(wake, "edgeFade", s.edgeFade);
-		JsonTuning::ReadFloat(wake, "normalScale", s.normalScale);
-		water_->GetRippleSimulation()->SetSettings(s);
-		JsonTuning::ReadFloat(wake, "maxSlope", p.simMaxSlope);
-	}
+	VisitTuning(*this, p, JsonTuning::Reader(root));
 	water_->SetParams(p);
 }
 
 void RiverWater::SaveTuning() const {
-	const WaterSurface::Params& p = water_->GetParams();
 	JsonValue root = JsonValue::MakeObject();
-	root["loadStartSec"] = static_cast<double>(loadStartSec_);
-
-	JsonValue river = JsonValue::MakeObject();
-	river["depthThreshold"] = static_cast<double>(p.riverDepthThreshold);
-	river["shoreFade"] = static_cast<double>(p.riverShoreFade);
-	river["opacity"] = static_cast<double>(p.riverOpacity);
-	river["minCos"] = static_cast<double>(p.riverMinCos);
-	river["shallowColor"] = WriteColor(p.riverShallowColor);
-	river["deepColor"] = WriteColor(p.riverDeepColor);
-	river["deepDepth"] = static_cast<double>(p.riverDeepDepth);
-	root["river"] = std::move(river);
-
-	JsonValue surface = JsonValue::MakeObject();
-	surface["fresnelF0"] = static_cast<double>(p.fresnelF0);
-	surface["reflectionIntensity"] = static_cast<double>(p.reflectionIntensity);
-	surface["skyIntensity"] = static_cast<double>(p.skyIntensity);
-	surface["ambient"] = static_cast<double>(p.ambient);
-	surface["noiseAmplitude"] = static_cast<double>(p.noiseAmplitude);
-	surface["noiseScale"] = static_cast<double>(p.noiseScale);
-	surface["noiseSpeed"] = static_cast<double>(p.noiseSpeed);
-	surface["distortion"] = static_cast<double>(p.distortion);
-	surface["reflectionDistance"] = static_cast<double>(p.reflectionDistance);
-	root["surface"] = std::move(surface);
-
-	JsonValue refl = JsonValue::MakeObject();
-	refl["resolutionScale"] = static_cast<double>(reflectionScale_);
-	refl["farClip"] = static_cast<double>(reflectionFarClip_);
-	refl["cutoffHeight"] = static_cast<double>(reflectionCutoffHeight_);
-	refl["fadeWidth"] = static_cast<double>(reflectionFadeWidth_);
-	JsonValue tags = JsonValue::MakeArray();
-	for (int i = 0; i < static_cast<int>(EntityTag::Count); ++i) {
-		if (reflectTags_[i]) {
-			tags.Push(JsonValue(std::string(GetTagName(static_cast<EntityTag>(i)))));
-		}
-	}
-	refl["tags"] = std::move(tags);
-	root["reflection"] = std::move(refl);
-
-	const WakeTuning& w = wake_;
-	const RippleSimulation::Settings& s = water_->GetRippleSimulation()->GetSettings();
-	JsonValue wake = JsonValue::MakeObject();
-	wake["enabled"] = w.enabled;
-	wake["leadDistance"] = static_cast<double>(w.leadDistance);
-	wake["backOffset"] = static_cast<double>(w.backOffset);
-	wake["maxHeight"] = static_cast<double>(w.maxHeight);
-	wake["fullHeight"] = static_cast<double>(w.fullHeight);
-	wake["minSpeed"] = static_cast<double>(w.minSpeed);
-	wake["fullSpeed"] = static_cast<double>(w.fullSpeed);
-	wake["radius"] = static_cast<double>(w.radius);
-	wake["strengthPerMeter"] = static_cast<double>(w.strengthPerMeter);
-	wake["maxStrength"] = static_cast<double>(w.maxStrength);
-	wake["spacing"] = static_cast<double>(w.spacing);
-	wake["teleportDistance"] = static_cast<double>(w.teleportDistance);
-	wake["simSize"] = static_cast<double>(s.simSize);
-	wake["waveSpeed"] = static_cast<double>(s.waveSpeed);
-	wake["damping"] = static_cast<double>(s.damping);
-	wake["stepsPerSecond"] = static_cast<double>(s.stepsPerSecond);
-	wake["edgeFade"] = static_cast<double>(s.edgeFade);
-	wake["normalScale"] = static_cast<double>(s.normalScale);
-	wake["maxSlope"] = static_cast<double>(p.simMaxSlope);
-	root["wake"] = std::move(wake);
-
+	VisitTuning(*this, water_->GetParams(), JsonTuning::Writer(root));
 	JsonTuning::SaveFile(kTuningPath, root);
 }
 

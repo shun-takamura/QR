@@ -5,6 +5,7 @@
 #include "Json/JsonVector.h"
 #include "Json/JsonTuningIO.h"
 #include <algorithm>
+#include "MathUtility.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -45,7 +46,7 @@ void EtherVesselGlass::LoadGeometry() {
 }
 
 Vector3 EtherVesselGlass::GetSphereCenter() const {
-	return { origin_.x + sphereCenter_.x, origin_.y + sphereCenter_.y, origin_.z + sphereCenter_.z };
+	return Add(origin_, sphereCenter_);
 }
 
 void EtherVesselGlass::SetFill(float amount, bool immediate) {

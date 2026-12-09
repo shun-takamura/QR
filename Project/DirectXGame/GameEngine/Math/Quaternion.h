@@ -57,6 +57,18 @@ Quaternion MakeRotateAxisAngleQuaternion(const Vector3& axis, float angle);
 /// <returns>クオータニオン</returns>
 Quaternion QuaternionFromEuler(const Vector3& euler);
 
+/// <summary>軸ごとの回転クオータニオンを qx・qy・qz の順に掛ける（X→Y→Z 順に回すオイラー角）</summary>
+/// <param name="euler">オイラー角 [ラジアン]</param>
+/// <returns>クオータニオン</returns>
+Quaternion QuaternionFromEulerAxes(const Vector3& euler);
+
+/// <summary>正規直交基底（行ベクトル規約の回転行列の 3 行）からクオータニオンを作る</summary>
+/// <param name="x">0 行目（右）</param>
+/// <param name="y">1 行目（上）</param>
+/// <param name="z">2 行目（前）</param>
+/// <returns>クオータニオン</returns>
+Quaternion QuaternionFromRows(const Vector3& x, const Vector3& y, const Vector3& z);
+
 /// <summary>
 /// クオータニオンをオイラー角（x=pitch / y=yaw / z=roll）にする。
 /// MakeRotateMatrix(Vector3)=Rz*Ry*Rx の逆抽出。yaw=±90°近傍(ジンバル)では roll=0 に固定
@@ -80,3 +92,24 @@ Matrix4x4 MakeRotateMatrix(const Quaternion& q);
 /// <param name="translate">平行移動</param>
 /// <returns>アフィン変換行列</returns>
 Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Quaternion& rotate, const Vector3& translate);
+
+/// <summary>
+/// ローカル Y を進む向き、ローカル X を span（進む向きに直交させた物）に向ける回転を作る。
+/// MakeRotateMatrix(オイラー角)＝Rz·Ry·Rx と MakeAffineMatrix＝Rx·Ry·Rz では同じオイラー角でも向きがずれる（回転順の罠）ので、
+/// Rz·Ry·Rx 用のオイラー角と、クォータニオンの両方を返す
+/// </summary>
+/// <param name="span">ローカル X に近づける軸（使った軸をここへ書き戻す）</param>
+/// <param name="forward">進む向き（正規化済み）</param>
+/// <param name="outEuler">Rz·Ry·Rx のオイラー角</param>
+/// <param name="outQuat">クォータニオン</param>
+/// <returns>向きが決まれば true（span と進む向きが平行なら false）</returns>
+bool EulerFromSpanAndForward(Vector3& span, const Vector3& forward, Vector3& outEuler, Quaternion& outQuat);
+
+/// <summary>from の向きを to へ回すオイラー角（最短の回転）</summary>
+/// <param name="from">回す前の向き（長さ 1）</param>
+/// <param name="to">向けたい向き（長さ不問）</param>
+/// <param name="alignedCos">from と to の内積がこれを超えたら回さない</param>
+/// <param name="fallbackAxis">回転軸が決まらない（真逆を向く）時の軸</param>
+/// <param name="minAxisLength">回転軸の長さがこれ以下なら fallbackAxis を使う</param>
+/// <returns>オイラー角 [ラジアン]</returns>
+Vector3 EulerRotatingFromTo(const Vector3& from, const Vector3& to, float alignedCos, const Vector3& fallbackAxis, float minAxisLength);

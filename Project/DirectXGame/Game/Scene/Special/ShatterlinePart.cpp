@@ -1,4 +1,5 @@
 #include "ShatterlinePart.h"
+#include "DefaultTextures.h"
 #include "ISpecialMoveHost.h"
 
 #include "Camera.h"
@@ -14,6 +15,7 @@
 #include "AnimatedObject3DInstance.h"
 #include "IImGuiEditable.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include "Material.h"
 #include "Object3DInstance.h"
 #include "Primitive/PrimitiveInstance.h"
@@ -36,10 +38,6 @@
 namespace {
 	// 長さがこれ以下のベクトルは向きを決めない
 	constexpr float kMinNormalizeLength = 1e-6f;
-	// Vector3 の JSON 配列に要る要素の数
-	constexpr int kVector3ComponentCount = 3;
-	// Vector4（色）の JSON 配列に要る要素の数
-	constexpr int kVector4ComponentCount = 4;
 	// rad を度にする倍率
 	constexpr float kRadToDegFactor = 57.29578f;
 	// 画面の線をワールドへ戻すときの NDC の深さ（中間。見た目に影響なし）
@@ -62,10 +60,6 @@ namespace {
 	constexpr int kRiftPlaneCount = 3;
 	// 裂け目の長さ方向の分割数
 	constexpr int kRiftLengthSegments = 8;
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 時間の長さの下限 [秒]（これ以下ならすぐ終わったものとして扱う）
 	constexpr float kMinSeconds = 1e-4f;
 	// 画面の大きさが分からないときの縦横比の横
@@ -103,28 +97,12 @@ namespace {
 	// デバッグ表示のまだ割れていないセルの青に割れる順に足す量
 	constexpr float kDebugColorBlueRange = 0.6f;
 
-	/// <summary>ローカル +Z をワールドの方向 d へ向けるオイラー角を求める（カメラの look 逆算と同じ規約）</summary>
-	/// <param name="d">向けたい方向（長さは問わない。ほぼ 0 なら +Z とみなす）</param>
-	/// <returns>オイラー角（pitch, yaw, roll）[ラジアン]。roll は常に 0</returns>
-	Vector3 DirToEuler(const Vector3& d) {
-		const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-		const Vector3 n = (len > kMinNormalizeLength) ? Vector3{ d.x / len, d.y / len, d.z / len } : Vector3{ 0.0f, 0.0f, 1.0f };
-		const float yaw   = std::atan2(n.x, n.z);
-		const float pitch = -std::asin(std::clamp(n.y, -1.0f, 1.0f));
-		return { pitch, yaw, 0.0f };
-	}
-
 	// 度をラジアンにする倍率
 	constexpr float kDegToRadFactor = 0.01745329f;
 	// 切断面を作るときに、画面の中央から線に沿ってずらす量 [px]（2 本の視線の向きを分けるため）
 	constexpr float kCutPlaneSecondPointPx = 100.0f;
 	// 切断のテストの線の角度の範囲 [度]
 	constexpr float kWeldTestAngleLimitDeg = 180.0f;
-
-	/// <summary>2 つのベクトルの外積</summary>
-	Vector3 CrossVec(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
 
 	/// <summary>実体の描画の種類（Object3D / アニメ / プリミティブ）を見て切断を付ける</summary>
 	/// <param name="e">敵の実体</param>
@@ -178,35 +156,19 @@ namespace {
 		return true;
 	}
 
-	/// <summary>単位ベクトルの軸のまわりに angle 回す回転行列（行ベクトル規約 x' = x R。ロドリゲスの式の転置）</summary>
-	/// <param name="a">回転の軸（単位ベクトル）</param>
-	/// <param name="angle">角度 [ラジアン]（軸の向きから見て反時計回りが +）</param>
-	/// <returns>回転行列（移動なし）</returns>
-	Matrix4x4 MakeAxisAngleRowMatrix(const Vector3& a, float angle) {
-		const float c = std::cos(angle);
-		const float s = std::sin(angle);
-		const float k = 1.0f - c;
-		Matrix4x4 r = MakeIdentity4x4();
-		// 列ベクトル規約の R の (i, j) を、行ベクトル規約では (j, i) に置く
-		r.m[0][0] = c + a.x * a.x * k;
-		r.m[1][0] = a.x * a.y * k - a.z * s;
-		r.m[2][0] = a.x * a.z * k + a.y * s;
-		r.m[0][1] = a.y * a.x * k + a.z * s;
-		r.m[1][1] = c + a.y * a.y * k;
-		r.m[2][1] = a.y * a.z * k - a.x * s;
-		r.m[0][2] = a.z * a.x * k - a.y * s;
-		r.m[1][2] = a.z * a.y * k + a.x * s;
-		r.m[2][2] = c + a.z * a.z * k;
-		return r;
-	}
 
-	/// <summary>点を行列の回転部分だけで動かす（行ベクトル規約）</summary>
-	Vector3 RotateRow(const Vector3& v, const Matrix4x4& m) {
-		return {
-			v.x * m.m[0][0] + v.y * m.m[1][0] + v.z * m.m[2][0],
-			v.x * m.m[0][1] + v.y * m.m[1][1] + v.z * m.m[2][1],
-			v.x * m.m[0][2] + v.y * m.m[1][2] + v.z * m.m[2][2],
-		};
+	/// <summary>ワールドの点をスクリーン UV（左上 0,0／右下 1,1）へ射影する（カメラ後方は w を下限で止める）</summary>
+	/// <param name="world">ワールドの点</param>
+	/// <param name="vp">ビュー射影行列</param>
+	/// <returns>スクリーン UV</returns>
+	Vector2 WorldToScreenUV(const Vector3& world, const Matrix4x4& vp) {
+		const float clipX = world.x * vp.m[0][0] + world.y * vp.m[1][0] + world.z * vp.m[2][0] + vp.m[3][0];
+		const float clipY = world.x * vp.m[0][1] + world.y * vp.m[1][1] + world.z * vp.m[2][1] + vp.m[3][1];
+		float clipW = world.x * vp.m[0][3] + world.y * vp.m[1][3] + world.z * vp.m[2][3] + vp.m[3][3];
+		if (clipW <= kMinClipW) {
+			clipW = kMinClipW;
+		}
+		return { (clipX / clipW) * 0.5f + 0.5f, 1.0f - ((clipY / clipW) * 0.5f + 0.5f) };
 	}
 }
 
@@ -309,166 +271,95 @@ void ShatterlinePart::DrawDebug() {
 	}
 }
 
-void ShatterlinePart::LoadTuning(const JsonValue& sg) {
-	chargeDuration_   = static_cast<float>(sg["shatterlineCharge"].AsDouble(chargeDuration_));
-	slashDuration_    = static_cast<float>(sg["shatterlineSlash"].AsDouble(slashDuration_));
-	collapseDuration_ = static_cast<float>(sg["shatterlineCollapse"].AsDouble(collapseDuration_));
-	recoverDuration_  = static_cast<float>(sg["shatterlineRecover"].AsDouble(recoverDuration_));
-	chargeTimeScale_  = static_cast<float>(sg["shatterlineChargeTimeScale"].AsDouble(chargeTimeScale_));
-	lineWidthPx_      = static_cast<float>(sg["shatterlineLineWidth"].AsDouble(lineWidthPx_));
-	bossDamage_       = static_cast<int>(sg["shatterlineBossDamage"].AsInt(static_cast<int64_t>(bossDamage_)));
-	pivotRadiusPx_    = static_cast<float>(sg["shatterlinePivotRadius"].AsDouble(pivotRadiusPx_));
-	camPullback_      = static_cast<float>(sg["shatterlineCamPullback"].AsDouble(camPullback_));
-	camUpAdd_         = static_cast<float>(sg["shatterlineCamUpAdd"].AsDouble(camUpAdd_));
-	camFovAdd_        = static_cast<float>(sg["shatterlineCamFovAdd"].AsDouble(camFovAdd_));
-	camEaseTime_      = static_cast<float>(sg["shatterlineCamEaseTime"].AsDouble(camEaseTime_));
-	camFireSide_      = static_cast<float>(sg["shatterlineCamFireSide"].AsDouble(camFireSide_));
-	camFireFront_     = static_cast<float>(sg["shatterlineCamFireFront"].AsDouble(camFireFront_));
-	camFireDown_      = static_cast<float>(sg["shatterlineCamFireDown"].AsDouble(camFireDown_));
-	camFireLookUp_    = static_cast<float>(sg["shatterlineCamFireLookUp"].AsDouble(camFireLookUp_));
-	camFireFovAdd_    = static_cast<float>(sg["shatterlineCamFireFovAdd"].AsDouble(camFireFovAdd_));
-	camCollapsePullback_ = static_cast<float>(sg["shatterlineCamCollapsePullback"].AsDouble(camCollapsePullback_));
-	camCollapseUpAdd_    = static_cast<float>(sg["shatterlineCamCollapseUpAdd"].AsDouble(camCollapseUpAdd_));
-	cutDepth_         = static_cast<float>(sg["shatterlineCutDepth"].AsDouble(cutDepth_));
+template <class Self, class Visitor>
+void ShatterlinePart::VisitTuning(Self& self, const Visitor& v) {
+	v("shatterlineCharge", self.chargeDuration_);
+	v("shatterlineSlash", self.slashDuration_);
+	v("shatterlineCollapse", self.collapseDuration_);
+	v("shatterlineRecover", self.recoverDuration_);
+	v("shatterlineChargeTimeScale", self.chargeTimeScale_);
+	v("shatterlineLineWidth", self.lineWidthPx_);
+	v("shatterlineBossDamage", self.bossDamage_);
+	v("shatterlinePivotRadius", self.pivotRadiusPx_);
+	v("shatterlineCamPullback", self.camPullback_);
+	v("shatterlineCamUpAdd", self.camUpAdd_);
+	v("shatterlineCamFovAdd", self.camFovAdd_);
+	v("shatterlineCamEaseTime", self.camEaseTime_);
+	v("shatterlineCamFireSide", self.camFireSide_);
+	v("shatterlineCamFireFront", self.camFireFront_);
+	v("shatterlineCamFireDown", self.camFireDown_);
+	v("shatterlineCamFireLookUp", self.camFireLookUp_);
+	v("shatterlineCamFireFovAdd", self.camFireFovAdd_);
+	v("shatterlineCamCollapsePullback", self.camCollapsePullback_);
+	v("shatterlineCamCollapseUpAdd", self.camCollapseUpAdd_);
+	v("shatterlineCutDepth", self.cutDepth_);
 	// Step5-B: 発射ビーム(EffectDef化) / 衝撃波 / 断裂線
-	if (sg["shatterlineBeamEffect"].IsString()) {
-		beamEffectName_ = sg["shatterlineBeamEffect"].AsString();
+	v("shatterlineBeamEffect", self.beamEffectName_);
+	v("shatterlineChargeEffect", self.chargeEffectName_);
+	v("shatterlineRiftWidthScale", self.riftWidthScale_);
+	v("shatterlineRiftRevealTime", self.riftRevealTime_);
+	v("shatterlineRevealIntensity", self.revealIntensity_);
+	v("shatterlineRevealStartDelay", self.revealStartDelay_);
+	v("shatterlineCollapseEndAt", self.collapseEndAt_);
+	v("shatterlineInvertDelay", self.invertDelay_);
+	v("shatterlineFragAlpha", self.fragAlpha_);
+	v("shatterlineFragSatBoost", self.fragSatBoost_);
+	v("shatterlineFragSpin", self.fragSpin_);
+	v("shatterlineFragMinScale", self.fragMinScale_);
+	// 種は uint32 なので 64 ビット整数で読み書きする
+	if constexpr (Visitor::kIsReader) {
+		self.fractureSeed_ = static_cast<uint32_t>(v.Json()["shatterlineFractureSeed"].AsInt(static_cast<int64_t>(self.fractureSeed_)));
+	} else {
+		v.Json()["shatterlineFractureSeed"] = static_cast<int64_t>(self.fractureSeed_);
 	}
-	if (sg["shatterlineChargeEffect"].IsString()) {
-		chargeEffectName_ = sg["shatterlineChargeEffect"].AsString();
-	}
-	riftWidthScale_ = static_cast<float>(sg["shatterlineRiftWidthScale"].AsDouble(riftWidthScale_));
-	riftRevealTime_ = static_cast<float>(sg["shatterlineRiftRevealTime"].AsDouble(riftRevealTime_));
-	revealIntensity_    = static_cast<float>(sg["shatterlineRevealIntensity"].AsDouble(revealIntensity_));
-	revealStartDelay_   = static_cast<float>(sg["shatterlineRevealStartDelay"].AsDouble(revealStartDelay_));
-	collapseEndAt_      = static_cast<float>(sg["shatterlineCollapseEndAt"].AsDouble(collapseEndAt_));
-	invertDelay_        = static_cast<float>(sg["shatterlineInvertDelay"].AsDouble(invertDelay_));
-	fragAlpha_       = static_cast<float>(sg["shatterlineFragAlpha"].AsDouble(fragAlpha_));
-	fragSatBoost_    = static_cast<float>(sg["shatterlineFragSatBoost"].AsDouble(fragSatBoost_));
-	fragSpin_       = static_cast<float>(sg["shatterlineFragSpin"].AsDouble(fragSpin_));
-	fragMinScale_   = static_cast<float>(sg["shatterlineFragMinScale"].AsDouble(fragMinScale_));
-	fractureSeed_     = static_cast<uint32_t>(sg["shatterlineFractureSeed"].AsInt(static_cast<int64_t>(fractureSeed_)));
-	fractureSeedLock_ = sg["shatterlineFractureSeedLock"].AsBool(fractureSeedLock_);
-	cellCount_        = static_cast<int>(sg["shatterlineCellCount"].AsInt(static_cast<int64_t>(cellCount_)));
-	breakFreeze_      = static_cast<float>(sg["shatterlineBreakFreeze"].AsDouble(breakFreeze_));
-	breakPopSpeed_    = static_cast<float>(sg["shatterlineBreakPopSpeed"].AsDouble(breakPopSpeed_));
-	breakSpread_      = static_cast<float>(sg["shatterlineBreakSpread"].AsDouble(breakSpread_));
-	breakGravity_     = static_cast<float>(sg["shatterlineBreakGravity"].AsDouble(breakGravity_));
-	breakLifeMin_     = static_cast<float>(sg["shatterlineBreakLifeMin"].AsDouble(breakLifeMin_));
-	breakLifeMax_     = static_cast<float>(sg["shatterlineBreakLifeMax"].AsDouble(breakLifeMax_));
-	weldWidth_          = static_cast<float>(sg["shatterlineWeldWidth"].AsDouble(weldWidth_));
-	weldNoiseScale_     = static_cast<float>(sg["shatterlineWeldNoiseScale"].AsDouble(weldNoiseScale_));
-	weldNoiseAmplitude_ = static_cast<float>(sg["shatterlineWeldNoiseAmplitude"].AsDouble(weldNoiseAmplitude_));
-	sliceSlideRatio_    = static_cast<float>(sg["shatterlineSliceSlideRatio"].AsDouble(sliceSlideRatio_));
-	sliceSeparateRatio_ = static_cast<float>(sg["shatterlineSliceSeparateRatio"].AsDouble(sliceSeparateRatio_));
-	sliceFaceCameraDeg_ = static_cast<float>(sg["shatterlineSliceFaceCameraDeg"].AsDouble(sliceFaceCameraDeg_));
-	sliceMoveTime_      = static_cast<float>(sg["shatterlineSliceMoveTime"].AsDouble(sliceMoveTime_));
-	weldCoolTime_       = static_cast<float>(sg["shatterlineWeldCoolTime"].AsDouble(weldCoolTime_));
-	sliceBloomScale_    = static_cast<float>(sg["shatterlineSliceBloomScale"].AsDouble(sliceBloomScale_));
-	{
-		const JsonValue& wc = sg["shatterlineWeldColor"];
-		if (wc.IsArray() && wc.Size() >= kVector3ComponentCount) {
-			weldColor_ = { static_cast<float>(wc[0].AsDouble(weldColor_.x)),
-			               static_cast<float>(wc[1].AsDouble(weldColor_.y)),
-			               static_cast<float>(wc[2].AsDouble(weldColor_.z)) };
-		}
-	}
-	{
-		const JsonValue& bd = sg["shatterlineBeamDir"];
-		if (bd.IsArray() && bd.Size() >= kVector3ComponentCount) {
-			beamDir_ = { static_cast<float>(bd[0].AsDouble(beamDir_.x)),
-			                      static_cast<float>(bd[1].AsDouble(beamDir_.y)),
-			                      static_cast<float>(bd[2].AsDouble(beamDir_.z)) };
-		}
-		auto loadColor = [&](const char* key, Vector4& c) {
-			const JsonValue& v = sg[key];
-			if (v.IsArray() && v.Size() >= kVector4ComponentCount) {
-				c = { static_cast<float>(v[0].AsDouble(c.x)), static_cast<float>(v[1].AsDouble(c.y)),
-				      static_cast<float>(v[2].AsDouble(c.z)), static_cast<float>(v[3].AsDouble(c.w)) };
-			}
-		};
-		loadColor("shatterlineRiftColor",  riftColor_);
-	}
+	v("shatterlineFractureSeedLock", self.fractureSeedLock_);
+	v("shatterlineCellCount", self.cellCount_);
+	v("shatterlineBreakFreeze", self.breakFreeze_);
+	v("shatterlineBreakPopSpeed", self.breakPopSpeed_);
+	v("shatterlineBreakSpread", self.breakSpread_);
+	v("shatterlineBreakGravity", self.breakGravity_);
+	v("shatterlineBreakLifeMin", self.breakLifeMin_);
+	v("shatterlineBreakLifeMax", self.breakLifeMax_);
+	v("shatterlineWeldWidth", self.weldWidth_);
+	v("shatterlineWeldNoiseScale", self.weldNoiseScale_);
+	v("shatterlineWeldNoiseAmplitude", self.weldNoiseAmplitude_);
+	v("shatterlineSliceSlideRatio", self.sliceSlideRatio_);
+	v("shatterlineSliceSeparateRatio", self.sliceSeparateRatio_);
+	v("shatterlineSliceFaceCameraDeg", self.sliceFaceCameraDeg_);
+	v("shatterlineSliceMoveTime", self.sliceMoveTime_);
+	v("shatterlineWeldCoolTime", self.weldCoolTime_);
+	v("shatterlineSliceBloomScale", self.sliceBloomScale_);
+	v("shatterlineWeldColor", self.weldColor_);
+	v("shatterlineBeamDir", self.beamDir_);
+	v("shatterlineRiftColor", self.riftColor_);
+}
+
+void ShatterlinePart::LoadTuning(const JsonValue& sg) {
+	VisitTuning(*this, JsonTuning::Reader(sg));
 }
 
 void ShatterlinePart::SaveTuning(JsonValue& sgObj) const {
-	sgObj["shatterlineCharge"]         = static_cast<double>(chargeDuration_);
-	sgObj["shatterlineSlash"]          = static_cast<double>(slashDuration_);
-	sgObj["shatterlineCollapse"]       = static_cast<double>(collapseDuration_);
-	sgObj["shatterlineRecover"]        = static_cast<double>(recoverDuration_);
-	sgObj["shatterlineChargeTimeScale"] = static_cast<double>(chargeTimeScale_);
-	sgObj["shatterlineLineWidth"]       = static_cast<double>(lineWidthPx_);
-	sgObj["shatterlineBossDamage"]      = static_cast<int64_t>(bossDamage_);
-	sgObj["shatterlinePivotRadius"]     = static_cast<double>(pivotRadiusPx_);
-	sgObj["shatterlineCamPullback"]     = static_cast<double>(camPullback_);
-	sgObj["shatterlineCamUpAdd"]        = static_cast<double>(camUpAdd_);
-	sgObj["shatterlineCamFovAdd"]       = static_cast<double>(camFovAdd_);
-	sgObj["shatterlineCamEaseTime"]     = static_cast<double>(camEaseTime_);
-	sgObj["shatterlineCamFireSide"]     = static_cast<double>(camFireSide_);
-	sgObj["shatterlineCamFireFront"]    = static_cast<double>(camFireFront_);
-	sgObj["shatterlineCamFireDown"]     = static_cast<double>(camFireDown_);
-	sgObj["shatterlineCamFireLookUp"]   = static_cast<double>(camFireLookUp_);
-	sgObj["shatterlineCamFireFovAdd"]   = static_cast<double>(camFireFovAdd_);
-	sgObj["shatterlineCamCollapsePullback"] = static_cast<double>(camCollapsePullback_);
-	sgObj["shatterlineCamCollapseUpAdd"]    = static_cast<double>(camCollapseUpAdd_);
-	sgObj["shatterlineCutDepth"]        = static_cast<double>(cutDepth_);
-	sgObj["shatterlineBeamEffect"]  = beamEffectName_;
-	sgObj["shatterlineChargeEffect"] = chargeEffectName_;
-	sgObj["shatterlineRiftWidthScale"] = static_cast<double>(riftWidthScale_);
-	sgObj["shatterlineRiftRevealTime"] = static_cast<double>(riftRevealTime_);
-	sgObj["shatterlineRevealIntensity"]    = static_cast<double>(revealIntensity_);
-	sgObj["shatterlineRevealStartDelay"]   = static_cast<double>(revealStartDelay_);
-	sgObj["shatterlineCollapseEndAt"]      = static_cast<double>(collapseEndAt_);
-	sgObj["shatterlineInvertDelay"]        = static_cast<double>(invertDelay_);
-	sgObj["shatterlineFragAlpha"]       = static_cast<double>(fragAlpha_);
-	sgObj["shatterlineFragSatBoost"]    = static_cast<double>(fragSatBoost_);
-	sgObj["shatterlineFragSpin"]       = static_cast<double>(fragSpin_);
-	sgObj["shatterlineFragMinScale"]   = static_cast<double>(fragMinScale_);
-	sgObj["shatterlineFractureSeed"]     = static_cast<int64_t>(fractureSeed_);
-	sgObj["shatterlineFractureSeedLock"] = JsonValue(fractureSeedLock_);
-	sgObj["shatterlineCellCount"]        = static_cast<int64_t>(cellCount_);
-	sgObj["shatterlineBreakFreeze"]      = static_cast<double>(breakFreeze_);
-	sgObj["shatterlineBreakPopSpeed"]    = static_cast<double>(breakPopSpeed_);
-	sgObj["shatterlineBreakSpread"]      = static_cast<double>(breakSpread_);
-	sgObj["shatterlineBreakGravity"]     = static_cast<double>(breakGravity_);
-	sgObj["shatterlineBreakLifeMin"]     = static_cast<double>(breakLifeMin_);
-	sgObj["shatterlineBreakLifeMax"]     = static_cast<double>(breakLifeMax_);
-	sgObj["shatterlineWeldWidth"]          = static_cast<double>(weldWidth_);
-	sgObj["shatterlineWeldNoiseScale"]     = static_cast<double>(weldNoiseScale_);
-	sgObj["shatterlineWeldNoiseAmplitude"] = static_cast<double>(weldNoiseAmplitude_);
-	sgObj["shatterlineSliceSlideRatio"]    = static_cast<double>(sliceSlideRatio_);
-	sgObj["shatterlineSliceSeparateRatio"] = static_cast<double>(sliceSeparateRatio_);
-	sgObj["shatterlineSliceFaceCameraDeg"] = static_cast<double>(sliceFaceCameraDeg_);
-	sgObj["shatterlineSliceMoveTime"]      = static_cast<double>(sliceMoveTime_);
-	sgObj["shatterlineWeldCoolTime"]       = static_cast<double>(weldCoolTime_);
-	sgObj["shatterlineSliceBloomScale"]    = static_cast<double>(sliceBloomScale_);
-	{
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(weldColor_.x)));
-		arr.Push(JsonValue(static_cast<double>(weldColor_.y)));
-		arr.Push(JsonValue(static_cast<double>(weldColor_.z)));
-		sgObj["shatterlineWeldColor"] = std::move(arr);
-	}
-	{
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(beamDir_.x)));
-		arr.Push(JsonValue(static_cast<double>(beamDir_.y)));
-		arr.Push(JsonValue(static_cast<double>(beamDir_.z)));
-		sgObj["shatterlineBeamDir"] = std::move(arr);
-	}
-	auto saveColor = [&](const char* key, const Vector4& c) {
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(c.x)));
-		arr.Push(JsonValue(static_cast<double>(c.y)));
-		arr.Push(JsonValue(static_cast<double>(c.z)));
-		arr.Push(JsonValue(static_cast<double>(c.w)));
-		sgObj[key] = std::move(arr);
-	};
-	saveColor("shatterlineRiftColor",  riftColor_);
+	VisitTuning(*this, JsonTuning::Writer(sgObj));
 }
 
 void ShatterlinePart::OnImGui(bool& changed) {
 #ifdef _DEBUG
+	DrawPhaseTuning(changed);
+	DrawCameraTuning(changed);
+
+	DrawVisualTuning(changed);
+
+	DrawFractureTuning(changed);
+
+	DrawSliceTuning(changed);
+
+#else
+	(void)changed;
+#endif
+}
+
+#ifdef _DEBUG
+void ShatterlinePart::DrawPhaseTuning(bool& changed) {
 	ImGui::SeparatorText("Shatterline (Charge→Slash→Collapse→Recover)");
 	ImGui::DragFloat("Charge Duration",   &chargeDuration_,   0.05f, 0.05f, 10.0f, "%.2f sec");
 	if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -525,6 +416,9 @@ void ShatterlinePart::OnImGui(bool& changed) {
 	if (ImGui::IsItemDeactivatedAfterEdit()) {
 		changed = true;
 	}
+}
+
+void ShatterlinePart::DrawCameraTuning(bool& changed) {
 	ImGui::TextDisabled("Camera (Charge=狙う後方引き / Slash=発射ショット / Collapse=後方復帰)");
 	ImGui::TextDisabled("※移動完了までは次フェーズへ進まない（手続き形式・秒数変更に強い）");
 	ImGui::DragFloat("Cam Move Time (s)", &camEaseTime_, 0.01f, 0.01f, 2.0f, "%.2f");
@@ -575,7 +469,9 @@ void ShatterlinePart::OnImGui(bool& changed) {
 	if (ImGui::IsItemDeactivatedAfterEdit()) {
 		changed = true;
 	}
+}
 
+void ShatterlinePart::DrawVisualTuning(bool& changed) {
 	ImGui::TextDisabled("Step5-B: 発射ビーム / 衝撃波 / 断裂線（A案・仮ビーム）");
 	ImGui::Text("[発射ビーム] 固定方向の一閃（狙い角度と無関係）");
 	ImGui::DragFloat3("Beam Dir (world)", &beamDir_.x, 0.02f, -1.0f, 1.0f, "%.2f");
@@ -636,7 +532,9 @@ void ShatterlinePart::OnImGui(bool& changed) {
 	if (ImGui::IsItemHovered()) {
 		ImGui::SetTooltip("拾った反転色の彩度を強調（1=そのまま、>1で色が濃く）");
 	}
+}
 
+void ShatterlinePart::DrawFractureTuning(bool& changed) {
 	ImGui::SeparatorText("Fracture (割り方・シード) [F1]");
 	ImGui::TextDisabled("画面を事前にVoronoiセル分割。seed固定で同じ割れ方を再現。");
 	ImGui::Checkbox("Cell Debug Draw (境界線)", &cellDebugDraw_);
@@ -697,7 +595,9 @@ void ShatterlinePart::OnImGui(bool& changed) {
 		for (const auto& rt : cellRuntime_) if (rt.broken && rt.age < rt.lifeDur) ++broken;
 		ImGui::Text("Broken (flying): %d / %d", broken, static_cast<int>(cellRuntime_.size()));
 	}
+}
 
+void ShatterlinePart::DrawSliceTuning(bool& changed) {
 	// ----- 切断演出（26_ShatterlineSlice.md）。溶接線の見た目と、手で切断面を置くテスト -----
 	ImGui::SeparatorText("Slice (溶接線)");
 	ImGui::ColorEdit3("Weld Color (赤熱)", &weldColor_.x, ImGuiColorEditFlags_HDR | ImGuiColorEditFlags_Float);
@@ -794,11 +694,8 @@ void ShatterlinePart::OnImGui(bool& changed) {
 		ImGui::Text("Aim: angle=%.1f deg  confirmed=%d",
 			aimAngle_ * kRadToDegFactor, aimConfirmed_ ? 1 : 0);
 	}
-
-#else
-	(void)changed;
-#endif
 }
+#endif
 
 // ===== 段取り（Charge → Slash → Collapse → Recover） ==================================
 
@@ -1049,7 +946,14 @@ void ShatterlinePart::ExecuteSlash() {
 	if (!camera_) {
 		return;
 	}
+	const float depth = CollectSlashTargets();
+	BakeCutLine(depth);
+	// 切断演出：同じカメラで切断面を作り、線上の敵ごとに死ぬかを予測しておく（ダメージは Recover で入れる）
+	PrepareSliceTargets();
+	// 発射ビームはここでは作らない。カメラが発射ショット位置へ回り込み切ってから BuildFireVisuals() で生成する。
+}
 
+bool ShatterlinePart::IsOnSlashLine(const Vector3& centerWorld, float worldRadius) const {
 	const float w = static_cast<float>(WindowsApplication::kUIWidth);
 	const float h = static_cast<float>(WindowsApplication::kUIHeight);
 	const float cx = w * 0.5f;
@@ -1085,24 +989,21 @@ void ShatterlinePart::ExecuteSlash() {
 	};
 
 	// world 半径 → 画面 px 半径 の係数（敵投影サイズと同式）。前方距離 ww で割る。
-	const Matrix4x4& projMat = camera_->GetProjectionMatrix();
-	const float invTanHalfFovY = projMat.m[1][1];
+	const float invTanHalfFovY = camera_->GetProjectionMatrix().m[1][1];
 
+	Vector2 px{};
+	float ww = 0.0f;
+	if (!projectToPixel(centerWorld, px, ww)) {
+		return false;
+	}
+	float pxR = 0.0f;
+	if (worldRadius > 0.0f && ww > kMinClipW) {
+		pxR = worldRadius * h * invTanHalfFovY * 0.5f / ww;
+	}
+	return distToLine(px) <= (lineWidthPx_ + pxR);
+}
 
-	// 線上判定：コライダー中心を投影し「線への距離 <= 判定半幅 + 投影半径(かすり)」。深度無視で物陰貫通。
-	auto onLine = [&](const Vector3& centerWorld, float worldRadius) -> bool {
-		Vector2 px{};
-		float ww = 0.0f;
-		if (!projectToPixel(centerWorld, px, ww)) {
-			return false;
-		}
-		float pxR = 0.0f;
-		if (worldRadius > 0.0f && ww > kMinClipW) {
-			pxR = worldRadius * h * invTanHalfFovY * 0.5f / ww;
-		}
-		return distToLine(px) <= (lineWidthPx_ + pxR);
-	};
-
+float ShatterlinePart::CollectSlashTargets() {
 	// ワールド線焼き付け用：ヒットした敵のカメラ前方距離(depth)を平均する
 	const Vector3 camPos = camera_->GetTranslate();
 	const Matrix4x4 camRot = MakeCameraRotateMatrix(camera_->GetRotate());
@@ -1111,7 +1012,10 @@ void ShatterlinePart::ExecuteSlash() {
 	int   depthCount = 0;
 	auto accumDepth = [&](const Vector3& pos) {
 		const float dz = (pos.x - camPos.x) * camFwd.x + (pos.y - camPos.y) * camFwd.y + (pos.z - camPos.z) * camFwd.z;
-		if (dz > 0.0f) { depthSum += dz; ++depthCount; }
+		if (dz > 0.0f) {
+			depthSum += dz;
+			++depthCount;
+		}
 	};
 
 	// ----- 判定は「収集」のみ。実際のキルは断裂線が引き切った瞬間（ExecuteKills）に一括実行する -----
@@ -1130,7 +1034,7 @@ void ShatterlinePart::ExecuteSlash() {
 		}
 		const Collider& bc = Gameplay::Of(bullet).GetCollider();
 		const Vector3 center{ p->x + bc.offset.x, p->y + bc.offset.y, p->z + bc.offset.z };
-		if (onLine(center, ColliderWorldRadius(bc))) {
+		if (IsOnSlashLine(center, ColliderWorldRadius(bc))) {
 			pendingBullets_.push_back(bullet);
 		}
 	}
@@ -1151,7 +1055,7 @@ void ShatterlinePart::ExecuteSlash() {
 		}
 		const Collider& col = Gameplay::Of(e).GetCollider();
 		const Vector3 center{ p->x + col.offset.x, p->y + col.offset.y, p->z + col.offset.z };
-		if (!onLine(center, ColliderWorldRadius(col))) {
+		if (!IsOnSlashLine(center, ColliderWorldRadius(col))) {
 			return;
 		}
 		accumDepth(center);
@@ -1159,12 +1063,26 @@ void ShatterlinePart::ExecuteSlash() {
 	};
 	candidates.clear();
 	host_->CollectEnemies(candidates);
-	for (IImGuiEditable* e : candidates) consider(e);
+	for (IImGuiEditable* e : candidates) {
+		consider(e);
+	}
 
+	return (depthCount > 0) ? (depthSum / depthCount) : cutDepth_;
+}
+
+void ShatterlinePart::BakeCutLine(float depth) {
+	const float w = static_cast<float>(WindowsApplication::kUIWidth);
+	const float h = static_cast<float>(WindowsApplication::kUIHeight);
+	const float cx = w * 0.5f;
+	const float cy = h * 0.5f;
+	const float dirX = std::cos(aimAngle_);
+	const float dirY = std::sin(aimAngle_);
+	const Vector3 camPos = camera_->GetTranslate();
+	const Matrix4x4 camRot = MakeCameraRotateMatrix(camera_->GetRotate());
+	const Vector3 camFwd{ camRot.m[2][0], camRot.m[2][1], camRot.m[2][2] };
 	// ----- 切断線をワールド空間へ焼き付ける -----
 	// 画面端まで延ばした2端点を、ヒット敵の平均奥行き（無ければ既定）でワールド化。
 	// 以後カメラを引いても、この線は敵と同じ世界座標に残り続ける＝「描いた通り」に貫いて見える。
-	const float depth = (depthCount > 0) ? (depthSum / depthCount) : cutDepth_;
 	// 案1：判定帯（lineWidthPx_ 半幅px）を焼き付け深度で world 半幅へ換算して保持。
 	// px→world は敵投影半径の式（pixel = world * clientH * 0.5 / (tan(fov/2) * depth)）の逆。
 	{
@@ -1180,10 +1098,14 @@ void ShatterlinePart::ExecuteSlash() {
 		const float ndcX = (px.x / w) * 2.0f - 1.0f;
 		const float ndcY = 1.0f - (px.y / h) * 2.0f;
 		const Vector3 farW = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);
-		Vector3 rd{ farW.x - camPos.x, farW.y - camPos.y, farW.z - camPos.z };
-		const float rl = std::sqrt(rd.x * rd.x + rd.y * rd.y + rd.z * rd.z);
-		if (rl > kMinNormalizeLength) { rd.x /= rl; rd.y /= rl; rd.z /= rl; }
-		float denom = rd.x * camFwd.x + rd.y * camFwd.y + rd.z * camFwd.z;
+		Vector3 rd = Subtract(farW, camPos);
+		const float rl = Length(rd);
+		if (rl > kMinNormalizeLength) {
+			rd.x /= rl;
+			rd.y /= rl;
+			rd.z /= rl;
+		}
+		float denom = Dot(rd, camFwd);
 		if (denom < kMinRayDenom) { // カメラ前方平面に乗せる
 			denom = kMinRayDenom;
 		}
@@ -1201,9 +1123,6 @@ void ShatterlinePart::ExecuteSlash() {
 	cutWorldP1_ = pixelToWorldAtDepth(rightPx); // 右端（断裂の走り始め）
 	cutWorldP2_ = pixelToWorldAtDepth(leftPx);  // 左端
 	cutWorldValid_ = true;
-	// 切断演出：同じカメラで切断面を作り、線上の敵ごとに死ぬかを予測しておく（ダメージは Recover で入れる）
-	PrepareSliceTargets();
-	// 発射ビームはここでは作らない。カメラが発射ショット位置へ回り込み切ってから BuildFireVisuals() で生成する。
 }
 
 void ShatterlinePart::TrashVisual(std::unique_ptr<EffectPrimitiveRenderer>& r) {
@@ -1227,11 +1146,11 @@ void ShatterlinePart::BuildFireVisuals() {
 			d = { d.x * c + d.z * s, d.y, -d.x * s + d.z * c };
 		}
 	}
-	const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	const float len = Length(d);
 	beamFireDir_ = (len > kMinNormalizeLength) ? Vector3{ d.x / len, d.y / len, d.z / len } : Vector3{ 0.0f, 0.0f, 1.0f };
 	const Vector3 player  = host_->GetSpecialPlayerCenter();
 	beamMuzzle_  = host_->GetSpecialMuzzle(player, beamFireDir_);
-	const Vector3 euler   = DirToEuler(beamFireDir_);
+	const Vector3 euler   = DirectionToEuler(beamFireDir_);
 
 	// 発射ビーム：EffectDef(ShatterlineBeam) を筒先で再生し、確定発射方向へ向ける。
 	// 色/サイズ/先細り/フェード/伸長カーブは JSON＝エフェクトエディターで編集。伸長は scaleCurve が駆動。
@@ -1257,7 +1176,7 @@ void ShatterlinePart::BuildRift() {
 	const Vector3 d{ cutWorldP2_.x - cutWorldP1_.x,
 	                 cutWorldP2_.y - cutWorldP1_.y,
 	                 cutWorldP2_.z - cutWorldP1_.z };
-	const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	const float len = Length(d);
 	if (len < kMinLength) {
 		return;
 	}
@@ -1277,12 +1196,12 @@ void ShatterlinePart::BuildRift() {
 	bp.appearance.fadeEndLength   = 0.0f;
 	bp.lengthSegments = kRiftLengthSegments;
 	rift_ = std::make_unique<EffectPrimitiveRenderer>();
-	rift_->Initialize(EffectMeshType::Beam, "Resources/Textures/white1x1.dds", {}, {}, {}, bp);
+	rift_->Initialize(EffectMeshType::Beam, DefaultTextures::kWhite, {}, {}, {}, bp);
 	rift_->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
 	rift_->SetDepthWrite(false);
 	rift_->SetCullBackface(false);
 	rift_->SetTranslate(cutWorldP1_); // 右端から
-	rift_->SetRotate(DirToEuler({ d.x / len, d.y / len, d.z / len }));
+	rift_->SetRotate(DirectionToEuler({ d.x / len, d.y / len, d.z / len }));
 	rift_->SetScale({ 1.0f, 1.0f, 0.0f });     // 走り込み 0 から（右→左）
 	riftTimer_ = 0.0f;
 }
@@ -1324,8 +1243,6 @@ void ShatterlinePart::UpdateVisuals(float realDt) {
 	if (!camera_) {
 		return;
 	}
-	auto smooth = [](float u) { if (u < 0.0f) u = 0.0f; if (u > 1.0f) u = 1.0f; return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u); };
-
 	// 発射ビーム・衝撃波は EffectDef(ShatterlineBeam) 化済み。伸長/拡大・描画・更新は EffectManager が担う
 	// （Slash 中は World 停止だが、Update 内で Slash の間だけ EffectManager を実時間で回して進める）。
 	// 断裂線：Collapse 中に右→左へ走り込む。引き切った瞬間に断裂線を消し、当たった敵に切断を付ける
@@ -1336,7 +1253,7 @@ void ShatterlinePart::UpdateVisuals(float realDt) {
 		if (phase_ == Phase::Collapse && camArrived_) {
 			riftTimer_ += realDt;
 			const float raw = (riftRevealTime_ > kMinSeconds) ? (riftTimer_ / riftRevealTime_) : 1.0f;
-			rift_->SetScale({ 1.0f, 1.0f, smooth(raw) });
+			rift_->SetScale({ 1.0f, 1.0f, Easing::SmoothStep01(raw) });
 			riftDone = (raw >= 1.0f);
 		}
 		if (riftDone) {
@@ -1386,8 +1303,44 @@ float ShatterlinePart::CollapseRevealT() const {
 		return 0.0f;
 	}
 	const float raw = (span > kMinSeconds) ? (local / span) : 1.0f;
-	const float u = std::clamp(raw, 0.0f, 1.0f);
-	return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u); // smoothstep
+	return Easing::SmoothStep01(raw);
+}
+
+float ShatterlinePart::BreakOrder::DistanceOf(const Vector2& uv) const {
+	return std::abs(Dot(Subtract(Vector2{ uv.x * aspect, uv.y }, origin), perp));
+}
+
+ShatterlinePart::BreakOrder ShatterlinePart::MakeBreakOrder() const {
+	BreakOrder order;
+	const float w = static_cast<float>(WindowsApplication::kUIWidth);
+	const float h = static_cast<float>(WindowsApplication::kUIHeight);
+	order.aspect = (h > 1.0f) ? (w / h) : (kFallbackAspectWidth / kFallbackAspectHeight);
+	// 切断線（無効時は水平線 y=0.5）をスクリーン UV へ
+	Vector2 cutA{ 0.0f, 0.5f };
+	Vector2 cutB{ 1.0f, 0.5f };
+	if (cutWorldValid_ && camera_) {
+		const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
+		cutA = WorldToScreenUV(cutWorldP1_, vp);
+		cutB = WorldToScreenUV(cutWorldP2_, vp);
+	}
+	// 縦横比をかけた空間で、線の向きと垂直な向きを求める
+	order.origin = { cutA.x * order.aspect, cutA.y };
+	Vector2 dir{ cutB.x * order.aspect - order.origin.x, cutB.y - order.origin.y };
+	const float length = std::sqrt(dir.x * dir.x + dir.y * dir.y);
+	if (length > kMinVectorLength) {
+		dir.x /= length;
+		dir.y /= length;
+	} else {
+		dir = { 1.0f, 0.0f };
+	}
+	order.perp = { -dir.y, dir.x };
+	// 画面の四隅のうち一番遠い距離（全画面を覆う）
+	const float topLeft = order.DistanceOf({ 0.0f, 0.0f });
+	const float topRight = order.DistanceOf({ 1.0f, 0.0f });
+	const float bottomLeft = order.DistanceOf({ 0.0f, 1.0f });
+	const float bottomRight = order.DistanceOf({ 1.0f, 1.0f });
+	order.maxDist = (std::max)((std::max)(topLeft, topRight), (std::max)(bottomLeft, bottomRight)) * kBreakDistMargin;
+	return order;
 }
 
 // F2: cells_（スクリーンUVの凸多角形）を、切断深度の前方平面へ射影してワールド三角形にし、
@@ -1407,10 +1360,10 @@ void ShatterlinePart::BuildCellMeshesAndUpload() {
 		const float ndcX = uv.x * 2.0f - 1.0f;
 		const float ndcY = 1.0f - uv.y * 2.0f;
 		const Vector3 farW = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);
-		Vector3 rd{ farW.x - camPos.x, farW.y - camPos.y, farW.z - camPos.z };
-		const float rl = std::sqrt(rd.x * rd.x + rd.y * rd.y + rd.z * rd.z);
+		Vector3 rd = Subtract(farW, camPos);
+		const float rl = Length(rd);
 		if (rl > kMinNormalizeLength) { rd.x /= rl; rd.y /= rl; rd.z /= rl; }
-		float denom = rd.x * camFwd.x + rd.y * camFwd.y + rd.z * camFwd.z;
+		float denom = Dot(rd, camFwd);
 		if (denom < kMinRayDenom) {
 			denom = kMinRayDenom;
 		}
@@ -1424,33 +1377,8 @@ void ShatterlinePart::BuildCellMeshesAndUpload() {
 
 	// 割れ順（F3）：切断線をスクリーンUV→aspect空間へ射影し、各セル重心の垂直距離 breakDist と
 	// 全画面を覆う最大垂直距離 maxDist を確定する（F1 の割れ順プレビューと同じ式＝確認した順序と一致）。
-	const float w = static_cast<float>(WindowsApplication::kUIWidth);
-	const float h = static_cast<float>(WindowsApplication::kUIHeight);
-	const float aspect = (h > 1.0f) ? (w / h) : (kFallbackAspectWidth / kFallbackAspectHeight);
-	Vector2 cutA{ 0.0f, 0.5f }, cutB{ 1.0f, 0.5f };
-	if (cutWorldValid_) {
-		const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
-		auto worldToUV = [&](const Vector3& wld, Vector2& uv) {
-			const float wx = wld.x * vp.m[0][0] + wld.y * vp.m[1][0] + wld.z * vp.m[2][0] + vp.m[3][0];
-			const float wy = wld.x * vp.m[0][1] + wld.y * vp.m[1][1] + wld.z * vp.m[2][1] + vp.m[3][1];
-			float ww = wld.x * vp.m[0][3] + wld.y * vp.m[1][3] + wld.z * vp.m[2][3] + vp.m[3][3];
-			if (ww <= kMinClipW) {
-				ww = kMinClipW;
-			}
-			uv = { (wx / ww) * 0.5f + 0.5f, 1.0f - ((wy / ww) * 0.5f + 0.5f) };
-		};
-		worldToUV(cutWorldP1_, cutA);
-		worldToUV(cutWorldP2_, cutB);
-	}
-	const Vector2 cutAa{ cutA.x * aspect, cutA.y };
-	const Vector2 cutBa{ cutB.x * aspect, cutB.y };
-	Vector2 cutDir{ cutBa.x - cutAa.x, cutBa.y - cutAa.y };
-	const float cutLen = std::sqrt(cutDir.x * cutDir.x + cutDir.y * cutDir.y);
-	if (cutLen > kMinVectorLength) { cutDir.x /= cutLen; cutDir.y /= cutLen; } else { cutDir = { 1.0f, 0.0f }; }
-	const Vector2 cutPerp{ -cutDir.y, cutDir.x };
-	auto perpDist = [&](float px, float py) { return std::abs((px - cutAa.x) * cutPerp.x + (py - cutAa.y) * cutPerp.y); };
-	cellMaxBreakDist_ = (std::max)((std::max)(perpDist(0.0f, 0.0f), perpDist(aspect, 0.0f)),
-	                                        (std::max)(perpDist(0.0f, 1.0f), perpDist(aspect, 1.0f))) * kBreakDistMargin;
+	const BreakOrder order = MakeBreakOrder();
+	cellMaxBreakDist_ = order.maxDist;
 	cellRuntime_.assign(cells_.size(), CellRuntime{});
 
 	for (size_t ci = 0; ci < cells_.size(); ++ci) {
@@ -1458,7 +1386,7 @@ void ShatterlinePart::BuildCellMeshesAndUpload() {
 		const size_t m = cell.polyUV.size();
 		const Vector3 cW = uvToWorld(cell.centroidUV);
 		cellCentroidWorld_[ci] = cW;
-		cellRuntime_[ci].breakDist = perpDist(cell.centroidUV.x * aspect, cell.centroidUV.y);
+		cellRuntime_[ci].breakDist = order.DistanceOf(cell.centroidUV);
 
 		ScreenShardRenderer::CellMesh mesh;
 		mesh.verts.reserve(m * kVertsPerTriangle);
@@ -1518,7 +1446,7 @@ void ShatterlinePart::UpdateCells(float realDt) {
 	const Vector3 lineW{ cutWorldP2_.x - cutWorldP1_.x,
 	                     cutWorldP2_.y - cutWorldP1_.y,
 	                     cutWorldP2_.z - cutWorldP1_.z };
-	const float lineWW = lineW.x * lineW.x + lineW.y * lineW.y + lineW.z * lineW.z;
+	const float lineWW = LengthSquared(lineW);
 
 	for (size_t ci = 0; ci < cellRuntime_.size(); ++ci) {
 		CellRuntime& rt = cellRuntime_[ci];
@@ -1531,11 +1459,11 @@ void ShatterlinePart::UpdateCells(float realDt) {
 				rt.lifeDur = (std::max)(randRange(breakLifeMin_, breakLifeMax_), kMinBreakLifeSeconds);
 				// 視点方向へ飛び出す（pop）＋ ランダム拡散
 				const Vector3 cW = cellCentroidWorld_[ci];
-				Vector3 toCam{ camPos.x - cW.x, camPos.y - cW.y, camPos.z - cW.z };
-				const float tl = std::sqrt(toCam.x * toCam.x + toCam.y * toCam.y + toCam.z * toCam.z);
+				Vector3 toCam = Subtract(camPos, cW);
+				const float tl = Length(toCam);
 				if (tl > kMinVectorLength) { toCam.x /= tl; toCam.y /= tl; toCam.z /= tl; }
 				Vector3 rnd{ randSym(), randSym(), randSym() };
-				const float rl = std::sqrt(rnd.x * rnd.x + rnd.y * rnd.y + rnd.z * rnd.z);
+				const float rl = Length(rnd);
 				if (rl > kMinVectorLength) { rnd.x /= rl; rnd.y /= rl; rnd.z /= rl; }
 				rt.vel = { toCam.x * breakPopSpeed_ + rnd.x * breakSpread_,
 				           toCam.y * breakPopSpeed_ + rnd.y * breakSpread_,
@@ -1561,7 +1489,7 @@ void ShatterlinePart::UpdateCells(float realDt) {
 			rt.offset.z += rt.vel.z * realDt;
 			// 現在位置から最も近い断裂線上の点へ引く（線分 P1..P2 への最近点）
 			const Vector3 cWcur = cellCentroidWorld_[ci];
-			const Vector3 Q{ cWcur.x + rt.offset.x, cWcur.y + rt.offset.y, cWcur.z + rt.offset.z };
+			const Vector3 Q = Add(cWcur, rt.offset);
 			float tt = (lineWW > kMinNormalizeLength)
 				? ((Q.x - lineP1.x) * lineW.x + (Q.y - lineP1.y) * lineW.y + (Q.z - lineP1.z) * lineW.z) / lineWW
 				: 0.0f;
@@ -1569,7 +1497,7 @@ void ShatterlinePart::UpdateCells(float realDt) {
 			Vector3 gdir{ (lineP1.x + lineW.x * tt) - Q.x,
 			              (lineP1.y + lineW.y * tt) - Q.y,
 			              (lineP1.z + lineW.z * tt) - Q.z };
-			const float gl = std::sqrt(gdir.x * gdir.x + gdir.y * gdir.y + gdir.z * gdir.z);
+			const float gl = Length(gdir);
 			if (gl > kMinVectorLength) { gdir.x /= gl; gdir.y /= gl; gdir.z /= gl; }
 			rt.vel.x += gdir.x * breakGravity_ * realDt;
 			rt.vel.y += gdir.y * breakGravity_ * realDt;
@@ -1689,8 +1617,8 @@ void ShatterlinePart::BuildCells() {
 		for (size_t k = 0; k < m; ++k) {
 			const Vector2& a = poly[k];
 			const Vector2& b = poly[(k + 1) % m];
-			const float fa = (a.x - mid.x) * dir.x + (a.y - mid.y) * dir.y;
-			const float fb = (b.x - mid.x) * dir.x + (b.y - mid.y) * dir.y;
+			const float fa = Dot(Subtract(a, mid), dir);
+			const float fb = Dot(Subtract(b, mid), dir);
 			const bool inA = fa <= 0.0f;
 			const bool inB = fb <= 0.0f;
 			if (inA) {
@@ -1698,7 +1626,7 @@ void ShatterlinePart::BuildCells() {
 			}
 			if (inA != inB) {
 				const float t = fa / (fa - fb);
-				out.push_back({ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t });
+				out.push_back(Lerp(a, b, t));
 			}
 		}
 		poly.swap(out);
@@ -1710,8 +1638,8 @@ void ShatterlinePart::BuildCells() {
 			if (j == i) {
 				continue;
 			}
-			const Vector2 dir{ seeds[j].x - seeds[i].x, seeds[j].y - seeds[i].y };
-			if (dir.x * dir.x + dir.y * dir.y < kMinSeedDistanceSq) {
+			const Vector2 dir = Subtract(seeds[j], seeds[i]);
+			if (Dot(dir, dir) < kMinSeedDistanceSq) {
 				continue;
 			}
 			const Vector2 mid{ (seeds[i].x + seeds[j].x) * 0.5f, (seeds[i].y + seeds[j].y) * 0.5f };
@@ -1764,35 +1692,8 @@ void ShatterlinePart::DrawCellBordersDebug() {
 		return;
 	}
 
-	const float w = static_cast<float>(WindowsApplication::kUIWidth);
-	const float h = static_cast<float>(WindowsApplication::kUIHeight);
-	const float aspect = (h > 1.0f) ? (w / h) : (kFallbackAspectWidth / kFallbackAspectHeight);
-
-	// 切断線（無効時は水平線 y=0.5）をスクリーンUVへ
-	Vector2 A{ 0.0f, 0.5f }, B{ 1.0f, 0.5f };
-	if (cutWorldValid_) {
-		const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
-		auto worldToUV = [&](const Vector3& wld, Vector2& uv) {
-			const float wx = wld.x * vp.m[0][0] + wld.y * vp.m[1][0] + wld.z * vp.m[2][0] + vp.m[3][0];
-			const float wy = wld.x * vp.m[0][1] + wld.y * vp.m[1][1] + wld.z * vp.m[2][1] + vp.m[3][1];
-			float ww = wld.x * vp.m[0][3] + wld.y * vp.m[1][3] + wld.z * vp.m[2][3] + vp.m[3][3];
-			if (ww <= kMinClipW) {
-				ww = kMinClipW;
-			}
-			uv = { (wx / ww) * 0.5f + 0.5f, 1.0f - ((wy / ww) * 0.5f + 0.5f) };
-		};
-		worldToUV(cutWorldP1_, A);
-		worldToUV(cutWorldP2_, B);
-	}
-	const Vector2 Aa{ A.x * aspect, A.y };
-	const Vector2 Ba{ B.x * aspect, B.y };
-	Vector2 ldir{ Ba.x - Aa.x, Ba.y - Aa.y };
-	const float llen = std::sqrt(ldir.x * ldir.x + ldir.y * ldir.y);
-	if (llen > kMinVectorLength) { ldir.x /= llen; ldir.y /= llen; } else { ldir = { 1.0f, 0.0f }; }
-	const Vector2 perp{ -ldir.y, ldir.x };
-	auto perpDist = [&](float px, float py) { return std::abs((px - Aa.x) * perp.x + (py - Aa.y) * perp.y); };
-	const float maxDist = (std::max)((std::max)(perpDist(0.0f, 0.0f), perpDist(aspect, 0.0f)),
-	                                 (std::max)(perpDist(0.0f, 1.0f), perpDist(aspect, 1.0f))) * kBreakDistMargin;
+	// 切断線（無効時は水平線 y=0.5）からの距離で割れ順を測る
+	const BreakOrder order = MakeBreakOrder();
 
 	// スクリーンUV → ワールド（DrawAimLine と同じ中間深度アンプロジェクト）
 	const Matrix4x4 invVP = Inverse(camera_->GetViewProjectionMatrix());
@@ -1804,8 +1705,8 @@ void ShatterlinePart::DrawCellBordersDebug() {
 
 	const float scrub = std::clamp(cellPreviewRevealT_, 0.0f, 1.0f);
 	for (const auto& cell : cells_) {
-		const float norm = (maxDist > kMinVectorLength)
-			? (perpDist(cell.centroidUV.x * aspect, cell.centroidUV.y) / maxDist) : 0.0f; // 0=線際(先), 1=端(後)
+		const float norm = (order.maxDist > kMinVectorLength)
+			? (order.DistanceOf(cell.centroidUV) / order.maxDist) : 0.0f; // 0=線際(先), 1=端(後)
 		Vector4 col;
 		if (norm <= scrub) { // 既に割れた
 			col = kBrokenDebugColor;
@@ -1876,27 +1777,26 @@ void ShatterlinePart::ApplyCamera(float realDt) {
 	}
 
 	// 初回は実カメラ姿勢から移動を開始（発動直後のスナップ防止）。移動の「開始姿勢」も確定。
+	// 今の姿勢を開始姿勢に固定して、このフェーズへの移動を始める
+	auto beginCamMove = [this]() {
+		camFromEye_  = camEyeCur_;
+		camFromLook_ = camLookCur_;
+		camFromFov_  = camFovCur_;
+		camMoveTimer_ = 0.0f;
+		camArrived_   = false;
+		camMovePhase_ = phase_;
+	};
 	if (!camInit_) {
 		camEyeCur_  = baseEye;
 		camLookCur_ = player;
 		camFovCur_  = baseFov;
-		camFromEye_  = camEyeCur_;
-		camFromLook_ = camLookCur_;
-		camFromFov_  = camFovCur_;
-		camMoveTimer_ = 0.0f;
-		camArrived_   = false;
-		camMovePhase_ = phase_;
-		camInit_      = true;
+		beginCamMove();
+		camInit_    = true;
 	}
 
 	// フェーズが変わったら、現在姿勢を開始姿勢に固定して新しい移動を開始（手続き形式）。
 	if (camMovePhase_ != phase_) {
-		camFromEye_  = camEyeCur_;
-		camFromLook_ = camLookCur_;
-		camFromFov_  = camFovCur_;
-		camMoveTimer_ = 0.0f;
-		camArrived_   = false;
-		camMovePhase_ = phase_;
+		beginCamMove();
 	}
 
 	// 決定的なフェーズ間移動：camEaseTime_ 秒で必ず完了（smoothstep）。
@@ -1905,19 +1805,16 @@ void ShatterlinePart::ApplyCamera(float realDt) {
 	camMoveTimer_ += realDt;
 	float u = camMoveTimer_ / dur;
 	if (u >= 1.0f) { u = 1.0f; camArrived_ = true; }
-	const float s = u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u); // smoothstep
-	auto lerp3 = [](const Vector3& a, const Vector3& b, float t) -> Vector3 {
-		return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t };
-	};
-	camEyeCur_  = lerp3(camFromEye_,  tgtEye,  s);
-	camLookCur_ = lerp3(camFromLook_, tgtLook, s);
+	const float s = Easing::SmoothStep01(u);
+	camEyeCur_  = Lerp(camFromEye_,  tgtEye,  s);
+	camLookCur_ = Lerp(camFromLook_, tgtLook, s);
 	camFovCur_  = camFromFov_ + (tgtFov - camFromFov_) * s;
 
 	// 注視点 → yaw/pitch を逆算してカメラへ適用
 	Vector3 dir{ camLookCur_.x - camEyeCur_.x,
 	             camLookCur_.y - camEyeCur_.y,
 	             camLookCur_.z - camEyeCur_.z };
-	float dlen = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+	float dlen = Length(dir);
 	if (dlen < kMinLength) { // 退避：eye と look がほぼ同一なら触らない
 		return;
 	}
@@ -1950,10 +1847,10 @@ bool ShatterlinePart::BuildCutPlaneFromScreenLine(float angle, Vector3& outNorma
 		const float ndcX = (px.x / w) * 2.0f - 1.0f;
 		const float ndcY = 1.0f - (px.y / h) * 2.0f;
 		const Vector3 farW = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);
-		return { farW.x - eye.x, farW.y - eye.y, farW.z - eye.z };
+		return Subtract(farW, eye);
 	};
-	Vector3 n = CrossVec(rayDir(center), rayDir(along));
-	const float len = std::sqrt(n.x * n.x + n.y * n.y + n.z * n.z);
+	Vector3 n = Cross(rayDir(center), rayDir(along));
+	const float len = Length(n);
 	if (len < kMinNormalizeLength) {
 		return false;
 	}
@@ -1970,10 +1867,10 @@ void ShatterlinePart::BuildSliceMotion(const Vector3& center, float radius, cons
 	const float signedDist = Dot(n, center) - slice.distance;
 	const Vector3 pivot{ center.x - n.x * signedDist, center.y - n.y * signedDist, center.z - n.z * signedDist };
 	// 回転の軸：面の中で視線と直角な向き（その敵の奥行きでの、画面上の切断線の向き）
-	const Vector3 toPivot{ pivot.x - eye.x, pivot.y - eye.y, pivot.z - eye.z };
-	Vector3 axis = CrossVec(n, toPivot);
-	const float axisLen = std::sqrt(Dot(axis, axis));
-	const float viewLen = std::sqrt(Dot(toPivot, toPivot));
+	const Vector3 toPivot = Subtract(pivot, eye);
+	Vector3 axis = Cross(n, toPivot);
+	const float axisLen = Length(axis);
+	const float viewLen = Length(toPivot);
 	if (axisLen < kMinNormalizeLength || viewLen < kMinNormalizeLength) {
 		// カメラが敵の中にいるなど、向きが決まらないときは動かさない
 		for (int half = 0; half < kSliceHalfCount; ++half) {
@@ -1994,11 +1891,11 @@ void ShatterlinePart::BuildSliceMotion(const Vector3& center, float radius, cons
 		const float side = (half == kSliceHalfFront) ? 1.0f : -1.0f;
 		const Vector3 capNormal{ -n.x * side, -n.y * side, -n.z * side };
 		// 軸のまわりに +θ 回すと切り口の法線は (軸 × 法線) の向きへ倒れる。それがカメラへ近づく向きなら +、遠ざかるなら −
-		const float turn = (Dot(CrossVec(axis, capNormal), toEye) >= 0.0f) ? 1.0f : -1.0f;
-		const Matrix4x4 rotation = MakeAxisAngleRowMatrix(axis, angle * turn);
+		const float turn = (Dot(Cross(axis, capNormal), toEye) >= 0.0f) ? 1.0f : -1.0f;
+		const Matrix4x4 rotation = MakeRotateAxisAngleMatrix(axis, angle * turn);
 
 		// 中心へ移す → 回す → 戻す → ずらす（行ベクトル規約：x' = (x − p) R + p + offset）
-		const Vector3 pivotRotated = RotateRow(pivot, rotation);
+		const Vector3 pivotRotated = TransformDirection(pivot, rotation);
 		Matrix4x4 motion = rotation;
 		motion.m[3][0] = pivot.x - pivotRotated.x + axis.x * slide * side + n.x * separate * side;
 		motion.m[3][1] = pivot.y - pivotRotated.y + axis.y * slide * side + n.y * separate * side;

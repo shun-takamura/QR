@@ -275,6 +275,10 @@ public:
 	bool IsGPUPending() const { return loadState_ == LoadState::GPUPending; }
 
 private:
+	/// <summary>全インデックスを 1 回で描く（ID パス・影のパス。PSO とルートシグネチャはパス側で設定済み。GPU の準備前は何もしない）</summary>
+	/// <param name="dxCore">コマンドリストの取得元</param>
+	void DrawAllIndices(DirectXCore* dxCore);
+
 
 	/// <summary>頂点バッファを作る（DirectStorage 経路は DEFAULT heap に作って読み込みを積むだけ）</summary>
 	/// <param name="dxCore">デバイスの取得元</param>
@@ -292,10 +296,6 @@ private:
 	/// <param name="dxCore">コマンドリストの取得元</param>
 	void FinishBufferData(DirectXCore* dxCore);
 
-	/// <summary>assimp のノードを再帰的に Node へ変換する</summary>
-	/// <param name="node">assimp のノード</param>
-	/// <returns>変換した Node</returns>
-	Node ReadNode(aiNode* node);
 
 	/// <summary>assimp でモデルを読み、頂点・インデックス・ノード階層を modelData_ に入れる</summary>
 	/// <param name="directoryPath">モデルのあるディレクトリ</param>

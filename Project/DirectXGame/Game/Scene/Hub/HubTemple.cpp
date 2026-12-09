@@ -12,6 +12,7 @@
 #include "Water/WaterSurface.h"
 #include "Water/WaterReflection.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include <cmath>
 
 #ifdef _DEBUG
@@ -23,8 +24,6 @@ namespace {
 	constexpr float kReflectionFarClip = 100.0f;
 	// 一回りの角度 [度]
 	constexpr float kFullTurnDegrees = 360.0f;
-	// Vector3 の JSON 配列に要る要素の数
-	constexpr int kVector3ComponentCount = 3;
 
 	// tools/BlenderPipeline/gen_hub_temple.py --export Assets/Models/HubTemple を cook したもの
 	constexpr const char* kModelDir = "Resources/Models/HubTemple";
@@ -300,31 +299,28 @@ void HubTemple::DrawFloor(const Camera& camera) {
 	floor_->Draw(camera, iblPath_, reflection_.get());
 }
 
+template <class Self, class Visitor>
+void HubTemple::VisitTuning(Self& self, const Visitor& v) {
+	v("doorPosition", self.doorPosition_);
+	v("gateSpeedScale", self.gateSpeedScale_);
+	v("doorScale", self.doorScale_);
+	v("doorMarbleEnv", self.doorMarbleEnv_);
+	v("doorGoldEnv", self.doorGoldEnv_);
+	v("floorF0", self.floorF0_);
+	v("floorReflection", self.floorReflection_);
+	v("floorAmbient", self.floorAmbient_);
+	v.Elements("rings", self.rings_.size(), [&self](size_t i, const auto& ring) {
+		ring("tiltY", self.rings_[i].tiltY);
+		ring("tiltZ", self.rings_[i].tiltZ);
+		ring("spinDegPerSec", self.rings_[i].spinDegPerSec);
+	});
+}
+
 void HubTemple::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	const JsonValue& door = node["doorPosition"];
-	if (door.IsArray() && door.Size() >= kVector3ComponentCount) {
-		doorPosition_ = { static_cast<float>(door[0].AsDouble(doorPosition_.x)),
-			static_cast<float>(door[1].AsDouble(doorPosition_.y)), static_cast<float>(door[2].AsDouble(doorPosition_.z)) };
-	}
-	gateSpeedScale_ = static_cast<float>(node["gateSpeedScale"].AsDouble(gateSpeedScale_));
-	doorScale_ = static_cast<float>(node["doorScale"].AsDouble(doorScale_));
-	doorMarbleEnv_ = static_cast<float>(node["doorMarbleEnv"].AsDouble(doorMarbleEnv_));
-	doorGoldEnv_ = static_cast<float>(node["doorGoldEnv"].AsDouble(doorGoldEnv_));
-	floorF0_ = static_cast<float>(node["floorF0"].AsDouble(floorF0_));
-	floorReflection_ = static_cast<float>(node["floorReflection"].AsDouble(floorReflection_));
-	floorAmbient_ = static_cast<float>(node["floorAmbient"].AsDouble(floorAmbient_));
-	const JsonValue& rings = node["rings"];
-	if (rings.IsArray()) {
-		for (size_t i = 0; i < rings.Size() && i < rings_.size(); ++i) {
-			Ring& ring = rings_[i];
-			ring.tiltY = static_cast<float>(rings[i]["tiltY"].AsDouble(ring.tiltY));
-			ring.tiltZ = static_cast<float>(rings[i]["tiltZ"].AsDouble(ring.tiltZ));
-			ring.spinDegPerSec = static_cast<float>(rings[i]["spinDegPerSec"].AsDouble(ring.spinDegPerSec));
-		}
-	}
+	VisitTuning(*this, JsonTuning::Reader(node));
 	if (doorFrame_) {
 		ApplyDoor();
 	}
@@ -332,27 +328,7 @@ void HubTemple::LoadTuning(const JsonValue& node) {
 
 void HubTemple::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	JsonValue door = JsonValue::MakeArray();
-	door.Push(JsonValue(static_cast<double>(doorPosition_.x)));
-	door.Push(JsonValue(static_cast<double>(doorPosition_.y)));
-	door.Push(JsonValue(static_cast<double>(doorPosition_.z)));
-	node["doorPosition"] = std::move(door);
-	node["gateSpeedScale"] = JsonValue(static_cast<double>(gateSpeedScale_));
-	node["doorScale"] = JsonValue(static_cast<double>(doorScale_));
-	node["doorMarbleEnv"] = JsonValue(static_cast<double>(doorMarbleEnv_));
-	node["doorGoldEnv"] = JsonValue(static_cast<double>(doorGoldEnv_));
-	node["floorF0"] = JsonValue(static_cast<double>(floorF0_));
-	node["floorReflection"] = JsonValue(static_cast<double>(floorReflection_));
-	node["floorAmbient"] = JsonValue(static_cast<double>(floorAmbient_));
-	JsonValue rings = JsonValue::MakeArray();
-	for (const Ring& ring : rings_) {
-		JsonValue r = JsonValue::MakeObject();
-		r["tiltY"] = JsonValue(static_cast<double>(ring.tiltY));
-		r["tiltZ"] = JsonValue(static_cast<double>(ring.tiltZ));
-		r["spinDegPerSec"] = JsonValue(static_cast<double>(ring.spinDegPerSec));
-		rings.Push(std::move(r));
-	}
-	node["rings"] = std::move(rings);
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void HubTemple::OnImGui() {

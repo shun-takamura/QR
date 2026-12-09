@@ -117,6 +117,18 @@ private:
     /// <param name="emitter3d">更新する 3D の音</param>
     void Apply3DDSP(SoundEmitter3D& emitter3d);
 
+    /// <summary>2D の音を鳴らす（同じ名前の音は止めてから）。Play2DSound / Play2DSoundLooped の本体</summary>
+    /// <param name="name">音の名前</param>
+    /// <param name="volume">音量</param>
+    /// <param name="loop">無限ループするか</param>
+    void Start2DSound(const std::string& name, float volume, bool loop);
+    /// <summary>ソースボイスを作って音のバッファを積む（Start はしない）</summary>
+    /// <param name="soundData">音のデータ</param>
+    /// <param name="voiceFlags">ボイスを作るときのフラグ</param>
+    /// <param name="loop">バッファ全体を無限ループするか</param>
+    /// <returns>作ったボイス</returns>
+    IXAudio2SourceVoice* CreateVoiceWithBuffer(const SoundData& soundData, UINT32 voiceFlags, bool loop);
+
     Microsoft::WRL::ComPtr<IXAudio2> xAudio2_;
     IXAudio2MasteringVoice* masterVoice_ = nullptr;
 

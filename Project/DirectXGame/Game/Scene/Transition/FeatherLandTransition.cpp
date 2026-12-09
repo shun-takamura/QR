@@ -10,16 +10,13 @@
 #include "Game.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3t² − 2t³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3t² − 2t³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 波を解く範囲の一辺（着地点のまわりのワールドの長さ）[m]
 	constexpr float kRippleSimSize = 14.0f;
 	// 画面いっぱいに広がるよう速めにした波の速さ
@@ -94,19 +91,6 @@ namespace {
 	// kPi と Vector3 の Lerp はエンジンの MathUtility.h のものを使う
 	constexpr float kHalfPi = kPi * 0.5f;
 
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float t) {
-		t = std::clamp(t, 0.0f, 1.0f);
-		return t * t * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * t);
-	}
-	/// <summary>a から b へ t で線形補間する</summary>
-	/// <param name="a">t = 0 の値</param>
-	/// <param name="b">t = 1 の値</param>
-	/// <param name="t">補間の割合</param>
-	/// <returns>補間した値</returns>
-	float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 }
 
 void FeatherLandTransition::OnInitialize() {
@@ -188,18 +172,18 @@ float FeatherLandTransition::EyelidClosure() const {
 	if (GetState() != TransitionState::FadeIn) {
 		return 1.0f;
 	}
-	return SmoothStep01((GetPhaseTime() - settings_.eyelidStart) / (std::max)(settings_.eyelidDuration, kMinPhaseSeconds));
+	return Easing::SmoothStep01((GetPhaseTime() - settings_.eyelidStart) / (std::max)(settings_.eyelidDuration, kMinPhaseSeconds));
 }
 
 float FeatherLandTransition::RainAlpha() const {
 	if (GetState() != TransitionState::FadeIn) {
 		return 0.0f;
 	}
-	return 1.0f - SmoothStep01((GetPhaseTime() - settings_.rainFadeStart) / (std::max)(settings_.rainFadeTime, kMinPhaseSeconds));
+	return 1.0f - Easing::SmoothStep01((GetPhaseTime() - settings_.rainFadeStart) / (std::max)(settings_.rainFadeTime, kMinPhaseSeconds));
 }
 
 float FeatherLandTransition::WaterVisibility() const {
-	return SmoothStep01(RevealSeconds() / (std::max)(settings_.tiltTime, kMinPhaseSeconds));
+	return Easing::SmoothStep01(RevealSeconds() / (std::max)(settings_.tiltTime, kMinPhaseSeconds));
 }
 
 float FeatherLandTransition::EmergeProgress() const {
@@ -207,7 +191,7 @@ float FeatherLandTransition::EmergeProgress() const {
 		return 0.0f;
 	}
 	const float t = RevealSeconds() - hero_.landedTime - settings_.emergeDelay;
-	return SmoothStep01(t / (std::max)(settings_.emergeTime, kMinPhaseSeconds));
+	return Easing::SmoothStep01(t / (std::max)(settings_.emergeTime, kMinPhaseSeconds));
 }
 
 float FeatherLandTransition::DissolveProgress() const {
@@ -240,7 +224,7 @@ void FeatherLandTransition::SpawnFeather() {
 		return;
 	}
 	std::uniform_real_distribution<float> unit(0.0f, 1.0f);
-	const auto range = [&](float a, float b) { return a + (b - a) * unit(random_); };
+	const auto range = [&](float a, float b) { return Lerp(a, b, unit(random_)); };
 	const Settings& s = settings_;
 	const float aspect = GetScreenWidth() / (std::max)(GetScreenHeight(), 1.0f);
 
@@ -362,7 +346,7 @@ void FeatherLandTransition::UpdateHero(float dt) {
 		// 水面が近づいたら水平に寝ていく（開く側だけ）
 		float settle = 0.0f;
 		if (GetState() == TransitionState::FadeOut) {
-			settle = SmoothStep01(1.0f - (hero_.position.y - waterY_) / (std::max)(s.settleHeight, kMinSettleHeight));
+			settle = Easing::SmoothStep01(1.0f - (hero_.position.y - waterY_) / (std::max)(s.settleHeight, kMinSettleHeight));
 		}
 		hero_.look.rotation = {
 			Lerp(s.heroFacePitch, kHalfPi, settle),
@@ -432,7 +416,7 @@ void FeatherLandTransition::UpdateCamera(float dt) {
 	// 追う位置：大きい一枚の高さ（と左右の振れの一部）へなめらかに追いつく。奥行きは原点のまま
 	if (hero_.active && !hero_.landed) {
 		const float follow = (GetState() == TransitionState::FadeIn)
-			? SmoothStep01((GetPhaseTime() - s.followStartTime) / kFollowBlendSeconds) : 1.0f;
+			? Easing::SmoothStep01((GetPhaseTime() - s.followStartTime) / kFollowBlendSeconds) : 1.0f;
 		const Vector3 target = { hero_.position.x * s.followSide * follow, hero_.position.y * follow, 0.0f };
 		const float k = 1.0f - std::exp(-s.followStiffness * dt);
 		followEye_ = Lerp(followEye_, target, k);

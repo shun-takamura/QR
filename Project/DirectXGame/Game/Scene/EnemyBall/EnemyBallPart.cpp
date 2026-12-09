@@ -16,9 +16,11 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include "MathUtility.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #endif
 
 namespace {
@@ -35,43 +37,8 @@ namespace {
 	// 打ち返した音（毎回この中から選ぶ。近接の振りと同じ音）
 	constexpr std::array<const char*, 3> kReflectSounds = { "se_player_melee_00", "se_player_melee_01", "se_player_melee_02" };
 
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	Vector3 Mul(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
-	float Dot3(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-	Vector3 Normalized(const Vector3& v, const Vector3& fallback) {
-		const float l = std::sqrt(Dot3(v, v));
-		return l > kNearZeroLength ? Mul(v, 1.0f / l) : fallback;
-	}
-
-	/// <summary>今の向きを目標の向きへ、最大 maxAngle だけ回す</summary>
-	/// <param name="from">今の向き（単位ベクトル）</param>
-	/// <param name="to">目標の向き（単位ベクトル）</param>
-	/// <param name="maxAngle">回してよい角度 [ラジアン]</param>
-	/// <returns>回した向き</returns>
-	Vector3 TurnToward(const Vector3& from, const Vector3& to, float maxAngle) {
-		const float angle = std::acos(std::clamp(Dot3(from, to), -1.0f, 1.0f));
-		if (angle <= maxAngle || angle < kNearZeroLength) {
-			return to;
-		}
-		const float t = maxAngle / angle;
-		return Normalized(Add(Mul(from, 1.0f - t), Mul(to, t)), to);
-	}
-
 	using JsonTuning::ReadFloat;
 	using JsonTuning::ReadInt;
-#ifdef _DEBUG
-	/// <summary>文字列の入力欄</summary>
-	/// <param name="label">見出し</param>
-	/// <param name="s">編集する文字列</param>
-	void InputString(const char* label, std::string& s) {
-		char buf[kNameBufferSize];
-		std::snprintf(buf, sizeof(buf), "%s", s.c_str());
-		if (ImGui::InputText(label, buf, sizeof(buf))) {
-			s = buf;
-		}
-	}
-#endif
 }
 
 void EnemyBallPart::Initialize(IEnemyRigHost* host, const EnemyRigPart* rig) {
@@ -107,8 +74,8 @@ bool EnemyBallPart::Throw(IImGuiEditable* owner) {
 	b.pos = pos;
 	b.scale = scale;
 	b.life = life_;
-	const Vector3 dir = Normalized(Sub(host_->GetRigPlayerAimPoint(), pos), { 0.0f, 0.0f, -1.0f });
-	b.velocity = Mul(dir, speed_);
+	const Vector3 dir = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), pos), { 0.0f, 0.0f, -1.0f }, kNearZeroLength);
+	b.velocity = Scale(dir, speed_);
 	e->SetScale({ scale, scale, scale });
 	// 当たり判定（外殻 EnemyGuard：自機の弾を弾く）は見た目の大きさに合わせる（判定は実体の拡大を見ない）
 	{
@@ -161,9 +128,9 @@ bool EnemyBallPart::TouchesPlayerMelee(const Ball& b) const {
 	if (!host_->GetRigPlayerMeleeReach(reachCenter, reachRadius)) {
 		return false;
 	}
-	const Vector3 off = Sub(b.pos, reachCenter);
+	const Vector3 off = Subtract(b.pos, reachCenter);
 	const float r = radius_ * b.scale + reachRadius;
-	return Dot3(off, off) <= r * r;
+	return Dot(off, off) <= r * r;
 }
 
 void EnemyBallPart::Update(float dt) {
@@ -176,8 +143,8 @@ void EnemyBallPart::Update(float dt) {
 	// カメラが進んだ分（レールの前進）。投げた球もこれだけ一緒に動かし、自機へ迫る速さを speed_ のままにする
 	Vector3 camStep{ 0.0f, 0.0f, 0.0f };
 	if (followCamera_ && hasPrevCamPos_) {
-		camStep = Sub(camPos, prevCamPos_);
-		if (Dot3(camStep, camStep) > kCameraJumpDistance * kCameraJumpDistance) {
+		camStep = Subtract(camPos, prevCamPos_);
+		if (Dot(camStep, camStep) > kCameraJumpDistance * kCameraJumpDistance) {
 			camStep = { 0.0f, 0.0f, 0.0f };
 		}
 	}
@@ -203,22 +170,22 @@ void EnemyBallPart::Update(float dt) {
 		if (b.state == State::Thrown) {
 			b.pos = Add(b.pos, camStep);
 			// ゆっくり自機へ曲がる（重力なし・速さは一定）
-			const Vector3 cur = Normalized(b.velocity, { 0.0f, 0.0f, -1.0f });
-			const Vector3 want = Normalized(Sub(host_->GetRigPlayerAimPoint(), b.pos), cur);
-			b.velocity = Mul(TurnToward(cur, want, turnRate_ * dt), speed_);
+			const Vector3 cur = SafeNormalize(b.velocity, { 0.0f, 0.0f, -1.0f }, kNearZeroLength);
+			const Vector3 want = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), b.pos), cur, kNearZeroLength);
+			b.velocity = Scale(TurnToward(cur, want, turnRate_ * dt), speed_);
 			// 近接が当たったら打ち返す
 			if (TouchesPlayerMelee(b)) {
 				b.state = State::Reflected;
 				b.life = life_;
 				// 打ち返した球は自機の弾を弾かない（自機の攻撃になった）
 				Gameplay::Of(b.entity).GetCollider().enabled = false;
-				Vector3 back = Mul(cur, -1.0f);
+				Vector3 back = Scale(cur, -1.0f);
 				if (b.owner) {
 					if (const Vector3* op = b.owner->GetEditableTranslate()) {
-						back = Normalized(Sub(*op, b.pos), back);
+						back = SafeNormalize(Subtract(*op, b.pos), back, kNearZeroLength);
 					}
 				}
-				b.velocity = Mul(back, reflectSpeed_);
+				b.velocity = Scale(back, reflectSpeed_);
 				if (!reflectEffect_.empty()) {
 					EffectManager::GetInstance()->Play(reflectEffect_, b.pos);
 				}
@@ -229,17 +196,17 @@ void EnemyBallPart::Update(float dt) {
 			}
 		} else {
 			// 打ち返した球は投げた敵へ速く曲がる（敵が消えていたらまっすぐ）
-			const Vector3 cur = Normalized(b.velocity, { 0.0f, 0.0f, 1.0f });
+			const Vector3 cur = SafeNormalize(b.velocity, { 0.0f, 0.0f, 1.0f }, kNearZeroLength);
 			Vector3 dir = cur;
 			if (b.owner) {
 				if (const Vector3* op = b.owner->GetEditableTranslate()) {
-					dir = TurnToward(cur, Normalized(Sub(*op, b.pos), cur), reflectTurnRate_ * dt);
+					dir = TurnToward(cur, SafeNormalize(Subtract(*op, b.pos), cur, kNearZeroLength), reflectTurnRate_ * dt);
 				}
 			}
-			b.velocity = Mul(dir, reflectSpeed_);
+			b.velocity = Scale(dir, reflectSpeed_);
 		}
 
-		b.pos = Add(b.pos, Mul(b.velocity, dt));
+		b.pos = Add(b.pos, Scale(b.velocity, dt));
 
 		// 打ち返した球：通った線分に重なった最初の敵へ当てる
 		if (b.state == State::Reflected) {
@@ -253,13 +220,13 @@ void EnemyBallPart::Update(float dt) {
 		}
 
 		// 寿命・カメラから遠い
-		const Vector3 fromCam = Sub(b.pos, camPos);
-		if (b.life <= 0.0f || Dot3(fromCam, fromCam) > despawnDistance_ * despawnDistance_) {
+		const Vector3 fromCam = Subtract(b.pos, camPos);
+		if (b.life <= 0.0f || Dot(fromCam, fromCam) > despawnDistance_ * despawnDistance_) {
 			Break(b, breakEffect_);
 			continue;
 		}
 		// 投げた球がカメラの後ろへ抜けた：画面の外なので砕けるエフェクトは出さずに消す
-		if (b.state == State::Thrown && Dot3(fromCam, camForward) < -behindCameraMargin_) {
+		if (b.state == State::Thrown && Dot(fromCam, camForward) < -behindCameraMargin_) {
 			Break(b, std::string());
 			continue;
 		}
@@ -349,8 +316,8 @@ void EnemyBallPart::ConsumeHit(BallId id) {
 }
 
 void EnemyBallPart::SparkOnSegment(const Vector3& from, const Vector3& to, float radius) {
-	const Vector3 d = Sub(to, from);
-	const float lenSq = Dot3(d, d);
+	const Vector3 d = Subtract(to, from);
+	const float lenSq = Dot(d, d);
 	if (lenSq < kNearZeroLength) {
 		return;
 	}
@@ -359,11 +326,11 @@ void EnemyBallPart::SparkOnSegment(const Vector3& from, const Vector3& to, float
 			continue;
 		}
 		// 球の中心から線分までの最も近い点
-		const float s = std::clamp(Dot3(Sub(b.pos, from), d) / lenSq, 0.0f, 1.0f);
-		const Vector3 closest = Add(from, Mul(d, s));
-		const Vector3 off = Sub(b.pos, closest);
+		const float s = std::clamp(Dot(Subtract(b.pos, from), d) / lenSq, 0.0f, 1.0f);
+		const Vector3 closest = Add(from, Scale(d, s));
+		const Vector3 off = Subtract(b.pos, closest);
 		const float r = radius_ * b.scale + radius;
-		if (Dot3(off, off) > r * r) {
+		if (Dot(off, off) > r * r) {
 			continue;
 		}
 		if (!guardEffect_.empty()) {
@@ -380,8 +347,8 @@ bool EnemyBallPart::FindThrownBallInReach(const Vector3& center, float reach, Ve
 		if (b.dead || b.state != State::Thrown) {
 			continue;
 		}
-		const Vector3 off = Sub(b.pos, center);
-		const float distSq = Dot3(off, off);
+		const Vector3 off = Subtract(b.pos, center);
+		const float distSq = Dot(off, off);
 		const float r = radius_ * b.scale + reach;
 		if (distSq > r * r) {
 			continue;
@@ -457,7 +424,7 @@ void EnemyBallPart::SaveTuning() const {
 void EnemyBallPart::OnImGui() {
 #ifdef _DEBUG
 	ImGui::Text("Balls: %d", static_cast<int>(balls_.size()));
-	InputString("Ball Prefab", ballPrefab_);
+	ImGuiInput::InputString<kNameBufferSize>("Ball Prefab", ballPrefab_);
 	ImGui::DragFloat("Speed", &speed_, 0.1f, 0.0f, 100.0f, "%.1f m/s");
 	ImGui::Checkbox("Follow Camera (レールの前進と一緒に動く)", &followCamera_);
 	ImGui::DragFloat("Turn Rate", &turnRate_, 0.01f, 0.0f, 10.0f, "%.2f rad/s");
@@ -471,9 +438,9 @@ void EnemyBallPart::OnImGui() {
 	ImGui::DragFloat("Reflect Turn Rate", &reflectTurnRate_, 0.1f, 0.0f, 50.0f, "%.1f rad/s");
 	ImGui::DragInt("Reflect Damage", &reflectDamage_, 1.0f, 0, 9999);
 	ImGui::DragFloat("Spin Speed", &spinSpeed_, 0.1f, 0.0f, 30.0f, "%.1f rad/s");
-	InputString("Reflect Effect", reflectEffect_);
-	InputString("Hit Enemy Effect", hitEnemyEffect_);
-	InputString("Break Effect", breakEffect_);
+	ImGuiInput::InputString<kNameBufferSize>("Reflect Effect", reflectEffect_);
+	ImGuiInput::InputString<kNameBufferSize>("Hit Enemy Effect", hitEnemyEffect_);
+	ImGuiInput::InputString<kNameBufferSize>("Break Effect", breakEffect_);
 	if (ImGui::Button("Save##EnemyBall")) {
 		SaveTuning();
 	}

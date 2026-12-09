@@ -2,8 +2,12 @@
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
 
 // 調整値の JSON（Resources/Json/Tuning/ など）を読み書きする共通の関数。
 // 読み込みは「キーが無い・型が違う時は今の値（コードの既定値）のまま」にそろえ、エラーにしない。
@@ -55,6 +59,157 @@ namespace JsonTuning {
 		/// <param name="key">キー</param>
 		/// <param name="v">読み込み先</param>
 		void operator()(const char* key, Vector4& v) const { v = ReadVector4(json_[key], v); }
+		/// <summary>キーの値（数値の配列）を float の配列として読む（足りない要素・数値でない要素は今の値のまま）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">読み込み先</param>
+		template <size_t N>
+		void operator()(const char* key, float (&v)[N]) const {
+			const JsonValue& array = json_[key];
+			if (!array.IsArray()) {
+				return;
+			}
+			for (size_t i = 0; i < array.Size() && i < N; ++i) {
+				v[i] = static_cast<float>(array[i].AsDouble(v[i]));
+			}
+		}
+		/// <summary>キーの値（数値の配列）を float の配列として読む（足りない要素・数値でない要素は今の値のまま）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">読み込み先</param>
+		template <size_t N>
+		void operator()(const char* key, std::array<float, N>& v) const {
+			const JsonValue& array = json_[key];
+			if (!array.IsArray()) {
+				return;
+			}
+			for (size_t i = 0; i < array.Size() && i < N; ++i) {
+				v[i] = static_cast<float>(array[i].AsDouble(v[i]));
+			}
+		}
+		/// <summary>キーの値（文字列の配列）を文字列の配列として読む（足りない要素・文字列でない要素は今の値のまま）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">読み込み先</param>
+		template <size_t N>
+		void operator()(const char* key, std::string (&v)[N]) const {
+			const JsonValue& array = json_[key];
+			if (!array.IsArray()) {
+				return;
+			}
+			for (size_t i = 0; i < array.Size() && i < N; ++i) {
+				v[i] = array[i].AsString(v[i]);
+			}
+		}
+		/// <summary>キーの値（文字列の配列）を文字列の配列として読む（足りない要素・文字列でない要素は今の値のまま）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">読み込み先</param>
+		template <size_t N>
+		void operator()(const char* key, std::array<std::string, N>& v) const {
+			const JsonValue& array = json_[key];
+			if (!array.IsArray()) {
+				return;
+			}
+			for (size_t i = 0; i < array.Size() && i < N; ++i) {
+				v[i] = array[i].AsString(v[i]);
+			}
+		}
+		/// <summary>キーの値（文字列の配列）を文字列の一覧として読み直す（配列でなければ今のまま。文字列でない要素は空文字）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">読み込み先</param>
+		void operator()(const char* key, std::vector<std::string>& v) const {
+			const JsonValue& array = json_[key];
+			if (!array.IsArray()) {
+				return;
+			}
+			v.clear();
+			for (size_t i = 0; i < array.Size(); ++i) {
+				v.push_back(array[i].AsString(std::string()));
+			}
+		}
+		/// <summary>キーの欄（オブジェクト）を、同じ Visit の書き方で読む（オブジェクトでなければ何もしない）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="visit">欄の Visit（Reader を受け取る）</param>
+		template <class Visit>
+		void Section(const char* key, Visit&& visit) const {
+			const JsonValue& section = json_[key];
+			if (section.IsObject()) {
+				visit(Reader(section));
+			}
+		}
+		/// <summary>キーの欄を、自分で調整値を読む部品（LoadTuning(const JsonValue&) を持つ）に読ませる</summary>
+		/// <param name="key">キー</param>
+		/// <param name="part">部品</param>
+		template <class T>
+		void Part(const char* key, T& part) const {
+			part.LoadTuning(json_[key]);
+		}
+		/// <summary>キーの値（名前の文字列）を列挙の値として読む（names の添字＝列挙の値。知らない名前・無い時は今の値のまま）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">読み込み先</param>
+		/// <param name="names">列挙の値の順の名前</param>
+		template <class E, size_t N>
+		void Enum(const char* key, E& v, const char* const (&names)[N]) const {
+			const JsonValue& value = json_[key];
+			if (!value.IsString()) {
+				return;
+			}
+			const std::string& name = value.AsString();
+			for (size_t i = 0; i < N; ++i) {
+				if (name == names[i]) {
+					v = static_cast<E>(i);
+					return;
+				}
+			}
+		}
+		/// <summary>キーの配列の先頭 count 個のオブジェクトを、同じ Visit の書き方で読む（オブジェクトでない要素は飛ばす）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="count">読む要素の数</param>
+		/// <param name="visit">要素の Visit（添字と Reader を受け取る）</param>
+		template <class Visit>
+		void Elements(const char* key, size_t count, Visit&& visit) const {
+			const JsonValue& array = json_[key];
+			if (!array.IsArray()) {
+				return;
+			}
+			for (size_t i = 0; i < count; ++i) {
+				const JsonValue& element = array[i];
+				if (element.IsObject()) {
+					visit(i, Reader(element));
+				}
+			}
+		}
+		/// <summary>キーの配列のオブジェクトを 1 つずつ要素にして list を作り直す（配列でなければ今のまま。オブジェクトでない要素は飛ばす）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="list">読み込み先</param>
+		/// <param name="visit">要素の Visit（要素と Reader を受け取る）</param>
+		template <class T, class Visit>
+		void List(const char* key, std::vector<T>& list, Visit&& visit) const {
+			const JsonValue& array = json_[key];
+			if (!array.IsArray()) {
+				return;
+			}
+			list.clear();
+			for (size_t i = 0; i < array.Size(); ++i) {
+				const JsonValue& element = array[i];
+				if (!element.IsObject()) {
+					continue;
+				}
+				T item{};
+				visit(item, Reader(element));
+				list.push_back(std::move(item));
+			}
+		}
+		/// <summary>ある時だけ書く欄かを返す。読む時はいつも読むので常に true</summary>
+		/// <param name="writeCondition">書く時の条件</param>
+		/// <returns>常に true</returns>
+		bool IncludeIf(bool writeCondition) const {
+			(void)writeCondition;
+			return true;
+		}
+		/// <summary>読み込み元の JSON（部品の LoadTuning など、Visit で書けない欄に渡す）</summary>
+		/// <returns>読み込み元の JSON</returns>
+		const JsonValue& Json() const { return json_; }
+
+		// Visit の中で読みと書きを分ける時の目印（if constexpr (Visitor::kIsReader)）
+		static constexpr bool kIsReader = true;
 
 	private:
 		const JsonValue& json_;
@@ -94,6 +249,122 @@ namespace JsonTuning {
 		/// <param name="key">キー</param>
 		/// <param name="v">書く値</param>
 		void operator()(const char* key, const Vector4& v) const { json_[key] = MakeVector4(v); }
+		/// <summary>float の配列を数値の配列にしてキーへ書く</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">書く値</param>
+		template <size_t N>
+		void operator()(const char* key, const float (&v)[N]) const {
+			JsonValue array = JsonValue::MakeArray();
+			for (size_t i = 0; i < N; ++i) {
+				array.Push(JsonValue(static_cast<double>(v[i])));
+			}
+			json_[key] = std::move(array);
+		}
+		/// <summary>float の配列を数値の配列にしてキーへ書く</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">書く値</param>
+		template <size_t N>
+		void operator()(const char* key, const std::array<float, N>& v) const {
+			JsonValue array = JsonValue::MakeArray();
+			for (const float value : v) {
+				array.Push(JsonValue(static_cast<double>(value)));
+			}
+			json_[key] = std::move(array);
+		}
+		/// <summary>文字列の配列を文字列の配列にしてキーへ書く</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">書く値</param>
+		template <size_t N>
+		void operator()(const char* key, const std::string (&v)[N]) const {
+			JsonValue array = JsonValue::MakeArray();
+			for (size_t i = 0; i < N; ++i) {
+				array.Push(JsonValue(v[i]));
+			}
+			json_[key] = std::move(array);
+		}
+		/// <summary>文字列の配列を文字列の配列にしてキーへ書く</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">書く値</param>
+		template <size_t N>
+		void operator()(const char* key, const std::array<std::string, N>& v) const {
+			JsonValue array = JsonValue::MakeArray();
+			for (const std::string& value : v) {
+				array.Push(JsonValue(value));
+			}
+			json_[key] = std::move(array);
+		}
+		/// <summary>文字列の一覧を文字列の配列にしてキーへ書く</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">書く値</param>
+		void operator()(const char* key, const std::vector<std::string>& v) const {
+			JsonValue array = JsonValue::MakeArray();
+			for (const std::string& value : v) {
+				array.Push(JsonValue(value));
+			}
+			json_[key] = std::move(array);
+		}
+		/// <summary>キーの欄（オブジェクト）を、同じ Visit の書き方で書く（欄は作り直す）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="visit">欄の Visit（Writer を受け取る）</param>
+		template <class Visit>
+		void Section(const char* key, Visit&& visit) const {
+			JsonValue section = JsonValue::MakeObject();
+			visit(Writer(section));
+			json_[key] = std::move(section);
+		}
+		/// <summary>キーの欄へ、自分で調整値を書く部品（SaveTuning(JsonValue&) const を持つ）に書かせる</summary>
+		/// <param name="key">キー</param>
+		/// <param name="part">部品（const でも可）</param>
+		template <class T>
+		void Part(const char* key, T& part) const {
+			part.SaveTuning(json_[key]);
+		}
+		/// <summary>列挙の値を名前の文字列にしてキーへ書く（names の添字＝列挙の値）</summary>
+		/// <param name="key">キー</param>
+		/// <param name="v">書く値</param>
+		/// <param name="names">列挙の値の順の名前</param>
+		template <class E, size_t N>
+		void Enum(const char* key, const E& v, const char* const (&names)[N]) const {
+			json_[key] = JsonValue(std::string(names[static_cast<size_t>(v)]));
+		}
+		/// <summary>count 個のオブジェクトの配列を、同じ Visit の書き方で書く</summary>
+		/// <param name="key">キー</param>
+		/// <param name="count">書く要素の数</param>
+		/// <param name="visit">要素の Visit（添字と Writer を受け取る）</param>
+		template <class Visit>
+		void Elements(const char* key, size_t count, Visit&& visit) const {
+			JsonValue array = JsonValue::MakeArray();
+			for (size_t i = 0; i < count; ++i) {
+				JsonValue element = JsonValue::MakeObject();
+				visit(i, Writer(element));
+				array.Push(std::move(element));
+			}
+			json_[key] = std::move(array);
+		}
+		/// <summary>list の要素を 1 つずつオブジェクトにした配列を書く</summary>
+		/// <param name="key">キー</param>
+		/// <param name="list">書く値</param>
+		/// <param name="visit">要素の Visit（要素と Writer を受け取る）</param>
+		template <class T, class Visit>
+		void List(const char* key, const std::vector<T>& list, Visit&& visit) const {
+			JsonValue array = JsonValue::MakeArray();
+			for (const T& item : list) {
+				JsonValue element = JsonValue::MakeObject();
+				visit(item, Writer(element));
+				array.Push(std::move(element));
+			}
+			json_[key] = std::move(array);
+		}
+		/// <summary>ある時だけ書く欄かを返す</summary>
+		/// <param name="writeCondition">書く時の条件</param>
+		/// <returns>writeCondition</returns>
+		bool IncludeIf(bool writeCondition) const { return writeCondition; }
+		/// <summary>書き込み先の JSON（部品の SaveTuning など、Visit で書けない欄に渡す）</summary>
+		/// <returns>書き込み先の JSON</returns>
+		JsonValue& Json() const { return json_; }
+
+		// Visit の中で読みと書きを分ける時の目印（if constexpr (Visitor::kIsReader)）
+		static constexpr bool kIsReader = false;
 
 	private:
 		JsonValue& json_;

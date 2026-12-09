@@ -1,4 +1,5 @@
 #include "FlightUnitPart.h"
+#include "DefaultTextures.h"
 #include "Score/GameSession.h"
 
 #include "FlightUnitAssault.h"
@@ -12,7 +13,6 @@
 #include "SpriteManager.h"
 #include "SoundManager.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
 #include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
@@ -23,26 +23,12 @@
 #endif
 
 namespace {
-	// Y の回転の cos がこれ以下なら ±90° とみなして Z を 0 にする
-	constexpr float kMinCosPitch = 1e-6f;
 	// クールタイムの下限 [秒]（0 で割らないように）
 	constexpr float kMinCooldownSeconds = 1e-3f;
 
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/FlightUnit.json";
 	constexpr const char* kBackpackDir = "Resources/Models/Weapons/FlightUnit/Backpack/Export";
 	constexpr const char* kBackpackFile = "FlightUnitBackpack.mesh";
-
-	/// <summary>MakeAffineMatrix の回転（Rx·Ry·Rz）の行列からオイラー角を取り出す（エンジンの QuaternionFromEuler / EulerFromQuaternion は逆の Rz·Ry·Rx なので使えない）。Y が ±90° の所では Z を 0 にする</summary>
-	/// <param name="m">回転の行列</param>
-	/// <returns>オイラー角 [ラジアン]</returns>
-	Vector3 EulerXYZFromMatrix(const Matrix4x4& m) {
-		const float cosY = std::sqrt(m.m[0][0] * m.m[0][0] + m.m[0][1] * m.m[0][1]);
-		const float y = std::atan2(-m.m[0][2], cosY);
-		if (cosY > kMinCosPitch) {
-			return { std::atan2(m.m[1][2], m.m[2][2]), y, std::atan2(m.m[0][1], m.m[0][0]) };
-		}
-		return { std::atan2(-m.m[2][1], m.m[1][1]), y, 0.0f };
-	}
 
 	/// <summary>自分のローカルの軸まわりに回す。クォータニオンで掛け合わせてからオイラー角へ戻す（オイラー角を直接いじるとジンバルロックで回せない向きができる）</summary>
 	/// <param name="rotate">回すオイラー角 [ラジアン]（書き換える）</param>
@@ -74,61 +60,12 @@ void FlightUnitSkill::GetCameraBasis(Vector3& right, Vector3& up, Vector3& forwa
 	forward = { w.m[2][0], w.m[2][1], w.m[2][2] };
 }
 
-void FlightUnitSkill::ReadLevels(const JsonValue& node, const char* key, float (&v)[3]) {
-	const JsonValue& a = node[key];
-	if (!a.IsArray()) {
-		return;
-	}
-	for (size_t i = 0; i < kMaxLevel && i < a.Size(); ++i) {
-		v[i] = static_cast<float>(a[i].AsDouble(v[i]));
-	}
-}
-
-void FlightUnitSkill::WriteLevels(JsonValue& node, const char* key, const float (&v)[3]) {
-	JsonValue a = JsonValue::MakeArray();
-	for (float f : v) a.Push(JsonValue(static_cast<double>(f)));
-	node[key] = std::move(a);
-}
-
 void FlightUnitSkill::DragLevels(const char* label, float (&v)[3], float speed, float minV, float maxV) {
 #ifdef _DEBUG
 	ImGui::DragFloat3(label, v, speed, minV, maxV, "%.2f");
 #else
 	(void)label; (void)v; (void)speed; (void)minV; (void)maxV;
 #endif
-}
-
-void FlightUnitSkill::ReadVec4(const JsonValue& node, const char* key, Vector4& v) {
-	v = ReadVector4(node[key], v);
-}
-
-void FlightUnitSkill::WriteVec4(JsonValue& node, const char* key, const Vector4& v) {
-	node[key] = MakeVector4(v);
-}
-
-void FlightUnitSkill::ReadVec3(const JsonValue& node, const char* key, Vector3& v) {
-	v = ReadVector3(node[key], v);
-}
-
-void FlightUnitSkill::WriteVec3(JsonValue& node, const char* key, const Vector3& v) {
-	node[key] = MakeVector3(v);
-}
-
-void FlightUnitSkill::ReadTransform(const JsonValue& node, Transform& t) {
-	if (!node.IsObject()) {
-		return;
-	}
-	ReadVec3(node, "translate", t.translate);
-	ReadVec3(node, "rotate", t.rotate);
-	ReadVec3(node, "scale", t.scale);
-}
-
-JsonValue FlightUnitSkill::WriteTransform(const Transform& t) {
-	JsonValue node = JsonValue::MakeObject();
-	WriteVec3(node, "translate", t.translate);
-	WriteVec3(node, "rotate", t.rotate);
-	WriteVec3(node, "scale", t.scale);
-	return node;
 }
 
 Transform FlightUnitSkill::MirroredX(const Transform& t) {
@@ -211,9 +148,9 @@ void FlightUnitPart::Initialize(IFlightUnitHost* host, Camera* camera, SpriteMan
 	}
 	if (spriteManager_) {
 		barBg_ = std::make_unique<SpriteInstance>();
-		barBg_->Initialize(spriteManager_, "Resources/Textures/white1x1.dds", "FlightUnitBarBackground");
+		barBg_->Initialize(spriteManager_, DefaultTextures::kWhite, "FlightUnitBarBackground");
 		barFg_ = std::make_unique<SpriteInstance>();
-		barFg_->Initialize(spriteManager_, "Resources/Textures/white1x1.dds", "FlightUnitBarForeground");
+		barFg_->Initialize(spriteManager_, DefaultTextures::kWhite, "FlightUnitBarForeground");
 	}
 	SyncLoadout();
 }
@@ -447,60 +384,51 @@ bool FlightUnitPart::TryAbsorbHit(int damage) {
 	return s ? s->AbsorbHit(damage) : false;
 }
 
+template <class Self, class Visitor>
+void FlightUnitPart::VisitTuning(Self& self, const Visitor& v) {
+	if constexpr (!Visitor::kIsReader) {
+		v.Json()["_comment"] = JsonValue(std::string("20_Loadout.md §3 飛行ユニット。配列は [段階1, 段階2, 段階3]。秒は実時間"));
+	}
+	// 系統ごとの欄は各系統が読み書きする（添字 0 は装備なし）
+	const char* keys[] = { "", "assault", "guard", "mobility" };
+	for (size_t i = 1; i < self.skills_.size(); ++i) {
+		if (!self.skills_[i]) {
+			continue;
+		}
+		v.Section(keys[i], [&self, i](const auto& node) {
+			if constexpr (Visitor::kIsReader) {
+				self.skills_[i]->LoadTuning(node.Json());
+			} else {
+				self.skills_[i]->SaveTuning(node.Json());
+			}
+		});
+	}
+	v.Section("ui", [&self](const auto& ui) {
+		ui("posX", self.barPos_.x);
+		ui("posY", self.barPos_.y);
+		ui("width", self.barSize_.x);
+		ui("height", self.barSize_.y);
+		ui("coolingAlpha", self.barCoolingAlpha_);
+		ui("bgColor", self.barBgColor_);
+	});
+	v.Section("backpack", [&self](const auto& bp) {
+		bp("bone", self.backpackBone_);
+		bp.Section("mount", [&self](const auto& mount) { FlightUnitSkill::VisitTransform(self.backpackMount_, mount); });
+	});
+}
+
 bool FlightUnitPart::LoadTuning() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kTuningPath, root)) {
 		return false;
 	}
-	const JsonValue& root = loaded;
-	const char* keys[] = { "", "assault", "guard", "mobility" };
-	for (size_t i = 1; i < skills_.size(); ++i) {
-		if (skills_[i] && root[keys[i]].IsObject()) {
-			skills_[i]->LoadTuning(root[keys[i]]);
-		}
-	}
-	const JsonValue& ui = root["ui"];
-	if (ui.IsObject()) {
-		barPos_.x = static_cast<float>(ui["posX"].AsDouble(barPos_.x));
-		barPos_.y = static_cast<float>(ui["posY"].AsDouble(barPos_.y));
-		barSize_.x = static_cast<float>(ui["width"].AsDouble(barSize_.x));
-		barSize_.y = static_cast<float>(ui["height"].AsDouble(barSize_.y));
-		barCoolingAlpha_ = static_cast<float>(ui["coolingAlpha"].AsDouble(barCoolingAlpha_));
-		FlightUnitSkill::ReadVec4(ui, "bgColor", barBgColor_);
-	}
-	const JsonValue& bp = root["backpack"];
-	if (bp.IsObject()) {
-		backpackBone_ = bp["bone"].AsString(backpackBone_);
-		FlightUnitSkill::ReadTransform(bp["mount"], backpackMount_);
-	}
+	VisitTuning(*this, JsonTuning::Reader(root));
 	return true;
 }
 
 void FlightUnitPart::SaveTuning() const {
 	JsonValue root = JsonValue::MakeObject();
-	root["_comment"] = JsonValue(std::string("20_Loadout.md §3 飛行ユニット。配列は [段階1, 段階2, 段階3]。秒は実時間"));
-	const char* keys[] = { "", "assault", "guard", "mobility" };
-	for (size_t i = 1; i < skills_.size(); ++i) {
-		if (!skills_[i]) {
-			continue;
-		}
-		JsonValue node = JsonValue::MakeObject();
-		skills_[i]->SaveTuning(node);
-		root[keys[i]] = std::move(node);
-	}
-	JsonValue ui = JsonValue::MakeObject();
-	ui["posX"] = JsonValue(static_cast<double>(barPos_.x));
-	ui["posY"] = JsonValue(static_cast<double>(barPos_.y));
-	ui["width"] = JsonValue(static_cast<double>(barSize_.x));
-	ui["height"] = JsonValue(static_cast<double>(barSize_.y));
-	ui["coolingAlpha"] = JsonValue(static_cast<double>(barCoolingAlpha_));
-	FlightUnitSkill::WriteVec4(ui, "bgColor", barBgColor_);
-	root["ui"] = std::move(ui);
-	JsonValue bp = JsonValue::MakeObject();
-	bp["bone"] = JsonValue(backpackBone_);
-	bp["mount"] = FlightUnitSkill::WriteTransform(backpackMount_);
-	root["backpack"] = std::move(bp);
-
+	VisitTuning(*this, JsonTuning::Writer(root));
 	JsonTuning::SaveFile(kTuningPath, root);
 }
 

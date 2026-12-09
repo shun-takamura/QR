@@ -355,6 +355,24 @@ void EffectEditorWindow::OnDraw() {
         return;
     }
 
+    ProcessPendingRemovals();
+
+    ProcessPendingDuplications();
+
+    DrawDefinitionBar();
+
+    DrawPlaybackControls();
+
+    DrawTimelineSlider();
+
+    ImGui::Separator();
+
+    DrawPreviewViewport();
+#endif
+}
+
+#ifdef _DEBUG
+void EffectEditorWindow::ProcessPendingRemovals() {
     // 前フレームの Inspector で立った削除要求をここで安全に処理
     if (!pendingRemovals_.empty()) {
         // index 大きい順に消す（小さい index から消すと後続のIDがずれる）
@@ -397,7 +415,9 @@ void EffectEditorWindow::OnDraw() {
         }
         RebuildEditables();
     }
+}
 
+void EffectEditorWindow::ProcessPendingDuplications() {
     // 複製要求を安全に処理（末尾に追加）
     if (!pendingDuplications_.empty()) {
         auto inRange = [](int i, size_t n) { return i >= 0 && i < static_cast<int>(n); };
@@ -452,7 +472,9 @@ void EffectEditorWindow::OnDraw() {
         editBufferDirty_ = true;
         RebuildEditables();
     }
+}
 
+void EffectEditorWindow::DrawDefinitionBar() {
     EffectManager* em = EffectManager::GetInstance();
 
     // ============ 上部：定義選択 + Save + Play ============
@@ -529,7 +551,10 @@ void EffectEditorWindow::OnDraw() {
                           "弾丸の trail のように寿命を外から制御したい場合は\n"
                           "EffectManager::Stop(handle) で停止する。");
     }
+}
 
+void EffectEditorWindow::DrawPlaybackControls() {
+    EffectManager* em = EffectManager::GetInstance();
     ImGui::Separator();
     ImGui::DragFloat3("Play Pos", playPos_, 0.1f);
     if (ImGui::Button("Play")) {
@@ -605,7 +630,10 @@ void EffectEditorWindow::OnDraw() {
             postEffect_->bloom->SetIntensity(intensity);
         }
     }
+}
 
+void EffectEditorWindow::DrawTimelineSlider() {
+    EffectManager* em = EffectManager::GetInstance();
     // Timeline：シーク可能なスライダー。ドラッグ中は SeekPreview で t=0 から早送り再シミュレート。
     // 非ドラッグ時はスライダー値を現在の経過時間に追従させ、再生位置を表示する。
     // シーン内の他エフェクトのタイムラインを拾わないよう、ハンドル指定で取得する。
@@ -629,9 +657,9 @@ void EffectEditorWindow::OnDraw() {
             }
         }
     }
+}
 
-    ImGui::Separator();
-
+void EffectEditorWindow::DrawPreviewViewport() {
     // ============ Viewport（残り領域いっぱい） ============
     ImVec2 avail = ImGui::GetContentRegionAvail();
     uint32_t newW = SnapRtSize(avail.x);
@@ -682,8 +710,8 @@ void EffectEditorWindow::OnDraw() {
     HandleMouseInput();
 
     ImGui::TextDisabled("L-Drag: Orbit  /  M-Drag: Pan  /  Wheel: Zoom");
-#endif
 }
+#endif
 
 //==========================================================
 // Editor logic

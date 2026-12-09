@@ -152,8 +152,6 @@ void PostEffect::Resize(uint32_t width, uint32_t height)
 
 void PostEffect::CreateRootSignatures()
 {
-	HRESULT hr;
-
 	// ----- copyRootSignature（テクスチャのみ） -----
 	{
 		D3D12_DESCRIPTOR_RANGE descriptorRange[1] = {};
@@ -185,17 +183,7 @@ void PostEffect::CreateRootSignatures()
 		desc.pStaticSamplers = staticSamplers;
 		desc.NumStaticSamplers = _countof(staticSamplers);
 
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		if (FAILED(hr)) {
-			if (errorBlob) {
-				OutputDebugStringA(static_cast<char*>(errorBlob->GetBufferPointer()));
-			}
-			assert(false);
-		}
-		hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-			signatureBlob->GetBufferSize(), IID_PPV_ARGS(&copyRootSignature_));
-		assert(SUCCEEDED(hr));
+		copyRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 	}
 
 	// ----- effectRootSignature（テクスチャ + cbuffer） -----
@@ -234,17 +222,7 @@ void PostEffect::CreateRootSignatures()
 		desc.pStaticSamplers = staticSamplers;
 		desc.NumStaticSamplers = _countof(staticSamplers);
 
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		if (FAILED(hr)) {
-			if (errorBlob) {
-				OutputDebugStringA(static_cast<char*>(errorBlob->GetBufferPointer()));
-			}
-			assert(false);
-		}
-		hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-			signatureBlob->GetBufferSize(), IID_PPV_ARGS(&effectRootSignature_));
-		assert(SUCCEEDED(hr));
+		effectRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 	}
 
 	// ----- outlineRootSignature（color t0 + depth t1 + cbuffer b0 + linear/point sampler） -----
@@ -306,17 +284,7 @@ void PostEffect::CreateRootSignatures()
 		desc.pStaticSamplers = staticSamplers;
 		desc.NumStaticSamplers = _countof(staticSamplers);
 
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		if (FAILED(hr)) {
-			if (errorBlob) {
-				OutputDebugStringA(static_cast<char*>(errorBlob->GetBufferPointer()));
-			}
-			assert(false);
-		}
-		hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-			signatureBlob->GetBufferSize(), IID_PPV_ARGS(&outlineRootSignature_));
-		assert(SUCCEEDED(hr));
+		outlineRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 	}
 
 	// ----- distortionRootSignature（color t0 + distortion t1 + depth t2 + cbuffer b0 + linear/point sampler） -----
@@ -382,17 +350,7 @@ void PostEffect::CreateRootSignatures()
 		desc.pStaticSamplers = staticSamplers;
 		desc.NumStaticSamplers = _countof(staticSamplers);
 
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		if (FAILED(hr)) {
-			if (errorBlob) {
-				OutputDebugStringA(static_cast<char*>(errorBlob->GetBufferPointer()));
-			}
-			assert(false);
-		}
-		hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-			signatureBlob->GetBufferSize(), IID_PPV_ARGS(&distortionRootSignature_));
-		assert(SUCCEEDED(hr));
+		distortionRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 	}
 
 	// ----- maskedOutlineRootSignature（color t0 + depth t1 + idMask t2 + cbuffer b0 + linear/point sampler） -----
@@ -456,17 +414,7 @@ void PostEffect::CreateRootSignatures()
 		desc.pStaticSamplers = staticSamplers;
 		desc.NumStaticSamplers = _countof(staticSamplers);
 
-		Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-		hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-		if (FAILED(hr)) {
-			if (errorBlob) {
-				OutputDebugStringA(static_cast<char*>(errorBlob->GetBufferPointer()));
-			}
-			assert(false);
-		}
-		hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-			signatureBlob->GetBufferSize(), IID_PPV_ARGS(&maskedOutlineRootSignature_));
-		assert(SUCCEEDED(hr));
+		maskedOutlineRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 	}
 }
 

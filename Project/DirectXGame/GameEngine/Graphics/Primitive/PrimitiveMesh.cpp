@@ -1,4 +1,5 @@
 #include "PrimitiveMesh.h"
+#include "DefaultTextures.h"
 #include "Camera.h"
 #include "TextureManager.h"
 #include "MathUtility.h"
@@ -771,8 +772,8 @@ void PrimitiveMesh::CreateMaterialResource() {
     materialData_->slice = SliceConstants{};
 
     // t1 既定マスク（white1x1）を確保。マスク未設定でも t1 は常にバインドする必要があるため。
-    TextureManager::GetInstance()->LoadTexture("Resources/Textures/white1x1.dds");
-    whiteSrvIndex_ = TextureManager::GetInstance()->GetSrvIndex("Resources/Textures/white1x1.dds");
+    TextureManager::GetInstance()->LoadTexture(DefaultTextures::kWhite);
+    whiteSrvIndex_ = TextureManager::GetInstance()->GetSrvIndex(DefaultTextures::kWhite);
 }
 
 void PrimitiveMesh::EnsureDistortionMaterial() {

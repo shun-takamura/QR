@@ -1,4 +1,5 @@
 #include "FlightUnitGuard.h"
+#include "DefaultTextures.h"
 #include "Score/GameSession.h"
 
 #include "Components/Gameplay.h"
@@ -6,6 +7,7 @@
 #include "Primitive/PrimitivePipeline.h"
 #include "Score/DifficultyProfile.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include "MathUtility.h"
 #include "Object3DInstance.h"
 #include <algorithm>
@@ -60,46 +62,6 @@ namespace {
 	constexpr const char* kPartFiles[] = { "DefenseMain.mesh", "DefenseFrontRight.mesh", "DefenseBackRight.mesh", "DefenseFrontLeft.mesh", "DefenseBackLeft.mesh" };
 	static_assert(std::size(kPartNames) == std::size(kPartFiles), "kPartNames と kPartFiles の数が違う");
 
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <param name="fallback">長さがほぼ 0 のときに返す値</param>
-	/// <returns>長さ 1 のベクトル。長さがほぼ 0 なら fallback</returns>
-	Vector3 Normalized(const Vector3& v, const Vector3& fallback) {
-		const float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-		if (len < kMinNormalizeLength) {
-			return fallback;
-		}
-		return { v.x / len, v.y / len, v.z / len };
-	}
-	/// <summary>外積を求める</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a × b</returns>
-	Vector3 CrossV(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	/// <summary>行列の r 行目の xyz を取り出す（行＝右・上・前・位置）</summary>
-	/// <param name="m">行列</param>
-	/// <param name="r">行の番号 0〜3</param>
-	/// <returns>r 行目の xyz</returns>
-	Vector3 Row(const Matrix4x4& m, int r) { return { m.m[r][0], m.m[r][1], m.m[r][2] }; }
-	/// <summary>前（+Z）を forward、上を upHint に寄せたワールド行列を作る（行＝右・上・前・位置）</summary>
-	/// <param name="pos">位置</param>
-	/// <param name="forward">前に向ける方向</param>
-	/// <param name="upHint">上に寄せる方向</param>
-	/// <param name="scale">3 軸そろえた拡大率</param>
-	/// <returns>ワールド行列</returns>
-	Matrix4x4 MakeLookWorld(const Vector3& pos, const Vector3& forward, const Vector3& upHint, float scale) {
-		const Vector3 f = Normalized(forward, { 0.0f, 0.0f, 1.0f });
-		const Vector3 r = Normalized(CrossV(upHint, f), { 1.0f, 0.0f, 0.0f });
-		const Vector3 u = CrossV(f, r);
-		Matrix4x4 m = MakeIdentity4x4();
-		m.m[0][0] = r.x * scale; m.m[0][1] = r.y * scale; m.m[0][2] = r.z * scale;
-		m.m[1][0] = u.x * scale; m.m[1][1] = u.y * scale; m.m[1][2] = u.z * scale;
-		m.m[2][0] = f.x * scale; m.m[2][1] = f.y * scale; m.m[2][2] = f.z * scale;
-		m.m[3][0] = pos.x; m.m[3][1] = pos.y; m.m[3][2] = pos.z;
-		return m;
-	}
 }
 
 FlightUnitGuard::FlightUnitGuard() {
@@ -134,7 +96,7 @@ void FlightUnitGuard::InitializeModels(Object3DManager* object3DManager, DirectX
 void FlightUnitGuard::Initialize(IFlightUnitHost* host, Camera* camera) {
 	FlightUnitSkill::Initialize(host, camera);
 	vis_ = std::make_unique<EffectPrimitiveRenderer>();
-	vis_->Initialize(EffectMeshType::Sphere, "Resources/Textures/white1x1.dds");
+	vis_->Initialize(EffectMeshType::Sphere, DefaultTextures::kWhite);
 	vis_->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
 	vis_->SetDepthWrite(false);
 	vis_->SetCullBackface(false);
@@ -223,13 +185,13 @@ void FlightUnitGuard::UpdateModels(const Matrix4x4& backpackWorld) {
 		if (k > 0.0f) {
 			// 背中の形と、表を外へ向けて回る形の間
 			const Vector3 orbit = OrbitPosition(u);
-			const Vector3 outward = Normalized({ orbit.x - center.x, orbit.y - center.y, orbit.z - center.z }, forward);
-			const Vector3 stowZ = Row(stow, 2);
-			const Vector3 pos = Lerp(Row(stow, 3), orbit, k);
-			const Vector3 dir = Normalized(Lerp(Normalized(stowZ, forward), outward, k), outward);
-			const Vector3 upHint = Normalized(Lerp(Normalized(Row(stow, 1), up), up, k), up);
+			const Vector3 outward = SafeNormalize(Subtract(orbit, center), forward, kMinNormalizeLength);
+			const Vector3 stowZ = MatrixRow(stow, 2);
+			const Vector3 pos = Lerp(MatrixRow(stow, 3), orbit, k);
+			const Vector3 dir = SafeNormalize(Lerp(SafeNormalize(stowZ, forward, kMinNormalizeLength), outward, k), outward, kMinNormalizeLength);
+			const Vector3 upHint = SafeNormalize(Lerp(SafeNormalize(MatrixRow(stow, 1), up, kMinNormalizeLength), up, k), up, kMinNormalizeLength);
 			const float scale = Length(stowZ) + (orbitScale_ - Length(stowZ)) * k;
-			unitWorld = MakeLookWorld(pos, dir, upHint, scale);
+			unitWorld = MakeLookWorldMatrix(pos, dir, upHint, scale);
 		}
 		for (int p = 0; p < kPartCount; ++p) {
 			const int src = p < kTunedParts ? p : p - kMirroredPartIndexOffset;   // 左は右（1・2）の鏡写し
@@ -240,7 +202,7 @@ void FlightUnitGuard::UpdateModels(const Matrix4x4& backpackWorld) {
 			const Matrix4x4 w = Multiply(MakeAffineMatrix(local), unitWorld);
 			if (auto& m = unit.parts[p]) {
 				m->SetWorldMatrixOverride(w);
-				m->SetTranslate(Row(w, 3));
+				m->SetTranslate(MatrixRow(w, 3));
 				m->Update();
 			}
 		}
@@ -365,77 +327,41 @@ bool FlightUnitGuard::AbsorbHit(int damage) {
 	return true;
 }
 
+template <class Self, class Visitor>
+void FlightUnitGuard::VisitTuning(Self& self, const Visitor& v) {
+	v("passiveReduce", self.passiveReduce_);
+	v("passiveCooldown", self.passiveCooldown_);
+	v("barrierHpRatio", self.barrierHpRatio_);
+	v("barrierDuration", self.barrierDuration_);
+	v("cooldown", self.cooldown_);
+	v("maxHpScale", self.maxHpScale_);
+	v("barrierRadius", self.barrierRadius_);
+	v("contactHitInterval", self.contactHitInterval_);
+	v("barrierAlpha", self.barrierAlpha_);
+	v("flashDuration", self.flashDuration_);
+	v("lowDurabilityRatio", self.lowDurabilityRatio_);
+	v("lowBlinkBase", self.lowBlinkBase_);
+	v("lowBlinkAmplitude", self.lowBlinkAmplitude_);
+	v("lowBlinkSpeed", self.lowBlinkSpeed_);
+	v("color", self.color_);
+	v.Elements("stowMounts", static_cast<size_t>(kUnitCount), [&self](size_t i, const auto& t) { VisitTransform(self.stowMounts_[i], t); });
+	v.Elements("closedParts", static_cast<size_t>(kTunedParts), [&self](size_t i, const auto& t) { VisitTransform(self.closedParts_[i], t); });
+	v.Elements("openParts", static_cast<size_t>(kTunedParts), [&self](size_t i, const auto& t) { VisitTransform(self.openParts_[i], t); });
+	v("orbitRadius", self.orbitRadius_);
+	v("orbitHeight", self.orbitHeight_);
+	v("orbitTilt", self.orbitTilt_);
+	v("orbitSpin", self.orbitSpin_);
+	v("orbitScale", self.orbitScale_);
+	v("deployTime", self.deployTime_);
+	v("returnTime", self.returnTime_);
+}
+
 void FlightUnitGuard::LoadTuning(const JsonValue& node) {
-	ReadLevels(node, "passiveReduce", passiveReduce_);
-	ReadLevels(node, "passiveCooldown", passiveCooldown_);
-	ReadLevels(node, "barrierHpRatio", barrierHpRatio_);
-	ReadLevels(node, "barrierDuration", barrierDuration_);
-	ReadLevels(node, "cooldown", cooldown_);
-	ReadLevels(node, "maxHpScale", maxHpScale_);
-	barrierRadius_ = static_cast<float>(node["barrierRadius"].AsDouble(barrierRadius_));
-	contactHitInterval_ = static_cast<float>(node["contactHitInterval"].AsDouble(contactHitInterval_));
-	barrierAlpha_ = static_cast<float>(node["barrierAlpha"].AsDouble(barrierAlpha_));
-	flashDuration_ = static_cast<float>(node["flashDuration"].AsDouble(flashDuration_));
-	lowDurabilityRatio_ = static_cast<float>(node["lowDurabilityRatio"].AsDouble(lowDurabilityRatio_));
-	lowBlinkBase_ = static_cast<float>(node["lowBlinkBase"].AsDouble(lowBlinkBase_));
-	lowBlinkAmplitude_ = static_cast<float>(node["lowBlinkAmplitude"].AsDouble(lowBlinkAmplitude_));
-	lowBlinkSpeed_ = static_cast<float>(node["lowBlinkSpeed"].AsDouble(lowBlinkSpeed_));
-	ReadVec4(node, "color", color_);
-	const JsonValue& stows = node["stowMounts"];
-	if (stows.IsArray()) {
-		for (size_t i = 0; i < static_cast<size_t>(kUnitCount) && i < stows.Size(); ++i) ReadTransform(stows[i], stowMounts_[i]);
-	}
-	const JsonValue& closed = node["closedParts"];
-	if (closed.IsArray()) {
-		for (size_t i = 0; i < static_cast<size_t>(kTunedParts) && i < closed.Size(); ++i) ReadTransform(closed[i], closedParts_[i]);
-	}
-	const JsonValue& open = node["openParts"];
-	if (open.IsArray()) {
-		for (size_t i = 0; i < static_cast<size_t>(kTunedParts) && i < open.Size(); ++i) ReadTransform(open[i], openParts_[i]);
-	}
-	orbitRadius_ = static_cast<float>(node["orbitRadius"].AsDouble(orbitRadius_));
-	orbitHeight_ = static_cast<float>(node["orbitHeight"].AsDouble(orbitHeight_));
-	orbitTilt_ = static_cast<float>(node["orbitTilt"].AsDouble(orbitTilt_));
-	orbitSpin_ = static_cast<float>(node["orbitSpin"].AsDouble(orbitSpin_));
-	orbitScale_ = static_cast<float>(node["orbitScale"].AsDouble(orbitScale_));
-	deployTime_ = static_cast<float>(node["deployTime"].AsDouble(deployTime_));
-	returnTime_ = static_cast<float>(node["returnTime"].AsDouble(returnTime_));
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void FlightUnitGuard::SaveTuning(JsonValue& node) const {
-	WriteLevels(node, "passiveReduce", passiveReduce_);
-	WriteLevels(node, "passiveCooldown", passiveCooldown_);
-	WriteLevels(node, "barrierHpRatio", barrierHpRatio_);
-	WriteLevels(node, "barrierDuration", barrierDuration_);
-	WriteLevels(node, "cooldown", cooldown_);
-	WriteLevels(node, "maxHpScale", maxHpScale_);
-	node["barrierRadius"] = JsonValue(static_cast<double>(barrierRadius_));
-	node["contactHitInterval"] = JsonValue(static_cast<double>(contactHitInterval_));
-	node["barrierAlpha"] = JsonValue(static_cast<double>(barrierAlpha_));
-	node["flashDuration"] = JsonValue(static_cast<double>(flashDuration_));
-	node["lowDurabilityRatio"] = JsonValue(static_cast<double>(lowDurabilityRatio_));
-	node["lowBlinkBase"] = JsonValue(static_cast<double>(lowBlinkBase_));
-	node["lowBlinkAmplitude"] = JsonValue(static_cast<double>(lowBlinkAmplitude_));
-	node["lowBlinkSpeed"] = JsonValue(static_cast<double>(lowBlinkSpeed_));
-	WriteVec4(node, "color", color_);
-	JsonValue stows = JsonValue::MakeArray();
-	for (const Transform& t : stowMounts_) stows.Push(WriteTransform(t));
-	node["stowMounts"] = std::move(stows);
-	JsonValue closed = JsonValue::MakeArray();
-	JsonValue open = JsonValue::MakeArray();
-	for (int i = 0; i < kTunedParts; ++i) {
-		closed.Push(WriteTransform(closedParts_[i]));
-		open.Push(WriteTransform(openParts_[i]));
-	}
-	node["closedParts"] = std::move(closed);
-	node["openParts"] = std::move(open);
-	node["orbitRadius"] = JsonValue(static_cast<double>(orbitRadius_));
-	node["orbitHeight"] = JsonValue(static_cast<double>(orbitHeight_));
-	node["orbitTilt"] = JsonValue(static_cast<double>(orbitTilt_));
-	node["orbitSpin"] = JsonValue(static_cast<double>(orbitSpin_));
-	node["orbitScale"] = JsonValue(static_cast<double>(orbitScale_));
-	node["deployTime"] = JsonValue(static_cast<double>(deployTime_));
-	node["returnTime"] = JsonValue(static_cast<double>(returnTime_));
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void FlightUnitGuard::OnImGui() {

@@ -7,6 +7,7 @@
 #include "MathUtility.h"
 #include "EditorDropPayload.h"   // SPRITE_DROP_PAYLOAD_TYPE / SpriteDropPayload
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #include <cstdio>
 #include <string>
 #include <algorithm>
@@ -98,21 +99,13 @@ std::string EffectComponentEditable::GetTypeName() const {
     return "EffectComponent";
 }
 
-void EffectComponentEditable::OnImGuiInspector() {
 #ifdef USE_IMGUI
-    if (!owner_) {
-        ImGui::Text("(no owner)");
-        return;
-    }
-
-    // editBuffer 上の対応要素を引く（範囲外なら削除済み扱い）
-    EffectDef& buf = owner_->GetEditBuffer();
-    bool dirty = false;
-
-    if (kind_ == Kind::Primitive) {
-        if (index_ < 0 || index_ >= static_cast<int>(buf.primitives.size())) { ImGui::Text("(removed)"); return; }
-        auto& c = buf.primitives[index_];
-
+namespace {
+    /// <summary>Primitive：Effect Timeline（形・位置・回転・大きさ・時間とそのカーブ）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawPrimitiveTimeline(EffectPrimitiveComponent& c) {
+        bool dirty = false;
         // ===== Effect Timeline（エフェクト固有の時間制御） =====
         if (ImGui::CollapsingHeader("Effect Timeline", ImGuiTreeNodeFlags_DefaultOpen)) {
             dirty |= ImGui::Combo("Mesh", &c.meshType, MeshTypeNames, IM_ARRAYSIZE(MeshTypeNames));
@@ -188,7 +181,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 ImGui::Unindent();
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Primitive：Geometry（Ring / Cylinder / Helix / Beam / Lightning / Frame の形）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawPrimitiveGeometry(EffectPrimitiveComponent& c) {
+        bool dirty = false;
         // ===== Geometry（Ring / Cylinder / Helix / Beam / Lightning / Frame のみ。PrimitiveInstance Inspector と同等） =====
         if (c.meshType == EffectMeshType::Ring || c.meshType == EffectMeshType::Cylinder || c.meshType == EffectMeshType::Helix || c.meshType == EffectMeshType::Beam || c.meshType == EffectMeshType::Lightning || c.meshType == EffectMeshType::Frame) {
             if (ImGui::CollapsingHeader("Geometry", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -313,7 +313,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 ImGui::TextDisabled("(変更は Restart で反映)");
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Primitive：Material と UV</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawPrimitiveMaterialAndUv(EffectPrimitiveComponent& c) {
+        bool dirty = false;
         // ===== Material（PrimitiveInstance Inspector と同等） =====
         if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
             dirty |= ImGui::Combo("BlendMode", &c.blendMode, BlendModeNames, IM_ARRAYSIZE(BlendModeNames));
@@ -358,7 +365,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 dirty = true;
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Primitive：Texture と Bloom（発光）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawPrimitiveTextureAndBloom(EffectPrimitiveComponent& c) {
+        bool dirty = false;
         // ===== Texture =====
         if (ImGui::CollapsingHeader("Texture", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::Text("Current:");
@@ -390,7 +404,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 dirty |= ImGui::DragFloat("Intensity##PrimitiveBloom", &c.bloomIntensity, 0.02f, 0.0f, 20.0f);
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Primitive：Distortion（歪みエフェクト）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawPrimitiveDistortion(EffectPrimitiveComponent& c) {
+        bool dirty = false;
         // ===== Distortion（歪みエフェクト） =====
         if (ImGui::CollapsingHeader("Distortion", ImGuiTreeNodeFlags_DefaultOpen)) {
             dirty |= ImGui::Checkbox("Use Distortion", &c.useDistortion);
@@ -463,7 +484,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 ImGui::Unindent();
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Primitive：Dissolve（オブジェクト単位のディゾルブ）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawPrimitiveDissolve(EffectPrimitiveComponent& c) {
+        bool dirty = false;
         // ===== Dissolve（オブジェクト単位のディゾルブ） =====
         if (ImGui::CollapsingHeader("Dissolve", ImGuiTreeNodeFlags_DefaultOpen)) {
             dirty |= ImGui::Checkbox("Use Dissolve", &c.useDissolve);
@@ -537,14 +565,29 @@ void EffectComponentEditable::OnImGuiInspector() {
                 ImGui::Unindent();
             }
         }
+        return dirty;
     }
-    else if (kind_ == Kind::Particle) {
-        if (index_ < 0 || index_ >= static_cast<int>(buf.particles.size())) { ImGui::Text("(removed)"); return; }
-        auto& c = buf.particles[index_];
-        char nameBuf[kNameBufferSize];
-        std::snprintf(nameBuf, sizeof(nameBuf), "%s", c.gpuParticleGroupName.c_str());
-        if (ImGui::InputText("Group Name", nameBuf, sizeof(nameBuf))) {
-            c.gpuParticleGroupName = nameBuf;
+
+    /// <summary>Primitive の編集 UI を全部描く</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawPrimitiveInspector(EffectPrimitiveComponent& c) {
+        bool dirty = false;
+        dirty |= DrawPrimitiveTimeline(c);
+        dirty |= DrawPrimitiveGeometry(c);
+        dirty |= DrawPrimitiveMaterialAndUv(c);
+        dirty |= DrawPrimitiveTextureAndBloom(c);
+        dirty |= DrawPrimitiveDistortion(c);
+        dirty |= DrawPrimitiveDissolve(c);
+        return dirty;
+    }
+
+    /// <summary>Particle：グループ名・テクスチャ・位置・時間・発生数・ビルボード・ブレンド</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawParticleBasics(EffectParticleComponent& c) {
+        bool dirty = false;
+        if (ImGuiInput::InputString<kNameBufferSize>("Group Name", c.gpuParticleGroupName)) {
             dirty = true;
         }
         if (c.gpuParticleGroupName.empty()) {
@@ -552,10 +595,7 @@ void EffectComponentEditable::OnImGuiInspector() {
         } else {
             ImGui::TextDisabled("(未登録の名前なら下の Texture Path で自動生成)");
         }
-        char texBuf[kPathBufferSize];
-        std::snprintf(texBuf, sizeof(texBuf), "%s", c.texturePath.c_str());
-        if (ImGui::InputText("Texture Path", texBuf, sizeof(texBuf))) {
-            c.texturePath = texBuf;
+        if (ImGuiInput::InputString<kPathBufferSize>("Texture Path", c.texturePath)) {
             dirty = true;
         }
         // テクスチャ D&D（SceneEditor の Sprite をドロップ）。既存グループにもライブ反映される。
@@ -597,7 +637,14 @@ void EffectComponentEditable::OnImGuiInspector() {
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip("加算(Add)では黒系の粒子が映らない。黒い煙などは Normal を選ぶ");
         }
+        return dirty;
+    }
 
+    /// <summary>Particle：Bloom・Rotation・Color</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawParticleLookAndColor(EffectParticleComponent& c) {
+        bool dirty = false;
         // ===== Bloom（発光） =====
         dirty |= ImGui::Checkbox("Use Bloom##Particle", &c.useBloom);
         if (ImGui::IsItemHovered()) {
@@ -682,7 +729,14 @@ void EffectComponentEditable::OnImGuiInspector() {
             dirty |= ImGui::DragFloat("Hue Speed (rev/s)", &c.hueShiftSpeed, 0.01f, -5.0f, 5.0f, "%.2f");
             dirty |= ImGui::Checkbox("Hue Random Phase (粒子ごとにばらす)", &c.hueShiftRandomPhase);
         }
+        return dirty;
+    }
 
+    /// <summary>Particle：Scale Range・Emit / Lifetime・Velocity</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawParticleEmission(EffectParticleComponent& c) {
+        bool dirty = false;
         // ===== Scale Range =====
         ImGui::Separator();
         dirty |= ImGui::Checkbox("Uniform Scale (W=H)", &c.uniformScale);
@@ -739,7 +793,14 @@ void EffectComponentEditable::OnImGuiInspector() {
         } else {
             ImGui::TextDisabled("(Random: 従来の全方向ランダム初速)");
         }
+        return dirty;
+    }
 
+    /// <summary>Particle：Orbit（周回）と Converge（中心へ収束）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawParticleMotion(EffectParticleComponent& c) {
+        bool dirty = false;
         // ===== Orbit（周回）=====
         ImGui::Separator();
         dirty |= ImGui::Checkbox("Orbit (周回/外に出ない)", &c.orbitEnabled);
@@ -784,7 +845,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 ImGui::SetTooltip("収束の進み具合（横=寿命比率0..1 / 縦=spawn→中心 0..1）。\n後半で急に寄せる、等の緩急を Scale/Dissolve と同じ感覚で描ける。");
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Particle：Dissolve（粒子ごとの寿命ディゾルブ）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawParticleDissolve(EffectParticleComponent& c) {
+        bool dirty = false;
         // ===== Dissolve（粒子ごとの寿命ディゾルブ）=====
         ImGui::Separator();
         if (ImGui::CollapsingHeader("Dissolve", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -854,10 +922,27 @@ void EffectComponentEditable::OnImGuiInspector() {
                 ImGui::Unindent();
             }
         }
+        return dirty;
     }
-    else if (kind_ == Kind::Light) {
-        if (index_ < 0 || index_ >= static_cast<int>(buf.lights.size())) { ImGui::Text("(removed)"); return; }
-        auto& c = buf.lights[index_];
+
+    /// <summary>Particle の編集 UI を全部描く</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawParticleInspector(EffectParticleComponent& c) {
+        bool dirty = false;
+        dirty |= DrawParticleBasics(c);
+        dirty |= DrawParticleLookAndColor(c);
+        dirty |= DrawParticleEmission(c);
+        dirty |= DrawParticleMotion(c);
+        dirty |= DrawParticleDissolve(c);
+        return dirty;
+    }
+
+    /// <summary>Light の編集 UI を描く</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawLightInspector(EffectLightComponent& c) {
+        bool dirty = false;
         int kind = static_cast<int>(c.kind);
         if (ImGui::Combo("Kind", &kind, kEffectLightKindNames, IM_ARRAYSIZE(kEffectLightKindNames))) {
             c.kind = static_cast<EffectLightKind>(kind);
@@ -877,14 +962,15 @@ void EffectComponentEditable::OnImGuiInspector() {
             dirty |= ImGui::DragFloat("Cos Angle",         &c.spotCosAngle,        0.01f, 0.0f, 1.0f);
             dirty |= ImGui::DragFloat("Cos Falloff Start", &c.spotCosFalloffStart, 0.01f, 0.0f, 1.0f);
         }
+        return dirty;
     }
-    else if (kind_ == Kind::Sound) {
-        if (index_ < 0 || index_ >= static_cast<int>(buf.sounds.size())) { ImGui::Text("(removed)"); return; }
-        auto& c = buf.sounds[index_];
-        char nameBuf[kNameBufferSize];
-        std::snprintf(nameBuf, sizeof(nameBuf), "%s", c.soundName.c_str());
-        if (ImGui::InputText("Sound Name", nameBuf, sizeof(nameBuf))) {
-            c.soundName = nameBuf;
+
+    /// <summary>Sound の編集 UI を描く</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawSoundInspector(EffectSoundComponent& c) {
+        bool dirty = false;
+        if (ImGuiInput::InputString<kNameBufferSize>("Sound Name", c.soundName)) {
             dirty = true;
         }
         ImGui::TextDisabled("(SoundManager::LoadFile() の登録キー)");
@@ -892,11 +978,14 @@ void EffectComponentEditable::OnImGuiInspector() {
         dirty |= ImGui::DragFloat("Start Time", &c.startTime, 0.01f, 0.0f, 60.0f);
         dirty |= ImGui::DragFloat("Distance Scale", &c.distanceScale, 0.1f, 0.1f, 200.0f);
         dirty |= ImGui::DragFloat("Volume", &c.volume, 0.01f, 0.0f, 4.0f);
+        return dirty;
     }
-    else if (kind_ == Kind::Ribbon) {
-        if (index_ < 0 || index_ >= static_cast<int>(buf.ribbons.size())) { ImGui::Text("(removed)"); return; }
-        auto& c = buf.ribbons[index_];
 
+    /// <summary>Ribbon：動き方・時間（Trail / Beam の設定も）</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawRibbonMotion(EffectRibbonComponent& c) {
+        bool dirty = false;
         // ===== 動き方・時間 =====
         if (ImGui::CollapsingHeader("Ribbon", ImGuiTreeNodeFlags_DefaultOpen)) {
             dirty |= ImGui::Combo("Mode", &c.mode, RibbonModeNames, IM_ARRAYSIZE(RibbonModeNames));
@@ -962,7 +1051,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 }
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Ribbon：太さ・色</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawRibbonShapeAndColor(EffectRibbonComponent& c) {
+        bool dirty = false;
         // ===== 太さ・色 =====
         if (ImGui::CollapsingHeader("Shape / Color", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::TextDisabled(c.mode == EffectRibbonMode::Trail ? "(Start＝今の位置 / End＝いちばん古い点)" : "(Start＝根元 / End＝先)");
@@ -1007,7 +1103,14 @@ void EffectComponentEditable::OnImGuiInspector() {
                 ImGui::SetTooltip("縁の不透明さ。0 で縁へ向かって柔らかく消える");
             }
         }
+        return dirty;
+    }
 
+    /// <summary>Ribbon：材質</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawRibbonMaterial(EffectRibbonComponent& c) {
+        bool dirty = false;
         // ===== 材質 =====
         if (ImGui::CollapsingHeader("Material##Ribbon", ImGuiTreeNodeFlags_DefaultOpen)) {
             dirty |= ImGui::Combo("BlendMode##Ribbon", &c.blendMode, BlendModeNames, IM_ARRAYSIZE(BlendModeNames));
@@ -1031,6 +1134,67 @@ void EffectComponentEditable::OnImGuiInspector() {
                 dirty |= ImGui::DragFloat("Bloom Intensity##Ribbon", &c.bloomIntensity, 0.02f, 0.0f, 20.0f);
             }
         }
+        return dirty;
+    }
+
+    /// <summary>Ribbon の編集 UI を全部描く</summary>
+    /// <param name="c">編集する成分</param>
+    /// <returns>値を変えたら true</returns>
+    bool DrawRibbonInspector(EffectRibbonComponent& c) {
+        bool dirty = false;
+        dirty |= DrawRibbonMotion(c);
+        dirty |= DrawRibbonShapeAndColor(c);
+        dirty |= DrawRibbonMaterial(c);
+        return dirty;
+    }
+}
+#endif
+
+void EffectComponentEditable::OnImGuiInspector() {
+#ifdef USE_IMGUI
+    if (!owner_) {
+        return;
+    }
+    // editBuffer 上の対応要素を引く（範囲外なら削除済み扱い）
+    EffectDef& buf = owner_->GetEditBuffer();
+    auto inRange = [](int i, size_t n) { return i >= 0 && i < static_cast<int>(n); };
+    bool dirty = false;
+    switch (kind_) {
+    case Kind::Primitive:
+        if (!inRange(index_, buf.primitives.size())) {
+            ImGui::Text("(removed)");
+            return;
+        }
+        dirty = DrawPrimitiveInspector(buf.primitives[index_]);
+        break;
+    case Kind::Particle:
+        if (!inRange(index_, buf.particles.size())) {
+            ImGui::Text("(removed)");
+            return;
+        }
+        dirty = DrawParticleInspector(buf.particles[index_]);
+        break;
+    case Kind::Light:
+        if (!inRange(index_, buf.lights.size())) {
+            ImGui::Text("(removed)");
+            return;
+        }
+        dirty = DrawLightInspector(buf.lights[index_]);
+        break;
+    case Kind::Sound:
+        if (!inRange(index_, buf.sounds.size())) {
+            ImGui::Text("(removed)");
+            return;
+        }
+        dirty = DrawSoundInspector(buf.sounds[index_]);
+        break;
+    case Kind::Ribbon:
+        if (!inRange(index_, buf.ribbons.size())) {
+            ImGui::Text("(removed)");
+            return;
+        }
+        dirty = DrawRibbonInspector(buf.ribbons[index_]);
+        break;
     }
 
     if (dirty) {

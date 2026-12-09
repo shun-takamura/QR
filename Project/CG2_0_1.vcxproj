@@ -168,6 +168,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClCompile Include="DirectXGame\Game\Scene\Hub\LoadoutAttachments.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\StageStart\StageStartGeometry.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\Cockpit\CockpitModel.cpp" />
+    <ClCompile Include="DirectXGame\Game\Scene\Cockpit\CockpitScreenBoard.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\StageStart\CatapultFacility.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\StageStart\StageStartPart.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\StageStart\LaunchChecklist.cpp" />
@@ -295,6 +296,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Scene\Hub\LoadoutAttachments.h" />
     <ClInclude Include="DirectXGame\Game\Scene\StageStart\StageStartGeometry.h" />
     <ClInclude Include="DirectXGame\Game\Scene\Cockpit\CockpitModel.h" />
+    <ClInclude Include="DirectXGame\Game\Scene\Cockpit\CockpitScreenBoard.h" />
     <ClInclude Include="DirectXGame\Game\Scene\StageStart\CatapultFacility.h" />
     <ClInclude Include="DirectXGame\Game\Scene\StageStart\StageStartPart.h" />
     <ClInclude Include="DirectXGame\Game\Scene\StageStart\LaunchChecklist.h" />
@@ -431,6 +433,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Score\LoadoutState.h" />
     <ClInclude Include="DirectXGame\Game\Score\MainWeaponCatalog.h" />
     <ClInclude Include="DirectXGame\Game\Score\ShieldCatalog.h" />
+    <ClInclude Include="DirectXGame\Game\Score\CatalogFile.h" />
     <ClInclude Include="DirectXGame\Game\Score\LootCatalog.h" />
     <ClInclude Include="DirectXGame\Game\Score\LootLedger.h" />
     <ClInclude Include="DirectXGame\Game\Score\StageClearRecord.h" />

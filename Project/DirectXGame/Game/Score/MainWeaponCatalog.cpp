@@ -1,8 +1,6 @@
 #include "MainWeaponCatalog.h"
 
-#include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
-#include "Json/JsonTuningIO.h"
+#include "CatalogFile.h"
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/MainWeapon.json";
@@ -26,27 +24,57 @@ namespace {
 		{ "extendTime", &BeamBladeAppearance::extendTime }, { "retractTime", &BeamBladeAppearance::retractTime },
 	};
 
-	/// <summary>弾 1 種類の倍率を読む。オブジェクトでなければ何もしない</summary>
-	/// <param name="node">読む JSON オブジェクト</param>
-	/// <param name="s">書き込み先（無いキーは元の値のまま）</param>
-	void ReadShot(const JsonValue& node, MainWeaponShot& s) {
-		if (!node.IsObject()) {
-			return;
-		}
-		s.speedScale = static_cast<float>(node["speedScale"].AsDouble(s.speedScale));
-		s.sizeScale = static_cast<float>(node["sizeScale"].AsDouble(s.sizeScale));
-		s.homingScale = static_cast<float>(node["homingScale"].AsDouble(s.homingScale));
+	/// <summary>弾 1 種類の倍率のキーと変数の一覧（JsonTuning::Reader / Writer に通す）</summary>
+	/// <param name="shot">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Shot, class Visitor>
+	void VisitShot(Shot& shot, const Visitor& v) {
+		v("speedScale", shot.speedScale);
+		v("sizeScale", shot.sizeScale);
+		v("homingScale", shot.homingScale);
 	}
 
-	/// <summary>弾 1 種類の倍率を JSON にする</summary>
-	/// <param name="s">書き出す倍率</param>
-	/// <returns>JSON オブジェクト</returns>
-	JsonValue MakeShot(const MainWeaponShot& s) {
-		JsonValue o = JsonValue::MakeObject();
-		o["speedScale"] = JsonValue(static_cast<double>(s.speedScale));
-		o["sizeScale"] = JsonValue(static_cast<double>(s.sizeScale));
-		o["homingScale"] = JsonValue(static_cast<double>(s.homingScale));
-		return o;
+	/// <summary>武器 1 つ分のキーと変数の一覧（JsonTuning::Reader / Writer に通す）。刃は持つ武器だけ書く</summary>
+	/// <param name="d">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Def, class Visitor>
+	void VisitWeapon(Def& d, const Visitor& v) {
+		v("id", d.id);
+		v("displayName", d.displayName);
+		v("description", d.description);
+		v("attackBonus", d.attackBonus);
+		v("fireRate", d.fireRate);
+		v("chargeStage1Time", d.chargeStage1Time);
+		v("chargeStage2Time", d.chargeStage2Time);
+		v.Section("normal", [&d](const auto& shot) { VisitShot(d.normal, shot); });
+		v.Section("charge", [&d](const auto& shot) { VisitShot(d.charge, shot); });
+		v.Section("model", [&d](const auto& m) {
+			m("dir", d.modelDir);
+			m("file", d.modelFile);
+		});
+		v.Section("grip", [&d](const auto& g) {
+			g("translate", d.gripTranslate);
+			g("rotate", d.gripRotate);
+			g("scale", d.gripScale);
+		});
+		v.Section("muzzle", [&d](const auto& mz) { mz("offset", d.muzzleOffset); });
+		if (v.IncludeIf(d.blade)) {
+			v.Section("blade", [&d](const auto& b) {
+				// 欄があれば刃を持つ武器
+				if constexpr (Visitor::kIsReader) {
+					d.blade = true;
+				}
+				b("offset", d.bladeOffset);
+				b("rotate", d.bladeRotate);
+				b("scale", d.bladeScale);
+				for (const BladeField& f : kBladeFields) {
+					b(f.key, d.bladeLook.*f.member);
+				}
+				b("coreColor", d.bladeLook.coreColor);
+				b("edgeColor", d.bladeLook.edgeColor);
+			});
+		}
+		v("price", d.price);
 	}
 }
 
@@ -87,111 +115,11 @@ int MainWeaponCatalog::IndexOf(const std::string& id) const {
 }
 
 bool MainWeaponCatalog::Load() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
-		return false;
-	}
-	const JsonValue& root = loaded;
-	const JsonValue& list = root["weapons"];
-	if (!list.IsArray()) {
-		return false;
-	}
-
-	std::vector<MainWeaponDef> weapons;
-	for (size_t i = 0; i < list.Size(); ++i) {
-		const JsonValue& w = list[i];
-		if (!w.IsObject()) {
-			continue;
-		}
-		MainWeaponDef d;
-		d.id = w["id"].AsString(std::string());
-		if (d.id.empty()) {
-			continue;
-		}
-		d.displayName = w["displayName"].AsString(d.id);
-		d.description = w["description"].AsString(std::string());
-		d.attackBonus = static_cast<int>(w["attackBonus"].AsInt(d.attackBonus));
-		d.fireRate = static_cast<float>(w["fireRate"].AsDouble(d.fireRate));
-		d.chargeStage1Time = static_cast<float>(w["chargeStage1Time"].AsDouble(d.chargeStage1Time));
-		d.chargeStage2Time = static_cast<float>(w["chargeStage2Time"].AsDouble(d.chargeStage2Time));
-		ReadShot(w["normal"], d.normal);
-		ReadShot(w["charge"], d.charge);
-		if (const JsonValue& m = w["model"]; m.IsObject()) {
-			d.modelDir = m["dir"].AsString(std::string());
-			d.modelFile = m["file"].AsString(std::string());
-		}
-		if (const JsonValue& g = w["grip"]; g.IsObject()) {
-			d.gripTranslate = ReadVector3(g["translate"], d.gripTranslate);
-			d.gripRotate = ReadVector3(g["rotate"], d.gripRotate);
-			d.gripScale = ReadVector3(g["scale"], d.gripScale);
-		}
-		if (const JsonValue& mz = w["muzzle"]; mz.IsObject()) {
-			d.muzzleOffset = ReadVector3(mz["offset"], d.muzzleOffset);
-		}
-		if (const JsonValue& b = w["blade"]; b.IsObject()) {
-			d.blade = true;
-			d.bladeOffset = ReadVector3(b["offset"], d.bladeOffset);
-			d.bladeRotate = ReadVector3(b["rotate"], d.bladeRotate);
-			d.bladeScale = ReadVector3(b["scale"], d.bladeScale);
-			for (const BladeField& f : kBladeFields) {
-				d.bladeLook.*f.member = static_cast<float>(b[f.key].AsDouble(d.bladeLook.*f.member));
-			}
-			d.bladeLook.coreColor = ReadVector3(b["coreColor"], d.bladeLook.coreColor);
-			d.bladeLook.edgeColor = ReadVector3(b["edgeColor"], d.bladeLook.edgeColor);
-		}
-		d.price = static_cast<int>(w["price"].AsInt(d.price));
-		weapons.push_back(std::move(d));
-	}
-	weapons_ = std::move(weapons);
-
-	defaultId_ = root["default"].AsString(std::string());
-	if (IndexOf(defaultId_) < 0) {
-		defaultId_ = weapons_.empty() ? std::string() : weapons_.front().id;
-	}
-	return true;
+	return CatalogFile::Load(kTuningPath, "weapons", weapons_, defaultId_,
+		[](MainWeaponDef& d, const JsonTuning::Reader& v) { VisitWeapon(d, v); });
 }
 
 bool MainWeaponCatalog::Save() const {
-	JsonValue root = JsonValue::MakeObject();
-	root["_comment"] = JsonValue(std::string(kComment));
-	root["default"] = JsonValue(defaultId_);
-	JsonValue list = JsonValue::MakeArray();
-	for (const MainWeaponDef& d : weapons_) {
-		JsonValue w = JsonValue::MakeObject();
-		w["id"] = JsonValue(d.id);
-		w["displayName"] = JsonValue(d.displayName);
-		w["description"] = JsonValue(d.description);
-		w["attackBonus"] = JsonValue(d.attackBonus);
-		w["fireRate"] = JsonValue(static_cast<double>(d.fireRate));
-		w["chargeStage1Time"] = JsonValue(static_cast<double>(d.chargeStage1Time));
-		w["chargeStage2Time"] = JsonValue(static_cast<double>(d.chargeStage2Time));
-		w["normal"] = MakeShot(d.normal);
-		w["charge"] = MakeShot(d.charge);
-		JsonValue m = JsonValue::MakeObject();
-		m["dir"] = JsonValue(d.modelDir);
-		m["file"] = JsonValue(d.modelFile);
-		w["model"] = std::move(m);
-		JsonValue g = JsonValue::MakeObject();
-		g["translate"] = MakeVector3(d.gripTranslate);
-		g["rotate"] = MakeVector3(d.gripRotate);
-		g["scale"] = MakeVector3(d.gripScale);
-		w["grip"] = std::move(g);
-		JsonValue mz = JsonValue::MakeObject();
-		mz["offset"] = MakeVector3(d.muzzleOffset);
-		w["muzzle"] = std::move(mz);
-		if (d.blade) {
-			JsonValue b = JsonValue::MakeObject();
-			b["offset"] = MakeVector3(d.bladeOffset);
-			b["rotate"] = MakeVector3(d.bladeRotate);
-			b["scale"] = MakeVector3(d.bladeScale);
-			for (const BladeField& f : kBladeFields) b[f.key] = JsonValue(static_cast<double>(d.bladeLook.*f.member));
-			b["coreColor"] = MakeVector3(d.bladeLook.coreColor);
-			b["edgeColor"] = MakeVector3(d.bladeLook.edgeColor);
-			w["blade"] = std::move(b);
-		}
-		w["price"] = JsonValue(d.price);
-		list.Push(std::move(w));
-	}
-	root["weapons"] = std::move(list);
-	return JsonTuning::SaveFile(kTuningPath, root);
+	return CatalogFile::Save(kTuningPath, kComment, "weapons", weapons_, defaultId_,
+		[](const MainWeaponDef& d, const JsonTuning::Writer& v) { VisitWeapon(d, v); });
 }

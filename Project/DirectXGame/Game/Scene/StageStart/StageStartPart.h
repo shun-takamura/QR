@@ -164,6 +164,11 @@ public:
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
 	void SaveTuning(JsonValue& node) const;
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& v);
 	/// <summary>コクピットの灯りの調整値（Hub.json の "cockpitLighting"）を読む</summary>
 	/// <param name="node">"cockpitLighting" の欄</param>
 	void LoadCockpitTuning(const JsonValue& node);
@@ -190,6 +195,15 @@ public:
 	DebugStart GetDebugStart() const { return debugStart_; }
 
 private:
+	// OnImGui の中身（Debug だけ定義）
+	/// <summary>今の状態の表示と、次の状態へ・機体確認のやり直しのボタン</summary>
+	void DrawStateControls();
+	/// <summary>降下・光・視点・射出口の空・見送りと姿勢の確認</summary>
+	void DrawDescentAndViewTuning();
+	/// <summary>発進（F5）・スキップ・電源ケーブル</summary>
+	void DrawLaunchTuning();
+	/// <summary>機体確認（F4）・表示板・施設・コクピットの灯り</summary>
+	void DrawInspectionTuning();
 	/// <summary>段階を移し、その段階の始まりの処理（機体確認のやり直し・射出の開始など）をする</summary>
 	/// <param name="state">次の段階</param>
 	void Enter(State state);

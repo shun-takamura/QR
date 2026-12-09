@@ -164,6 +164,9 @@
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\Object3DManager.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\Object3DInstance.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelInstance.cpp" />
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\MeshAssetReader.cpp" />
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\AssimpModelReader.cpp" />
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\BlendModeDesc.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelCore.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelManager.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Utility\EngineTime.cpp" />
@@ -224,6 +227,7 @@
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveGenerator.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitivePipeline.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveMesh.cpp" />
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\GlowRibbon.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveInstance.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Math\Quaternion.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\Skeleton.cpp" />
@@ -325,6 +329,7 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Scene\ScenePreloader.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Scene\Scene.h" />
     <ClInclude Include="..\DirectXGame\ImGUIManager\IImGuiEditable.h" />
+    <ClInclude Include="..\DirectXGame\ImGUIManager\ImGuiInputString.h" />
     <ClInclude Include="..\DirectXGame\ImGUIManager\HierarchyWindow.h" />
     <ClInclude Include="..\DirectXGame\ImGUIManager\InspectorWindow.h" />
     <ClInclude Include="..\DirectXGame\ImGUIManager\SceneEditorWindow.h" />
@@ -363,6 +368,8 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\Object3DManager.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\Object3DInstance.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelInstance.h" />
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\MeshAssetReader.h" />
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\AssimpModelReader.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelCore.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelManager.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Utility\ConvertString.h" />
@@ -382,6 +389,8 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Level\LevelData.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Level\JsonLevelLoader.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\TextureManager.h" />
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\DefaultTextures.h" />
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\BlendModeDesc.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\DDSHeader.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\SRVManager.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Particle\ParticleManager.h" />
@@ -412,6 +421,7 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveGenerator.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitivePipeline.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveMesh.h" />
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\GlowRibbon.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveInstance.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitivePrefabParams.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Math\Quaternion.h" />

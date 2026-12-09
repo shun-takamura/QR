@@ -280,15 +280,10 @@ Matrix4x4 MakeOrthographicMatrix(float left, float top, float right, float botto
 
 Matrix4x4 MakeLookAtMatrix(const Vector3& eye, const Vector3& target, const Vector3& up)
 {
-	// 外積（ここだけで使うのでローカルに用意。グローバル Cross は他所と衝突するため置かない）
-	auto cross = [](const Vector3& a, const Vector3& b) -> Vector3 {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	};
-
 	// LH：前方(z) は視点→注視点
-	Vector3 zaxis = Normalize({ target.x - eye.x, target.y - eye.y, target.z - eye.z });
-	Vector3 xaxis = Normalize(cross(up, zaxis));
-	Vector3 yaxis = cross(zaxis, xaxis);
+	Vector3 zaxis = Normalize(Subtract(target, eye));
+	Vector3 xaxis = Normalize(Cross(up, zaxis));
+	Vector3 yaxis = Cross(zaxis, xaxis);
 
 	Matrix4x4 result;
 	result.m[0][0] = xaxis.x; result.m[0][1] = yaxis.x; result.m[0][2] = zaxis.x; result.m[0][3] = 0.0f;
@@ -647,20 +642,6 @@ Vector3 TransformMatrix(const Vector3& vector, const Matrix4x4& matrix)
 	return resultVector3;
 }
 
-float Dot(const Vector3& a, const Vector3& b)
-{
-	return a.x * b.x + a.y * b.y + a.z * b.z;
-}
-
-float Length(const Vector3& vector)
-{
-	float length;
-
-	length = sqrtf(powf(vector.x, 2.0f) + powf(vector.y, 2.0f) + powf(vector.z, 2.0f));
-
-	return length;
-}
-
 Vector3 Normalize(const Vector3& vector)
 {
 	const float length = Length(vector);
@@ -671,11 +652,106 @@ Vector3 Normalize(const Vector3& vector)
 	return { vector.x / length, vector.y / length, vector.z / length };
 }
 
-Vector3 Lerp(const Vector3& v1, const Vector3& v2, float t)
+Vector3 ClosestPointOnTriangle(const Vector3& p, const Vector3& a, const Vector3& b, const Vector3& c)
 {
-	Vector3 result;
-	result.x = v1.x + (v2.x - v1.x) * t;
-	result.y = v1.y + (v2.y - v1.y) * t;
-	result.z = v1.z + (v2.z - v1.z) * t;
-	return result;
+	const Vector3 ab = Subtract(b, a), ac = Subtract(c, a), ap = Subtract(p, a);
+	const float d1 = Dot(ab, ap), d2 = Dot(ac, ap);
+	if (d1 <= 0.0f && d2 <= 0.0f) {
+		return a;
+	}
+	const Vector3 bp = Subtract(p, b);
+	const float d3 = Dot(ab, bp), d4 = Dot(ac, bp);
+	if (d3 >= 0.0f && d4 <= d3) {
+		return b;
+	}
+	const float vc = d1 * d4 - d3 * d2;
+	if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
+		return Add(a, Scale(ab, d1 / (d1 - d3)));
+	}
+	const Vector3 cp = Subtract(p, c);
+	const float d5 = Dot(ab, cp), d6 = Dot(ac, cp);
+	if (d6 >= 0.0f && d5 <= d6) {
+		return c;
+	}
+	const float vb = d5 * d2 - d1 * d6;
+	if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
+		return Add(a, Scale(ac, d2 / (d2 - d6)));
+	}
+	const float va = d3 * d6 - d5 * d4;
+	if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) {
+		return Add(b, Scale(Subtract(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+	}
+	const float denom = 1.0f / (va + vb + vc);
+	return Add(a, Add(Scale(ab, vb * denom), Scale(ac, vc * denom)));
+}
+
+float ClosestSegmentSegment(const Vector3& p1, const Vector3& q1, const Vector3& p2, const Vector3& q2, float& s)
+{
+	// 線分の長さの 2 乗がこれ以下なら点とみなす
+	constexpr float kSegmentEpsilon = 1e-8f;
+	const Vector3 d1 = Subtract(q1, p1);
+	const Vector3 d2 = Subtract(q2, p2);
+	const Vector3 r = Subtract(p1, p2);
+	const float a = Dot(d1, d1);
+	const float e = Dot(d2, d2);
+	const float f = Dot(d2, r);
+	float t = 0.0f;
+	s = 0.0f;
+	if (a <= kSegmentEpsilon && e <= kSegmentEpsilon) {
+		// 両方とも点
+	} else if (a <= kSegmentEpsilon) {
+		t = (std::clamp)(f / e, 0.0f, 1.0f);
+	} else {
+		const float c = Dot(d1, r);
+		if (e <= kSegmentEpsilon) {
+			s = (std::clamp)(-c / a, 0.0f, 1.0f);
+		} else {
+			const float b = Dot(d1, d2);
+			const float denom = a * e - b * b;
+			s = denom > kSegmentEpsilon ? (std::clamp)((b * f - c * e) / denom, 0.0f, 1.0f) : 0.0f;
+			t = (b * s + f) / e;
+			if (t < 0.0f) {
+				t = 0.0f;
+				s = (std::clamp)(-c / a, 0.0f, 1.0f);
+			} else if (t > 1.0f) {
+				t = 1.0f;
+				s = (std::clamp)((b - c) / a, 0.0f, 1.0f);
+			}
+		}
+	}
+	const Vector3 c1 = Add(p1, Scale(d1, s));
+	const Vector3 c2 = Add(p2, Scale(d2, t));
+	return LengthSquared(Subtract(c1, c2));
+}
+
+Matrix4x4 MakeRotateAxisAngleMatrix(const Vector3& unitAxis, float angle)
+{
+	const Vector3& a = unitAxis;
+	const float c = std::cos(angle);
+	const float s = std::sin(angle);
+	const float k = 1.0f - c;
+	Matrix4x4 r = MakeIdentity4x4();
+	// 列ベクトル規約の R の (i, j) を、行ベクトル規約では (j, i) に置く
+	r.m[0][0] = c + a.x * a.x * k;
+	r.m[1][0] = a.x * a.y * k - a.z * s;
+	r.m[2][0] = a.x * a.z * k + a.y * s;
+	r.m[0][1] = a.y * a.x * k + a.z * s;
+	r.m[1][1] = c + a.y * a.y * k;
+	r.m[2][1] = a.y * a.z * k - a.x * s;
+	r.m[0][2] = a.z * a.x * k - a.y * s;
+	r.m[1][2] = a.z * a.y * k + a.x * s;
+	r.m[2][2] = c + a.z * a.z * k;
+	return r;
+}
+
+Vector3 EulerXYZFromMatrix(const Matrix4x4& m)
+{
+	// cos(ピッチ) がこれ以下なら真上・真下を向いているとみなす
+	constexpr float kMinCosPitch = 1e-6f;
+	const float cosY = std::sqrt(m.m[0][0] * m.m[0][0] + m.m[0][1] * m.m[0][1]);
+	const float y = std::atan2(-m.m[0][2], cosY);
+	if (cosY > kMinCosPitch) {
+		return { std::atan2(m.m[1][2], m.m[2][2]), y, std::atan2(m.m[0][1], m.m[0][0]) };
+	}
+	return { std::atan2(-m.m[2][1], m.m[1][1]), y, 0.0f };
 }

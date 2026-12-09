@@ -1,16 +1,15 @@
 #include "HatchSign.h"
 
 #include "Cockpit/CockpitModel.h"
+#include "Cockpit/CockpitScreenBoard.h"
 #include "CockpitReveal.h"
 #include "Object3DInstance.h"
-#include "ModelInstance.h"
-#include "Material.h"
 #include "RenderTexture.h"
 #include "TextureManager.h"
 #include "TextRenderer.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -101,22 +100,11 @@ namespace {
 	// ImGui に出す表示の写しの高さ [px]
 	constexpr float kPreviewImageHeight = 64.0f;
 
-	// 板ポリ（tools/Python/gen_title_logo_plane.py。幅 2 × 高さ 1、表が -Z）。タイトルのロゴと共有
-	constexpr const char* kBoardModelDir = "Resources/Models/TitleLogo";
-	constexpr const char* kBoardMesh = "logo_plane.mesh";
 	// RenderTexture をモデルのテクスチャとして引く名前
 	constexpr const char* kTextureName = "HatchSign_RenderTexture";
 	// 表示の解像度（幅 : 高さ = 4 : 1。板もこの比で置く）
 	constexpr float kTexWidth = 1024.0f;
 	constexpr float kTexHeight = 256.0f;
-
-	/// <summary>色の α に倍率を掛ける</summary>
-	/// <param name="c">元の色</param>
-	/// <param name="alpha">α に掛ける倍率</param>
-	/// <returns>α だけ変えた色</returns>
-	Vector4 Scaled(const Vector4& c, float alpha) {
-		return { c.x, c.y, c.z, c.w * alpha };
-	}
 
 	/// <summary>四角の枠線（4 辺）を描く</summary>
 	/// <param name="tr">描画に使うテキストレンダラ</param>
@@ -168,14 +156,8 @@ void HatchSign::ResetToDefaults() {
 }
 
 void HatchSign::Initialize(Object3DManager* object3DManager, DirectXCore* dxCore, SRVManager* srvManager) {
-	texture_ = std::make_unique<RenderTexture>();
-	const float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-	texture_->Initialize(dxCore, srvManager, static_cast<uint32_t>(kTexWidth), static_cast<uint32_t>(kTexHeight),
-		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, clear);
-	TextureManager::GetInstance()->RegisterExternalTexture(kTextureName, texture_->GetResource(), texture_->GetSRVIndex());
-
-	board_ = std::make_unique<Object3DInstance>();
-	board_->Initialize(object3DManager, dxCore, kBoardModelDir, kBoardMesh, "HatchSign");
+	texture_ = CockpitScreenBoard::CreateBoardTexture(dxCore, srvManager, kTexWidth, kTexHeight, kTextureName);
+	board_ = CockpitScreenBoard::CreateBoardModel(object3DManager, dxCore, "HatchSign");
 	locked_ = false;
 	switchTime_ = kSettledSwitchTime;
 	time_ = 0.0f;
@@ -183,17 +165,7 @@ void HatchSign::Initialize(Object3DManager* object3DManager, DirectXCore* dxCore
 
 void HatchSign::Finalize() {
 	// 板のモデルはタイトルのロゴと共有なので、発光を戻しておく（テクスチャはタイトルが貼り直す）
-	if (board_) {
-		if (ModelInstance* model = board_->GetModelInstance()) {
-			model->ClearEmissive();
-		}
-	}
-	TextureManager::GetInstance()->UnregisterExternalTexture(kTextureName);
-	if (texture_) {
-		texture_->Finalize();
-		texture_.reset();
-	}
-	board_.reset();
+	CockpitScreenBoard::ReleaseBoard(board_, texture_, kTextureName, true);
 }
 
 void HatchSign::SetLocked(bool locked) {
@@ -221,25 +193,7 @@ void HatchSign::Update(float deltaTime, const Vector3& mechOrigin) {
 }
 
 void HatchSign::ApplyMaterial() {
-	ModelInstance* model = board_ ? board_->GetModelInstance() : nullptr;
-	// テクスチャの差し替えは GPU の準備後に行う（準備時に .mat のパスで上書きされるため）
-	if (!model || !model->IsGPUReady()) {
-		return;
-	}
-	if (model->GetTextureFilePath() != kTextureName) {
-		model->SetTextureFilePath(kTextureName);
-	}
-	for (const RenderSubmesh& sm : model->GetSubmeshes()) {
-		if (!sm.material) {
-			continue;
-		}
-		// 光の当たり方で明暗が出ないよう、描いた色をそのまま出す
-		sm.material->enableLighting = 0;
-		sm.material->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		sm.material->dissolveEnable = kDissolveOff;
-	}
-	// 文字の所だけ光らせる（テクスチャを掛けた発光）
-	model->SetEmissiveByMaterialName("", { emissive_, emissive_, emissive_ }, 1.0f);
+	CockpitScreenBoard::ApplyGlowMaterial(board_.get(), kTextureName, true, emissive_);
 }
 
 void HatchSign::RenderSignTexture(ID3D12GraphicsCommandList* commandList) {
@@ -252,8 +206,8 @@ void HatchSign::RenderSignTexture(ID3D12GraphicsCommandList* commandList) {
 	tr->BeginOffscreen(kTexWidth, kTexHeight);
 
 	const float visible = CockpitReveal::Flicker(switchTime_, switchFlickerSeconds_) * visibility_;
-	const Vector4 color = Scaled(locked_ ? lockedColor_ : unlockColor_, visible);
-	const Vector4 dim = Scaled(color, kDimColorScale);
+	const Vector4 color = WithAlpha(locked_ ? lockedColor_ : unlockColor_, visible);
+	const Vector4 dim = WithAlpha(color, kDimColorScale);
 
 	// 文字の後ろの暗い帯
 	tr->DrawRect({ 0.0f, kBandMarginY }, { kTexWidth, kTexHeight - kBandHeightTrim }, { kBandRed, kBandGreen, kBandBlue, backgroundAlpha_ * visible });
@@ -270,7 +224,7 @@ void HatchSign::RenderSignTexture(ID3D12GraphicsCommandList* commandList) {
 
 	// 中央の板：枠と薄い塗り
 	const float plateX0 = kPlateMarginX, plateX1 = kTexWidth - kPlateMarginX, plateY0 = kPlateMarginY, plateY1 = kTexHeight - kPlateMarginY;
-	tr->DrawRect({ plateX0, plateY0 }, { plateX1 - plateX0, plateY1 - plateY0 }, Scaled(color, kPlateFillScale));
+	tr->DrawRect({ plateX0, plateY0 }, { plateX1 - plateX0, plateY1 - plateY0 }, WithAlpha(color, kPlateFillScale));
 	DrawFrame(tr, plateX0, plateY0, plateX1, plateY1, kPlateFrameThickness, color);
 
 	// 左右のバーコード
@@ -314,32 +268,29 @@ void HatchSign::DrawBloom(DirectXCore* dxCore) {
 	}
 }
 
+template <class Self, class Visitor>
+void HatchSign::VisitTuning(Self& self, const Visitor& v) {
+	v("offsetFromEye", self.offsetFromEye_);
+	v("rotationDegrees", self.rotationDegrees_);
+	v("width", self.width_);
+	v("unlockColor", self.unlockColor_);
+	v("lockedColor", self.lockedColor_);
+	v("backgroundAlpha", self.backgroundAlpha_);
+	v("emissive", self.emissive_);
+	v("bloomScale", self.bloomScale_);
+	v("switchFlickerSeconds", self.switchFlickerSeconds_);
+}
+
 void HatchSign::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	offsetFromEye_ = ReadVector3(node["offsetFromEye"], offsetFromEye_);
-	rotationDegrees_ = ReadVector3(node["rotationDegrees"], rotationDegrees_);
-	width_ = static_cast<float>(node["width"].AsDouble(width_));
-	unlockColor_ = ReadVector4(node["unlockColor"], unlockColor_);
-	lockedColor_ = ReadVector4(node["lockedColor"], lockedColor_);
-	backgroundAlpha_ = static_cast<float>(node["backgroundAlpha"].AsDouble(backgroundAlpha_));
-	emissive_ = static_cast<float>(node["emissive"].AsDouble(emissive_));
-	bloomScale_ = static_cast<float>(node["bloomScale"].AsDouble(bloomScale_));
-	switchFlickerSeconds_ = static_cast<float>(node["switchFlickerSeconds"].AsDouble(switchFlickerSeconds_));
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void HatchSign::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	node["offsetFromEye"] = MakeVector3(offsetFromEye_);
-	node["rotationDegrees"] = MakeVector3(rotationDegrees_);
-	node["width"] = JsonValue(static_cast<double>(width_));
-	node["unlockColor"] = MakeVector4(unlockColor_);
-	node["lockedColor"] = MakeVector4(lockedColor_);
-	node["backgroundAlpha"] = JsonValue(static_cast<double>(backgroundAlpha_));
-	node["emissive"] = JsonValue(static_cast<double>(emissive_));
-	node["bloomScale"] = JsonValue(static_cast<double>(bloomScale_));
-	node["switchFlickerSeconds"] = JsonValue(static_cast<double>(switchFlickerSeconds_));
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void HatchSign::OnImGui() {

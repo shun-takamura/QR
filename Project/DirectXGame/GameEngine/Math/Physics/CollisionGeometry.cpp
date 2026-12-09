@@ -11,26 +11,6 @@ namespace {
 	// 線分の長さの 2 乗がこれ未満なら点とみなす
 	constexpr float kDegenerateSegmentLengthSq = 1e-6f;
 
-	/// <summary>内積</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a・b</returns>
-	inline float Dot3(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-	/// <summary>ベクトルの差</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a - b</returns>
-	inline Vector3 SubV(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルの和</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	inline Vector3 AddV(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルのスカラー倍</summary>
-	/// <param name="a">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>a * s</returns>
-	inline Vector3 MulS(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
 }
 
 namespace CollisionGeometry {
@@ -58,53 +38,53 @@ bool TryGetWorldData(IImGuiEditable* e, const Collider& c, WorldData& out) {
 Vector3 ClosestPointOnOBB(const Vector3& p, const Vector3& obbCenter,
 	const Vector3 axes[3], const Vector3& halfExtents)
 {
-	Vector3 d = SubV(p, obbCenter);
+	Vector3 d = Subtract(p, obbCenter);
 	Vector3 result = obbCenter;
 	const float halfArr[3] = { halfExtents.x, halfExtents.y, halfExtents.z };
 	for (int i = 0; i < 3; ++i) {
-		float dist = Dot3(d, axes[i]);
+		float dist = Dot(d, axes[i]);
 		dist = std::clamp(dist, -halfArr[i], halfArr[i]);
-		result = AddV(result, MulS(axes[i], dist));
+		result = Add(result, Scale(axes[i], dist));
 	}
 	return result;
 }
 
 Vector3 ClosestPointOnSegment(const Vector3& a, const Vector3& b, const Vector3& p) {
-	Vector3 ab = SubV(b, a);
-	float denom = Dot3(ab, ab);
+	Vector3 ab = Subtract(b, a);
+	float denom = Dot(ab, ab);
 	if (denom < kDegenerateSegmentLengthSq) {
 		return a;
 	}
-	float t = std::clamp(Dot3(SubV(p, a), ab) / denom, 0.0f, 1.0f);
-	return AddV(a, MulS(ab, t));
+	float t = std::clamp(Dot(Subtract(p, a), ab) / denom, 0.0f, 1.0f);
+	return Add(a, Scale(ab, t));
 }
 
 float SegmentSegmentDistSq(
 	const Vector3& p1, const Vector3& q1,
 	const Vector3& p2, const Vector3& q2)
 {
-	Vector3 d1 = SubV(q1, p1);
-	Vector3 d2 = SubV(q2, p2);
-	Vector3 r  = SubV(p1, p2);
-	float a = Dot3(d1, d1);
-	float e = Dot3(d2, d2);
-	float f = Dot3(d2, r);
+	Vector3 d1 = Subtract(q1, p1);
+	Vector3 d2 = Subtract(q2, p2);
+	Vector3 r  = Subtract(p1, p2);
+	float a = Dot(d1, d1);
+	float e = Dot(d2, d2);
+	float f = Dot(d2, r);
 	const float eps = 1e-6f;
 	float s = 0.0f, t = 0.0f;
 
 	if (a <= eps && e <= eps) {
-		Vector3 dd = SubV(p1, p2);
-		return Dot3(dd, dd);
+		Vector3 dd = Subtract(p1, p2);
+		return Dot(dd, dd);
 	}
 	if (a <= eps) {
 		t = std::clamp(f / e, 0.0f, 1.0f);
 	} else {
-		float c = Dot3(d1, r);
+		float c = Dot(d1, r);
 		if (e <= eps) {
 			s = std::clamp(-c / a, 0.0f, 1.0f);
 			t = 0.0f;
 		} else {
-			float b = Dot3(d1, d2);
+			float b = Dot(d1, d2);
 			float denom = a * e - b * b;
 			s = (denom != 0.0f)
 				? std::clamp((b * f - c * e) / denom, 0.0f, 1.0f)
@@ -114,36 +94,36 @@ float SegmentSegmentDistSq(
 			else if (t > 1.0f) { t = 1.0f; s = std::clamp((b - c) / a, 0.0f, 1.0f); }
 		}
 	}
-	Vector3 c1 = AddV(p1, MulS(d1, s));
-	Vector3 c2 = AddV(p2, MulS(d2, t));
-	Vector3 dd = SubV(c1, c2);
-	return Dot3(dd, dd);
+	Vector3 c1 = Add(p1, Scale(d1, s));
+	Vector3 c2 = Add(p2, Scale(d2, t));
+	Vector3 dd = Subtract(c1, c2);
+	return Dot(dd, dd);
 }
 
 bool TestSphereSphere(const Vector3& ca, float ra, const Vector3& cb, float rb) {
-	Vector3 d = SubV(ca, cb);
+	Vector3 d = Subtract(ca, cb);
 	float sumR = ra + rb;
-	return Dot3(d, d) <= sumR * sumR;
+	return Dot(d, d) <= sumR * sumR;
 }
 
 bool TestSphereOBB(const Vector3& sc, float sr,
 	const Vector3& oc, const Vector3 axes[3], const Vector3& he)
 {
 	Vector3 q = ClosestPointOnOBB(sc, oc, axes, he);
-	Vector3 d = SubV(sc, q);
-	return Dot3(d, d) <= sr * sr;
+	Vector3 d = Subtract(sc, q);
+	return Dot(d, d) <= sr * sr;
 }
 
 bool TestSphereCapsule(const Vector3& sc, float sr,
 	const Vector3& cc, const Vector3 axes[3], float h, float cr)
 {
 	float half = 0.5f * h;
-	Vector3 a = AddV(cc, MulS(axes[1], +half));
-	Vector3 b = AddV(cc, MulS(axes[1], -half));
+	Vector3 a = Add(cc, Scale(axes[1], +half));
+	Vector3 b = Add(cc, Scale(axes[1], -half));
 	Vector3 q = ClosestPointOnSegment(a, b, sc);
-	Vector3 d = SubV(sc, q);
+	Vector3 d = Subtract(sc, q);
 	float sum = sr + cr;
-	return Dot3(d, d) <= sum * sum;
+	return Dot(d, d) <= sum * sum;
 }
 
 bool TestCapsuleCapsule(
@@ -152,10 +132,10 @@ bool TestCapsuleCapsule(
 {
 	float halfA = 0.5f * hA;
 	float halfB = 0.5f * hB;
-	Vector3 a0 = AddV(cA, MulS(axA[1], +halfA));
-	Vector3 a1 = AddV(cA, MulS(axA[1], -halfA));
-	Vector3 b0 = AddV(cB, MulS(axB[1], +halfB));
-	Vector3 b1 = AddV(cB, MulS(axB[1], -halfB));
+	Vector3 a0 = Add(cA, Scale(axA[1], +halfA));
+	Vector3 a1 = Add(cA, Scale(axA[1], -halfA));
+	Vector3 b0 = Add(cB, Scale(axB[1], +halfB));
+	Vector3 b1 = Add(cB, Scale(axB[1], -halfB));
 	float distSq = SegmentSegmentDistSq(a0, a1, b0, b1);
 	float sum = rA + rB;
 	return distSq <= sum * sum;
@@ -169,15 +149,15 @@ bool TestOBBOBB(const Vector3& cA, const Vector3 axA[3], const Vector3& heA,
 	float AbsR[3][3];
 	for (int i = 0; i < 3; ++i) {
 		for (int j = 0; j < 3; ++j) {
-			R[i][j] = Dot3(axA[i], axB[j]);
+			R[i][j] = Dot(axA[i], axB[j]);
 			AbsR[i][j] = std::fabs(R[i][j]) + eps;
 		}
 	}
-	Vector3 tWorld = SubV(cB, cA);
+	Vector3 tWorld = Subtract(cB, cA);
 	float t[3] = {
-		Dot3(tWorld, axA[0]),
-		Dot3(tWorld, axA[1]),
-		Dot3(tWorld, axA[2])
+		Dot(tWorld, axA[0]),
+		Dot(tWorld, axA[1]),
+		Dot(tWorld, axA[2])
 	};
 	const float aE[3] = { heA.x, heA.y, heA.z };
 	const float bE[3] = { heB.x, heB.y, heB.z };
@@ -254,12 +234,12 @@ bool TestOBBCapsule(
 	const Vector3& cc, const Vector3 cax[3], float h, float cr)
 {
 	float half = 0.5f * h;
-	Vector3 a = AddV(cc, MulS(cax[1], +half));
-	Vector3 b = AddV(cc, MulS(cax[1], -half));
+	Vector3 a = Add(cc, Scale(cax[1], +half));
+	Vector3 b = Add(cc, Scale(cax[1], -half));
 	constexpr int N = 6;
 	for (int i = 0; i <= N; ++i) {
 		float t = static_cast<float>(i) / static_cast<float>(N);
-		Vector3 p = AddV(a, MulS(SubV(b, a), t));
+		Vector3 p = Add(a, Scale(Subtract(b, a), t));
 		if (TestSphereOBB(p, cr, oc, oax, he)) {
 			return true;
 		}

@@ -15,14 +15,14 @@
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
 #include "Json/JsonTuningIO.h"
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #endif
 
 namespace {
-	// なめらかな補間 3x²−2x³ の x² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// これより小さい長さ・秒数は 0 とみなす（0 割りを避ける）
 	constexpr float kNearZero = 1e-3f;
 	// 見る向きの長さがこれ以下なら向きを決めない
@@ -44,62 +44,6 @@ namespace {
 	// ImGui で名前を書き換える入力欄の大きさ [byte]
 	constexpr size_t kNameBufferSize = 128;
 
-	/// <summary>0〜1 に収める</summary>
-	/// <param name="x">値</param>
-	/// <returns>0〜1 に収めた値</returns>
-	float Clamp01(float x) { return (std::clamp)(x, 0.0f, 1.0f); }
-	/// <summary>0〜1 のなめらかな補間（3x²−2x³）</summary>
-	/// <param name="x">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float SmoothStep01(float x) {
-		x = Clamp01(x);
-		return x * x * (kSmoothStepCubicCoeff - 2.0f * x);
-	}
-	/// <summary>3 次のイーズアウト</summary>
-	/// <param name="x">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float EaseOutCubic(float x) {
-		x = Clamp01(x);
-		const float u = 1.0f - x;
-		return 1.0f - u * u * u;
-	}
-	/// <summary>区間 [start, start+length] での進み具合</summary>
-	/// <param name="t">今の時刻</param>
-	/// <param name="start">始まりの時刻</param>
-	/// <param name="length">区間の長さ（0 以下なら始まった瞬間に 1）</param>
-	/// <returns>0〜1</returns>
-	float Progress(float t, float start, float length) {
-		if (length <= kNearZero) {
-			return t >= start ? 1.0f : 0.0f;
-		}
-		return Clamp01((t - start) / length);
-	}
-	/// <summary>a から b へ、角度の近い回りで t だけ進める</summary>
-	/// <param name="a">始めの角度 [rad]</param>
-	/// <param name="b">目標の角度 [rad]</param>
-	/// <param name="t">進める割合（0〜1）</param>
-	/// <returns>補間した角度 [rad]</returns>
-	float LerpAngle(float a, float b, float t) {
-		float d = std::fmod(b - a, kTwoPi);
-		if (d > kPi) {
-			d -= kTwoPi;
-		}
-		if (d < -kPi) {
-			d += kTwoPi;
-		}
-		return a + d * t;
-	}
-	/// <summary>線形補間</summary>
-	/// <param name="a">始めの値</param>
-	/// <param name="b">終わりの値</param>
-	/// <param name="t">割合（0〜1）</param>
-	/// <returns>補間した値</returns>
-	float Lerp(float a, float b, float t) { return a + (b - a) * t; }
-	/// <summary>色の α に倍率を掛ける</summary>
-	/// <param name="c">元の色</param>
-	/// <param name="alpha">α に掛ける倍率</param>
-	/// <returns>α だけ変えた色</returns>
-	Vector4 WithAlpha(const Vector4& c, float alpha) { return { c.x, c.y, c.z, c.w * alpha }; }
 }
 
 BossIntroPart::BossIntroPart()
@@ -269,20 +213,20 @@ bool BossIntroPart::ConsumeFinished() {
 }
 
 float BossIntroPart::ReturnBlend() const {
-	return SmoothStep01(Progress(time_, returnStart_, duration_ - returnStart_));
+	return Easing::SmoothStep01(Easing::SpanProgress01(time_, returnStart_, duration_ - returnStart_, kNearZero));
 }
 
 float BossIntroPart::ShakeAmplitude() const {
 	if (!roarFired_ || roarShakeTime_ <= kNearZero) {
 		return 0.0f;
 	}
-	const float k = 1.0f - Progress(time_, roarTime_, roarShakeTime_);
+	const float k = 1.0f - Easing::SpanProgress01(time_, roarTime_, roarShakeTime_, kNearZero);
 	return roarShake_ * k * k;
 }
 
 void BossIntroPart::ComputeShot(Vector3& outEye, Vector3& outLook) const {
 	// 戻り始めるまでに、低い所から上がりながら少し引き、横の回り込みを戻す
-	const float rise = SmoothStep01(Progress(time_, 0.0f, returnStart_));
+	const float rise = Easing::SmoothStep01(Easing::SpanProgress01(time_, 0.0f, returnStart_, kNearZero));
 	const float dist = Lerp(shotDistanceStart_, shotDistanceEnd_, rise);
 	const float height = Lerp(shotHeightStart_, shotHeightEnd_, rise);
 	const float yaw = Lerp(shotYawStart_, shotYawEnd_, rise);
@@ -305,8 +249,8 @@ void BossIntroPart::ApplyCamera(Camera& camera) const {
 	Vector3 shotEye, look;
 	ComputeShot(shotEye, look);
 	// 見上げる目からボスを見る向き（回転の決まり：pitch=下向き＋、yaw=atan2(x,z)）
-	Vector3 d{ look.x - shotEye.x, look.y - shotEye.y, look.z - shotEye.z };
-	const float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	Vector3 d = Subtract(look, shotEye);
+	const float dl = Length(d);
 	float shotPitch = playRot.x;
 	float shotYaw = playRot.y;
 	if (dl > kLookDirEpsilon) {
@@ -343,7 +287,7 @@ void BossIntroPart::DrawOverlay(float screenW, float screenH) const {
 	const float out = ReturnBlend();   // ④ で黒帯と名前が引く割合
 
 	// 上下の黒帯（入る時も引く時も画面の外から）
-	const float barIn = EaseOutCubic(Progress(time_, 0.0f, barInTime_));
+	const float barIn = Easing::EaseOutCubic01(Easing::SpanProgress01(time_, 0.0f, barInTime_, kNearZero));
 	const float barH = screenH * barRatio_ * barIn * (1.0f - out);
 	if (barH > 0.0f) {
 		const Vector4 black{ 0.0f, 0.0f, 0.0f, 1.0f };
@@ -353,7 +297,7 @@ void BossIntroPart::DrawOverlay(float screenW, float screenH) const {
 
 	// 咆哮の白いフラッシュ
 	if (roarFired_ && flashTime_ > kNearZero) {
-		const float flash = flashAlpha_ * (1.0f - Progress(time_, roarTime_, flashTime_));
+		const float flash = flashAlpha_ * (1.0f - Easing::SpanProgress01(time_, roarTime_, flashTime_, kNearZero));
 		if (flash > 0.0f) {
 			tr->DrawRect({ 0.0f, 0.0f }, { screenW, screenH }, { 1.0f, 1.0f, 1.0f, flash });
 		}
@@ -361,7 +305,7 @@ void BossIntroPart::DrawOverlay(float screenW, float screenH) const {
 
 	// ボスの名前のカットイン（右から滑り込む・下に線が伸びる）
 	if (time_ >= nameTime_) {
-		const float slide = EaseOutCubic(Progress(time_, nameTime_, nameSlideTime_));
+		const float slide = Easing::EaseOutCubic01(Easing::SpanProgress01(time_, nameTime_, nameSlideTime_, kNearZero));
 		const float alpha = slide * (1.0f - out);
 		if (alpha > 0.0f) {
 			const float x = screenW * nameAnchorX_ + nameSlideDist_ * (1.0f - slide);
@@ -372,7 +316,7 @@ void BossIntroPart::DrawOverlay(float screenW, float screenH) const {
 				WithAlpha(epithetColor_, alpha), nameOutline_, WithAlpha(outlineColor_, alpha));
 			tr->DrawText(bossName_, { x, nameY }, nameScale_,
 				WithAlpha(nameColor_, alpha), nameOutline_, WithAlpha(outlineColor_, alpha));
-			const float grow = EaseOutCubic(Progress(time_, nameTime_, lineGrowTime_));
+			const float grow = Easing::EaseOutCubic01(Easing::SpanProgress01(time_, nameTime_, lineGrowTime_, kNearZero));
 			const float lineW = tr->MeasureWidth(bossName_, nameScale_) * grow;
 			if (lineW > 0.0f) {
 				tr->DrawRect({ x, nameY + nameH + lineGap_ }, { lineW, lineHeight_ }, WithAlpha(lineColor_, alpha));
@@ -431,15 +375,8 @@ bool BossIntroPart::OnImGui() {
 		ImGui::TreePop();
 	}
 	if (ImGui::TreeNode("Name Cut-in")) {
-		char buf[kNameBufferSize];
-		std::snprintf(buf, sizeof(buf), "%s", bossEpithet_.c_str());
-		if (ImGui::InputText("Epithet", buf, sizeof(buf))) {
-			bossEpithet_ = buf;
-		}
-		std::snprintf(buf, sizeof(buf), "%s", bossName_.c_str());
-		if (ImGui::InputText("Name", buf, sizeof(buf))) {
-			bossName_ = buf;
-		}
+		ImGuiInput::InputString<kNameBufferSize>("Epithet", bossEpithet_);
+		ImGuiInput::InputString<kNameBufferSize>("Name", bossName_);
 		ImGui::DragFloat("Slide Time", &nameSlideTime_, 0.01f, 0.0f, 2.0f, "%.2f");
 		ImGui::DragFloat("Slide Dist", &nameSlideDist_, 5.0f, 0.0f, 2000.0f, "%.0f");
 		ImGui::DragFloat("Anchor X", &nameAnchorX_, 0.005f, 0.0f, 1.0f, "%.3f");

@@ -18,29 +18,17 @@ namespace {
 	// 倍率を決める純度の点の数（I・V・IX）
 	constexpr int kCurvePointCount = 3;
 
-	/// <summary>I・V・IX の倍率を読む。オブジェクトでなければ何もしない</summary>
-	/// <param name="root">読む JSON のルート</param>
+	/// <summary>I・V・IX の倍率のキーと変数の一覧（JsonTuning::Reader / Writer に通す）</summary>
+	/// <param name="v">Reader か Writer</param>
 	/// <param name="key">項目のキー</param>
-	/// <param name="c">書き込み先（無いキーは元の値のまま）</param>
-	void ReadCurve(const JsonValue& root, const char* key, DifficultyProfile::Curve& c) {
-		const JsonValue& node = root[key];
-		if (!node.IsObject()) {
-			return;
-		}
-		c.atMin = static_cast<float>(node["I"].AsDouble(c.atMin));
-		c.atMid = static_cast<float>(node["V"].AsDouble(c.atMid));
-		c.atMax = static_cast<float>(node["IX"].AsDouble(c.atMax));
-	}
-	/// <summary>I・V・IX の倍率を書く</summary>
-	/// <param name="root">書き込み先の JSON のルート</param>
-	/// <param name="key">項目のキー</param>
-	/// <param name="c">書く倍率</param>
-	void WriteCurve(JsonValue& root, const char* key, const DifficultyProfile::Curve& c) {
-		JsonValue node = JsonValue::MakeObject();
-		node["I"] = JsonValue(static_cast<double>(c.atMin));
-		node["V"] = JsonValue(static_cast<double>(c.atMid));
-		node["IX"] = JsonValue(static_cast<double>(c.atMax));
-		root[key] = node;
+	/// <param name="c">倍率（読む時は書き換え可、書く時は const）</param>
+	template <class Visitor, class CurveT>
+	void VisitCurve(const Visitor& v, const char* key, CurveT& c) {
+		v.Section(key, [&c](const auto& node) {
+			node("I", c.atMin);
+			node("V", c.atMid);
+			node("IX", c.atMax);
+		});
 	}
 }
 
@@ -73,30 +61,31 @@ float DifficultyProfile::EvaluateAt(const Curve& c, float purity) const {
 	return c.atMid + (c.atMax - c.atMid) * t;
 }
 
+template <class Self, class Visitor>
+void DifficultyProfile::VisitTuning(Self& self, const Visitor& v) {
+	if constexpr (!Visitor::kIsReader) {
+		v.Json()["_comment"] = JsonValue(std::string("19_GameOverAndDifficulty.md §5。純度 I・V・IX のときの倍率（間は直線）。純度は EtherState。shootInterval・bossCooldown は小さいほど速い"));
+	}
+	v("midPurity", self.midPurity_);
+	VisitCurve(v, "enemyHp", self.enemyHp_);
+	VisitCurve(v, "bossHp", self.bossHp_);
+	VisitCurve(v, "damage", self.damage_);
+	VisitCurve(v, "shootInterval", self.shootInterval_);
+	VisitCurve(v, "bossCooldown", self.bossCooldown_);
+}
+
 bool DifficultyProfile::LoadTuning() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kTuningPath, root)) {
 		return false;
 	}
-	const JsonValue& root = loaded;
-	midPurity_ = static_cast<float>(root["midPurity"].AsDouble(midPurity_));
-	ReadCurve(root, "enemyHp", enemyHp_);
-	ReadCurve(root, "bossHp", bossHp_);
-	ReadCurve(root, "damage", damage_);
-	ReadCurve(root, "shootInterval", shootInterval_);
-	ReadCurve(root, "bossCooldown", bossCooldown_);
+	VisitTuning(*this, JsonTuning::Reader(root));
 	return true;
 }
 
 void DifficultyProfile::SaveTuning() const {
 	JsonValue root = JsonValue::MakeObject();
-	root["_comment"] = JsonValue(std::string("19_GameOverAndDifficulty.md §5。純度 I・V・IX のときの倍率（間は直線）。純度は EtherState。shootInterval・bossCooldown は小さいほど速い"));
-	root["midPurity"] = JsonValue(static_cast<double>(midPurity_));
-	WriteCurve(root, "enemyHp", enemyHp_);
-	WriteCurve(root, "bossHp", bossHp_);
-	WriteCurve(root, "damage", damage_);
-	WriteCurve(root, "shootInterval", shootInterval_);
-	WriteCurve(root, "bossCooldown", bossCooldown_);
+	VisitTuning(*this, JsonTuning::Writer(root));
 	JsonTuning::SaveFile(kTuningPath, root);
 }
 

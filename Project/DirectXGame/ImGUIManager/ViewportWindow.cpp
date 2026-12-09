@@ -22,17 +22,6 @@ namespace {
     // レイの向きの Y がこれ未満なら Y=0 の平面と交わらないとみなす
     constexpr float kMinRayDirY = 1e-5f;
 
-    /// <summary>step 刻みに丸める</summary>
-    /// <param name="v">値</param>
-    /// <param name="step">刻み（0 以下なら丸めない）</param>
-    /// <returns>丸めた値</returns>
-    inline float SnapTo(float v, float step) {
-        if (step <= 0.0f) {
-            return v;
-        }
-        return std::round(v / step) * step;
-    }
-
     /// <summary>
     /// マウス相対座標 (0..1) からカメラを通って Y=0 平面に当たる点を求め、0.5 刻みにスナップする
     /// </summary>

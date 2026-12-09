@@ -16,6 +16,7 @@ class SplineCurveActor;
 class EnemyController;
 class GameSession;
 class BossGravityOrb;
+class Skybox;
 
 /// <summary>
 /// ゲーム用シーン基底。エンジン足場 Scene に、本作のゲームロジック
@@ -233,6 +234,21 @@ public:
 	std::string SerializeSceneToString() const override;
 
 protected:
+	//====================
+	// シーン RT への描画の準備（各シーンの Draw で共通）
+	//====================
+
+	/// <summary>ビューポートとシザーを描画解像度（シーン RT の大きさ）にする</summary>
+	void SetSceneViewport();
+	/// <summary>シーン RT を描画先にする</summary>
+	/// <param name="readOnlyDepth">true は深度を書かない ReadOnly DSV（空など背景用）、false は通常の DSV</param>
+	void BindSceneTarget(bool readOnlyDepth);
+	/// <summary>空を描く（ReadOnly DSV を結んだ後で呼ぶ）</summary>
+	/// <param name="skybox">空（null なら描画設定だけ）</param>
+	void DrawSkybox(Skybox* skybox);
+	/// <summary>通常の DSV に戻し、3D オブジェクトの共通設定とライトを結ぶ（Object3D / Animated を描く前）</summary>
+	void BeginSceneObjects();
+
 	//====================
 	// 保存 / 読込のシーン固有フック（既定は何もしない）
 	//====================
@@ -505,6 +521,25 @@ private:
 	/// <param name="primitive">弾の見た目のプリミティブ</param>
 	/// <returns>弾の状態。弾でなければ nullptr</returns>
 	BulletRuntime* FindBullet(PrimitiveInstance* primitive);
+	/// <summary>動的なプリミティブ・モデル・アニメモデルを全部回す（この .cpp の当たり判定で使う）</summary>
+	/// <param name="fn">(IImGuiEditable* 持ち主, const Vector3& 位置) を受ける関数</param>
+	template <class Fn>
+	void ForEachDynamicEntity(const Fn& fn) const;
+	/// <summary>敵弾・自機弾で共通の弾の状態を作る（当たりの元の半径は今のコライダーから）</summary>
+	/// <param name="spawned">弾のプリミティブ</param>
+	/// <param name="velocity">速度</param>
+	/// <param name="speed">速さ</param>
+	/// <param name="lifetime">寿命 [秒]</param>
+	/// <param name="origin">撃った位置</param>
+	/// <param name="homingTarget">追う相手（無ければ null）</param>
+	/// <param name="homingStrength">追う強さ</param>
+	/// <returns>弾の状態</returns>
+	BulletRuntime MakeBulletRuntime(PrimitiveInstance* spawned, const Vector3& velocity, float speed, float lifetime,
+		const Vector3& origin, IImGuiEditable* homingTarget, float homingStrength) const;
+	/// <summary>弾を一覧に入れる。プレハブに trail があれば撃った位置から再生する</summary>
+	/// <param name="br">弾の状態</param>
+	/// <param name="trailEuler">尾の向き（null なら向きを付けない）</param>
+	void RegisterBullet(BulletRuntime&& br, const Vector3* trailEuler);
 
 	struct MeleeRuntime {
 		PrimitiveInstance* primitive = nullptr;

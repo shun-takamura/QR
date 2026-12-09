@@ -274,6 +274,11 @@ struct BossStateContext {
 	BossRig* rig = nullptr;
 };
 
+// 予兆の点滅色：弾幕系（撃つ攻撃）は黄
+inline constexpr Vector3 kBossBarrageTelegraphTint{ 1.0f, 0.9f, 0.2f };
+// 予兆の点滅色：近接系（体で来る攻撃）は白
+inline constexpr Vector3 kBossMeleeTelegraphTint{ 1.0f, 1.0f, 1.0f };
+
 /// <summary>
 /// 予兆の点滅色を ctx.tint へ書く。溜めの終わりに近づくほど濃く・速く点滅させ、「もうすぐ来る」を伝える
 /// </summary>
@@ -477,3 +482,80 @@ inline Vector3 ResolveBossHitAnchor(const BossStateContext& ctx, const Vector3& 
 		origin.z + right.z * localOffset.x + up.z * localOffset.y + fwd.z * localOffset.z,
 	};
 }
+
+/// <summary>
+/// 予兆（黄の点滅）→ 斉射を間隔を空けて N 回 → 硬直、と進む弾幕攻撃の土台。
+/// 派生は 1 斉射の撃ち方（FireVolley）と、回数・間隔・硬直の長さを決める。
+/// </summary>
+class BossVolleyAttack : public BossActionState {
+public:
+	/// <summary>予兆から始める（タイマーと撃った斉射の数を 0 に）</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	void OnEnter(BossStateContext& ctx) override {
+		phase_ = Phase::Telegraph;
+		timer_ = 0.0f;
+		volleysFired_ = 0;
+		ctx.billboardToPlayer = true;
+	}
+
+	/// <summary>予兆→斉射を間隔を空けて数回→硬直を 1 フレーム進める</summary>
+	/// <param name="dt">World の経過時間 [秒]</param>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	void Tick(float dt, BossStateContext& ctx) override {
+		ctx.billboardToPlayer = true;
+		timer_ += dt;
+
+		if (phase_ == Phase::Telegraph) {
+			SetBossTelegraphTint(ctx, kBossBarrageTelegraphTint, timer_, telegraphTime_);
+			if (timer_ >= telegraphTime_) {
+				phase_ = Phase::Firing;
+				timer_ = GetVolleyInterval(); // 1 斉射目を即発射
+			}
+		} else if (phase_ == Phase::Firing) {
+			if (timer_ >= GetVolleyInterval()) {
+				timer_ = 0.0f;
+				FireVolley(ctx);
+				if (++volleysFired_ >= GetVolleyCount()) {
+					phase_ = Phase::Recover;
+				}
+			}
+		} else if (phase_ == Phase::Recover) {
+			if (timer_ >= GetRecoverTime()) {
+				phase_ = Phase::Done;
+			}
+		}
+	}
+
+	/// <summary>攻撃が終わったか</summary>
+	/// <returns>硬直まで終わったら true</returns>
+	bool IsFinished() const override { return phase_ == Phase::Done; }
+
+protected:
+	/// <summary>予兆の長さを決めて作る</summary>
+	/// <param name="telegraphTime">予兆の長さ [秒]</param>
+	explicit BossVolleyAttack(float telegraphTime) : telegraphTime_(telegraphTime) {}
+
+	/// <summary>1 斉射を撃つ</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	virtual void FireVolley(BossStateContext& ctx) = 0;
+	/// <summary>斉射の間隔</summary>
+	/// <returns>[秒]</returns>
+	virtual float GetVolleyInterval() const = 0;
+	/// <summary>斉射の回数</summary>
+	/// <returns>回数</returns>
+	virtual int GetVolleyCount() const = 0;
+	/// <summary>撃ち終わってからの硬直</summary>
+	/// <returns>[秒]</returns>
+	virtual float GetRecoverTime() const = 0;
+	/// <summary>これまでに撃った斉射の数（FireVolley の中では今の斉射の番号＝0 から）</summary>
+	/// <returns>数</returns>
+	int GetVolleysFired() const { return volleysFired_; }
+
+private:
+	enum class Phase { Telegraph, Firing, Recover, Done };
+
+	Phase phase_ = Phase::Telegraph;
+	float timer_ = 0.0f;
+	int volleysFired_ = 0;
+	float telegraphTime_ = 0.0f;
+};

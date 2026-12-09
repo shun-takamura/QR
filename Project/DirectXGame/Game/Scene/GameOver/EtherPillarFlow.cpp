@@ -2,6 +2,7 @@
 
 #include "Camera.h"
 #include "Primitive/PrimitiveMesh.h"
+#include "Primitive/GlowRibbon.h"
 #include "Primitive/MeshData.h"
 #include "Json/JsonValue.h"
 #include "MathUtility.h"   // kPi
@@ -14,10 +15,6 @@
 #endif
 
 namespace {
-	// 長さがこれ以下のベクトルは向きを決めない
-	constexpr float kMinNormalizeLength = 1e-6f;
-	// 光の筋の 1 点あたりの頂点の数（左の縁・芯・右の縁）
-	constexpr int kVertsPerPoint = 3;
 	// 道（高さと半径の並び）に要る点の数
 	constexpr int kMinProfilePoints = 2;
 	// 道の 1 区間の長さの下限 [m]（0 で割らないように）
@@ -59,39 +56,7 @@ namespace {
 	// 道の点（高さ・半径）の JSON 配列に要る要素の数
 	constexpr int kVector2ComponentCount = 2;
 
-	constexpr const char* kWhiteTexture = "Resources/Textures/white1x1.dds";
-	constexpr int kVertsPerLine = EtherPillarFlow::kSamples * 3;   // 帯の左の縁・芯・右の縁
-
-	/// <summary>2 つのベクトルを足す</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルを引く</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a − b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Mul(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
-	/// <summary>外積を求める</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a × b</returns>
-	Vector3 Cross(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <param name="fallback">長さがほぼ 0 のときに返す値</param>
-	/// <returns>長さ 1 のベクトル。長さがほぼ 0 なら fallback</returns>
-	Vector3 SafeNormalize(const Vector3& v, const Vector3& fallback) {
-		const float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-		return l > kMinNormalizeLength ? Mul(v, 1.0f / l) : fallback;
-	}
+	constexpr int kVertsPerLine = EtherPillarFlow::kSamples * GlowRibbon::kVertsPerPoint;   // 帯の左の縁・芯・右の縁
 
 	// G4 の器（EtherVesselGeometry.json）に合わせた既定の道：球の下 → 台座の中央の柱 → 支柱の柱（半径約 0.033）→ 歯車の中へ。
 	// 高さは器の原点から。歯車・天板の中に入った所は深度で隠れる
@@ -109,25 +74,7 @@ void EtherPillarFlow::Initialize() {
 	}
 	RebuildProfile();
 
-	MeshData data;
-	data.vertices.resize(static_cast<size_t>(kMaxLines) * kVertsPerLine);
-	for (auto& v : data.vertices) v.color = { 0.0f, 0.0f, 0.0f, 0.0f };
-	for (uint32_t l = 0; l < static_cast<uint32_t>(kMaxLines); ++l) {
-		const uint32_t base = l * kVertsPerLine;
-		for (uint32_t i = 0; i + 1 < static_cast<uint32_t>(kSamples); ++i) {
-			const uint32_t p = base + i * kVertsPerPoint;
-			const uint32_t q = p + kVertsPerPoint;
-			data.indices.insert(data.indices.end(), { p, q, p + 1, p + 1, q, q + 1 });
-			data.indices.insert(data.indices.end(), { p + 1, q + 1, p + 2, p + 2, q + 1, q + 2 });
-		}
-	}
-	mesh_ = std::make_unique<PrimitiveMesh>();
-	mesh_->Initialize(data);
-	mesh_->SetTexture(kWhiteTexture);
-	mesh_->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
-	mesh_->SetDepthWrite(false);
-	mesh_->SetCullBackface(false);
-	vertices_ = data.vertices;
+	mesh_ = GlowRibbon::CreateMesh(kMaxLines, kSamples, vertices_);
 }
 
 void EtherPillarFlow::RebuildProfile() {
@@ -270,23 +217,12 @@ void EtherPillarFlow::BuildVertices(const Vector3& cameraPos, const Vector3& eth
 				k += p.intensity * std::exp(-d * d);
 			}
 			k *= envelope;
-			const Vector3 tangent = SafeNormalize(Sub(points[(std::min)(i + 1, kSamples - 1)], points[(std::max)(i - 1, 0)]),
+			const Vector3 tangent = SafeNormalize(Subtract(points[(std::min)(i + 1, kSamples - 1)], points[(std::max)(i - 1, 0)]),
 				{ 0.0f, -1.0f, 0.0f });
-			const Vector3 view = SafeNormalize(Sub(cameraPos, points[i]), { 0.0f, 0.0f, -1.0f });
-			const Vector3 side = Mul(SafeNormalize(Cross(tangent, view), { 1.0f, 0.0f, 0.0f }), width_ * 0.5f);
-			MeshVertex& left = v[i * kVertsPerPoint];
-			MeshVertex& mid = v[i * kVertsPerPoint + 1];
-			MeshVertex& right = v[i * kVertsPerPoint + 2];
-			left.position = Sub(points[i], side);
-			mid.position = points[i];
-			right.position = Add(points[i], side);
-			left.color = { etherColor.x * k * 0.5f, etherColor.y * k * 0.5f, etherColor.z * k * 0.5f, 0.0f };
-			right.color = left.color;
-			mid.color = { core.x * k, core.y * k, core.z * k, (std::min)(k, 1.0f) };
-			left.texcoord = { 0.0f, 0.0f };
-			mid.texcoord = { 0.5f, 0.0f };
-			right.texcoord = { 1.0f, 0.0f };
-			left.normal = mid.normal = right.normal = view;
+			const Vector3 view = SafeNormalize(Subtract(cameraPos, points[i]), { 0.0f, 0.0f, -1.0f });
+			const Vector3 side = Scale(SafeNormalize(Cross(tangent, view), { 1.0f, 0.0f, 0.0f }), width_ * 0.5f);
+			GlowRibbon::WritePoint(&v[i * GlowRibbon::kVertsPerPoint], points[i], side, view,
+				{ etherColor.x * k * 0.5f, etherColor.y * k * 0.5f, etherColor.z * k * 0.5f }, { core.x * k, core.y * k, core.z * k, (std::min)(k, 1.0f) });
 		}
 	}
 }

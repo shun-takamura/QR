@@ -6,67 +6,18 @@
 #include "Json/JsonValue.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
-	// smootherstep（6u⁵ − 15u⁴ + 10u³）の 5 乗の項の係数
-	constexpr float kSmootherStepQuinticCoef = 6.0f;
-	// smootherstep（6u⁵ − 15u⁴ + 10u³）の 4 乗の項の係数
-	constexpr float kSmootherStepQuarticCoef = 15.0f;
-	// smootherstep（6u⁵ − 15u⁴ + 10u³）の 3 乗の項の係数
-	constexpr float kSmootherStepCubicCoef = 10.0f;
 	// 距離の下限 [m]（0 で割らないように）
 	constexpr float kMinOrbitDistance = 1e-3f;
 	// 時間の長さ・割合の幅の下限（これ以下ならすぐ終わったものとして扱う）
 	constexpr float kMinSpan = 1e-3f;
 
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
-	}
-
-	/// <summary>0〜1 に切ってから smootherstep をかける（速さ 0 から入り速さ 0 で抜ける。smoothstep より出だしと終わりがゆるやか）</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmootherStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * u * (u * (u * kSmootherStepQuinticCoef - kSmootherStepQuarticCoef) + kSmootherStepCubicCoef);
-	}
-
-	/// <summary>角度を −π〜π に収める</summary>
-	/// <param name="a">角度 [ラジアン]</param>
-	/// <returns>−π〜π の角度 [ラジアン]</returns>
-	float WrapAngle(float a) {
-		while (a > kPi) a -= 2.0f * kPi;
-		while (a < -kPi) a += 2.0f * kPi;
-		return a;
-	}
-
-	/// <summary>2 つのベクトルを足す</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルを引く</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a − b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Scale(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
 }
 
 void CloudTopIntro::Begin() {
@@ -103,7 +54,7 @@ void CloudTopIntro::Apply(Camera* camera, const Vector3& playerWorldPos, float d
 	const Vector3 focus = Add(playerWorldPos, Scale(up, focusHeight_));
 
 	// 終わり＝レールのカメラを注視点から見た方位・仰角・距離
-	const Vector3 d = Sub(railEye_, focus);
+	const Vector3 d = Subtract(railEye_, focus);
 	const float endX = Dot(d, right), endY = Dot(d, up), endZ = Dot(d, forward);
 	const float endDistance = (std::max)(Length(d), kMinOrbitDistance);
 	const float endElevation = std::asin(std::clamp(endY / endDistance, -1.0f, 1.0f));
@@ -119,7 +70,7 @@ void CloudTopIntro::Apply(Camera* camera, const Vector3& playerWorldPos, float d
 	}
 
 	const float u = orbitSeconds_ > kMinSpan ? std::clamp((elapsed_ - holdSeconds_) / orbitSeconds_, 0.0f, 1.0f) : 1.0f;
-	const float e = SmootherStep01(u);
+	const float e = Easing::SmootherStep01(u);
 	const float azimuth = startAzimuth + (endAzimuth - startAzimuth) * e;
 	const float elevation = DegToRad(startElevationDeg_) + (endElevation - DegToRad(startElevationDeg_)) * e;
 	// 距離は比で補間（近い所から遠ざかるときに急に離れて見えないように）
@@ -131,11 +82,11 @@ void CloudTopIntro::Apply(Camera* camera, const Vector3& playerWorldPos, float d
 	introEye_ = Add(focus, Add(Scale(right, local.x), Add(Scale(up, local.y), Scale(forward, local.z))));
 
 	// 向き：注視点を見る → 回り込みの後半でレールのカメラの向きへ（終わりで一致する）
-	const Vector3 look = Sub(focus, introEye_);
+	const Vector3 look = Subtract(focus, introEye_);
 	const float lookYaw = std::atan2(look.x, look.z);
 	const float lookPitch = -std::atan2(look.y, std::sqrt(look.x * look.x + look.z * look.z));
 	const float blendSpan = (std::max)(1.0f - lookBlendStart_, kMinSpan);
-	const float w = SmoothStep01((u - lookBlendStart_) / blendSpan);
+	const float w = Easing::SmoothStep01((u - lookBlendStart_) / blendSpan);
 	introRotate_ = {
 		lookPitch + WrapAngle(railRotate_.x - lookPitch) * w,
 		lookYaw + WrapAngle(railRotate_.y - lookYaw) * w,

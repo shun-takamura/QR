@@ -74,17 +74,7 @@ void ScreenShardRenderer::CreateRootSignature() {
 	desc.pStaticSamplers = &sampler;
 	desc.NumStaticSamplers = 1;
 
-	Microsoft::WRL::ComPtr<ID3DBlob> sigBlob, errBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-	if (FAILED(hr)) {
-		if (errBlob) {
-			OutputDebugStringA(static_cast<char*>(errBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = dxCore_->GetDevice()->CreateRootSignature(0, sigBlob->GetBufferPointer(),
-		sigBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 void ScreenShardRenderer::CreatePipelineState() {

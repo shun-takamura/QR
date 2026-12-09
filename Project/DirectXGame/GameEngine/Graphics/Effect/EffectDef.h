@@ -45,6 +45,42 @@ struct EffectCurve {
     float Evaluate(float t) const;
 };
 
+class JsonValue;
+
+/// <summary>EffectCurve を読む（{ "enabled": bool, "points": [[x,y], ...] }。points は 2 点以上の時だけ置き換える）</summary>
+/// <param name="v">読む JSON 値</param>
+/// <param name="fallback">オブジェクトでない時の値</param>
+/// <returns>読んだカーブ。オブジェクトでなければ fallback</returns>
+EffectCurve ReadEffectCurve(const JsonValue& v, const EffectCurve& fallback);
+/// <summary>EffectCurve を { "enabled", "points": [[x,y], ...] } にする</summary>
+/// <param name="c">書き出すカーブ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeEffectCurve(const EffectCurve& c);
+/// <summary>リングの形状パラメータを読む。オブジェクトでなければ何もしない</summary>
+/// <param name="o">読む JSON オブジェクト</param>
+/// <param name="p">書き込み先（無いキーは元の値のまま）</param>
+void ReadRingParams(const JsonValue& o, PrimitiveGenerator::RingParams& p);
+/// <summary>リングの形状パラメータを JSON にする</summary>
+/// <param name="p">書き出すパラメータ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeRingParams(const PrimitiveGenerator::RingParams& p);
+/// <summary>円柱の形状パラメータを読む。オブジェクトでなければ何もしない</summary>
+/// <param name="o">読む JSON オブジェクト</param>
+/// <param name="p">書き込み先（無いキーは元の値のまま）</param>
+void ReadCylinderParams(const JsonValue& o, PrimitiveGenerator::CylinderParams& p);
+/// <summary>円柱の形状パラメータを JSON にする</summary>
+/// <param name="p">書き出すパラメータ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeCylinderParams(const PrimitiveGenerator::CylinderParams& p);
+/// <summary>らせんの形状パラメータを読む。オブジェクトでなければ何もしない</summary>
+/// <param name="o">読む JSON オブジェクト</param>
+/// <param name="p">書き込み先（無いキーは元の値のまま）</param>
+void ReadHelixParams(const JsonValue& o, PrimitiveGenerator::HelixParams& p);
+/// <summary>らせんの形状パラメータを JSON にする</summary>
+/// <param name="p">書き出すパラメータ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeHelixParams(const PrimitiveGenerator::HelixParams& p);
+
 /// <summary>
 /// Primitive コンポーネント
 /// 単発の幾何描画。lifetime 中に scale/color を補間する。

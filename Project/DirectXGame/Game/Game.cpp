@@ -262,61 +262,11 @@ void Game::RegisterGameEditorWindows() {
 void Game::Initialize() {
 	// エンティティ生成/破棄フックを配線（依存性の逆転）。
 	// 以降に生成される全 IImGuiEditable はここで登録した処理を通る。
-	IImGuiEditable::SetHooks(
-		[](IImGuiEditable* e) {
-			Gameplay::Of(e); // ゲームプレイコンポーネントのエントリを確保
-			ImGuiManager::GetInstance()->Register(e);
-			CollisionManager::GetInstance()->Register(e);
-		},
-		[](IImGuiEditable* e) {
-			CollisionManager::GetInstance()->Unregister(e);
-			ImGuiManager::GetInstance()->Unregister(e);
-			Gameplay::Remove(e);
-		});
+	WireEntityHooks();
 
 	// エディタ核（エンジン）がゲームの実体へ触るためのフックを配線（依存性の逆転）。
 	// これによりエンジン側は SceneManager / Game を名指ししない。
-	{
-		EditorHostHooks hooks{};
-		hooks.getActiveScene = []() -> Scene* {
-			auto* sm = SceneManager::GetInstance();
-			return sm ? sm->GetCurrentScene() : nullptr;
-		};
-		hooks.getActiveSceneName = []() -> const char* {
-			auto* sm = SceneManager::GetInstance();
-			return sm ? sm->GetCurrentSceneName().c_str() : nullptr;
-		};
-		hooks.getPostEffect = []() -> PostEffect* { return Game::GetPostEffect(); };
-		hooks.getFramework = [this]() -> Framework* { return this; };
-
-		// Hierarchy のグルーピング / Inspector のグループ切替に EntityTag を使う。
-		// エンジンはこれを「ただの整数」としてしか見ない。
-		hooks.getEntityGroupCount = []() { return static_cast<int>(EntityTag::Count); };
-		hooks.getEntityGroup = [](IImGuiEditable* e) {
-			return static_cast<int>(Gameplay::Of(e).GetTag());
-		};
-		hooks.getEntityGroupName = [](int group) -> const char* {
-			// GetTagName は string_view を返すが、実体は静的な文字列リテラルなので寿命は安全
-			return GetTagName(static_cast<EntityTag>(group)).data();
-		};
-		hooks.getEntityGroupColor = [](int group, float& r, float& g, float& b, float& a) {
-			GetTagColor(static_cast<EntityTag>(group), r, g, b, a);
-		};
-		hooks.setEntityGroup = [](IImGuiEditable* e, int group) {
-			Gameplay::Of(e).SetTag(static_cast<EntityTag>(group));
-		};
-
-		// コライダーの実体はゲームの Gameplay サイドテーブルにある
-		hooks.getCollider = [](IImGuiEditable* e) -> Collider* {
-			return &Gameplay::Of(e).GetCollider();
-		};
-
-#ifdef _DEBUG
-		hooks.drawSceneSwitcher = &DrawSceneSwitcher;
-#endif
-
-		ImGuiManager::SetHostHooks(hooks);
-	}
+	WireEditorHostHooks();
 
 	// 基底クラスの初期化処理
 	Framework::Initialize();
@@ -324,32 +274,7 @@ void Game::Initialize() {
 	// 描画解像度（3D・ポストエフェクトの RT と深度）。UI は 1600×900 の仮想座標のまま、この RT に拡大して描かれる。
 	// 既定はフル HD。--render-res <幅>x<高さ> で変えられる（16:9 に丸める）。
 	// シーンや PostEffect を作る前にここで確定させる（後から変えるときは RequestRenderResolution → Game::Update で作り直し）
-	{
-		int32_t renderWidth = kDefaultRenderWidth;
-		int32_t renderHeight = kDefaultRenderHeight;
-		int argc = 0;
-		LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
-		if (argv) {
-			for (int i = 1; i + 1 < argc; ++i) {
-				if (std::wcscmp(argv[i], L"--render-res") != 0) {
-					continue;
-				}
-				// "<幅>x<高さ>" を読む
-				wchar_t* end = nullptr;
-				const long w = std::wcstol(argv[i + 1], &end, kDecimalRadix);
-				if (end && (*end == L'x' || *end == L'X')) {
-					const long h = std::wcstol(end + 1, nullptr, kDecimalRadix);
-					if (w > 0 && h > 0) {
-						renderWidth = static_cast<int32_t>(w);
-						renderHeight = static_cast<int32_t>(h);
-					}
-				}
-			}
-			::LocalFree(argv);
-		}
-		GetDxCore()->RequestRenderResolution(renderWidth, renderHeight);
-		GetDxCore()->ApplyPendingRenderResolution();
-	}
+	ApplyRenderResolutionFromCommandLine();
 
 #ifdef _DEBUG
 	// エンジン標準パネルの生成後に、ゲーム対応のウィンドウ／パネルを追加登録する。
@@ -376,16 +301,7 @@ void Game::Initialize() {
 	// 全シーン共通の GPU パーティクル + EffectManager を先に初期化。
 	// シーン側はカメラセット + Update/Draw を呼ぶだけで済む。
 	//===================================
-	gpuParticleManager_ = std::make_unique<GPUParticleManager>();
-	gpuParticleManager_->Initialize(GetDxCore(), GetSRVManager());
-	gpuParticleManager_->CreateGroup("spark", "Resources/Textures/circle.dds");
-
-	EffectManager::GetInstance()->Initialize(gpuParticleManager_.get());
-	EffectManager::GetInstance()->LoadAllDefsInDirectory("Resources/Json/Effects");
-
-#ifdef _DEBUG
-	ImGuiManager::GetInstance()->SetGPUParticleManager(gpuParticleManager_.get());
-#endif
+	InitializeEffects();
 
 	// プリファブ一覧を先に取り込む（シーン Initialize で InstantiatePrefab を使えるように）
 	PrefabManager::GetInstance()->Rescan();
@@ -401,48 +317,156 @@ void Game::Initialize() {
 	SceneManager::GetInstance()->SetGameSession(gameSession_.get());
 
 	// シーンマネージャに最初のシーンをセット
-	{
-#if defined(_DEBUG) || defined(USE_PEPPER)
-		// Debug と Development（NDEBUG＋USE_PEPPER）は StagePlay から（HUB の降下の先読みを通らないので、
-		// 区間ごとのストリーミングのロードの重さをそのまま測れる。11 番 L9）
-		std::string startScene = "STAGEPLAY";
-#else
-		std::string startScene = "TITLE";
-#endif
-		// --start-scene <名前>：最初のシーンを指定（計測用。tools/Python/run_cloud_bench.py が使う）
-		int argc = 0;
-		LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
-		if (argv) {
-			for (int i = 1; i + 1 < argc; ++i) {
-				if (std::wcscmp(argv[i], L"--start-scene") == 0) {
-					startScene.clear();
-					for (const wchar_t* c = argv[i + 1]; *c; ++c) startScene.push_back(static_cast<char>(*c));
-				}
-			}
-			// --fullscreen：枠なしフルスクリーンで起動（展示用）。起動後も Alt+Enter / F11 で切り替えられる
-			for (int i = 1; i < argc; ++i) {
-				if (std::wcscmp(argv[i], L"--fullscreen") == 0) {
-					GetWinApp()->SetFullscreen(true);
-				}
-			}
-			::LocalFree(argv);
-		}
-		SceneManager::GetInstance()->ChangeSceneImmediate(startScene);
-	}
+	StartFirstScene();
 
 	// PostEffect初期化（RenderTextureも内部で作成される）
-	postEffect_ = std::make_unique<PostEffect>();
-	postEffect_->Initialize(GetDxCore(), GetSRVManager(),
-		GetDxCore()->GetRenderWidth(),
-		GetDxCore()->GetRenderHeight());
-	// 白黒の演出（Monochrome）の名前付きの並び。ゲームからは monochrome->Play("名前") で呼ぶ
-	postEffect_->monochrome->LoadSequences("Resources/Json/Tuning/Monochrome.json");
+	InitializePostEffect();
 
 	// バッチ終了 - DStorage の全リクエストをここで 1 回だけ Submit + Wait
 	DStorageManager::GetInstance()->EndBatchAndWait();
 
 #ifdef _DEBUG
 	// Debug ビルド: PostEffect 適用後の最終出力先として、Viewport表示専用 RenderTexture を作成
+	CreateViewportRenderTexture();
+#endif
+}
+
+void Game::WireEntityHooks() {
+	IImGuiEditable::SetHooks(
+		[](IImGuiEditable* e) {
+			Gameplay::Of(e); // ゲームプレイコンポーネントのエントリを確保
+			ImGuiManager::GetInstance()->Register(e);
+			CollisionManager::GetInstance()->Register(e);
+		},
+		[](IImGuiEditable* e) {
+			CollisionManager::GetInstance()->Unregister(e);
+			ImGuiManager::GetInstance()->Unregister(e);
+			Gameplay::Remove(e);
+		});
+}
+
+void Game::WireEditorHostHooks() {
+	EditorHostHooks hooks{};
+	hooks.getActiveScene = []() -> Scene* {
+		auto* sm = SceneManager::GetInstance();
+		return sm ? sm->GetCurrentScene() : nullptr;
+	};
+	hooks.getActiveSceneName = []() -> const char* {
+		auto* sm = SceneManager::GetInstance();
+		return sm ? sm->GetCurrentSceneName().c_str() : nullptr;
+	};
+	hooks.getPostEffect = []() -> PostEffect* { return Game::GetPostEffect(); };
+	hooks.getFramework = [this]() -> Framework* { return this; };
+
+	// Hierarchy のグルーピング / Inspector のグループ切替に EntityTag を使う。
+	// エンジンはこれを「ただの整数」としてしか見ない。
+	hooks.getEntityGroupCount = []() { return static_cast<int>(EntityTag::Count); };
+	hooks.getEntityGroup = [](IImGuiEditable* e) {
+		return static_cast<int>(Gameplay::Of(e).GetTag());
+	};
+	hooks.getEntityGroupName = [](int group) -> const char* {
+		// GetTagName は string_view を返すが、実体は静的な文字列リテラルなので寿命は安全
+		return GetTagName(static_cast<EntityTag>(group)).data();
+	};
+	hooks.getEntityGroupColor = [](int group, float& r, float& g, float& b, float& a) {
+		GetTagColor(static_cast<EntityTag>(group), r, g, b, a);
+	};
+	hooks.setEntityGroup = [](IImGuiEditable* e, int group) {
+		Gameplay::Of(e).SetTag(static_cast<EntityTag>(group));
+	};
+
+	// コライダーの実体はゲームの Gameplay サイドテーブルにある
+	hooks.getCollider = [](IImGuiEditable* e) -> Collider* {
+		return &Gameplay::Of(e).GetCollider();
+	};
+
+#ifdef _DEBUG
+	hooks.drawSceneSwitcher = &DrawSceneSwitcher;
+#endif
+
+	ImGuiManager::SetHostHooks(hooks);
+}
+
+void Game::ApplyRenderResolutionFromCommandLine() {
+	int32_t renderWidth = kDefaultRenderWidth;
+	int32_t renderHeight = kDefaultRenderHeight;
+	int argc = 0;
+	LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+	if (argv) {
+		for (int i = 1; i + 1 < argc; ++i) {
+			if (std::wcscmp(argv[i], L"--render-res") != 0) {
+				continue;
+			}
+			// "<幅>x<高さ>" を読む
+			wchar_t* end = nullptr;
+			const long w = std::wcstol(argv[i + 1], &end, kDecimalRadix);
+			if (end && (*end == L'x' || *end == L'X')) {
+				const long h = std::wcstol(end + 1, nullptr, kDecimalRadix);
+				if (w > 0 && h > 0) {
+					renderWidth = static_cast<int32_t>(w);
+					renderHeight = static_cast<int32_t>(h);
+				}
+			}
+		}
+		::LocalFree(argv);
+	}
+	GetDxCore()->RequestRenderResolution(renderWidth, renderHeight);
+	GetDxCore()->ApplyPendingRenderResolution();
+}
+
+void Game::InitializeEffects() {
+	gpuParticleManager_ = std::make_unique<GPUParticleManager>();
+	gpuParticleManager_->Initialize(GetDxCore(), GetSRVManager());
+	gpuParticleManager_->CreateGroup("spark", "Resources/Textures/circle.dds");
+
+	EffectManager::GetInstance()->Initialize(gpuParticleManager_.get());
+	EffectManager::GetInstance()->LoadAllDefsInDirectory("Resources/Json/Effects");
+
+#ifdef _DEBUG
+	ImGuiManager::GetInstance()->SetGPUParticleManager(gpuParticleManager_.get());
+#endif
+}
+
+void Game::StartFirstScene() {
+#if defined(_DEBUG) || defined(USE_PEPPER)
+	// Debug と Development（NDEBUG＋USE_PEPPER）は StagePlay から（HUB の降下の先読みを通らないので、
+	// 区間ごとのストリーミングのロードの重さをそのまま測れる。11 番 L9）
+	std::string startScene = "STAGEPLAY";
+#else
+	std::string startScene = "TITLE";
+#endif
+	// --start-scene <名前>：最初のシーンを指定（計測用。tools/Python/run_cloud_bench.py が使う）
+	int argc = 0;
+	LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+	if (argv) {
+		for (int i = 1; i + 1 < argc; ++i) {
+			if (std::wcscmp(argv[i], L"--start-scene") == 0) {
+				startScene.clear();
+				for (const wchar_t* c = argv[i + 1]; *c; ++c) startScene.push_back(static_cast<char>(*c));
+			}
+		}
+		// --fullscreen：枠なしフルスクリーンで起動（展示用）。起動後も Alt+Enter / F11 で切り替えられる
+		for (int i = 1; i < argc; ++i) {
+			if (std::wcscmp(argv[i], L"--fullscreen") == 0) {
+				GetWinApp()->SetFullscreen(true);
+			}
+		}
+		::LocalFree(argv);
+	}
+	SceneManager::GetInstance()->ChangeSceneImmediate(startScene);
+}
+
+void Game::InitializePostEffect() {
+	postEffect_ = std::make_unique<PostEffect>();
+	postEffect_->Initialize(GetDxCore(), GetSRVManager(),
+		GetDxCore()->GetRenderWidth(),
+		GetDxCore()->GetRenderHeight());
+	// 白黒の演出（Monochrome）の名前付きの並び。ゲームからは monochrome->Play("名前") で呼ぶ
+	postEffect_->monochrome->LoadSequences("Resources/Json/Tuning/Monochrome.json");
+}
+
+#ifdef _DEBUG
+void Game::CreateViewportRenderTexture() {
 	// クリアカラーのアルファ=1.0 にして、エフェクトOFF/各シーン端でImGui背景が透けないようにする
 	viewportRenderTexture_ = std::make_unique<RenderTexture>();
 	// シーンの空きをわかりやすくする水色背景（透明だとPostEffect結果と区別しづらいため）
@@ -455,8 +479,8 @@ void Game::Initialize() {
 
 	// ViewportWindow にはエフェクト適用後の最終出力 RenderTexture を渡す
 	ImGuiManager::GetInstance()->SetViewportRenderTexture(viewportRenderTexture_.get());
-#endif
 }
+#endif
 
 void Game::Update() {
 	// 描画解像度の変更（オプション画面などの RequestRenderResolution）をフレームの頭で反映する。

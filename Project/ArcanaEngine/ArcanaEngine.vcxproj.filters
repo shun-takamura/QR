@@ -333,6 +333,15 @@
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelInstance.cpp">
       <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
     </ClCompile>
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\MeshAssetReader.cpp">
+      <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\AssimpModelReader.cpp">
+      <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\BlendModeDesc.cpp">
+      <Filter>DirectXGame\GameEngine\Graphics</Filter>
+    </ClCompile>
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelCore.cpp">
       <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
     </ClCompile>
@@ -502,6 +511,9 @@
       <Filter>DirectXGame\GameEngine\Graphics\Primitive</Filter>
     </ClCompile>
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveMesh.cpp">
+      <Filter>DirectXGame\GameEngine\Graphics\Primitive</Filter>
+    </ClCompile>
+    <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\GlowRibbon.cpp">
       <Filter>DirectXGame\GameEngine\Graphics\Primitive</Filter>
     </ClCompile>
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveInstance.cpp">
@@ -803,6 +815,9 @@
     <ClInclude Include="..\DirectXGame\ImGUIManager\IImGuiEditable.h">
       <Filter>DirectXGame\ImGUIManager</Filter>
     </ClInclude>
+    <ClInclude Include="..\DirectXGame\ImGUIManager\ImGuiInputString.h">
+      <Filter>DirectXGame\ImGUIManager</Filter>
+    </ClInclude>
     <ClInclude Include="..\DirectXGame\ImGUIManager\HierarchyWindow.h">
       <Filter>DirectXGame\ImGUIManager</Filter>
     </ClInclude>
@@ -917,6 +932,12 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelInstance.h">
       <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
     </ClInclude>
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\MeshAssetReader.h">
+      <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\AssimpModelReader.h">
+      <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
+    </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\ModelCore.h">
       <Filter>DirectXGame\GameEngine\Graphics\Object3D</Filter>
     </ClInclude>
@@ -972,6 +993,12 @@
       <Filter>DirectXGame\GameEngine\Level</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\TextureManager.h">
+      <Filter>DirectXGame\GameEngine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\DefaultTextures.h">
+      <Filter>DirectXGame\GameEngine\Graphics</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\BlendModeDesc.h">
       <Filter>DirectXGame\GameEngine\Graphics</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\DDSHeader.h">
@@ -1062,6 +1089,9 @@
       <Filter>DirectXGame\GameEngine\Graphics\Primitive</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveMesh.h">
+      <Filter>DirectXGame\GameEngine\Graphics\Primitive</Filter>
+    </ClInclude>
+    <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\GlowRibbon.h">
       <Filter>DirectXGame\GameEngine\Graphics\Primitive</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Primitive\PrimitiveInstance.h">

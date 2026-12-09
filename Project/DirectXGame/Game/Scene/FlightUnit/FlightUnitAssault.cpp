@@ -4,6 +4,7 @@
 #include "MathUtility.h"
 #include "Object3DInstance.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
 
@@ -49,51 +50,6 @@ namespace {
 	constexpr const char* kFunnelLargeFile = "FunnelLarge.mesh";
 	constexpr const char* kFunnelSmallFile = "FunnelSmall.mesh";
 
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <param name="fallback">長さがほぼ 0 のときに返す値</param>
-	/// <returns>長さ 1 のベクトル。長さがほぼ 0 なら fallback</returns>
-	Vector3 Normalized(const Vector3& v, const Vector3& fallback) {
-		const float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-		if (len < kMinNormalizeLength) {
-			return fallback;
-		}
-		return { v.x / len, v.y / len, v.z / len };
-	}
-	/// <summary>外積を求める</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a × b</returns>
-	Vector3 CrossV(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	/// <summary>内積を求める</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a・b</returns>
-	float DotV(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-	/// <summary>行列の r 行目の xyz を取り出す（行＝右・上・前・位置）</summary>
-	/// <param name="m">行列</param>
-	/// <param name="r">行の番号 0〜3</param>
-	/// <returns>r 行目の xyz</returns>
-	Vector3 Row(const Matrix4x4& m, int r) { return { m.m[r][0], m.m[r][1], m.m[r][2] }; }
-	/// <summary>前（+Z）を forward、上を upHint に寄せたワールド行列を作る（行＝右・上・前・位置）</summary>
-	/// <param name="pos">位置</param>
-	/// <param name="forward">前に向ける方向</param>
-	/// <param name="upHint">上に寄せる方向</param>
-	/// <param name="scale">3 軸そろえた拡大率</param>
-	/// <returns>ワールド行列</returns>
-	Matrix4x4 MakeLookWorld(const Vector3& pos, const Vector3& forward, const Vector3& upHint, float scale) {
-		const Vector3 f = Normalized(forward, { 0.0f, 0.0f, 1.0f });
-		const Vector3 r = Normalized(CrossV(upHint, f), { 1.0f, 0.0f, 0.0f });
-		const Vector3 u = CrossV(f, r);
-		Matrix4x4 m = MakeIdentity4x4();
-		m.m[0][0] = r.x * scale; m.m[0][1] = r.y * scale; m.m[0][2] = r.z * scale;
-		m.m[1][0] = u.x * scale; m.m[1][1] = u.y * scale; m.m[1][2] = u.z * scale;
-		m.m[2][0] = f.x * scale; m.m[2][1] = f.y * scale; m.m[2][2] = f.z * scale;
-		m.m[3][0] = pos.x; m.m[3][1] = pos.y; m.m[3][2] = pos.z;
-		return m;
-	}
 }
 
 FlightUnitAssault::FlightUnitAssault() {
@@ -170,8 +126,8 @@ float FlightUnitAssault::ReleaseRatio() const {
 }
 
 Vector3 FlightUnitAssault::MuzzlePosition(const Funnel& f) const {
-	const Vector3 p = Row(f.world, 3);
-	const Vector3 z = Row(f.world, 2);   // 大きさ込みの +Z
+	const Vector3 p = MatrixRow(f.world, 3);
+	const Vector3 z = MatrixRow(f.world, 2);   // 大きさ込みの +Z
 	return { p.x + z.x * muzzleZ_, p.y + z.y * muzzleZ_, p.z + z.z * muzzleZ_ };
 }
 
@@ -194,13 +150,13 @@ void FlightUnitAssault::UpdatePassive(float dt, bool canAct) {
 		Funnel& f = funnels_[i];
 		Vector3 desired = f.mountForward;
 		if (canAct && f.hasWorld) {
-			const Vector3 p = Row(f.world, 3);
-			const Vector3 d = Normalized({ aim.x - p.x, aim.y - p.y, aim.z - p.z }, f.mountForward);
-			if (DotV(d, f.mountForward) > kMountFacingDot) {
+			const Vector3 p = MatrixRow(f.world, 3);
+			const Vector3 d = SafeNormalize(Subtract(aim, p), f.mountForward, kMinNormalizeLength);
+			if (Dot(d, f.mountForward) > kMountFacingDot) {
 				desired = d;
 			}
 		}
-		f.turretDir = Normalized(Lerp(f.turretDir, desired, turn), f.mountForward);
+		f.turretDir = SafeNormalize(Lerp(f.turretDir, desired, turn), f.mountForward, kMinNormalizeLength);
 	}
 
 	// 撃っているファンネル大のビームを付け直す（付いている間はレティクルへ、離れている間は狙った敵へ）
@@ -212,7 +168,7 @@ void FlightUnitAssault::UpdatePassive(float dt, bool canAct) {
 		}
 		if (!host_->IsSupportBeamActive(f.beamId)) { f.beamId = 0; continue; }
 		const Vector3 from = f.hasWorld ? MuzzlePosition(f) : host_->GetFlightUnitAnchor();
-		const Vector3 dir = released ? f.aimDir : Normalized({ aim.x - from.x, aim.y - from.y, aim.z - from.z }, forward);
+		const Vector3 dir = released ? f.aimDir : SafeNormalize(Subtract(aim, from), forward, kMinNormalizeLength);
 		host_->SetSupportBeamPose(f.beamId, from, dir);
 	}
 
@@ -248,7 +204,7 @@ void FlightUnitAssault::OnPlayerShot(bool canAct) {
 			continue;
 		}
 		const Vector3 from = f.hasWorld ? MuzzlePosition(f) : host_->GetFlightUnitAnchor();
-		FireLargeBeam(i, Normalized({ aim.x - from.x, aim.y - from.y, aim.z - from.z }, f.mountForward),
+		FireLargeBeam(i, SafeNormalize(Subtract(aim, from), f.mountForward, kMinNormalizeLength),
 			passiveDamageScale_[LevelIndex()]);
 		passiveNext_ = (i + 1) % kLargeCount;
 		return;
@@ -311,18 +267,18 @@ void FlightUnitAssault::UpdateFunnels(float dt, bool canAct) {
 
 	for (int i = 0; i < kFunnelCount; ++i) {
 		Funnel& f = funnels_[i];
-		const Vector3 pos = f.hasWorld ? Row(f.world, 3) : FunnelHome(i);
+		const Vector3 pos = f.hasWorld ? MatrixRow(f.world, 3) : FunnelHome(i);
 
 		IImGuiEditable* target = canAct ? PickFunnelTarget(i) : nullptr;
 		Vector3 desired = forward;
 		if (target) {
 			if (const Vector3* tp = target->GetEditableTranslate()) {
-				desired = Normalized({ tp->x - pos.x, tp->y - pos.y, tp->z - pos.z }, forward);
+				desired = SafeNormalize({ tp->x - pos.x, tp->y - pos.y, tp->z - pos.z }, forward, kMinNormalizeLength);
 			}
 		}
 		// 向きはすっと寄せる
 		const float turn = 1.0f - std::exp(-dt * funnelAimTurnRate_);
-		f.aimDir = Normalized(Lerp(f.aimDir, desired, turn), forward);
+		f.aimDir = SafeNormalize(Lerp(f.aimDir, desired, turn), forward, kMinNormalizeLength);
 
 		f.fireTimer -= dt;
 		if (f.fireTimer <= 0.0f) {
@@ -356,9 +312,9 @@ void FlightUnitAssault::UpdateModels(const Matrix4x4& backpackWorld) {
 	for (int i = 0; i < kFunnelCount; ++i) {
 		Funnel& f = funnels_[i];
 		const Matrix4x4 mount = Multiply(MakeAffineMatrix(f.mount), backpackWorld);
-		const Vector3 mountZ = Row(mount, 2);
+		const Vector3 mountZ = MatrixRow(mount, 2);
 		const float scale = Length(mountZ);   // バックパックと付ける所の大きさを掛けたもの
-		f.mountForward = Normalized(mountZ, forward);
+		f.mountForward = SafeNormalize(mountZ, forward, kMinNormalizeLength);
 		// モデルだけ見せるとき（HUB の機体設定）は狙いを追わないので、砲身は付ける所の前のまま（ImGui の角度がすぐ見える）
 		if (!f.hasWorld || modelPreview_) {
 			f.turretDir = f.mountForward;
@@ -369,16 +325,16 @@ void FlightUnitAssault::UpdateModels(const Matrix4x4& backpackWorld) {
 		} else {
 			// 付いている形（大は砲身をレティクルへ）と輪を回る形の間
 			const Vector3 restDir = (i < kLargeCount) ? f.turretDir : f.mountForward;
-			const Vector3 mountUp = Normalized(Row(mount, 1), up);
-			const Vector3 pos = Lerp(Row(mount, 3), FunnelHome(i), k);
-			const Vector3 dir = Normalized(Lerp(restDir, f.aimDir, k), f.mountForward);
-			const Vector3 upHint = Normalized(Lerp(mountUp, up, k), up);
-			f.world = MakeLookWorld(pos, dir, upHint, scale);
+			const Vector3 mountUp = SafeNormalize(MatrixRow(mount, 1), up, kMinNormalizeLength);
+			const Vector3 pos = Lerp(MatrixRow(mount, 3), FunnelHome(i), k);
+			const Vector3 dir = SafeNormalize(Lerp(restDir, f.aimDir, k), f.mountForward, kMinNormalizeLength);
+			const Vector3 upHint = SafeNormalize(Lerp(mountUp, up, k), up, kMinNormalizeLength);
+			f.world = MakeLookWorldMatrix(pos, dir, upHint, scale);
 		}
 		f.hasWorld = true;
 		if (f.model) {
 			f.model->SetWorldMatrixOverride(f.world);
-			f.model->SetTranslate(Row(f.world, 3));
+			f.model->SetTranslate(MatrixRow(f.world, 3));
 			f.model->Update();
 		}
 	}
@@ -397,47 +353,32 @@ void FlightUnitAssault::DrawModels(DirectXCore* dxCore, bool idPass) {
 	}
 }
 
+template <class Self, class Visitor>
+void FlightUnitAssault::VisitTuning(Self& self, const Visitor& v) {
+	v("largeBeamCooldown", self.largeBeamCooldown_);
+	v("passiveDamageScale", self.passiveDamageScale_);
+	v("funnelDuration", self.funnelDuration_);
+	v("funnelDamageScale", self.funnelDamageScale_);
+	v("cooldown", self.cooldown_);
+	v("attackScale", self.attackScale_);
+	v("funnelFireInterval", self.funnelFireInterval_);
+	v("funnelRadius", self.funnelRadius_);
+	v("funnelSpin", self.funnelSpin_);
+	v("funnelDeploy", self.funnelDeploy_);
+	v("funnelReturn", self.funnelReturn_);
+	v("funnelAimTurnRate", self.funnelAimTurnRate_);
+	v("turretTurnSpeed", self.turretTurnSpeed_);
+	v("muzzleZ", self.muzzleZ_);
+	v.Elements("mounts", self.funnels_.size(), [&self](size_t i, const auto& t) { VisitTransform(self.funnels_[i].mount, t); });
+	v("color", self.color_);
+}
+
 void FlightUnitAssault::LoadTuning(const JsonValue& node) {
-	ReadLevels(node, "largeBeamCooldown", largeBeamCooldown_);
-	ReadLevels(node, "passiveDamageScale", passiveDamageScale_);
-	ReadLevels(node, "funnelDuration", funnelDuration_);
-	ReadLevels(node, "funnelDamageScale", funnelDamageScale_);
-	ReadLevels(node, "cooldown", cooldown_);
-	ReadLevels(node, "attackScale", attackScale_);
-	funnelFireInterval_ = static_cast<float>(node["funnelFireInterval"].AsDouble(funnelFireInterval_));
-	funnelRadius_ = static_cast<float>(node["funnelRadius"].AsDouble(funnelRadius_));
-	funnelSpin_ = static_cast<float>(node["funnelSpin"].AsDouble(funnelSpin_));
-	funnelDeploy_ = static_cast<float>(node["funnelDeploy"].AsDouble(funnelDeploy_));
-	funnelReturn_ = static_cast<float>(node["funnelReturn"].AsDouble(funnelReturn_));
-	funnelAimTurnRate_ = static_cast<float>(node["funnelAimTurnRate"].AsDouble(funnelAimTurnRate_));
-	turretTurnSpeed_ = static_cast<float>(node["turretTurnSpeed"].AsDouble(turretTurnSpeed_));
-	muzzleZ_ = static_cast<float>(node["muzzleZ"].AsDouble(muzzleZ_));
-	const JsonValue& mounts = node["mounts"];
-	if (mounts.IsArray()) {
-		for (size_t i = 0; i < funnels_.size() && i < mounts.Size(); ++i) ReadTransform(mounts[i], funnels_[i].mount);
-	}
-	ReadVec4(node, "color", color_);
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void FlightUnitAssault::SaveTuning(JsonValue& node) const {
-	WriteLevels(node, "largeBeamCooldown", largeBeamCooldown_);
-	WriteLevels(node, "passiveDamageScale", passiveDamageScale_);
-	WriteLevels(node, "funnelDuration", funnelDuration_);
-	WriteLevels(node, "funnelDamageScale", funnelDamageScale_);
-	WriteLevels(node, "cooldown", cooldown_);
-	WriteLevels(node, "attackScale", attackScale_);
-	node["funnelFireInterval"] = JsonValue(static_cast<double>(funnelFireInterval_));
-	node["funnelRadius"] = JsonValue(static_cast<double>(funnelRadius_));
-	node["funnelSpin"] = JsonValue(static_cast<double>(funnelSpin_));
-	node["funnelDeploy"] = JsonValue(static_cast<double>(funnelDeploy_));
-	node["funnelReturn"] = JsonValue(static_cast<double>(funnelReturn_));
-	node["funnelAimTurnRate"] = JsonValue(static_cast<double>(funnelAimTurnRate_));
-	node["turretTurnSpeed"] = JsonValue(static_cast<double>(turretTurnSpeed_));
-	node["muzzleZ"] = JsonValue(static_cast<double>(muzzleZ_));
-	JsonValue mounts = JsonValue::MakeArray();
-	for (const Funnel& f : funnels_) mounts.Push(WriteTransform(f.mount));
-	node["mounts"] = std::move(mounts);
-	WriteVec4(node, "color", color_);
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void FlightUnitAssault::OnImGui() {

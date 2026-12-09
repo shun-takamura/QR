@@ -1,5 +1,6 @@
 ﻿#include "FadeTransition.h"
 #include "SpriteManager.h"
+#include "DefaultTextures.h"
 #include "SpriteInstance.h"
 #include "DirectXCore.h"
 #include <algorithm>
@@ -8,7 +9,7 @@ void FadeTransition::OnInitialize() {
 
 	// フェード用スプライト作成
 	fadeSprite_ = std::make_unique<SpriteInstance>();
-	fadeSprite_->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", "FadeTransition");
+	fadeSprite_->Initialize(GetSpriteManager(), DefaultTextures::kWhite, "FadeTransition");
 	fadeSprite_->SetPosition({ 0.0f, 0.0f });
 	fadeSprite_->SetSize({ GetScreenWidth(), GetScreenHeight() });
 	fadeSprite_->SetColor({ color_.x, color_.y, color_.z, 0.0f }); // 最初は透明

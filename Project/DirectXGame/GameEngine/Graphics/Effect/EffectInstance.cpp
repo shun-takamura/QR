@@ -16,6 +16,7 @@
 #include <unordered_map>
 #define NOMINMAX
 #include<cmath>
+#include "Easing.h"
 
 namespace {
     // GPU の移動カーブ LUT のサンプル数
@@ -46,6 +47,8 @@ namespace {
     constexpr uint32_t kRibbonMaxPoints = 512;
     // 帯を横へ広げる向きが作れないほど短いベクトルの長さ²
     constexpr float kRibbonTinyLengthSq = 1e-10f;
+    // 正規化で長さ 0 とみなす長さ（kRibbonTinyLengthSq の平方根）
+    constexpr float kRibbonTinyLength = 1e-5f;
     // 断面の V（縁・中央・縁）
     constexpr float kRibbonEdgeV0 = 0.0f;
     constexpr float kRibbonCenterV = 0.5f;
@@ -55,86 +58,16 @@ namespace {
     const Vector3 kRibbonFallbackSide = { 1.0f, 0.0f, 0.0f };
     // ビームの前（エフェクトのローカル +Z）
     const Vector3 kBeamForward = { 0.0f, 0.0f, 1.0f };
-    // smoothstep（3t² − 2t³）の係数
-    constexpr float kSmoothstepSquareCoef = 3.0f;
-    constexpr float kSmoothstepCubeCoef = 2.0f;
     // ビームの区切りの寄せ方の下限（0 以下だと全部の点が先に寄る）
     constexpr float kMinSegmentPower = 0.1f;
 
-    /// <summary>0〜1 に切り詰める</summary>
-    /// <param name="v">値</param>
-    /// <returns>切り詰めた値</returns>
-    float Saturate(float v) {
-        if (v < 0.0f) {
-            return 0.0f;
-        }
-        if (v > 1.0f) {
-            return 1.0f;
-        }
-        return v;
-    }
     /// <summary>カーブ(0..1)を GPU の移動カーブ LUT 用に 32 サンプルへ焼く（各値は 0〜1 に切り詰める）</summary>
     /// <param name="curve">焼くカーブ</param>
     /// <param name="out">書き込み先（32 要素）</param>
     void BakeCurveLUT(const EffectCurve& curve, float out[kMotionLutSize]) {
         for (int s = 0; s < kMotionLutSize; ++s) {
-            out[s] = Saturate(curve.Evaluate(static_cast<float>(s) / kMotionLutLastIndex));
+            out[s] = Easing::Clamp01(curve.Evaluate(static_cast<float>(s) / kMotionLutLastIndex));
         }
-    }
-    /// <summary>Vector3 の線形補間</summary>
-    /// <param name="a">t=0 の値</param>
-    /// <param name="b">t=1 の値</param>
-    /// <param name="t">補間係数</param>
-    /// <returns>補間した値</returns>
-    Vector3 LerpV3(const Vector3& a, const Vector3& b, float t) {
-        return {
-            a.x + (b.x - a.x) * t,
-            a.y + (b.y - a.y) * t,
-            a.z + (b.z - a.z) * t,
-        };
-    }
-    /// <summary>Vector4 の線形補間</summary>
-    /// <param name="a">t=0 の値</param>
-    /// <param name="b">t=1 の値</param>
-    /// <param name="t">補間係数</param>
-    /// <returns>補間した値</returns>
-    Vector4 LerpV4(const Vector4& a, const Vector4& b, float t) {
-        return {
-            a.x + (b.x - a.x) * t,
-            a.y + (b.y - a.y) * t,
-            a.z + (b.z - a.z) * t,
-            a.w + (b.w - a.w) * t,
-        };
-    }
-    /// <summary>float の線形補間</summary>
-    /// <param name="a">t=0 の値</param>
-    /// <param name="b">t=1 の値</param>
-    /// <param name="t">補間係数</param>
-    /// <returns>補間した値</returns>
-    float LerpF(float a, float b, float t) { return a + (b - a) * t; }
-
-    /// <summary>
-    /// 色相回転：輝度軸(1,1,1)まわりに RGB を回す（彩度/明度を保ったまま色相だけ変える）。
-    /// GPU 版 UpdateParticle.CS.hlsl の HueRotate と同じ式。
-    /// </summary>
-    /// <param name="c">元の色（α はそのまま）</param>
-    /// <param name="ang">回す角度 [ラジアン]</param>
-    /// <returns>色相を回した色</returns>
-    Vector4 HueRotate(const Vector4& c, float ang) {
-        const float k = 0.57735026f; // 1/sqrt(3)
-        const float cosA = std::cos(ang);
-        const float sinA = std::sin(ang);
-        // cross(k, c) （k=(k,k,k)）
-        const float crx = k * c.z - k * c.y;
-        const float cry = k * c.x - k * c.z;
-        const float crz = k * c.y - k * c.x;
-        const float kd = k * (c.x + c.y + c.z); // dot(k, rgb)
-        return {
-            c.x * cosA + crx * sinA + k * kd * (1.0f - cosA),
-            c.y * cosA + cry * sinA + k * kd * (1.0f - cosA),
-            c.z * cosA + crz * sinA + k * kd * (1.0f - cosA),
-            c.w,
-        };
     }
 
     /// <summary>[-r, r) の一様乱数（見た目用の乱数から引く。同じシードなら同じばらつきになる）</summary>
@@ -149,38 +82,7 @@ namespace {
 
     // オイラー角→クオータニオンは engine math の QuaternionFromEuler を使う（重複解消）。
 
-    /// <summary>axis まわりに v を回す（ロドリゲスの回転公式）</summary>
-    /// <param name="v">回すベクトル</param>
-    /// <param name="axis">回転軸（正規化しなくてよい）</param>
-    /// <param name="ang">回す角度 [ラジアン]</param>
-    /// <returns>回したベクトル。軸の長さがほぼ 0 なら v のまま</returns>
-    Vector3 RotateAroundAxis(const Vector3& v, const Vector3& axis, float ang) {
-        float len = std::sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
-        if (len < kMinAxisLength) {
-            return v;
-        }
-        Vector3 k = { axis.x / len, axis.y / len, axis.z / len };
-        float c = std::cos(ang), s = std::sin(ang);
-        float kv = k.x * v.x + k.y * v.y + k.z * v.z;
-        Vector3 cr = { k.y * v.z - k.z * v.y, k.z * v.x - k.x * v.z, k.x * v.y - k.y * v.x };
-        return {
-            v.x * c + cr.x * s + k.x * kv * (1.0f - c),
-            v.y * c + cr.y * s + k.y * kv * (1.0f - c),
-            v.z * c + cr.z * s + k.z * kv * (1.0f - c),
-        };
-    }
-
     // ===== SyncFromDef 用：プリミティブの「メッシュ再生成が要る変更か」を判定するための比較 =====
-    /// <summary>Vector3 が成分ごとに完全一致するか</summary>
-    /// <param name="a">比べる値</param>
-    /// <param name="b">比べる値</param>
-    /// <returns>一致すれば true</returns>
-    bool V3Eq(const Vector3& a, const Vector3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
-    /// <summary>Vector4 が成分ごとに完全一致するか</summary>
-    /// <param name="a">比べる値</param>
-    /// <param name="b">比べる値</param>
-    /// <returns>一致すれば true</returns>
-    bool V4Eq(const Vector4& a, const Vector4& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w; }
 
     /// <summary>リングの形状パラメータがすべて一致するか</summary>
     /// <param name="a">比べる値</param>
@@ -188,7 +90,7 @@ namespace {
     /// <returns>一致すれば true</returns>
     bool RingEq(const PrimitiveGenerator::RingParams& a, const PrimitiveGenerator::RingParams& b) {
         return a.outerRadius == b.outerRadius && a.innerRadius == b.innerRadius && a.divisions == b.divisions
-            && V4Eq(a.innerColor, b.innerColor) && V4Eq(a.outerColor, b.outerColor)
+            && IsEqual(a.innerColor, b.innerColor) && IsEqual(a.outerColor, b.outerColor)
             && a.startAngle == b.startAngle && a.endAngle == b.endAngle
             && a.uvHorizon == b.uvHorizon && a.fadeStart == b.fadeStart && a.fadeEnd == b.fadeEnd
             && a.outerRadiusPerDivision == b.outerRadiusPerDivision;
@@ -199,7 +101,7 @@ namespace {
     /// <returns>一致すれば true</returns>
     bool CylEq(const PrimitiveGenerator::CylinderParams& a, const PrimitiveGenerator::CylinderParams& b) {
         return a.topRadius == b.topRadius && a.bottomRadius == b.bottomRadius && a.height == b.height
-            && a.divisions == b.divisions && V4Eq(a.topColor, b.topColor) && V4Eq(a.bottomColor, b.bottomColor)
+            && a.divisions == b.divisions && IsEqual(a.topColor, b.topColor) && IsEqual(a.bottomColor, b.bottomColor)
             && a.startAngle == b.startAngle && a.endAngle == b.endAngle;
     }
     /// <summary>らせんの形状パラメータがすべて一致するか</summary>
@@ -211,7 +113,7 @@ namespace {
             && a.startTubeRadius == b.startTubeRadius && a.endTubeRadius == b.endTubeRadius
             && a.pitch == b.pitch && a.turns == b.turns
             && a.circleSegments == b.circleSegments && a.lengthSegments == b.lengthSegments
-            && V4Eq(a.startColor, b.startColor) && V4Eq(a.endColor, b.endColor);
+            && IsEqual(a.startColor, b.startColor) && IsEqual(a.endColor, b.endColor);
     }
     /// <summary>ビーム／雷の見た目がすべて一致するか</summary>
     /// <param name="a">比べる値</param>
@@ -220,7 +122,7 @@ namespace {
     bool AppEq(const PrimitiveGenerator::BeamAppearance& a, const PrimitiveGenerator::BeamAppearance& b) {
         return a.startWidth == b.startWidth && a.endWidth == b.endWidth && a.planeCount == b.planeCount
             && a.fadeStartLength == b.fadeStartLength && a.fadeEndLength == b.fadeEndLength
-            && V4Eq(a.startColor, b.startColor) && V4Eq(a.endColor, b.endColor)
+            && IsEqual(a.startColor, b.startColor) && IsEqual(a.endColor, b.endColor)
             && a.uvWrapByLength == b.uvWrapByLength && a.uvTilesPerUnit == b.uvTilesPerUnit;
     }
     /// <summary>ビームの形状パラメータがすべて一致するか</summary>
@@ -228,7 +130,7 @@ namespace {
     /// <param name="b">比べる値</param>
     /// <returns>一致すれば true</returns>
     bool BeamEq(const PrimitiveGenerator::BeamParams& a, const PrimitiveGenerator::BeamParams& b) {
-        return V3Eq(a.startPos, b.startPos) && V3Eq(a.endPos, b.endPos)
+        return IsEqual(a.startPos, b.startPos) && IsEqual(a.endPos, b.endPos)
             && AppEq(a.appearance, b.appearance) && a.lengthSegments == b.lengthSegments;
     }
     /// <summary>雷の形状パラメータがすべて一致するか</summary>
@@ -236,7 +138,7 @@ namespace {
     /// <param name="b">比べる値</param>
     /// <returns>一致すれば true</returns>
     bool LightningEq(const PrimitiveGenerator::LightningBoltParams& a, const PrimitiveGenerator::LightningBoltParams& b) {
-        return V3Eq(a.startPos, b.startPos) && V3Eq(a.endPos, b.endPos) && AppEq(a.appearance, b.appearance)
+        return IsEqual(a.startPos, b.startPos) && IsEqual(a.endPos, b.endPos) && AppEq(a.appearance, b.appearance)
             && a.generations == b.generations && a.maxOffsetRatio == b.maxOffsetRatio && a.randomSeed == b.randomSeed
             && a.branchProbability == b.branchProbability && a.branchLengthScale == b.branchLengthScale
             && a.branchMaxAngle == b.branchMaxAngle && a.branchWidthScale == b.branchWidthScale
@@ -250,7 +152,7 @@ namespace {
     bool FrameEq(const PrimitiveGenerator::FrameParams& a, const PrimitiveGenerator::FrameParams& b) {
         return a.outerWidth == b.outerWidth && a.outerHeight == b.outerHeight
             && a.innerWidth == b.innerWidth && a.innerHeight == b.innerHeight
-            && V4Eq(a.color, b.color);
+            && IsEqual(a.color, b.color);
     }
 
     /// <summary>
@@ -319,45 +221,14 @@ namespace {
         r.SetDissolveEdge(pc.dissolveEdgeEnable, pc.dissolveEdgeColor, pc.dissolveEdgeWidth);
     }
 
-    /// <summary>Vector3 の長さ²</summary>
-    /// <param name="v">ベクトル</param>
-    /// <returns>長さ²</returns>
-    float LengthSq3(const Vector3& v) { return v.x * v.x + v.y * v.y + v.z * v.z; }
-    /// <summary>Vector3 の外積</summary>
-    /// <param name="a">左</param>
-    /// <param name="b">右</param>
-    /// <returns>a × b</returns>
-    Vector3 Cross3(const Vector3& a, const Vector3& b) {
-        return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-    }
-    /// <summary>Vector3 を正規化する（短すぎれば fallback）</summary>
-    /// <param name="v">ベクトル</param>
-    /// <param name="fallback">短すぎたときの値</param>
-    /// <returns>正規化したベクトル</returns>
-    Vector3 Normalized3(const Vector3& v, const Vector3& fallback) {
-        const float l2 = LengthSq3(v);
-        if (l2 < kRibbonTinyLengthSq) {
-            return fallback;
-        }
-        const float inv = 1.0f / std::sqrt(l2);
-        return { v.x * inv, v.y * inv, v.z * inv };
-    }
-    /// <summary>smoothstep（3t² − 2t³）</summary>
-    /// <param name="t">0〜1</param>
-    /// <returns>なめらかにした値</returns>
-    float Smooth01(float t) {
-        t = Saturate(t);
-        return t * t * (kSmoothstepSquareCoef - kSmoothstepCubeCoef * t);
-    }
-
     /// <summary>Ribbon の位置 t（0＝先頭〜1＝末尾）の色。Start(0)・中間キー・End(1) を区分線形で補間する</summary>
     /// <param name="rc">Ribbon の定義</param>
     /// <param name="t">帯の上の位置</param>
     /// <returns>色</returns>
     Vector4 EvaluateRibbonColor(const EffectRibbonComponent& rc, float t) {
-        t = Saturate(t);
+        t = Easing::Clamp01(t);
         if (rc.colorKeys.empty()) {
-            return LerpV4(rc.startColor, rc.endColor, t);
+            return Lerp(rc.startColor, rc.endColor, t);
         }
         float prevLoc = 0.0f;
         Vector4 prevColor = rc.startColor;
@@ -368,14 +239,14 @@ namespace {
             if (t <= k.location) {
                 const float span = k.location - prevLoc;
                 const float u = span > kMinLifetime ? (t - prevLoc) / span : 1.0f;
-                return LerpV4(prevColor, k.color, u);
+                return Lerp(prevColor, k.color, u);
             }
             prevLoc = k.location;
             prevColor = k.color;
         }
         const float span = 1.0f - prevLoc;
         const float u = span > kMinLifetime ? (t - prevLoc) / span : 1.0f;
-        return LerpV4(prevColor, rc.endColor, u);
+        return Lerp(prevColor, rc.endColor, u);
     }
 
     /// <summary>Ribbon のメッシュ（点 capacity 個 × 断面 3 頂点、区間ごとに四角 2 枚）を作る。頂点はすべて透明</summary>
@@ -605,7 +476,7 @@ Vector3 EffectInstance::AnchoredOffset(const Vector3& offset, int beamAnchor) co
         if (rc.mode != EffectRibbonMode::Beam) {
             continue;
         }
-        const float extend = (i < ribbons_.size()) ? Smooth01(ribbons_[i].extend) : 1.0f;
+        const float extend = (i < ribbons_.size()) ? Easing::SmoothStep01(ribbons_[i].extend) : 1.0f;
         length = ResolveBeamLength(rc.defaultLength) * rc.lengthScale * extend;
         break;
     }
@@ -625,6 +496,150 @@ void EffectInstance::ResetRibbons() {
     }
 }
 
+void EffectInstance::EnsureRibbonRenderer(size_t index, uint32_t capacity) {
+    const EffectRibbonComponent& rc = def_.ribbons[index];
+    RibbonRuntime& rt = ribbons_[index];
+    if (!rt.renderer || rt.capacity != capacity || rt.meshMode != rc.mode) {
+        rt.renderer.reset();
+        if (UsesRendererPool()) {
+            rt.renderer = AcquirePooledRenderer(RibbonRendererPool(), RendererPoolKey(def_.name, index), rc,
+                &RibbonMeshNeedsRebuild);
+        }
+        if (!rt.renderer) {
+            PEPPER_SCOPE("EffectInstance::CreateRibbon");
+            rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
+            rt.renderer->InitializeDynamic(CreateRibbonMesh(capacity), rc.texturePath);
+        }
+        rt.capacity = capacity;
+        rt.meshMode = rc.mode;
+        rt.vertices.assign(static_cast<size_t>(capacity) * kRibbonVertsPerPoint, MeshVertex{});
+        if (rc.mode != EffectRibbonMode::Trail) {
+            rt.points.clear();
+        }
+    }
+}
+
+bool EffectInstance::BuildBeamPoints(const EffectRibbonComponent& rc, RibbonRuntime& rt, float dt, uint32_t capacity,
+    const Vector3& head, const Vector3& forward, std::vector<RibbonDrawPoint>& out) {
+    // 伸びる → 出し終わりで細くなって消える
+    if (!rt.releasing) {
+        rt.extend = rc.extendTime > kMinLifetime ? Easing::Clamp01(rt.extend + dt / rc.extendTime) : 1.0f;
+    }
+    const float widthScale = rt.releasing
+        ? (rc.releaseTime > kMinLifetime ? 1.0f - Easing::Clamp01(rt.releaseTimer / rc.releaseTime) : 0.0f)
+        : 1.0f;
+    if (rt.releasing && widthScale <= 0.0f) {
+        rt.finished = true;
+        return false;
+    }
+    const float length = ResolveBeamLength(rc.defaultLength) * rc.lengthScale * Easing::SmoothStep01(rt.extend);
+    const uint32_t segments = capacity - 1;
+    const float segmentPower = (std::max)(kMinSegmentPower, rc.segmentPower);
+    for (uint32_t k = 0; k <= segments; ++k) {
+        // 区切りは根元ほど細かく（segmentPower 乗）。t は根元からの距離の割合のまま
+        const float s = static_cast<float>(k) / static_cast<float>(segments);
+        const float t = (segmentPower == 1.0f) ? s : std::pow(s, segmentPower);
+        const float d = length * t;
+        float w = widthScale;
+        // 付け根：flareLength [m] をかけて flareStartScale 倍から広がる
+        if (rc.flareLength > 0.0f) {
+            w *= Lerp(rc.flareStartScale, 1.0f, Easing::SmoothStep01(d / rc.flareLength));
+        }
+        if (rc.wobbleAmplitude != 0.0f) {
+            const float wave = rc.wobbleWaveLength > kMinLifetime ? d / rc.wobbleWaveLength * kTwoPi : 0.0f;
+            w *= 1.0f + rc.wobbleAmplitude * std::sin(rc.wobbleFrequency * rt.clock - wave);
+        }
+        out.push_back({ { head.x + forward.x * d, head.y + forward.y * d, head.z + forward.z * d }, t, w });
+    }
+    return true;
+}
+
+bool EffectInstance::BuildTrailPoints(const EffectRibbonComponent& rc, RibbonRuntime& rt, float dt, uint32_t capacity,
+    const Vector3& head, std::vector<RibbonDrawPoint>& out) {
+    // Trail：点を古くし、古すぎる点を捨てる
+    const float pointLife = rc.pointLifetime > kMinLifetime ? rc.pointLifetime : kMinLifetime;
+    for (auto& p : rt.points) p.age += dt;
+    while (!rt.points.empty() && rt.points.front().age >= pointLife) rt.points.erase(rt.points.begin());
+
+    if (!rt.releasing) {
+        // 最後に置いた点から minPointDistance 以上動いたら点を足す（先頭の今の位置は毎フレーム別に描く）
+        const bool needPoint = rt.points.empty() || LengthSquared({
+            head.x - rt.points.back().position.x,
+            head.y - rt.points.back().position.y,
+            head.z - rt.points.back().position.z }) >= rc.minPointDistance * rc.minPointDistance;
+        if (needPoint) {
+            rt.points.push_back({ head, 0.0f });
+            // 先頭の分を 1 つ残す
+            while (rt.points.size() + 1 > capacity) rt.points.erase(rt.points.begin());
+        }
+        out.push_back({ head, 0.0f, 1.0f });
+    } else if (rt.points.empty()) {
+        rt.finished = true;
+        return false;
+    }
+    for (auto it = rt.points.rbegin(); it != rt.points.rend(); ++it) {
+        // 今の位置と同じ点（置いた直後）は二重に描かない
+        if (!out.empty() && LengthSquared({
+                it->position.x - out.back().pos.x,
+                it->position.y - out.back().pos.y,
+                it->position.z - out.back().pos.z }) < kRibbonTinyLengthSq) {
+            continue;
+        }
+        out.push_back({ it->position, Easing::Clamp01(it->age / pointLife), 1.0f });
+    }
+    return true;
+}
+
+void EffectInstance::WriteRibbonVertices(const EffectRibbonComponent& rc, RibbonRuntime& rt,
+    const std::vector<RibbonDrawPoint>& points, size_t count, const Vector3& cameraPos, const Vector3& forward) {
+    float traveled = 0.0f;
+    for (size_t k = 0; k < count; ++k) {
+        const Vector3& p = points[k].pos;
+        const Vector3& prev = points[k > 0 ? k - 1 : k].pos;
+        const Vector3& next = points[k + 1 < count ? k + 1 : k].pos;
+        if (k > 0) {
+            traveled += std::sqrt(LengthSquared(Subtract(p, prev)));
+        }
+        const Vector3 tangent = SafeNormalize(Subtract(next, prev), forward, kRibbonTinyLength);
+        const Vector3 toCamera = SafeNormalize(Subtract(cameraPos, p), kRibbonFallbackUp, kRibbonTinyLength);
+        Vector3 side = Cross(tangent, toCamera);
+        if (LengthSquared(side) < kRibbonTinyLengthSq) {
+            side = Cross(tangent, kRibbonFallbackUp);
+        }
+        side = SafeNormalize(side, kRibbonFallbackSide, kRibbonTinyLength);
+
+        const float t = points[k].t;
+        const float width = Lerp(rc.startWidth, rc.endWidth, rc.widthCurve.Evaluate(t)) * points[k].widthScale;
+        const float half = (std::max)(0.0f, width) * 0.5f;
+        const Vector4 color = EvaluateRibbonColor(rc, t);
+        const Vector4 edgeColor = { color.x, color.y, color.z, color.w * rc.edgeAlpha };
+        const Vector4 coreColor = {
+            Lerp(color.x, 1.0f, rc.coreWhiteness),
+            Lerp(color.y, 1.0f, rc.coreWhiteness),
+            Lerp(color.z, 1.0f, rc.coreWhiteness),
+            color.w };
+        const float u = rc.uvTilesPerUnit > 0.0f ? traveled * rc.uvTilesPerUnit : t;
+
+        MeshVertex* v = &rt.vertices[k * kRibbonVertsPerPoint];
+        v[0].position = { p.x + side.x * half, p.y + side.y * half, p.z + side.z * half };
+        v[1].position = p;
+        v[2].position = { p.x - side.x * half, p.y - side.y * half, p.z - side.z * half };
+        v[0].texcoord = { u, kRibbonEdgeV0 };
+        v[1].texcoord = { u, kRibbonCenterV };
+        v[2].texcoord = { u, kRibbonEdgeV1 };
+        v[0].color = edgeColor;
+        v[1].color = coreColor;
+        v[2].color = edgeColor;
+        v[0].normal = v[1].normal = v[2].normal = { -toCamera.x, -toCamera.y, -toCamera.z };
+    }
+    // 使わない点は最後の点に重ねて透明にする（面積 0 の三角形になる）
+    const MeshVertex& last = rt.vertices[(count - 1) * kRibbonVertsPerPoint + 1];
+    for (size_t k = count * kRibbonVertsPerPoint; k < rt.vertices.size(); ++k) {
+        rt.vertices[k] = last;
+        rt.vertices[k].color.w = 0.0f;
+    }
+}
+
 template <class GroupDt>
 void EffectInstance::UpdateRibbons(Camera* camera, const GroupDt& groupDt) {
     lastCamera_ = camera;
@@ -632,8 +647,7 @@ void EffectInstance::UpdateRibbons(Camera* camera, const GroupDt& groupDt) {
     const bool effectEnded = !def_.loop && elapsedTime_ >= def_.totalDuration;
 
     // 描く点（先頭→末尾）。毎フレーム使い回すので static にしない（インスタンスが複数あるため関数内に置く）
-    struct DrawPoint { Vector3 pos; float t; float widthScale; };
-    std::vector<DrawPoint> drawPoints;
+    std::vector<RibbonDrawPoint> drawPoints;
 
     for (size_t i = 0; i < def_.ribbons.size() && i < ribbons_.size(); ++i) {
         const EffectRibbonComponent& rc = def_.ribbons[i];
@@ -657,24 +671,7 @@ void EffectInstance::UpdateRibbons(Camera* camera, const GroupDt& groupDt) {
 
         // メッシュ（mode・点の数・テクスチャが変わったら作り直す）
         const uint32_t capacity = RibbonCapacity(rc);
-        if (!rt.renderer || rt.capacity != capacity || rt.meshMode != rc.mode) {
-            rt.renderer.reset();
-            if (UsesRendererPool()) {
-                rt.renderer = AcquirePooledRenderer(RibbonRendererPool(), RendererPoolKey(def_.name, i), rc,
-                    &RibbonMeshNeedsRebuild);
-            }
-            if (!rt.renderer) {
-                PEPPER_SCOPE("EffectInstance::CreateRibbon");
-                rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
-                rt.renderer->InitializeDynamic(CreateRibbonMesh(capacity), rc.texturePath);
-            }
-            rt.capacity = capacity;
-            rt.meshMode = rc.mode;
-            rt.vertices.assign(static_cast<size_t>(capacity) * kRibbonVertsPerPoint, MeshVertex{});
-            if (rc.mode != EffectRibbonMode::Trail) {
-                rt.points.clear();
-            }
-        }
+        EnsureRibbonRenderer(i, capacity);
         ApplyRibbonStaticParams(*rt.renderer, rc);
 
         // 消え始め：Release・寿命切れ・ループしないエフェクトの終わり
@@ -688,73 +685,15 @@ void EffectInstance::UpdateRibbons(Camera* camera, const GroupDt& groupDt) {
         }
 
         const Vector3 rotatedOffset = RotateByWorld(rc.offset);
-        const Vector3 head = { worldPos_.x + rotatedOffset.x, worldPos_.y + rotatedOffset.y, worldPos_.z + rotatedOffset.z };
-        const Vector3 forward = Normalized3(RotateByWorld(kBeamForward), kBeamForward);
+        const Vector3 head = Add(worldPos_, rotatedOffset);
+        const Vector3 forward = SafeNormalize(RotateByWorld(kBeamForward), kBeamForward, kRibbonTinyLength);
 
         drawPoints.clear();
-        if (rc.mode == EffectRibbonMode::Beam) {
-            // 伸びる → 出し終わりで細くなって消える
-            if (!rt.releasing) {
-                rt.extend = rc.extendTime > kMinLifetime ? Saturate(rt.extend + dt / rc.extendTime) : 1.0f;
-            }
-            const float widthScale = rt.releasing
-                ? (rc.releaseTime > kMinLifetime ? 1.0f - Saturate(rt.releaseTimer / rc.releaseTime) : 0.0f)
-                : 1.0f;
-            if (rt.releasing && widthScale <= 0.0f) {
-                rt.finished = true;
-                continue;
-            }
-            const float length = ResolveBeamLength(rc.defaultLength) * rc.lengthScale * Smooth01(rt.extend);
-            const uint32_t segments = capacity - 1;
-            const float segmentPower = (std::max)(kMinSegmentPower, rc.segmentPower);
-            for (uint32_t k = 0; k <= segments; ++k) {
-                // 区切りは根元ほど細かく（segmentPower 乗）。t は根元からの距離の割合のまま
-                const float s = static_cast<float>(k) / static_cast<float>(segments);
-                const float t = (segmentPower == 1.0f) ? s : std::pow(s, segmentPower);
-                const float d = length * t;
-                float w = widthScale;
-                // 付け根：flareLength [m] をかけて flareStartScale 倍から広がる
-                if (rc.flareLength > 0.0f) {
-                    w *= LerpF(rc.flareStartScale, 1.0f, Smooth01(d / rc.flareLength));
-                }
-                if (rc.wobbleAmplitude != 0.0f) {
-                    const float wave = rc.wobbleWaveLength > kMinLifetime ? d / rc.wobbleWaveLength * kTwoPi : 0.0f;
-                    w *= 1.0f + rc.wobbleAmplitude * std::sin(rc.wobbleFrequency * rt.clock - wave);
-                }
-                drawPoints.push_back({ { head.x + forward.x * d, head.y + forward.y * d, head.z + forward.z * d }, t, w });
-            }
-        } else {
-            // Trail：点を古くし、古すぎる点を捨てる
-            const float pointLife = rc.pointLifetime > kMinLifetime ? rc.pointLifetime : kMinLifetime;
-            for (auto& p : rt.points) p.age += dt;
-            while (!rt.points.empty() && rt.points.front().age >= pointLife) rt.points.erase(rt.points.begin());
-
-            if (!rt.releasing) {
-                // 最後に置いた点から minPointDistance 以上動いたら点を足す（先頭の今の位置は毎フレーム別に描く）
-                const bool needPoint = rt.points.empty() || LengthSq3({
-                    head.x - rt.points.back().position.x,
-                    head.y - rt.points.back().position.y,
-                    head.z - rt.points.back().position.z }) >= rc.minPointDistance * rc.minPointDistance;
-                if (needPoint) {
-                    rt.points.push_back({ head, 0.0f });
-                    // 先頭の分を 1 つ残す
-                    while (rt.points.size() + 1 > capacity) rt.points.erase(rt.points.begin());
-                }
-                drawPoints.push_back({ head, 0.0f, 1.0f });
-            } else if (rt.points.empty()) {
-                rt.finished = true;
-                continue;
-            }
-            for (auto it = rt.points.rbegin(); it != rt.points.rend(); ++it) {
-                // 今の位置と同じ点（置いた直後）は二重に描かない
-                if (!drawPoints.empty() && LengthSq3({
-                        it->position.x - drawPoints.back().pos.x,
-                        it->position.y - drawPoints.back().pos.y,
-                        it->position.z - drawPoints.back().pos.z }) < kRibbonTinyLengthSq) {
-                    continue;
-                }
-                drawPoints.push_back({ it->position, Saturate(it->age / pointLife), 1.0f });
-            }
+        const bool alive = (rc.mode == EffectRibbonMode::Beam)
+            ? BuildBeamPoints(rc, rt, dt, capacity, head, forward, drawPoints)
+            : BuildTrailPoints(rc, rt, dt, capacity, head, drawPoints);
+        if (!alive) {
+            continue;
         }
 
         // ----- 頂点を作る（カメラの方を向く帯。断面は 縁0・中央・縁1） -----
@@ -763,52 +702,7 @@ void EffectInstance::UpdateRibbons(Camera* camera, const GroupDt& groupDt) {
             rt.renderer->Update(camera, dt);
             continue;
         }
-        float traveled = 0.0f;
-        for (size_t k = 0; k < count; ++k) {
-            const Vector3& p = drawPoints[k].pos;
-            const Vector3& prev = drawPoints[k > 0 ? k - 1 : k].pos;
-            const Vector3& next = drawPoints[k + 1 < count ? k + 1 : k].pos;
-            if (k > 0) {
-                traveled += std::sqrt(LengthSq3({ p.x - prev.x, p.y - prev.y, p.z - prev.z }));
-            }
-            const Vector3 tangent = Normalized3({ next.x - prev.x, next.y - prev.y, next.z - prev.z }, forward);
-            const Vector3 toCamera = Normalized3({ cameraPos.x - p.x, cameraPos.y - p.y, cameraPos.z - p.z }, kRibbonFallbackUp);
-            Vector3 side = Cross3(tangent, toCamera);
-            if (LengthSq3(side) < kRibbonTinyLengthSq) {
-                side = Cross3(tangent, kRibbonFallbackUp);
-            }
-            side = Normalized3(side, kRibbonFallbackSide);
-
-            const float t = drawPoints[k].t;
-            const float width = LerpF(rc.startWidth, rc.endWidth, rc.widthCurve.Evaluate(t)) * drawPoints[k].widthScale;
-            const float half = (std::max)(0.0f, width) * 0.5f;
-            const Vector4 color = EvaluateRibbonColor(rc, t);
-            const Vector4 edgeColor = { color.x, color.y, color.z, color.w * rc.edgeAlpha };
-            const Vector4 coreColor = {
-                LerpF(color.x, 1.0f, rc.coreWhiteness),
-                LerpF(color.y, 1.0f, rc.coreWhiteness),
-                LerpF(color.z, 1.0f, rc.coreWhiteness),
-                color.w };
-            const float u = rc.uvTilesPerUnit > 0.0f ? traveled * rc.uvTilesPerUnit : t;
-
-            MeshVertex* v = &rt.vertices[k * kRibbonVertsPerPoint];
-            v[0].position = { p.x + side.x * half, p.y + side.y * half, p.z + side.z * half };
-            v[1].position = p;
-            v[2].position = { p.x - side.x * half, p.y - side.y * half, p.z - side.z * half };
-            v[0].texcoord = { u, kRibbonEdgeV0 };
-            v[1].texcoord = { u, kRibbonCenterV };
-            v[2].texcoord = { u, kRibbonEdgeV1 };
-            v[0].color = edgeColor;
-            v[1].color = coreColor;
-            v[2].color = edgeColor;
-            v[0].normal = v[1].normal = v[2].normal = { -toCamera.x, -toCamera.y, -toCamera.z };
-        }
-        // 使わない点は最後の点に重ねて透明にする（面積 0 の三角形になる）
-        const MeshVertex& last = rt.vertices[(count - 1) * kRibbonVertsPerPoint + 1];
-        for (size_t k = count * kRibbonVertsPerPoint; k < rt.vertices.size(); ++k) {
-            rt.vertices[k] = last;
-            rt.vertices[k].color.w = 0.0f;
-        }
+        WriteRibbonVertices(rc, rt, drawPoints, count, cameraPos, forward);
         rt.renderer->UpdateVertices(rt.vertices.data(), static_cast<uint32_t>(rt.vertices.size()));
         rt.renderer->Update(camera, dt);
         rt.visible = true;
@@ -834,21 +728,154 @@ void EffectInstance::CollectPreviewGroupNames(std::vector<std::string>& out) con
     }
 }
 
-void EffectInstance::Update(Camera* camera, float deltaTime) {
-    // deltaTime は unscaled な実 delta（呼び出し側が realDt を渡す）。
-    // 各コンポーネントの TimeGroup でスケールして進める。プレビューはシーン時間に依存させず raw のまま。
-    // マスタークロック（spawn スケジュール / totalDuration / loop）は World グループに従う（従来互換）。
-    auto groupDt = [this, deltaTime](int tg) -> float {
-        if (isPreview_) {
-            return deltaTime;
+namespace {
+    /// <summary>ディゾルブの閾値を出す。出現(In:1→0) と消滅(Out:0→1) を max で合成する（0=完全表示 / 1=完全に消えた）</summary>
+    /// <param name="pc">Primitive の定義</param>
+    /// <param name="local">成分が出てからの経過秒</param>
+    /// <returns>閾値</returns>
+    float ComputeDissolveThreshold(const EffectPrimitiveComponent& pc, float local) {
+        float th = 0.0f;
+        if (pc.dissolveInEnable) {
+            float t = local - pc.dissolveInStartTime;
+            float d = pc.dissolveInDuration > kMinDissolveDuration ? pc.dissolveInDuration : kMinDissolveDuration;
+            // 進行度 progress(0→1) をカーブで再マップ。In は threshold = 1 - progress。
+            float p = Easing::Clamp01(t / d);
+            float inTh = (t <= 0.0f) ? 1.0f : 1.0f - pc.dissolveCurve.Evaluate(p);
+            if (inTh > th) {
+                th = inTh;
+            }
         }
-        return EngineTime::ScaledDeltaTime(static_cast<TimeGroup>(tg), deltaTime);
-    };
-    const float masterDt = groupDt(static_cast<int>(TimeGroup::World));
-    elapsedTime_ += masterDt;
-    orbitClock_  += masterDt; // ループでリセットしない（GPU orbit と同じく連続）
+        if (pc.dissolveOutEnable) {
+            float t = local - pc.dissolveOutStartTime;
+            float d = pc.dissolveOutDuration > kMinDissolveDuration ? pc.dissolveOutDuration : kMinDissolveDuration;
+            // 進行度 progress(0→1) をカーブで再マップ。Out は threshold = progress。
+            float p = Easing::Clamp01(t / d);
+            float outTh = (t <= 0.0f) ? 0.0f : pc.dissolveCurve.Evaluate(p);
+            if (outTh > th) {
+                th = outTh;
+            }
+        }
+        return th;
+    }
+}
 
-    // ===== Primitive =====
+float EffectInstance::ClampedLifetime(float lifetime, float startTime) const {
+    // 寿命は Effect の totalDuration でクランプ（Effect 終了後は残らない）
+    float maxLife = max(kMinLifetime, def_.totalDuration - startTime);
+    float life = lifetime > kMinLifetime ? lifetime : kMinLifetime;
+    if (life > maxLife) {
+        life = maxLife;
+    }
+    return life;
+}
+
+void EffectInstance::ReleaseLightSlot(LightRuntime& rt) {
+    if (rt.slot == kInvalidLightSlot) {
+        return;
+    }
+    LightManager* lm = LightManager::GetInstance();
+    if (rt.isSpot) {
+        lm->ReleaseSpotLight(rt.slot);
+    } else {
+        lm->ReleasePointLight(rt.slot);
+    }
+    rt.slot = kInvalidLightSlot;
+}
+
+void EffectInstance::StartPrimitive(size_t index) {
+    const EffectPrimitiveComponent& pc = def_.primitives[index];
+    PrimitiveRuntime& rt = primitives_[index];
+    // レンダラ生成（ループの 2 周目からは前の周のレンダラを使い回す。
+    // 作り直すとスラスターのような 30 秒ループが周ごとに 13〜26ms 止まっていた＝14 番 §4.7）
+    if (!rt.renderer && UsesRendererPool()) {
+        rt.renderer = AcquirePooledRenderer(PrimitiveRendererPool(), RendererPoolKey(def_.name, index), pc,
+            &PrimitiveMeshNeedsRebuild);
+    }
+    if (!rt.renderer) {
+        PEPPER_SCOPE("EffectInstance::CreatePrimitive");
+        rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
+        rt.renderer->Initialize(pc.meshType, pc.texturePath,
+                                pc.ringParams, pc.cylinderParams, pc.helixParams, pc.beamParams,
+                                pc.lightningParams, pc.frameParams);
+    }
+
+    // 向きの初期化：基準 rotate（× 出現時ランダム）をクオータニオンで合成。
+    Quaternion baseQ = QuaternionFromEuler(pc.rotate);
+    if (pc.randomRotateOnSpawn) {
+        Quaternion randQ = QuaternionFromEuler({ RandSym(pc.randomRotateRange.x),
+                                         RandSym(pc.randomRotateRange.y),
+                                         RandSym(pc.randomRotateRange.z) });
+        baseQ = Multiply(baseQ, randQ);
+    }
+    rt.orientation = Normalize(baseQ);
+
+    // blend / billboard / material / UV / distortion（SyncFromDef のライブ反映と共用）
+    ApplyPrimitiveStaticParams(*rt.renderer, pc);
+    rt.started = true;
+}
+
+void EffectInstance::AnimatePrimitive(size_t index, float local, float life, float compDt) {
+    const EffectPrimitiveComponent& pc = def_.primitives[index];
+    PrimitiveRuntime& rt = primitives_[index];
+
+    float t = Easing::Clamp01(local / life);
+    // Scale はカーブ（イージング）で t を再マップしてから補間（既定 enabled=false なら線形）
+    Vector3 scale = Lerp(pc.startScale, pc.endScale, pc.scaleCurve.Evaluate(t));
+    Vector4 color = Lerp(pc.startColor, pc.endColor, t);
+    // Hue 回転（生存中のシームレス色変化）。経過秒に沿って色相を回す（彩度/明度/α保持）。
+    if (pc.hueShiftEnable) {
+        color = HueRotate(color, pc.hueShiftSpeed * kTwoPi * local);
+    }
+
+    // 持続回転：角速度ベクトル rotateSpeed を毎フレーム積分（クオータニオン合成。ジンバルロックなし）。
+    {
+        const Vector3& w = pc.rotateSpeed;
+        float wlen = Length(w);
+        if (wlen > kMinAngularSpeed) {
+            float ang = wlen * compDt;
+            Quaternion dq = MakeRotateAxisAngleQuaternion({ w.x / wlen, w.y / wlen, w.z / wlen }, ang);
+            rt.orientation = Normalize(Multiply(dq, rt.orientation));
+        }
+    }
+
+    // エフェクト全体の向き worldRotation_ を適用：
+    // offset をその回転で回し、Primitive の向きにも合成する（弾の進行方向追従など）。
+    const bool hasWorldRot = (worldRotation_.x != 0.0f || worldRotation_.y != 0.0f || worldRotation_.z != 0.0f);
+    // 位置：usePositionAnim なら StartPos→EndPos をカーブで補間、そうでなければ静的 offset。
+    Vector3 baseOffset = pc.usePositionAnim
+        ? Lerp(pc.startPos, pc.endPos, pc.posCurve.Evaluate(t))
+        : pc.offset;
+    Vector3 offset = baseOffset;
+    Quaternion finalQ = rt.orientation;
+    if (hasWorldRot) {
+        Matrix4x4 rotMat = MakeRotateMatrix(worldRotation_);
+        offset = TransformMatrix(baseOffset, rotMat);
+        finalQ = Multiply(QuaternionFromEuler(worldRotation_), rt.orientation);
+    }
+    rt.renderer->SetRotateQuaternion(finalQ);
+    // ビームの先に付ける分（ビームと同じ向きで前へ進める）
+    if (pc.beamAnchor == EffectBeamAnchor::BeamEnd) {
+        const Vector3 shift = RotateByWorld(AnchoredOffset({ 0.0f, 0.0f, 0.0f }, pc.beamAnchor));
+        offset = Add(offset, shift);
+    }
+    Vector3 pos = Add(worldPos_, offset);
+
+    rt.renderer->SetTranslate(pos);
+    rt.renderer->SetScale(scale);
+    rt.renderer->SetColor(color);
+    // 歪みの強さを寿命に沿って補間（静的な値は ApplyPrimitiveStaticParams で設定済み）
+    if (pc.useDistortion && pc.distortionStrengthAnim && !pc.distortionTexturePath.empty()) {
+        rt.renderer->SetDistortionStrength(pc.distortionStrength + (pc.distortionEndStrength - pc.distortionStrength) * t);
+    }
+
+    // ディゾルブ。マスク未設定や In/Out 両方OFFなら無効。
+    bool active = pc.useDissolve && !pc.dissolveMaskPath.empty()
+               && (pc.dissolveInEnable || pc.dissolveOutEnable);
+    rt.renderer->SetDissolve(active, ComputeDissolveThreshold(pc, local));
+}
+
+template <class GroupDt>
+void EffectInstance::UpdatePrimitives(Camera* camera, const GroupDt& groupDt) {
     for (size_t i = 0; i < def_.primitives.size(); ++i) {
         const EffectPrimitiveComponent& pc = def_.primitives[i];
         PrimitiveRuntime& rt = primitives_[i];
@@ -870,122 +897,12 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
             continue;
         }
 
-        // 開始：レンダラ生成（ループの 2 周目からは前の周のレンダラを使い回す。
-        // 作り直すとスラスターのような 30 秒ループが周ごとに 13〜26ms 止まっていた＝14 番 §4.7）
         if (!rt.started) {
-            if (!rt.renderer && UsesRendererPool()) {
-                rt.renderer = AcquirePooledRenderer(PrimitiveRendererPool(), RendererPoolKey(def_.name, i), pc,
-                    &PrimitiveMeshNeedsRebuild);
-            }
-            if (!rt.renderer) {
-                PEPPER_SCOPE("EffectInstance::CreatePrimitive");
-                rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
-                rt.renderer->Initialize(pc.meshType, pc.texturePath,
-                                        pc.ringParams, pc.cylinderParams, pc.helixParams, pc.beamParams,
-                                        pc.lightningParams, pc.frameParams);
-            }
-
-            // 向きの初期化：基準 rotate（× 出現時ランダム）をクオータニオンで合成。
-            Quaternion baseQ = QuaternionFromEuler(pc.rotate);
-            if (pc.randomRotateOnSpawn) {
-                Quaternion randQ = QuaternionFromEuler({ RandSym(pc.randomRotateRange.x),
-                                                 RandSym(pc.randomRotateRange.y),
-                                                 RandSym(pc.randomRotateRange.z) });
-                baseQ = Multiply(baseQ, randQ);
-            }
-            rt.orientation = Normalize(baseQ);
-
-            // blend / billboard / material / UV / distortion（SyncFromDef のライブ反映と共用）
-            ApplyPrimitiveStaticParams(*rt.renderer, pc);
-            rt.started = true;
+            StartPrimitive(i);
         }
 
-        // 寿命は Effect の totalDuration でクランプ（Effect 終了後は残らない）
-        float maxLife = max(kMinLifetime, def_.totalDuration - pc.startTime);
-        float life = pc.lifetime > kMinLifetime ? pc.lifetime : kMinLifetime;
-        if (life > maxLife) {
-            life = maxLife;
-        }
-
-        float t = Saturate(local / life);
-        // Scale はカーブ（イージング）で t を再マップしてから補間（既定 enabled=false なら線形）
-        Vector3 scale = LerpV3(pc.startScale, pc.endScale, pc.scaleCurve.Evaluate(t));
-        Vector4 color = LerpV4(pc.startColor, pc.endColor, t);
-        // Hue 回転（生存中のシームレス色変化）。経過秒に沿って色相を回す（彩度/明度/α保持）。
-        if (pc.hueShiftEnable) {
-            color = HueRotate(color, pc.hueShiftSpeed * kTwoPi * local);
-        }
-
-        // 持続回転：角速度ベクトル rotateSpeed を毎フレーム積分（クオータニオン合成。ジンバルロックなし）。
-        {
-            const Vector3& w = pc.rotateSpeed;
-            float wlen = std::sqrt(w.x * w.x + w.y * w.y + w.z * w.z);
-            if (wlen > kMinAngularSpeed) {
-                float ang = wlen * compDt;
-                Quaternion dq = MakeRotateAxisAngleQuaternion({ w.x / wlen, w.y / wlen, w.z / wlen }, ang);
-                rt.orientation = Normalize(Multiply(dq, rt.orientation));
-            }
-        }
-
-        // エフェクト全体の向き worldRotation_ を適用：
-        // offset をその回転で回し、Primitive の向きにも合成する（弾の進行方向追従など）。
-        const bool hasWorldRot = (worldRotation_.x != 0.0f || worldRotation_.y != 0.0f || worldRotation_.z != 0.0f);
-        // 位置：usePositionAnim なら StartPos→EndPos をカーブで補間、そうでなければ静的 offset。
-        Vector3 baseOffset = pc.usePositionAnim
-            ? LerpV3(pc.startPos, pc.endPos, pc.posCurve.Evaluate(t))
-            : pc.offset;
-        Vector3 offset = baseOffset;
-        Quaternion finalQ = rt.orientation;
-        if (hasWorldRot) {
-            Matrix4x4 rotMat = MakeRotateMatrix(worldRotation_);
-            offset = TransformMatrix(baseOffset, rotMat);
-            finalQ = Multiply(QuaternionFromEuler(worldRotation_), rt.orientation);
-        }
-        rt.renderer->SetRotateQuaternion(finalQ);
-        // ビームの先に付ける分（ビームと同じ向きで前へ進める）
-        if (pc.beamAnchor == EffectBeamAnchor::BeamEnd) {
-            const Vector3 shift = RotateByWorld(AnchoredOffset({ 0.0f, 0.0f, 0.0f }, pc.beamAnchor));
-            offset = { offset.x + shift.x, offset.y + shift.y, offset.z + shift.z };
-        }
-        Vector3 pos = { worldPos_.x + offset.x, worldPos_.y + offset.y, worldPos_.z + offset.z };
-
-        rt.renderer->SetTranslate(pos);
-        rt.renderer->SetScale(scale);
-        rt.renderer->SetColor(color);
-        // 歪みの強さを寿命に沿って補間（静的な値は ApplyPrimitiveStaticParams で設定済み）
-        if (pc.useDistortion && pc.distortionStrengthAnim && !pc.distortionTexturePath.empty()) {
-            rt.renderer->SetDistortionStrength(pc.distortionStrength + (pc.distortionEndStrength - pc.distortionStrength) * t);
-        }
-
-        // ディゾルブ閾値：コンポーネント出現(local)を基準に、In(出現:1→0) と Out(消滅:0→1) を
-        // max で時間合成する（0=完全表示 / 1=完全に消えた）。マスク未設定や In/Out 両方OFFなら無効。
-        {
-            float th = 0.0f;
-            if (pc.dissolveInEnable) {
-                float t = local - pc.dissolveInStartTime;
-                float d = pc.dissolveInDuration > kMinDissolveDuration ? pc.dissolveInDuration : kMinDissolveDuration;
-                // 進行度 progress(0→1) をカーブで再マップ。In は threshold = 1 - progress。
-                float p = Saturate(t / d);
-                float inTh = (t <= 0.0f) ? 1.0f : 1.0f - pc.dissolveCurve.Evaluate(p);
-                if (inTh > th) {
-                    th = inTh;
-                }
-            }
-            if (pc.dissolveOutEnable) {
-                float t = local - pc.dissolveOutStartTime;
-                float d = pc.dissolveOutDuration > kMinDissolveDuration ? pc.dissolveOutDuration : kMinDissolveDuration;
-                // 進行度 progress(0→1) をカーブで再マップ。Out は threshold = progress。
-                float p = Saturate(t / d);
-                float outTh = (t <= 0.0f) ? 0.0f : pc.dissolveCurve.Evaluate(p);
-                if (outTh > th) {
-                    th = outTh;
-                }
-            }
-            bool active = pc.useDissolve && !pc.dissolveMaskPath.empty()
-                       && (pc.dissolveInEnable || pc.dissolveOutEnable);
-            rt.renderer->SetDissolve(active, th);
-        }
-
+        const float life = ClampedLifetime(pc.lifetime, pc.startTime);
+        AnimatePrimitive(i, local, life, compDt);
         rt.renderer->Update(camera, compDt);
 
         // 寿命終了（totalDuration を超えた場合も含む）
@@ -997,8 +914,118 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
             rt.finished = true;
         }
     }
+}
 
-    // ===== Particle =====
+void EffectInstance::SyncParticleGroup(const EffectParticleComponent& pc, const std::string& groupName,
+    const Vector3& center, const Vector3& ringNormal) {
+    // 半径変化は「生成時の円＝emitRadius」に対する比で渡す（シェーダは前フレームとの比をかける）。
+    const float radiusEndRatio = (pc.emitRadius > kMinEmitRadius) ? pc.orbitRadiusEnd / pc.emitRadius : 1.0f;
+    gpu_->SetGroupOrbit(groupName, pc.orbitEnabled, center,
+                        ringNormal, pc.orbitSpinSpeed,            // spin：帯上を流れる（現在のリング法線まわり）
+                        pc.orbitTumbleAxis, pc.orbitTumbleSpeed,  // tumble：帯自体の回転
+                        pc.orbitRadiusEnable, radiusEndRatio);
+    if (pc.orbitEnabled) {
+        gpu_->SetEmitterShape(groupName, pc.emitShape, ringNormal, pc.ringThickness);
+    }
+    // テクスチャのライブ反映（エディタで Texture を差し替えたら既存グループにも適用）
+    gpu_->SetGroupTexture(groupName, pc.texturePath);
+    // ブレンドモードのライブ反映（時間非依存。エディタで切替えたら即反映）
+    gpu_->SetGroupBlendMode(groupName, pc.blendMode);
+    // 時間グループのライブ反映。シーン用粒子は gpu->Update が EngineTime でこのグループの倍率で進める
+    // （プレビュー粒子は UpdatePreviewSim が raw delta で進めるのでこの設定の影響を受けない）。
+    gpu_->SetGroupTimeGroup(groupName, static_cast<TimeGroup>(pc.timeGroup));
+    // ディゾルブ（粒子ごとの寿命）。時間非依存なので毎フレーム設定でライブ反映も効く。
+    gpu_->SetGroupDissolve(groupName, pc.useDissolve, pc.dissolveMaskPath,
+                           pc.dissolveInEnable, pc.dissolveInEnd,
+                           pc.dissolveOutEnable, pc.dissolveOutStart,
+                           pc.dissolveEdgeEnable, pc.dissolveEdgeColor, pc.dissolveEdgeWidth);
+    // ブルーム（時間非依存＝毎フレーム設定でライブ反映）
+    gpu_->SetGroupBloom(groupName, pc.useBloom, pc.bloomIntensity);
+    // 水面に映すか（エフェクト単位。def の reflect）
+    gpu_->SetGroupReflect(groupName, def_.reflect);
+    // 収束（移動をカーブで制御）。orbit と排他（シェーダは converge を優先）。中心はエフェクト位置＋offset。
+    gpu_->SetGroupConverge(groupName, pc.convergeEnable, center);
+    // 移動カーブ LUT は converge と orbit 半径で共用（排他）。時間非依存＝毎フレーム設定でライブ反映。
+    float motionLut[kMotionLutSize];
+    BakeCurveLUT(pc.convergeEnable ? pc.convergeCurve : pc.orbitRadiusCurve, motionLut);
+    gpu_->SetGroupMotionLUT(groupName, motionLut);
+}
+
+void EffectInstance::SetParticleEmitVelocity(const EffectParticleComponent& pc, const std::string& groupName,
+    const Vector3& pos) {
+    // 収束モードは初速を持たず、kVelocityConverge で emit 時に spawn 位置を velocity フィールドへ保持させる。
+    // この発射フレームでも converge CB を確実に設定しておく（次の Emit+Update CS が同フレームで走るため）。
+    if (pc.convergeEnable) {
+        gpu_->SetEmitterVelocity(groupName, { 0.0f, 0.0f, 0.0f }, 0.0f, GPUParticleManager::kVelocityConverge);
+        float convLut[kMotionLutSize];
+        BakeCurveLUT(pc.convergeCurve, convLut);
+        gpu_->SetGroupConverge(groupName, true, pos);
+        gpu_->SetGroupMotionLUT(groupName, convLut);
+    }
+    // 初速モード（VelocityMode）。mode に応じた baseVelocity を渡す。
+    else if (pc.velocityMode == GPUParticleManager::kVelocityDirectional) {
+        float len = std::sqrt(pc.velocityDir.x * pc.velocityDir.x +
+                              pc.velocityDir.y * pc.velocityDir.y +
+                              pc.velocityDir.z * pc.velocityDir.z);
+        Vector3 v = (len > kMinVelocityDirLength)
+            ? Vector3{ pc.velocityDir.x / len * pc.velocitySpeed,
+                       pc.velocityDir.y / len * pc.velocitySpeed,
+                       pc.velocityDir.z / len * pc.velocitySpeed }
+            : Vector3{ 0.0f, pc.velocitySpeed, 0.0f };
+        gpu_->SetEmitterVelocity(groupName, v, pc.velocityJitter, GPUParticleManager::kVelocityDirectional);
+    } else if (pc.velocityMode == GPUParticleManager::kVelocityRadial) {
+        gpu_->SetEmitterVelocity(groupName, { pc.velocitySpeed, 0.0f, 0.0f }, pc.velocityJitter, GPUParticleManager::kVelocityRadial);
+    } else if (pc.velocityMode == GPUParticleManager::kVelocityTangent) {
+        // 接線（公転）：speed を baseVelocity.x に。方向はシェーダが ringNormal から接線を計算
+        gpu_->SetEmitterVelocity(groupName, { pc.velocitySpeed, 0.0f, 0.0f }, pc.velocityJitter, GPUParticleManager::kVelocityTangent);
+    } else {
+        gpu_->SetEmitterVelocity(groupName, { 0.0f, 0.0f, 0.0f }, 0.0f, GPUParticleManager::kVelocityRandom);
+    }
+}
+
+void EffectInstance::BurstParticles(const EffectParticleComponent& pc, const std::string& groupName,
+    const Vector3& pos, const Vector3& ringNormal) {
+    gpu_->SetGroupBillboardMode(groupName, pc.billboardMode);
+    SetParticleEmitVelocity(pc, groupName, pos);
+
+    // 発生形状（Sphere / Ring）。orbit 時は回転済みの法線で発生させ、粒子と同期させる。
+    gpu_->SetEmitterShape(groupName, pc.emitShape, ringNormal, pc.ringThickness);
+
+    // 多色グラデーション（Fixed カラーモード）。
+    // Start(loc=0)/End(loc=1) を常に両端キーとして使い、colorKeys はその間に挿入する中間キー。
+    // → 中間キー0個=Start→End の2色、1個=3色…（Random モードでは無効）。
+    if (pc.colorMode == GPUParticleManager::kColorModeFixed) {
+        std::vector<std::pair<float, Vector4>> keys;
+        keys.reserve(pc.colorKeys.size() + kEndpointColorKeyCount);
+        keys.emplace_back(0.0f, pc.startColor);
+        for (const auto& k : pc.colorKeys) keys.emplace_back(k.location, k.color);
+        keys.emplace_back(1.0f, pc.endColor);
+        std::sort(keys.begin(), keys.end(),
+            [](const std::pair<float, Vector4>& a, const std::pair<float, Vector4>& b) { return a.first < b.first; });
+        gpu_->SetEmitterGradient(groupName, keys);
+    } else {
+        gpu_->SetEmitterGradient(groupName, {});
+    }
+    // Hue 回転（生存中のシームレス色変化）。時間非依存なので毎フレーム設定でライブ反映が効く。
+    gpu_->SetGroupHueShift(groupName, pc.hueShiftEnable, pc.hueShiftSpeed, pc.hueShiftRandomPhase);
+
+    // 粒子寿命：ループ時は周期を超えて生き残らせる（境界で全消えしないように）。
+    // 非ループ時のみ totalDuration を超えないようにクランプ。
+    float particleLife = pc.particleLifeTime;
+    if (!def_.loop) {
+        float remaining = max(kMinLifetime, def_.totalDuration - pc.startTime);
+        particleLife = min(particleLife, remaining);
+    }
+    Vector3 rotRange = pc.randomRotateOnSpawn ? pc.randomRotateRange : Vector3{ 0.0f, 0.0f, 0.0f };
+    gpu_->BurstEmit(groupName, pos, pc.burstCount, pc.emitRadius,
+                    static_cast<uint32_t>(pc.colorMode), pc.startColor, pc.endColor,
+                    pc.scaleMin, pc.scaleMax, pc.uniformScale, particleLife,
+                    pc.startScale, pc.endScale,
+                    rotRange, pc.rotateSpeed);
+}
+
+template <class GroupDt>
+void EffectInstance::UpdateParticles(const GroupDt& groupDt) {
     for (size_t i = 0; i < def_.particles.size(); ++i) {
         const EffectParticleComponent& pc = def_.particles[i];
         ParticleRuntime& rt = particles_[i];
@@ -1021,46 +1048,14 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
         // spin（帯上の流れ）の軸＝この「現在のリング法線」。
         Vector3 effRingNormal = pc.ringNormal;
         if (pc.orbitEnabled) {
-            effRingNormal = RotateAroundAxis(pc.ringNormal, pc.orbitTumbleAxis, pc.orbitTumbleSpeed * orbitClock_);
+            effRingNormal = RotateAroundAxis(pc.ringNormal, pc.orbitTumbleAxis, pc.orbitTumbleSpeed * orbitClock_, kMinAxisLength);
         }
+        // 発生の中心（エフェクト位置＋offset＋ビームの先の分）
+        const Vector3 center = Add(Add(worldPos_, pc.offset), anchorShift);
 
-        // 周回（orbit）は burst 後も毎フレーム更新（中心はエフェクト位置＋offset に追従）。
+        // 周回（orbit）などは burst 後も毎フレーム更新（中心はエフェクト位置＋offset に追従）。
         if (gpu_->HasGroup(groupName)) {
-            const Vector3 center = {
-                worldPos_.x + pc.offset.x + anchorShift.x,
-                worldPos_.y + pc.offset.y + anchorShift.y,
-                worldPos_.z + pc.offset.z + anchorShift.z };
-            // 半径変化は「生成時の円＝emitRadius」に対する比で渡す（シェーダは前フレームとの比をかける）。
-            const float radiusEndRatio = (pc.emitRadius > kMinEmitRadius) ? pc.orbitRadiusEnd / pc.emitRadius : 1.0f;
-            gpu_->SetGroupOrbit(groupName, pc.orbitEnabled, center,
-                                effRingNormal, pc.orbitSpinSpeed,         // spin：帯上を流れる（現在のリング法線まわり）
-                                pc.orbitTumbleAxis, pc.orbitTumbleSpeed,  // tumble：帯自体の回転
-                                pc.orbitRadiusEnable, radiusEndRatio);
-            if (pc.orbitEnabled) {
-                gpu_->SetEmitterShape(groupName, pc.emitShape, effRingNormal, pc.ringThickness);
-            }
-            // テクスチャのライブ反映（エディタで Texture を差し替えたら既存グループにも適用）
-            gpu_->SetGroupTexture(groupName, pc.texturePath);
-            // ブレンドモードのライブ反映（時間非依存。エディタで切替えたら即反映）
-            gpu_->SetGroupBlendMode(groupName, pc.blendMode);
-            // 時間グループのライブ反映。シーン用粒子は gpu->Update が EngineTime でこのグループの倍率で進める
-            // （プレビュー粒子は UpdatePreviewSim が raw delta で進めるのでこの設定の影響を受けない）。
-            gpu_->SetGroupTimeGroup(groupName, static_cast<TimeGroup>(pc.timeGroup));
-            // ディゾルブ（粒子ごとの寿命）。時間非依存なので毎フレーム設定でライブ反映も効く。
-            gpu_->SetGroupDissolve(groupName, pc.useDissolve, pc.dissolveMaskPath,
-                                   pc.dissolveInEnable, pc.dissolveInEnd,
-                                   pc.dissolveOutEnable, pc.dissolveOutStart,
-                                   pc.dissolveEdgeEnable, pc.dissolveEdgeColor, pc.dissolveEdgeWidth);
-            // ブルーム（時間非依存＝毎フレーム設定でライブ反映）
-            gpu_->SetGroupBloom(groupName, pc.useBloom, pc.bloomIntensity);
-            // 水面に映すか（エフェクト単位。def の reflect）
-            gpu_->SetGroupReflect(groupName, def_.reflect);
-            // 収束（移動をカーブで制御）。orbit と排他（シェーダは converge を優先）。中心はエフェクト位置＋offset。
-            gpu_->SetGroupConverge(groupName, pc.convergeEnable, center);
-            // 移動カーブ LUT は converge と orbit 半径で共用（排他）。時間非依存＝毎フレーム設定でライブ反映。
-            float motionLut[kMotionLutSize];
-            BakeCurveLUT(pc.convergeEnable ? pc.convergeCurve : pc.orbitRadiusCurve, motionLut);
-            gpu_->SetGroupMotionLUT(groupName, motionLut);
+            SyncParticleGroup(pc, groupName, center, effRingNormal);
         }
 
         if (rt.burstFired) {
@@ -1078,80 +1073,13 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
 
         // 1回だけバースト発射（duration は将来の拡張用、現状未使用）
         if (gpu_->HasGroup(groupName)) {
-            gpu_->SetGroupBillboardMode(groupName, pc.billboardMode);
-            Vector3 pos = {
-                worldPos_.x + pc.offset.x + anchorShift.x,
-                worldPos_.y + pc.offset.y + anchorShift.y,
-                worldPos_.z + pc.offset.z + anchorShift.z };
-
-            // 収束モードは初速を持たず、kVelocityConverge で emit 時に spawn 位置を velocity フィールドへ保持させる。
-            // この発射フレームでも converge CB を確実に設定しておく（次の Emit+Update CS が同フレームで走るため）。
-            if (pc.convergeEnable) {
-                gpu_->SetEmitterVelocity(groupName, { 0.0f, 0.0f, 0.0f }, 0.0f, GPUParticleManager::kVelocityConverge);
-                float convLut[kMotionLutSize];
-                BakeCurveLUT(pc.convergeCurve, convLut);
-                gpu_->SetGroupConverge(groupName, true, pos);
-                gpu_->SetGroupMotionLUT(groupName, convLut);
-            }
-            // 初速モード（VelocityMode）。mode に応じた baseVelocity を渡す。
-            else if (pc.velocityMode == GPUParticleManager::kVelocityDirectional) {
-                float len = std::sqrt(pc.velocityDir.x * pc.velocityDir.x +
-                                      pc.velocityDir.y * pc.velocityDir.y +
-                                      pc.velocityDir.z * pc.velocityDir.z);
-                Vector3 v = (len > kMinVelocityDirLength)
-                    ? Vector3{ pc.velocityDir.x / len * pc.velocitySpeed,
-                               pc.velocityDir.y / len * pc.velocitySpeed,
-                               pc.velocityDir.z / len * pc.velocitySpeed }
-                    : Vector3{ 0.0f, pc.velocitySpeed, 0.0f };
-                gpu_->SetEmitterVelocity(groupName, v, pc.velocityJitter, GPUParticleManager::kVelocityDirectional);
-            } else if (pc.velocityMode == GPUParticleManager::kVelocityRadial) {
-                gpu_->SetEmitterVelocity(groupName, { pc.velocitySpeed, 0.0f, 0.0f }, pc.velocityJitter, GPUParticleManager::kVelocityRadial);
-            } else if (pc.velocityMode == GPUParticleManager::kVelocityTangent) {
-                // 接線（公転）：speed を baseVelocity.x に。方向はシェーダが ringNormal から接線を計算
-                gpu_->SetEmitterVelocity(groupName, { pc.velocitySpeed, 0.0f, 0.0f }, pc.velocityJitter, GPUParticleManager::kVelocityTangent);
-            } else {
-                gpu_->SetEmitterVelocity(groupName, { 0.0f, 0.0f, 0.0f }, 0.0f, GPUParticleManager::kVelocityRandom);
-            }
-
-            // 発生形状（Sphere / Ring）。orbit 時は回転済みの法線で発生させ、粒子と同期させる。
-            gpu_->SetEmitterShape(groupName, pc.emitShape, effRingNormal, pc.ringThickness);
-
-            // 多色グラデーション（Fixed カラーモード）。
-            // Start(loc=0)/End(loc=1) を常に両端キーとして使い、colorKeys はその間に挿入する中間キー。
-            // → 中間キー0個=Start→End の2色、1個=3色…（Random モードでは無効）。
-            if (pc.colorMode == GPUParticleManager::kColorModeFixed) {
-                std::vector<std::pair<float, Vector4>> keys;
-                keys.reserve(pc.colorKeys.size() + kEndpointColorKeyCount);
-                keys.emplace_back(0.0f, pc.startColor);
-                for (const auto& k : pc.colorKeys) keys.emplace_back(k.location, k.color);
-                keys.emplace_back(1.0f, pc.endColor);
-                std::sort(keys.begin(), keys.end(),
-                    [](const std::pair<float, Vector4>& a, const std::pair<float, Vector4>& b) { return a.first < b.first; });
-                gpu_->SetEmitterGradient(groupName, keys);
-            } else {
-                gpu_->SetEmitterGradient(groupName, {});
-            }
-            // Hue 回転（生存中のシームレス色変化）。時間非依存なので毎フレーム設定でライブ反映が効く。
-            gpu_->SetGroupHueShift(groupName, pc.hueShiftEnable, pc.hueShiftSpeed, pc.hueShiftRandomPhase);
-
-            // 粒子寿命：ループ時は周期を超えて生き残らせる（境界で全消えしないように）。
-            // 非ループ時のみ totalDuration を超えないようにクランプ。
-            float particleLife = pc.particleLifeTime;
-            if (!def_.loop) {
-                float remaining = max(kMinLifetime, def_.totalDuration - pc.startTime);
-                particleLife = min(particleLife, remaining);
-            }
-            Vector3 rotRange = pc.randomRotateOnSpawn ? pc.randomRotateRange : Vector3{ 0.0f, 0.0f, 0.0f };
-            gpu_->BurstEmit(groupName, pos, pc.burstCount, pc.emitRadius,
-                            static_cast<uint32_t>(pc.colorMode), pc.startColor, pc.endColor,
-                            pc.scaleMin, pc.scaleMax, pc.uniformScale, particleLife,
-                            pc.startScale, pc.endScale,
-                            rotRange, pc.rotateSpeed);
+            BurstParticles(pc, groupName, center, effRingNormal);
         }
         rt.burstFired = true;
     }
+}
 
-    // ===== Light =====
+void EffectInstance::UpdateLights() {
     LightManager* lm = LightManager::GetInstance();
     for (size_t i = 0; i < def_.lights.size(); ++i) {
         const EffectLightComponent& lc = def_.lights[i];
@@ -1161,14 +1089,7 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
         }
         // 出し終わり：すぐ消す
         if (releasing_) {
-            if (rt.slot != kInvalidLightSlot) {
-                if (rt.isSpot) {
-                    lm->ReleaseSpotLight(rt.slot);
-                } else {
-                    lm->ReleasePointLight(rt.slot);
-                }
-                rt.slot = kInvalidLightSlot;
-            }
+            ReleaseLightSlot(rt);
             rt.started = true;
             rt.finished = true;
             continue;
@@ -1200,16 +1121,10 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
             continue;
         }
 
-        // 寿命を totalDuration でクランプ
-        float maxLife = max(kMinLifetime, def_.totalDuration - lc.startTime);
-        float life = lc.lifetime > kMinLifetime ? lc.lifetime : kMinLifetime;
-        if (life > maxLife) {
-            life = maxLife;
-        }
-
-        float t = Saturate(local / life);
-        float intensity = LerpF(lc.startIntensity, lc.endIntensity, t);
-        Vector3 pos = { worldPos_.x + lc.offset.x, worldPos_.y + lc.offset.y, worldPos_.z + lc.offset.z };
+        const float life = ClampedLifetime(lc.lifetime, lc.startTime);
+        float t = Easing::Clamp01(local / life);
+        float intensity = Lerp(lc.startIntensity, lc.endIntensity, t);
+        Vector3 pos = Add(worldPos_, lc.offset);
 
         if (rt.isSpot) {
             lm->SetSpotLightColor(rt.slot, lc.color);
@@ -1228,17 +1143,13 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
 
         // 寿命終了：解放（totalDuration 超過も含む）
         if (local >= life || elapsedTime_ >= def_.totalDuration) {
-            if (rt.isSpot) {
-                lm->ReleaseSpotLight(rt.slot);
-            } else {
-                lm->ReleasePointLight(rt.slot);
-            }
-            rt.slot = kInvalidLightSlot;
+            ReleaseLightSlot(rt);
             rt.finished = true;
         }
     }
+}
 
-    // ===== Sound =====
+void EffectInstance::UpdateSounds() {
     SoundManager* sm = SoundManager::GetInstance();
     for (size_t i = 0; i < def_.sounds.size(); ++i) {
         const EffectSoundComponent& sc = def_.sounds[i];
@@ -1251,7 +1162,7 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
             if (elapsedTime_ < sc.startTime) {
                 continue;
             }
-            Vector3 pos = { worldPos_.x + sc.offset.x, worldPos_.y + sc.offset.y, worldPos_.z + sc.offset.z };
+            Vector3 pos = Add(worldPos_, sc.offset);
             rt.handle = sm->Play3DSound(sc.soundName, pos, { 0.0f, 0.0f, 0.0f }, sc.distanceScale);
             rt.started = true;
             if (rt.handle == 0) {
@@ -1263,7 +1174,7 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
 
         // 毎フレーム位置を追従（エフェクトが動いていなくても、リスナーが動けば必要）
         if (rt.handle != 0) {
-            Vector3 pos = { worldPos_.x + sc.offset.x, worldPos_.y + sc.offset.y, worldPos_.z + sc.offset.z };
+            Vector3 pos = Add(worldPos_, sc.offset);
             sm->UpdateEmitter(rt.handle, pos, { 0.0f, 0.0f, 0.0f });
         }
         // Effect の totalDuration を超えたら音を強制停止する（Effect の時間を絶対とする）
@@ -1273,6 +1184,35 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
             rt.finished = true;
         }
     }
+}
+
+bool EffectInstance::AreAllComponentsDone() const {
+    for (const auto& rt : ribbons_) { if (!rt.finished) { return false; } }
+    for (const auto& rt : primitives_) { if (!rt.finished) { return false; } }
+    for (const auto& rt : particles_) { if (!rt.burstFired) { return false; } }
+    for (const auto& rt : lights_) { if (!rt.finished) { return false; } }
+    for (const auto& rt : sounds_) { if (!rt.started) { return false; } }
+    return true;
+}
+
+void EffectInstance::Update(Camera* camera, float deltaTime) {
+    // deltaTime は unscaled な実 delta（呼び出し側が realDt を渡す）。
+    // 各コンポーネントの TimeGroup でスケールして進める。プレビューはシーン時間に依存させず raw のまま。
+    // マスタークロック（spawn スケジュール / totalDuration / loop）は World グループに従う（従来互換）。
+    auto groupDt = [this, deltaTime](int tg) -> float {
+        if (isPreview_) {
+            return deltaTime;
+        }
+        return EngineTime::ScaledDeltaTime(static_cast<TimeGroup>(tg), deltaTime);
+    };
+    const float masterDt = groupDt(static_cast<int>(TimeGroup::World));
+    elapsedTime_ += masterDt;
+    orbitClock_  += masterDt; // ループでリセットしない（GPU orbit と同じく連続）
+
+    UpdatePrimitives(camera, groupDt);
+    UpdateParticles(groupDt);
+    UpdateLights();
+    UpdateSounds();
 
     // ===== Ribbon =====
     UpdateRibbons(camera, groupDt);
@@ -1302,19 +1242,7 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
     }
 
     // 全コンポーネント完了判定
-    bool allDone = true;
-    for (auto& rt : ribbons_) { if (!rt.finished) { allDone = false; break; } }
-    for (auto& rt : primitives_) { if (!rt.finished) { allDone = false; break; } }
-    if (allDone) {
-        for (auto& rt : particles_) { if (!rt.burstFired) { allDone = false; break; } }
-    }
-    if (allDone) {
-        for (auto& rt : lights_) { if (!rt.finished) { allDone = false; break; } }
-    }
-    if (allDone) {
-        for (auto& rt : sounds_) { if (!rt.started) { allDone = false; break; } }
-    }
-    if (allDone && elapsedTime_ >= def_.totalDuration) {
+    if (AreAllComponentsDone() && elapsedTime_ >= def_.totalDuration) {
         finished_ = true;
     }
 }
@@ -1322,15 +1250,8 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
 void EffectInstance::ResetForLoop() {
     // 現在確保中のライト・サウンドはここで解放。Primitive の renderer は残し、次の周の開始で
     // 向き・材質だけ設定し直す（作り直さない）
-    LightManager* lm = LightManager::GetInstance();
     for (auto& rt : lights_) {
-        if (rt.slot != kInvalidLightSlot) {
-            if (rt.isSpot) {
-                lm->ReleaseSpotLight(rt.slot);
-            } else {
-                lm->ReleasePointLight(rt.slot);
-            }
-        }
+        ReleaseLightSlot(rt);
         rt = LightRuntime{};
         rt.slot = kInvalidLightSlot;
     }
@@ -1400,15 +1321,8 @@ void EffectInstance::SyncFromDef(const EffectDef& newDef) {
 
     // ----- Light（確保中スロットを解放してから作り直す）-----
     if (newDef.lights.size() != def_.lights.size()) {
-        LightManager* lm = LightManager::GetInstance();
         for (auto& rt : lights_) {
-            if (rt.slot != kInvalidLightSlot) {
-                if (rt.isSpot) {
-                    lm->ReleaseSpotLight(rt.slot);
-                } else {
-                    lm->ReleasePointLight(rt.slot);
-                }
-            }
+            ReleaseLightSlot(rt);
         }
         lights_.clear();
         lights_.resize(newDef.lights.size());
@@ -1581,15 +1495,9 @@ void EffectInstance::DrawPreview() {
 
 void EffectInstance::Cleanup() {
     // ライトのスロット予約はその場で返す（GPU描画が参照しないため安全）。
-    LightManager* lm = LightManager::GetInstance();
     for (auto& rt : lights_) {
         if (rt.slot != kInvalidLightSlot) {
-            if (rt.isSpot) {
-                lm->ReleaseSpotLight(rt.slot);
-            } else {
-                lm->ReleasePointLight(rt.slot);
-            }
-            rt.slot = kInvalidLightSlot;
+            ReleaseLightSlot(rt);
             rt.finished = true;
         }
     }

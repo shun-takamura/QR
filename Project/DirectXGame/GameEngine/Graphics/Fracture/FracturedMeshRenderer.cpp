@@ -48,13 +48,6 @@ namespace {
 		kGroupCount,
 	};
 
-	Matrix4x4 MakeTranslation(const Vector3& t) {
-		Matrix4x4 m = MakeIdentity4x4();
-		m.m[3][0] = t.x;
-		m.m[3][1] = t.y;
-		m.m[3][2] = t.z;
-		return m;
-	}
 }
 
 void FracturedMeshRenderer::Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3DManager* object3DManager,
@@ -330,8 +323,8 @@ void FracturedMeshRenderer::SetMesh(const VoronoiFracture::Result& result) {
 Matrix4x4 FracturedMeshRenderer::MakeFragmentMatrix(const VoronoiFracture::Fragment& fragment, const FragmentPose& pose,
 	const Matrix4x4& rockWorld) {
 	const Vector3& c = fragment.center;
-	const Matrix4x4 toCenter = MakeTranslation({ -c.x, -c.y, -c.z });
-	const Matrix4x4 back = MakeTranslation({ c.x + pose.offset.x, c.y + pose.offset.y, c.z + pose.offset.z });
+	const Matrix4x4 toCenter = MakeTranslateMatrix(Scale(c, -1.0f));
+	const Matrix4x4 back = MakeTranslateMatrix(Add(c, pose.offset));
 	return Multiply(Multiply(Multiply(toCenter, MakeRotateMatrix(pose.rotation)), back), rockWorld);
 }
 

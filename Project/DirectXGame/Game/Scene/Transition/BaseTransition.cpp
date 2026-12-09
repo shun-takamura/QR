@@ -1,4 +1,6 @@
 ﻿#include "BaseTransition.h"
+
+#include <utility>
 #include "DirectXCore.h"
 #include <algorithm>
 
@@ -24,20 +26,25 @@ void BaseTransition::ResetToIdle() {
 	holdTime_ = 0.0f;
 }
 
-void BaseTransition::Start(std::function<void()> onSceneChange, bool playReveal) {
+bool BaseTransition::BeginCover(TransitionState startState, std::function<void()> onSceneChange, bool playReveal) {
 	if (isTransitioning_) {
-		return;
+		return false;
 	}
 	skipRequested_ = false;
 
 	isTransitioning_ = true;
-	state_ = TransitionState::FadeIn;
+	state_ = startState;
 	currentTime_ = 0.0f;
 	holdTime_ = 0.0f;
 	sceneChangeTriggered_ = false;
-	onSceneChange_ = onSceneChange;
+	onSceneChange_ = std::move(onSceneChange);
 	playReveal_ = playReveal;
 	OnStartCover();
+	return true;
+}
+
+void BaseTransition::Start(std::function<void()> onSceneChange, bool playReveal) {
+	BeginCover(TransitionState::FadeIn, std::move(onSceneChange), playReveal);
 }
 
 void BaseTransition::StartReveal() {
@@ -53,19 +60,9 @@ void BaseTransition::StartReveal() {
 }
 
 void BaseTransition::StartCovered(std::function<void()> onSceneChange, bool playReveal) {
-	if (isTransitioning_) {
+	if (!BeginCover(TransitionState::Hold, std::move(onSceneChange), playReveal)) {
 		return;
 	}
-	skipRequested_ = false;
-
-	isTransitioning_ = true;
-	state_ = TransitionState::Hold;
-	currentTime_ = 0.0f;
-	holdTime_ = 0.0f;
-	sceneChangeTriggered_ = false;
-	onSceneChange_ = onSceneChange;
-	playReveal_ = playReveal;
-	OnStartCover();
 	SetFullyCovered();
 	UpdateVisual();
 }

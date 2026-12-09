@@ -2,18 +2,16 @@
 
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3t² − 2t³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3t² − 2t³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 操作盤がたたまれる長さの初期値 [秒]
 	constexpr float kDefaultConsoleCollapseSeconds = 0.35f;
 	// 装備画面へ切り替わる時刻の初期値 [秒]
@@ -75,19 +73,6 @@ namespace {
 	// 一回りの角度 [度]
 	constexpr float kFullTurnDegrees = 360.0f;
 
-	/// <summary>0〜1 に切る</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 の値</returns>
-	float Clamp01(float t) {
-		return std::clamp(t, 0.0f, 1.0f);
-	}
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep(float t) {
-		t = Clamp01(t);
-		return t * t * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * t);
-	}
 }
 
 HubLoadoutSequence::HubLoadoutSequence() {
@@ -187,7 +172,7 @@ void HubLoadoutSequence::Update(float deltaTime) {
 	// タブのカメラへ
 	if (tweenTime_ >= 0.0f) {
 		tweenTime_ += deltaTime;
-		const float k = tweenSeconds_ > 0.0f ? SmoothStep(tweenTime_ / tweenSeconds_) : 1.0f;
+		const float k = tweenSeconds_ > 0.0f ? Easing::SmoothStep01(tweenTime_ / tweenSeconds_) : 1.0f;
 		camera_ = LerpShot(tweenFrom_, tweenTo_, k);
 		if (k >= 1.0f) {
 			tweenTime_ = -1.0f;
@@ -217,12 +202,12 @@ float HubLoadoutSequence::Bump(float t, float center, float rise, float fall, fl
 		if (rise <= 0.0f) {
 			return 0.0f;
 		}
-		return peak * SmoothStep(1.0f - (center - t) / rise);
+		return peak * Easing::SmoothStep01(1.0f - (center - t) / rise);
 	}
 	if (fall <= 0.0f) {
 		return t == center ? peak : 0.0f;
 	}
-	return peak * SmoothStep(1.0f - (t - center) / fall);
+	return peak * Easing::SmoothStep01(1.0f - (t - center) / fall);
 }
 
 HubLoadoutSequence::View HubLoadoutSequence::Evaluate() const {
@@ -233,7 +218,7 @@ HubLoadoutSequence::View HubLoadoutSequence::Evaluate() const {
 
 	switch (phase_) {
 	case Phase::Entering:
-		v.consoleCollapse = consoleCollapseSeconds_ > 0.0f ? Clamp01(t / consoleCollapseSeconds_) : 1.0f;
+		v.consoleCollapse = consoleCollapseSeconds_ > 0.0f ? Easing::Clamp01(t / consoleCollapseSeconds_) : 1.0f;
 		v.exterior = t >= cutTime_;
 		v.templeVisible = t < templeHideTime_;
 		v.uiTime = uiTime_;
@@ -249,11 +234,11 @@ HubLoadoutSequence::View HubLoadoutSequence::Evaluate() const {
 		break;
 	case Phase::Leaving:
 		v.uiTime = uiTime_;
-		v.uiCollapse = uiCollapseSeconds_ > 0.0f ? Clamp01(t / uiCollapseSeconds_) : 1.0f;
+		v.uiCollapse = uiCollapseSeconds_ > 0.0f ? Easing::Clamp01(t / uiCollapseSeconds_) : 1.0f;
 		v.templeVisible = t >= templeShowTime_;
 		v.exterior = t < leaveCutTime_;
 		v.consoleCollapse = consoleCollapseSeconds_ > 0.0f
-			? 1.0f - Clamp01((t - leaveCutTime_ - consoleReturnDelay_) / consoleCollapseSeconds_) : 0.0f;
+			? 1.0f - Easing::Clamp01((t - leaveCutTime_ - consoleReturnDelay_) / consoleCollapseSeconds_) : 0.0f;
 		screenBump = Bump(t, leaveCutTime_, cutRise_, cutFall_, cutIntensity_);
 		templeBump = Bump(t, templeShowTime_, templeRise_, templeFall_, templeIntensity_);
 		break;
@@ -328,118 +313,61 @@ void HubLoadoutSequence::GetCamera(const Vector3& mechOrigin, Vector3& eye, Vect
 	fovY = DegToRad(fovYDegrees_);
 }
 
+template <class Self, class Visitor>
+void HubLoadoutSequence::VisitTuning(Self& self, const Visitor& v) {
+	v("consoleCollapseSeconds", self.consoleCollapseSeconds_);
+	v("cutTime", self.cutTime_);
+	v("cutRise", self.cutRise_);
+	v("cutFall", self.cutFall_);
+	v("templeHideTime", self.templeHideTime_);
+	v("templeRise", self.templeRise_);
+	v("templeFall", self.templeFall_);
+	v("uiDelay", self.uiDelay_);
+	v("inputDelay", self.inputDelay_);
+	v("uiCollapseSeconds", self.uiCollapseSeconds_);
+	v("templeShowTime", self.templeShowTime_);
+	v("leaveCutTime", self.leaveCutTime_);
+	v("consoleReturnDelay", self.consoleReturnDelay_);
+	v("swapPeakTime", self.swapPeakTime_);
+	v("swapFall", self.swapFall_);
+	v("swapIntensity", self.swapIntensity_);
+	v("cutIntensity", self.cutIntensity_);
+	v("templeIntensity", self.templeIntensity_);
+	v("tweenSeconds", self.tweenSeconds_);
+	v("fovYDegrees", self.fovYDegrees_);
+	v.Elements("shots", self.shots_.size(), [&self](size_t i, const auto& shot) {
+		shot("yawDegrees", self.shots_[i].yawDegrees);
+		shot("pitchDegrees", self.shots_[i].pitchDegrees);
+		shot("distance", self.shots_[i].distance);
+		shot("height", self.shots_[i].height);
+	});
+	v("orbitStickSpeed", self.orbitStickSpeed_);
+	v("orbitDragSpeed", self.orbitDragSpeed_);
+	v("floorRingRadius", self.floorRingRadius_);
+	v.Section("glitch", [&self](const auto& g) {
+		auto& glitch = self.glitchParams_;
+		g("bandSlope", glitch.bandSlope);
+		g("bandCount", glitch.bandCount);
+		g("bandChance", glitch.bandChance);
+		g("maxShift", glitch.maxShift);
+		g("rgbSplit", glitch.rgbSplit);
+		g("blockSize", glitch.blockSize);
+		g("blockChance", glitch.blockChance);
+		g("tintStrength", glitch.tintStrength);
+		g("jitterInterval", glitch.jitterInterval);
+	});
+}
+
 void HubLoadoutSequence::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	auto read = [&node](const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	};
-	read("consoleCollapseSeconds", consoleCollapseSeconds_);
-	read("cutTime", cutTime_);
-	read("cutRise", cutRise_);
-	read("cutFall", cutFall_);
-	read("templeHideTime", templeHideTime_);
-	read("templeRise", templeRise_);
-	read("templeFall", templeFall_);
-	read("uiDelay", uiDelay_);
-	read("inputDelay", inputDelay_);
-	read("uiCollapseSeconds", uiCollapseSeconds_);
-	read("templeShowTime", templeShowTime_);
-	read("leaveCutTime", leaveCutTime_);
-	read("consoleReturnDelay", consoleReturnDelay_);
-	read("swapPeakTime", swapPeakTime_);
-	read("swapFall", swapFall_);
-	read("swapIntensity", swapIntensity_);
-	read("cutIntensity", cutIntensity_);
-	read("templeIntensity", templeIntensity_);
-	read("tweenSeconds", tweenSeconds_);
-	read("fovYDegrees", fovYDegrees_);
-	const JsonValue& shots = node["shots"];
-	if (shots.IsArray()) {
-		for (size_t i = 0; i < shots.Size() && i < shots_.size(); ++i) {
-			const JsonValue& s = shots[i];
-			if (!s.IsObject()) {
-				continue;
-			}
-			shots_[i].yawDegrees = static_cast<float>(s["yawDegrees"].AsDouble(shots_[i].yawDegrees));
-			shots_[i].pitchDegrees = static_cast<float>(s["pitchDegrees"].AsDouble(shots_[i].pitchDegrees));
-			shots_[i].distance = static_cast<float>(s["distance"].AsDouble(shots_[i].distance));
-			shots_[i].height = static_cast<float>(s["height"].AsDouble(shots_[i].height));
-		}
-	}
-	read("orbitStickSpeed", orbitStickSpeed_);
-	read("orbitDragSpeed", orbitDragSpeed_);
-	read("floorRingRadius", floorRingRadius_);
-	const JsonValue& g = node["glitch"];
-	if (g.IsObject()) {
-		auto readG = [&g](const char* key, float& value) {
-			value = static_cast<float>(g[key].AsDouble(value));
-		};
-		readG("bandSlope", glitchParams_.bandSlope);
-		readG("bandCount", glitchParams_.bandCount);
-		readG("bandChance", glitchParams_.bandChance);
-		readG("maxShift", glitchParams_.maxShift);
-		readG("rgbSplit", glitchParams_.rgbSplit);
-		readG("blockSize", glitchParams_.blockSize);
-		readG("blockChance", glitchParams_.blockChance);
-		readG("tintStrength", glitchParams_.tintStrength);
-		readG("jitterInterval", glitchParams_.jitterInterval);
-	}
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void HubLoadoutSequence::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	auto write = [&node](const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	};
-	write("consoleCollapseSeconds", consoleCollapseSeconds_);
-	write("cutTime", cutTime_);
-	write("cutRise", cutRise_);
-	write("cutFall", cutFall_);
-	write("templeHideTime", templeHideTime_);
-	write("templeRise", templeRise_);
-	write("templeFall", templeFall_);
-	write("uiDelay", uiDelay_);
-	write("inputDelay", inputDelay_);
-	write("uiCollapseSeconds", uiCollapseSeconds_);
-	write("templeShowTime", templeShowTime_);
-	write("leaveCutTime", leaveCutTime_);
-	write("consoleReturnDelay", consoleReturnDelay_);
-	write("swapPeakTime", swapPeakTime_);
-	write("swapFall", swapFall_);
-	write("swapIntensity", swapIntensity_);
-	write("cutIntensity", cutIntensity_);
-	write("templeIntensity", templeIntensity_);
-	write("tweenSeconds", tweenSeconds_);
-	write("fovYDegrees", fovYDegrees_);
-	JsonValue shots = JsonValue::MakeArray();
-	for (const Shot& shot : shots_) {
-		JsonValue s = JsonValue::MakeObject();
-		s["yawDegrees"] = JsonValue(static_cast<double>(shot.yawDegrees));
-		s["pitchDegrees"] = JsonValue(static_cast<double>(shot.pitchDegrees));
-		s["distance"] = JsonValue(static_cast<double>(shot.distance));
-		s["height"] = JsonValue(static_cast<double>(shot.height));
-		shots.Push(s);
-	}
-	node["shots"] = shots;
-	write("orbitStickSpeed", orbitStickSpeed_);
-	write("orbitDragSpeed", orbitDragSpeed_);
-	write("floorRingRadius", floorRingRadius_);
-	JsonValue g = JsonValue::MakeObject();
-	auto writeG = [&g](const char* key, float value) {
-		g[key] = JsonValue(static_cast<double>(value));
-	};
-	writeG("bandSlope", glitchParams_.bandSlope);
-	writeG("bandCount", glitchParams_.bandCount);
-	writeG("bandChance", glitchParams_.bandChance);
-	writeG("maxShift", glitchParams_.maxShift);
-	writeG("rgbSplit", glitchParams_.rgbSplit);
-	writeG("blockSize", glitchParams_.blockSize);
-	writeG("blockChance", glitchParams_.blockChance);
-	writeG("tintStrength", glitchParams_.tintStrength);
-	writeG("jitterInterval", glitchParams_.jitterInterval);
-	node["glitch"] = g;
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void HubLoadoutSequence::OnImGui() {

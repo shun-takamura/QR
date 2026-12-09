@@ -1,5 +1,6 @@
 ﻿#include "TransitionManager.h"
 #include "StripeTransition.h"
+#include "DefaultTextures.h"
 #include "FadeTransition.h"
 #include "InkTransition.h"
 #include "FeatherLandTransition.h"
@@ -47,10 +48,10 @@ void TransitionManager::Initialize(SpriteManager* spriteManager, DirectXCore* dx
 	screenHeight_ = screenHeight;
 
 	// トランジション用の白テクスチャを生成（トランジション初期化より先に！）
-	TextureManager::GetInstance()->CreateSolidColorTexture("Resources/Textures/white1x1.dds", kColorChannelMax, kColorChannelMax, kColorChannelMax, kColorChannelMax);
+	TextureManager::GetInstance()->CreateSolidColorTexture(DefaultTextures::kWhite, kColorChannelMax, kColorChannelMax, kColorChannelMax, kColorChannelMax);
 
 	// テクスチャが正しく生成されたか確認
-	if (!TextureManager::GetInstance()->HasTexture("Resources/Textures/white1x1.dds")) {
+	if (!TextureManager::GetInstance()->HasTexture(DefaultTextures::kWhite)) {
 		OutputDebugStringA("TransitionManager: Failed to create white texture!\n");
 		return;
 	}

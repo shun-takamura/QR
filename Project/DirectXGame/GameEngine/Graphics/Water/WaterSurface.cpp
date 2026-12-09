@@ -15,6 +15,7 @@
 #include <dxcapi.h>
 #include <algorithm>
 #include <cassert>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -67,9 +68,6 @@ namespace {
 	constexpr float kMinRiverMapSize = 1e-3f;
 	// 水面の板の頂点の数（TriangleStrip の単位正方形）
 	constexpr int kQuadVertexCount = 4;
-	// smoothstep（3t² − 2t³）の係数
-	constexpr float kSmoothstepSquareCoef = 3.0f;
-	constexpr float kSmoothstepCubeCoef = 2.0f;
 	// 連続で出す波紋の揺らぎ（振幅 0.7〜1.0 倍・波長 0.8〜1.0 倍・間隔 0.8〜1.2 倍）
 	constexpr float kBurstAmplitudeJitterMin = 0.7f;
 	constexpr float kBurstAmplitudeJitterRange = 0.3f;
@@ -207,18 +205,7 @@ void WaterSurface::CreateRootSignature()
 	desc.pStaticSamplers = samplers;
 	desc.NumStaticSamplers = _countof(samplers);
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-	Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-		signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 Microsoft::WRL::ComPtr<ID3D12PipelineState> WaterSurface::CreatePipelineState(bool premultipliedAlpha)
@@ -406,8 +393,7 @@ void WaterSurface::Update(float deltaTime)
 	// 待機中の波の倍率を smoothstep で補間
 	if (ambientBlendElapsed_ < ambientBlendDuration_) {
 		ambientBlendElapsed_ = (std::min)(ambientBlendElapsed_ + deltaTime, ambientBlendDuration_);
-		float t = ambientBlendElapsed_ / ambientBlendDuration_;
-		t = t * t * (kSmoothstepSquareCoef - kSmoothstepCubeCoef * t);
+		const float t = Easing::SmoothStep01(ambientBlendElapsed_ / ambientBlendDuration_);
 		params_.ambientRingScale = ambientFrom_ + (ambientTo_ - ambientFrom_) * t;
 	}
 

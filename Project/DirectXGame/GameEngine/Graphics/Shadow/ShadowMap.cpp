@@ -138,15 +138,7 @@ void ShadowMap::CreatePipeline()
     rsDesc.pParameters = rootParams;
     rsDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob, errBlob;
-    hr = D3D12SerializeRootSignature(&rsDesc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr) && errBlob) {
-        Log(static_cast<char*>(errBlob->GetBufferPointer()));
-    }
-    assert(SUCCEEDED(hr));
-    hr = device->CreateRootSignature(0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = DirectXCore::CreateRootSignature(device, rsDesc);
 
     // ---- PSO（VS のみ・深度書き込み専用）----
     IDxcBlob* vs = dxCore_->LoadShaderBlob(L"Resources/Shaders/Shadow/ShadowDepth.VS.hlsl", L"vs_6_0");
@@ -332,7 +324,7 @@ void ShadowMap::UpdateCascades(const Camera& camera, const Vector3& lightDirecti
 
         float radius = 0.0f;
         for (const Vector3& v : sliceCorners) {
-            Vector3 d{ v.x - center.x, v.y - center.y, v.z - center.z };
+            Vector3 d = Subtract(v, center);
             float len = Length(d);
             if (len > radius) {
                 radius = len;

@@ -36,6 +36,45 @@ float EffectCurve::Evaluate(float t) const {
     return points.back().y;
 }
 
+/// <summary>EffectCurve を読む（{ "enabled": bool, "points": [[x,y], ...] }。points は 2 点以上の時だけ置き換える）</summary>
+/// <param name="v">読む JSON 値</param>
+/// <param name="fallback">オブジェクトでない時の値</param>
+/// <returns>読んだカーブ。オブジェクトでなければ fallback</returns>
+EffectCurve ReadEffectCurve(const JsonValue& v, const EffectCurve& fallback) {
+    if (!v.IsObject()) {
+        return fallback;
+    }
+    EffectCurve c;
+    if (v["enabled"].IsBool()) {
+        c.enabled = v["enabled"].AsBool(c.enabled);
+    }
+    const JsonValue& pts = v["points"];
+    if (pts.IsArray() && pts.Size() >= kMinCurvePoints) {
+        c.points.clear();
+        for (size_t i = 0; i < pts.Size(); ++i) {
+            c.points.push_back(ReadVector2(pts[i], { 0.0f, 0.0f }));
+        }
+    }
+    return c;
+}
+
+/// <summary>EffectCurve を { "enabled", "points": [[x,y], ...] } にする</summary>
+/// <param name="c">書き出すカーブ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeEffectCurve(const EffectCurve& c) {
+    JsonValue o = JsonValue::MakeObject();
+    o["enabled"] = c.enabled;
+    JsonValue pts = JsonValue::MakeArray();
+    for (const auto& p : c.points) {
+        JsonValue a = JsonValue::MakeArray();
+        a.Push(JsonValue(static_cast<double>(p.x)));
+        a.Push(JsonValue(static_cast<double>(p.y)));
+        pts.Push(std::move(a));
+    }
+    o["points"] = std::move(pts);
+    return o;
+}
+
 namespace {
     // ===== 小さなパースヘルパ =====
 
@@ -48,28 +87,6 @@ namespace {
             return fallback;
         }
         return static_cast<float>(v.AsDouble(fallback));
-    }
-
-    /// <summary>EffectCurve を読む（{ "enabled": bool, "points": [[x,y], ...] }。points は 2 点以上の時だけ置き換える）</summary>
-    /// <param name="v">読む JSON 値</param>
-    /// <param name="fallback">オブジェクトでない時の値</param>
-    /// <returns>読んだカーブ。オブジェクトでなければ fallback</returns>
-    EffectCurve AsCurve(const JsonValue& v, const EffectCurve& fallback) {
-        if (!v.IsObject()) {
-            return fallback;
-        }
-        EffectCurve c;
-        if (v["enabled"].IsBool()) {
-            c.enabled = v["enabled"].AsBool(c.enabled);
-        }
-        const JsonValue& pts = v["points"];
-        if (pts.IsArray() && pts.Size() >= kMinCurvePoints) {
-            c.points.clear();
-            for (size_t i = 0; i < pts.Size(); ++i) {
-                c.points.push_back(ReadVector2(pts[i], { 0.0f, 0.0f }));
-            }
-        }
-        return c;
     }
 
     /// <summary>数値を int として読む</summary>
@@ -142,38 +159,7 @@ namespace {
         p.color       = ReadVector4(o["color"], p.color);
     }
 
-    /// <summary>リングの形状パラメータを読む。オブジェクトでなければ何もしない</summary>
-    /// <param name="o">読む JSON オブジェクト</param>
-    /// <param name="p">書き込み先（無いキーは元の値のまま）</param>
-    void ParseRingParams(const JsonValue& o, PrimitiveGenerator::RingParams& p) {
-        if (!o.IsObject()) {
-            return;
-        }
-        p.outerRadius = AsFloat(o["outerRadius"], p.outerRadius);
-        p.innerRadius = AsFloat(o["innerRadius"], p.innerRadius);
-        p.divisions   = AsUInt(o["divisions"], p.divisions);
-        p.innerColor  = ReadVector4(o["innerColor"], p.innerColor);
-        p.outerColor  = ReadVector4(o["outerColor"], p.outerColor);
-        p.startAngle  = AsFloat(o["startAngle"], p.startAngle);
-        p.endAngle    = AsFloat(o["endAngle"], p.endAngle);
-    }
 
-    /// <summary>円柱の形状パラメータを読む。オブジェクトでなければ何もしない</summary>
-    /// <param name="o">読む JSON オブジェクト</param>
-    /// <param name="p">書き込み先（無いキーは元の値のまま）</param>
-    void ParseCylinderParams(const JsonValue& o, PrimitiveGenerator::CylinderParams& p) {
-        if (!o.IsObject()) {
-            return;
-        }
-        p.topRadius    = AsFloat(o["topRadius"], p.topRadius);
-        p.bottomRadius = AsFloat(o["bottomRadius"], p.bottomRadius);
-        p.height       = AsFloat(o["height"], p.height);
-        p.divisions    = AsUInt(o["divisions"], p.divisions);
-        p.topColor     = ReadVector4(o["topColor"], p.topColor);
-        p.bottomColor  = ReadVector4(o["bottomColor"], p.bottomColor);
-        p.startAngle   = AsFloat(o["startAngle"], p.startAngle);
-        p.endAngle     = AsFloat(o["endAngle"], p.endAngle);
-    }
 
     /// <summary>ビーム／雷で共通の見た目（幅・板の枚数・フェード・色・UV）を読む。オブジェクトでなければ何もしない</summary>
     /// <param name="o">読む JSON オブジェクト</param>
@@ -228,24 +214,6 @@ namespace {
         ParseBeamAppearance(o["appearance"], p.appearance);
     }
 
-    /// <summary>らせんの形状パラメータを読む。オブジェクトでなければ何もしない</summary>
-    /// <param name="o">読む JSON オブジェクト</param>
-    /// <param name="p">書き込み先（無いキーは元の値のまま）</param>
-    void ParseHelixParams(const JsonValue& o, PrimitiveGenerator::HelixParams& p) {
-        if (!o.IsObject()) {
-            return;
-        }
-        p.startHelixRadius = AsFloat(o["startHelixRadius"], p.startHelixRadius);
-        p.endHelixRadius   = AsFloat(o["endHelixRadius"], p.endHelixRadius);
-        p.startTubeRadius  = AsFloat(o["startTubeRadius"], p.startTubeRadius);
-        p.endTubeRadius    = AsFloat(o["endTubeRadius"], p.endTubeRadius);
-        p.pitch            = AsFloat(o["pitch"], p.pitch);
-        p.turns            = AsFloat(o["turns"], p.turns);
-        p.circleSegments   = AsUInt(o["circleSegments"], p.circleSegments);
-        p.lengthSegments   = AsUInt(o["lengthSegments"], p.lengthSegments);
-        p.startColor       = ReadVector4(o["startColor"], p.startColor);
-        p.endColor         = ReadVector4(o["endColor"], p.endColor);
-    }
 
     // ===== コンポーネント別パース =====
 
@@ -258,9 +226,9 @@ namespace {
         }
         c.meshType   = AsInt(o["meshType"], c.meshType);
         // 形状ごとのジオメトリパラメータ
-        ParseRingParams(o["ringParams"], c.ringParams);
-        ParseCylinderParams(o["cylinderParams"], c.cylinderParams);
-        ParseHelixParams(o["helixParams"], c.helixParams);
+        ReadRingParams(o["ringParams"], c.ringParams);
+        ReadCylinderParams(o["cylinderParams"], c.cylinderParams);
+        ReadHelixParams(o["helixParams"], c.helixParams);
         ParseBeamParams(o["beamParams"], c.beamParams);
         ParseLightningParams(o["lightningParams"], c.lightningParams);
         ParseFrameParams(o["frameParams"], c.frameParams);
@@ -279,7 +247,7 @@ namespace {
         c.endScale   = ReadVector3(o["endScale"], c.endScale);
         c.startColor = ReadVector4(o["startColor"], c.startColor);
         c.endColor   = ReadVector4(o["endColor"], c.endColor);
-        c.scaleCurve = AsCurve(o["scaleCurve"], c.scaleCurve);
+        c.scaleCurve = ReadEffectCurve(o["scaleCurve"], c.scaleCurve);
         // Hue 回転
         if (o["hueShiftEnable"].IsBool()) {
             c.hueShiftEnable = o["hueShiftEnable"].AsBool(c.hueShiftEnable);
@@ -291,7 +259,7 @@ namespace {
         }
         c.startPos = ReadVector3(o["startPos"], c.startPos);
         c.endPos   = ReadVector3(o["endPos"],   c.endPos);
-        c.posCurve = AsCurve(o["posCurve"], c.posCurve);
+        c.posCurve = ReadEffectCurve(o["posCurve"], c.posCurve);
         if (o["texturePath"].IsString()) {
             c.texturePath = o["texturePath"].AsString();
         }
@@ -377,7 +345,7 @@ namespace {
         if (o["useDissolve"].IsBool() && !o["dissolveInEnable"].IsBool() && !o["dissolveOutEnable"].IsBool()) {
             c.dissolveOutEnable = c.useDissolve;
         }
-        c.dissolveCurve = AsCurve(o["dissolveCurve"], c.dissolveCurve);
+        c.dissolveCurve = ReadEffectCurve(o["dissolveCurve"], c.dissolveCurve);
         // アウトライン
         if (o["dissolveEdgeEnable"].IsBool()) {
             c.dissolveEdgeEnable = o["dissolveEdgeEnable"].AsBool(c.dissolveEdgeEnable);
@@ -445,12 +413,12 @@ namespace {
             c.orbitRadiusEnable = o["orbitRadiusEnable"].AsBool(c.orbitRadiusEnable);
         }
         c.orbitRadiusEnd   = AsFloat(o["orbitRadiusEnd"], c.orbitRadiusEnd);
-        c.orbitRadiusCurve = AsCurve(o["orbitRadiusCurve"], c.orbitRadiusCurve);
+        c.orbitRadiusCurve = ReadEffectCurve(o["orbitRadiusCurve"], c.orbitRadiusCurve);
         // 収束（spawn→中心）
         if (o["convergeEnable"].IsBool()) {
             c.convergeEnable = o["convergeEnable"].AsBool(c.convergeEnable);
         }
-        c.convergeCurve = AsCurve(o["convergeCurve"], c.convergeCurve);
+        c.convergeCurve = ReadEffectCurve(o["convergeCurve"], c.convergeCurve);
         // Bloom
         if (o["useBloom"].IsBool()) {
             c.useBloom = o["useBloom"].AsBool(c.useBloom);
@@ -564,7 +532,7 @@ namespace {
         // 見た目
         c.startWidth = AsFloat(o["startWidth"], c.startWidth);
         c.endWidth   = AsFloat(o["endWidth"], c.endWidth);
-        c.widthCurve = AsCurve(o["widthCurve"], c.widthCurve);
+        c.widthCurve = ReadEffectCurve(o["widthCurve"], c.widthCurve);
         c.startColor = ReadVector4(o["startColor"], c.startColor);
         c.endColor   = ReadVector4(o["endColor"], c.endColor);
         const JsonValue& ck = o["colorKeys"];
@@ -682,51 +650,6 @@ namespace EffectDefIO {
     //=========================================================
 
     namespace {
-        /// <summary>EffectCurve を { "enabled", "points": [[x,y], ...] } にする</summary>
-        /// <param name="c">書き出すカーブ</param>
-        /// <returns>JSON オブジェクト</returns>
-        JsonValue CurveToJson(const EffectCurve& c) {
-            JsonValue o = JsonValue::MakeObject();
-            o["enabled"] = c.enabled;
-            JsonValue pts = JsonValue::MakeArray();
-            for (const auto& p : c.points) {
-                JsonValue a = JsonValue::MakeArray();
-                a.Push(JsonValue(static_cast<double>(p.x)));
-                a.Push(JsonValue(static_cast<double>(p.y)));
-                pts.Push(std::move(a));
-            }
-            o["points"] = std::move(pts);
-            return o;
-        }
-        /// <summary>リングの形状パラメータを JSON にする</summary>
-        /// <param name="p">書き出すパラメータ</param>
-        /// <returns>JSON オブジェクト</returns>
-        JsonValue RingParamsToJson(const PrimitiveGenerator::RingParams& p) {
-            JsonValue o = JsonValue::MakeObject();
-            o["outerRadius"] = static_cast<double>(p.outerRadius);
-            o["innerRadius"] = static_cast<double>(p.innerRadius);
-            o["divisions"]   = static_cast<int64_t>(p.divisions);
-            o["innerColor"]  = MakeVector4(p.innerColor);
-            o["outerColor"]  = MakeVector4(p.outerColor);
-            o["startAngle"]  = static_cast<double>(p.startAngle);
-            o["endAngle"]    = static_cast<double>(p.endAngle);
-            return o;
-        }
-        /// <summary>円柱の形状パラメータを JSON にする</summary>
-        /// <param name="p">書き出すパラメータ</param>
-        /// <returns>JSON オブジェクト</returns>
-        JsonValue CylinderParamsToJson(const PrimitiveGenerator::CylinderParams& p) {
-            JsonValue o = JsonValue::MakeObject();
-            o["topRadius"]    = static_cast<double>(p.topRadius);
-            o["bottomRadius"] = static_cast<double>(p.bottomRadius);
-            o["height"]       = static_cast<double>(p.height);
-            o["divisions"]    = static_cast<int64_t>(p.divisions);
-            o["topColor"]     = MakeVector4(p.topColor);
-            o["bottomColor"]  = MakeVector4(p.bottomColor);
-            o["startAngle"]   = static_cast<double>(p.startAngle);
-            o["endAngle"]     = static_cast<double>(p.endAngle);
-            return o;
-        }
         /// <summary>ビーム／雷で共通の見た目を JSON にする</summary>
         /// <param name="a">書き出す見た目</param>
         /// <returns>JSON オブジェクト</returns>
@@ -772,23 +695,6 @@ namespace EffectDefIO {
             o["appearance"]        = BeamAppearanceToJson(p.appearance);
             return o;
         }
-        /// <summary>らせんの形状パラメータを JSON にする</summary>
-        /// <param name="p">書き出すパラメータ</param>
-        /// <returns>JSON オブジェクト</returns>
-        JsonValue HelixParamsToJson(const PrimitiveGenerator::HelixParams& p) {
-            JsonValue o = JsonValue::MakeObject();
-            o["startHelixRadius"] = static_cast<double>(p.startHelixRadius);
-            o["endHelixRadius"]   = static_cast<double>(p.endHelixRadius);
-            o["startTubeRadius"]  = static_cast<double>(p.startTubeRadius);
-            o["endTubeRadius"]    = static_cast<double>(p.endTubeRadius);
-            o["pitch"]            = static_cast<double>(p.pitch);
-            o["turns"]            = static_cast<double>(p.turns);
-            o["circleSegments"]   = static_cast<int64_t>(p.circleSegments);
-            o["lengthSegments"]   = static_cast<int64_t>(p.lengthSegments);
-            o["startColor"]       = MakeVector4(p.startColor);
-            o["endColor"]         = MakeVector4(p.endColor);
-            return o;
-        }
         /// <summary>枠の形状パラメータを JSON にする</summary>
         /// <param name="p">書き出すパラメータ</param>
         /// <returns>JSON オブジェクト</returns>
@@ -818,9 +724,9 @@ namespace EffectDefIO {
             JsonValue o = JsonValue::MakeObject();
             o["displayName"] = c.displayName;
             o["meshType"]   = static_cast<int64_t>(c.meshType);
-            o["ringParams"]     = RingParamsToJson(c.ringParams);
-            o["cylinderParams"] = CylinderParamsToJson(c.cylinderParams);
-            o["helixParams"]    = HelixParamsToJson(c.helixParams);
+            o["ringParams"]     = MakeRingParams(c.ringParams);
+            o["cylinderParams"] = MakeCylinderParams(c.cylinderParams);
+            o["helixParams"]    = MakeHelixParams(c.helixParams);
             o["beamParams"]     = BeamParamsToJson(c.beamParams);
             o["lightningParams"] = LightningParamsToJson(c.lightningParams);
             o["frameParams"]    = FrameParamsToJson(c.frameParams);
@@ -836,14 +742,14 @@ namespace EffectDefIO {
             o["endScale"]   = MakeVector3(c.endScale);
             o["startColor"] = MakeVector4(c.startColor);
             o["endColor"]   = MakeVector4(c.endColor);
-            o["scaleCurve"] = CurveToJson(c.scaleCurve);
+            o["scaleCurve"] = MakeEffectCurve(c.scaleCurve);
             o["hueShiftEnable"] = c.hueShiftEnable;
             o["hueShiftSpeed"]  = static_cast<double>(c.hueShiftSpeed);
             // 位置アニメ
             o["usePositionAnim"] = c.usePositionAnim;
             o["startPos"]   = MakeVector3(c.startPos);
             o["endPos"]     = MakeVector3(c.endPos);
-            o["posCurve"]   = CurveToJson(c.posCurve);
+            o["posCurve"]   = MakeEffectCurve(c.posCurve);
             o["texturePath"] = c.texturePath;
             o["blendMode"]   = static_cast<int64_t>(c.blendMode);
             o["timeGroup"]   = static_cast<int64_t>(c.timeGroup);
@@ -885,7 +791,7 @@ namespace EffectDefIO {
             o["dissolveOutEnable"]    = c.dissolveOutEnable;
             o["dissolveOutStartTime"] = static_cast<double>(c.dissolveOutStartTime);
             o["dissolveOutDuration"]  = static_cast<double>(c.dissolveOutDuration);
-            o["dissolveCurve"]        = CurveToJson(c.dissolveCurve);
+            o["dissolveCurve"]        = MakeEffectCurve(c.dissolveCurve);
             o["dissolveEdgeEnable"]   = c.dissolveEdgeEnable;
             o["dissolveEdgeColor"]    = MakeVector4(c.dissolveEdgeColor);
             o["dissolveEdgeWidth"]    = static_cast<double>(c.dissolveEdgeWidth);
@@ -933,9 +839,9 @@ namespace EffectDefIO {
             o["orbitTumbleAxis"]  = MakeVector3(c.orbitTumbleAxis);
             o["orbitRadiusEnable"] = c.orbitRadiusEnable;
             o["orbitRadiusEnd"]    = static_cast<double>(c.orbitRadiusEnd);
-            o["orbitRadiusCurve"]  = CurveToJson(c.orbitRadiusCurve);
+            o["orbitRadiusCurve"]  = MakeEffectCurve(c.orbitRadiusCurve);
             o["convergeEnable"]   = c.convergeEnable;
-            o["convergeCurve"]    = CurveToJson(c.convergeCurve);
+            o["convergeCurve"]    = MakeEffectCurve(c.convergeCurve);
             // Bloom
             o["useBloom"]       = c.useBloom;
             o["bloomIntensity"] = static_cast<double>(c.bloomIntensity);
@@ -1025,7 +931,7 @@ namespace EffectDefIO {
             // 見た目
             o["startWidth"] = static_cast<double>(c.startWidth);
             o["endWidth"]   = static_cast<double>(c.endWidth);
-            o["widthCurve"] = CurveToJson(c.widthCurve);
+            o["widthCurve"] = MakeEffectCurve(c.widthCurve);
             o["startColor"] = MakeVector4(c.startColor);
             o["endColor"]   = MakeVector4(c.endColor);
             {
@@ -1054,4 +960,105 @@ namespace EffectDefIO {
         return JsonWriter::WriteFile(filePath, root, { true, kJsonIndentWidth });
     }
 
+}
+
+/// <summary>リングの形状パラメータを読む。オブジェクトでなければ何もしない</summary>
+/// <param name="o">読む JSON オブジェクト</param>
+/// <param name="p">書き込み先（無いキーは元の値のまま）</param>
+void ReadRingParams(const JsonValue& o, PrimitiveGenerator::RingParams& p) {
+    if (!o.IsObject()) {
+        return;
+    }
+    p.outerRadius = AsFloat(o["outerRadius"], p.outerRadius);
+    p.innerRadius = AsFloat(o["innerRadius"], p.innerRadius);
+    p.divisions   = AsUInt(o["divisions"], p.divisions);
+    p.innerColor  = ReadVector4(o["innerColor"], p.innerColor);
+    p.outerColor  = ReadVector4(o["outerColor"], p.outerColor);
+    p.startAngle  = AsFloat(o["startAngle"], p.startAngle);
+    p.endAngle    = AsFloat(o["endAngle"], p.endAngle);
+}
+
+/// <summary>円柱の形状パラメータを読む。オブジェクトでなければ何もしない</summary>
+/// <param name="o">読む JSON オブジェクト</param>
+/// <param name="p">書き込み先（無いキーは元の値のまま）</param>
+void ReadCylinderParams(const JsonValue& o, PrimitiveGenerator::CylinderParams& p) {
+    if (!o.IsObject()) {
+        return;
+    }
+    p.topRadius    = AsFloat(o["topRadius"], p.topRadius);
+    p.bottomRadius = AsFloat(o["bottomRadius"], p.bottomRadius);
+    p.height       = AsFloat(o["height"], p.height);
+    p.divisions    = AsUInt(o["divisions"], p.divisions);
+    p.topColor     = ReadVector4(o["topColor"], p.topColor);
+    p.bottomColor  = ReadVector4(o["bottomColor"], p.bottomColor);
+    p.startAngle   = AsFloat(o["startAngle"], p.startAngle);
+    p.endAngle     = AsFloat(o["endAngle"], p.endAngle);
+}
+
+/// <summary>らせんの形状パラメータを読む。オブジェクトでなければ何もしない</summary>
+/// <param name="o">読む JSON オブジェクト</param>
+/// <param name="p">書き込み先（無いキーは元の値のまま）</param>
+void ReadHelixParams(const JsonValue& o, PrimitiveGenerator::HelixParams& p) {
+    if (!o.IsObject()) {
+        return;
+    }
+    p.startHelixRadius = AsFloat(o["startHelixRadius"], p.startHelixRadius);
+    p.endHelixRadius   = AsFloat(o["endHelixRadius"], p.endHelixRadius);
+    p.startTubeRadius  = AsFloat(o["startTubeRadius"], p.startTubeRadius);
+    p.endTubeRadius    = AsFloat(o["endTubeRadius"], p.endTubeRadius);
+    p.pitch            = AsFloat(o["pitch"], p.pitch);
+    p.turns            = AsFloat(o["turns"], p.turns);
+    p.circleSegments   = AsUInt(o["circleSegments"], p.circleSegments);
+    p.lengthSegments   = AsUInt(o["lengthSegments"], p.lengthSegments);
+    p.startColor       = ReadVector4(o["startColor"], p.startColor);
+    p.endColor         = ReadVector4(o["endColor"], p.endColor);
+}
+
+/// <summary>リングの形状パラメータを JSON にする</summary>
+/// <param name="p">書き出すパラメータ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeRingParams(const PrimitiveGenerator::RingParams& p) {
+    JsonValue o = JsonValue::MakeObject();
+    o["outerRadius"] = static_cast<double>(p.outerRadius);
+    o["innerRadius"] = static_cast<double>(p.innerRadius);
+    o["divisions"]   = static_cast<int64_t>(p.divisions);
+    o["innerColor"]  = MakeVector4(p.innerColor);
+    o["outerColor"]  = MakeVector4(p.outerColor);
+    o["startAngle"]  = static_cast<double>(p.startAngle);
+    o["endAngle"]    = static_cast<double>(p.endAngle);
+    return o;
+}
+
+/// <summary>円柱の形状パラメータを JSON にする</summary>
+/// <param name="p">書き出すパラメータ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeCylinderParams(const PrimitiveGenerator::CylinderParams& p) {
+    JsonValue o = JsonValue::MakeObject();
+    o["topRadius"]    = static_cast<double>(p.topRadius);
+    o["bottomRadius"] = static_cast<double>(p.bottomRadius);
+    o["height"]       = static_cast<double>(p.height);
+    o["divisions"]    = static_cast<int64_t>(p.divisions);
+    o["topColor"]     = MakeVector4(p.topColor);
+    o["bottomColor"]  = MakeVector4(p.bottomColor);
+    o["startAngle"]   = static_cast<double>(p.startAngle);
+    o["endAngle"]     = static_cast<double>(p.endAngle);
+    return o;
+}
+
+/// <summary>らせんの形状パラメータを JSON にする</summary>
+/// <param name="p">書き出すパラメータ</param>
+/// <returns>JSON オブジェクト</returns>
+JsonValue MakeHelixParams(const PrimitiveGenerator::HelixParams& p) {
+    JsonValue o = JsonValue::MakeObject();
+    o["startHelixRadius"] = static_cast<double>(p.startHelixRadius);
+    o["endHelixRadius"]   = static_cast<double>(p.endHelixRadius);
+    o["startTubeRadius"]  = static_cast<double>(p.startTubeRadius);
+    o["endTubeRadius"]    = static_cast<double>(p.endTubeRadius);
+    o["pitch"]            = static_cast<double>(p.pitch);
+    o["turns"]            = static_cast<double>(p.turns);
+    o["circleSegments"]   = static_cast<int64_t>(p.circleSegments);
+    o["lengthSegments"]   = static_cast<int64_t>(p.lengthSegments);
+    o["startColor"]       = MakeVector4(p.startColor);
+    o["endColor"]         = MakeVector4(p.endColor);
+    return o;
 }

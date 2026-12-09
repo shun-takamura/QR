@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <iterator>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -90,14 +91,6 @@ namespace {
 			result.*f.member = a.*f.member + (b.*f.member - a.*f.member) * t;
 		}
 		return result;
-	}
-
-	/// <summary>0〜1 を、始めと終わりがゆっくりな曲線にする</summary>
-	/// <param name="t">割合（0〜1）</param>
-	/// <returns>なめらかにした割合</returns>
-	float SmoothStep01(float t) {
-		t = std::clamp(t, 0.0f, 1.0f);
-		return t * t * (3.0f - 2.0f * t);
 	}
 
 	/// <summary>コマ 1 つを JSON にする</summary>
@@ -218,7 +211,7 @@ void MonochromeEffect::EvaluateSequence()
 	float t = playTime_;
 	for (const MonochromeKey& key : playKeys_) {
 		if (t < key.blendTime) {
-			params_ = LerpParams(from, key.params, SmoothStep01(t / key.blendTime));
+			params_ = LerpParams(from, key.params, Easing::SmoothStep01(t / key.blendTime));
 			return;
 		}
 		t -= key.blendTime;

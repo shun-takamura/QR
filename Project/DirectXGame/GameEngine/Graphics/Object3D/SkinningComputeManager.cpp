@@ -1,4 +1,5 @@
 ﻿#include "SkinningComputeManager.h"
+#include "DirectXCore.h"
 
 namespace {
     // スキニング CS のレジスタ（t0 パレット / t1 入力頂点 / t2 影響度 / u0 出力頂点 / b0 SkinningInformation）
@@ -30,7 +31,6 @@ void SkinningComputeManager::DispatchSetting()
 
 void SkinningComputeManager::CreateRootSignature()
 {
-    HRESULT hr;
 
     // CS: SRV(t0) MatrixPalette
     D3D12_DESCRIPTOR_RANGE descriptorRangePalette[1] = {};
@@ -98,21 +98,7 @@ void SkinningComputeManager::CreateRootSignature()
     rootSignatureDesc.pParameters = rootParameters;
     rootSignatureDesc.NumParameters = _countof(rootParameters);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-    hr = D3D12SerializeRootSignature(&rootSignatureDesc,
-        D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-        assert(false);
-    }
-
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0,
-        signatureBlob->GetBufferPointer(),
-        signatureBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rootSignatureDesc);
 }
 
 void SkinningComputeManager::CreateComputePipelineState()

@@ -1,8 +1,6 @@
 #include "ShieldCatalog.h"
 
-#include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
-#include "Json/JsonTuningIO.h"
+#include "CatalogFile.h"
 #include <cmath>
 
 namespace {
@@ -32,6 +30,43 @@ namespace {
 		{ "flashIntensity", &BeamShieldAppearance::flashIntensity }, { "flashEdgeNoise", &BeamShieldAppearance::flashEdgeNoise },
 		{ "flashDecay", &BeamShieldAppearance::flashDecay },
 	};
+
+	/// <summary>盾 1 つ分のキーと変数の一覧（JsonTuning::Reader / Writer に通す）。ビームはビームシールドだけ書く</summary>
+	/// <param name="d">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Def, class Visitor>
+	void VisitShield(Def& d, const Visitor& v) {
+		v("id", d.id);
+		v("displayName", d.displayName);
+		v("description", d.description);
+		v("maxHpAdd", d.maxHpAdd);
+		v("damageCut", d.damageCut);
+		v("moveSpeedScale", d.moveSpeedScale);
+		v.Section("model", [&d](const auto& m) {
+			m("dir", d.modelDir);
+			m("file", d.modelFile);
+			m("bone", d.bone);
+		});
+		v.Section("grip", [&d](const auto& g) {
+			g("translate", d.gripTranslate);
+			g("rotate", d.gripRotate);
+			g("scale", d.gripScale);
+		});
+		if (v.IncludeIf(d.beam)) {
+			v.Section("beam", [&d](const auto& b) {
+				// 欄があればビームシールド
+				if constexpr (Visitor::kIsReader) {
+					d.beam = true;
+				}
+				b("offset", d.beamOffset);
+				for (const BeamField& f : kBeamFields) {
+					b(f.key, d.beamLook.*f.member);
+				}
+				b("color", d.beamLook.color);
+				b("edgeColor", d.beamLook.edgeColor);
+			});
+		}
+	}
 
 	/// <summary>割合を符号付きの百分率の文字列にする（"+5%" / "-10%" / "±0%"）</summary>
 	/// <param name="ratio">割合（0.05＝5%）</param>
@@ -98,95 +133,11 @@ std::vector<ShieldStatLine> ShieldCatalog::GetStatLines(const ShieldDef& def) {
 }
 
 bool ShieldCatalog::Load() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
-		return false;
-	}
-	const JsonValue& root = loaded;
-	const JsonValue& list = root["shields"];
-	if (!list.IsArray()) {
-		return false;
-	}
-
-	std::vector<ShieldDef> shields;
-	for (size_t i = 0; i < list.Size(); ++i) {
-		const JsonValue& s = list[i];
-		if (!s.IsObject()) {
-			continue;
-		}
-		ShieldDef d;
-		d.id = s["id"].AsString(std::string());
-		if (d.id.empty()) {
-			continue;
-		}
-		d.displayName = s["displayName"].AsString(d.id);
-		d.description = s["description"].AsString(std::string());
-		d.maxHpAdd = static_cast<int>(s["maxHpAdd"].AsInt(d.maxHpAdd));
-		d.damageCut = static_cast<float>(s["damageCut"].AsDouble(d.damageCut));
-		d.moveSpeedScale = static_cast<float>(s["moveSpeedScale"].AsDouble(d.moveSpeedScale));
-		if (const JsonValue& m = s["model"]; m.IsObject()) {
-			d.modelDir = m["dir"].AsString(std::string());
-			d.modelFile = m["file"].AsString(std::string());
-			d.bone = m["bone"].AsString(d.bone);
-		}
-		if (const JsonValue& g = s["grip"]; g.IsObject()) {
-			d.gripTranslate = ReadVector3(g["translate"], d.gripTranslate);
-			d.gripRotate = ReadVector3(g["rotate"], d.gripRotate);
-			d.gripScale = ReadVector3(g["scale"], d.gripScale);
-		}
-		if (const JsonValue& b = s["beam"]; b.IsObject()) {
-			d.beam = true;
-			d.beamOffset = ReadVector3(b["offset"], d.beamOffset);
-			for (const BeamField& f : kBeamFields) {
-				d.beamLook.*f.member = static_cast<float>(b[f.key].AsDouble(d.beamLook.*f.member));
-			}
-			d.beamLook.color = ReadVector3(b["color"], d.beamLook.color);
-			d.beamLook.edgeColor = ReadVector3(b["edgeColor"], d.beamLook.edgeColor);
-		}
-		shields.push_back(std::move(d));
-	}
-	shields_ = std::move(shields);
-
-	defaultId_ = root["default"].AsString(std::string());
-	if (IndexOf(defaultId_) < 0) {
-		defaultId_ = shields_.empty() ? std::string() : shields_.front().id;
-	}
-	return true;
+	return CatalogFile::Load(kTuningPath, "shields", shields_, defaultId_,
+		[](ShieldDef& d, const JsonTuning::Reader& v) { VisitShield(d, v); });
 }
 
 bool ShieldCatalog::Save() const {
-	JsonValue root = JsonValue::MakeObject();
-	root["_comment"] = JsonValue(std::string(kComment));
-	root["default"] = JsonValue(defaultId_);
-	JsonValue list = JsonValue::MakeArray();
-	for (const ShieldDef& d : shields_) {
-		JsonValue s = JsonValue::MakeObject();
-		s["id"] = JsonValue(d.id);
-		s["displayName"] = JsonValue(d.displayName);
-		s["description"] = JsonValue(d.description);
-		s["maxHpAdd"] = JsonValue(d.maxHpAdd);
-		s["damageCut"] = JsonValue(static_cast<double>(d.damageCut));
-		s["moveSpeedScale"] = JsonValue(static_cast<double>(d.moveSpeedScale));
-		JsonValue m = JsonValue::MakeObject();
-		m["dir"] = JsonValue(d.modelDir);
-		m["file"] = JsonValue(d.modelFile);
-		m["bone"] = JsonValue(d.bone);
-		s["model"] = std::move(m);
-		JsonValue g = JsonValue::MakeObject();
-		g["translate"] = MakeVector3(d.gripTranslate);
-		g["rotate"] = MakeVector3(d.gripRotate);
-		g["scale"] = MakeVector3(d.gripScale);
-		s["grip"] = std::move(g);
-		if (d.beam) {
-			JsonValue b = JsonValue::MakeObject();
-			b["offset"] = MakeVector3(d.beamOffset);
-			for (const BeamField& f : kBeamFields) b[f.key] = JsonValue(static_cast<double>(d.beamLook.*f.member));
-			b["color"] = MakeVector3(d.beamLook.color);
-			b["edgeColor"] = MakeVector3(d.beamLook.edgeColor);
-			s["beam"] = std::move(b);
-		}
-		list.Push(std::move(s));
-	}
-	root["shields"] = std::move(list);
-	return JsonTuning::SaveFile(kTuningPath, root);
+	return CatalogFile::Save(kTuningPath, kComment, "shields", shields_, defaultId_,
+		[](const ShieldDef& d, const JsonTuning::Writer& v) { VisitShield(d, v); });
 }

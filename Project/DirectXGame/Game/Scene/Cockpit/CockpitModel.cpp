@@ -36,7 +36,7 @@ void CockpitModel::Initialize(Object3DManager* object3DManager, DirectXCore* dxC
 
 void CockpitModel::Update() {
 	cockpit_->SetTranslate(position_);
-	hatch_->SetTranslate({ position_.x + kCockpitAxis.x, position_.y + kCockpitAxis.y, position_.z + kCockpitAxis.z });
+	hatch_->SetTranslate(Add(position_, kCockpitAxis));
 	hatch_->SetRotate({ DegToRad(hatchOpenDegrees_ * hatchOpenRatio_), 0.0f, 0.0f });
 	cockpit_->Update();
 	hatch_->Update();

@@ -137,17 +137,7 @@ void TextRenderer::CreateRootSignature()
 	desc.NumStaticSamplers = 1;
 	desc.pStaticSamplers = &sampler;
 
-	Microsoft::WRL::ComPtr<ID3DBlob> sigBlob, errBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-	if (FAILED(hr)) {
-		if (errBlob) {
-			Log(reinterpret_cast<const char*>(errBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = dxCore_->GetDevice()->CreateRootSignature(0, sigBlob->GetBufferPointer(),
-		sigBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 void TextRenderer::CreatePipelineState()

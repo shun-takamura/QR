@@ -10,14 +10,13 @@
 #include "Text/TextRenderer.h"
 #include "Vector2.h"
 #include "Vector4.h"
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// なめらかな補間 3x²−2x³ の x² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// これより小さい長さ・秒数は 0 とみなす（0 割りを避ける）
 	constexpr float kNearZero = 1e-3f;
 	// 小さな爆発の間隔の下限 [秒]（0 で無限に出ないように）
@@ -44,33 +43,6 @@ namespace {
 	constexpr float kShakePhaseZ = 2.1f;
 	// 崩壊のフラッシュは最初のフラッシュの何倍の長さで消すか
 	constexpr float kCollapseFlashTimeScale = 1.5f;
-	/// <summary>0〜1 に収める</summary>
-	/// <param name="x">値</param>
-	/// <returns>0〜1 に収めた値</returns>
-	float Clamp01(float x) { return (std::clamp)(x, 0.0f, 1.0f); }
-	/// <summary>0〜1 のなめらかな補間（3x²−2x³）</summary>
-	/// <param name="x">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float SmoothStep01(float x) { x = Clamp01(x); return x * x * (kSmoothStepCubicCoeff - 2.0f * x); }
-	/// <summary>3 次のイーズアウト</summary>
-	/// <param name="x">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float EaseOutCubic(float x) { x = Clamp01(x); const float u = 1.0f - x; return 1.0f - u * u * u; }
-	/// <summary>a から b へ、角度の近い回りで t だけ進める</summary>
-	/// <param name="a">始めの角度 [rad]</param>
-	/// <param name="b">目標の角度 [rad]</param>
-	/// <param name="t">進める割合（0〜1）</param>
-	/// <returns>補間した角度 [rad]</returns>
-	float LerpAngle(float a, float b, float t) {
-		float d = std::fmod(b - a, 2.0f * kPi);
-		if (d > kPi) {
-			d -= 2.0f * kPi;
-		}
-		if (d < -kPi) {
-			d += 2.0f * kPi;
-		}
-		return a + d * t;
-	}
 }
 
 void BossClearSequence::Begin(const Vector3& bossCenter, float groundY, const Camera& camera, float clearTimeSec) {
@@ -178,7 +150,7 @@ float BossClearSequence::GetWorldTimeScale() const {
 		if (collapseTime_ < 0.0f || restoreTime_ <= kNearZero) {
 			return 1.0f;
 		}
-		const float p = SmoothStep01((time_ - collapseTime_) / restoreTime_);
+		const float p = Easing::SmoothStep01((time_ - collapseTime_) / restoreTime_);
 		return slowScale_ + (1.0f - slowScale_) * p;
 	}
 	default: return 1.0f;
@@ -257,7 +229,7 @@ void BossClearSequence::ComputeShot(Vector3& outEye, Vector3& outLook, float t) 
 	const Vector3 dir{ shotDir_.x * c + shotDir_.z * s, 0.0f, -shotDir_.x * s + shotDir_.z * c };
 	float dist = shotDistance_;
 	if (collapseTime_ >= 0.0f && pullBackTime_ > kNearZero) {
-		dist += pullBack_ * EaseOutCubic((t - collapseTime_) / pullBackTime_);
+		dist += pullBack_ * Easing::EaseOutCubic01((t - collapseTime_) / pullBackTime_);
 	}
 	outEye = { bossCenter_.x + dir.x * dist, bossCenter_.y + shotHeight_, bossCenter_.z + dir.z * dist };
 	outLook = { bossCenter_.x, bossCenter_.y + lookUp_, bossCenter_.z };
@@ -271,21 +243,18 @@ void BossClearSequence::ApplyCamera(Camera& camera) const {
 	// ① はその場（撮った絵と同じ構図）、② で寄る、③ 以降は寄った構図のまま
 	float blend = 0.0f;
 	if (stage_ == Stage::Slow) {
-		blend = SmoothStep01(slowTime_ > kNearZero ? stageTime_ / slowTime_ : 1.0f);
+		blend = Easing::SmoothStep01(slowTime_ > kNearZero ? stageTime_ / slowTime_ : 1.0f);
 	} else if (stage_ != Stage::HitStop) {
 		blend = 1.0f;
 	}
 
 	Vector3 shotEye, look;
 	ComputeShot(shotEye, look, time_);
-	Vector3 eye{
-		startEye_.x + (shotEye.x - startEye_.x) * blend,
-		startEye_.y + (shotEye.y - startEye_.y) * blend,
-		startEye_.z + (shotEye.z - startEye_.z) * blend };
+	Vector3 eye = Lerp(startEye_, shotEye, blend);
 
 	// 寄った目からボスを見る向き（回転の決まり：pitch=下向き＋、yaw=atan2(x,z)）
-	Vector3 d{ look.x - shotEye.x, look.y - shotEye.y, look.z - shotEye.z };
-	const float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	Vector3 d = Subtract(look, shotEye);
+	const float dl = Length(d);
 	float shotPitch = 0.0f, shotYaw = startRot_.y;
 	if (dl > kLookDirEpsilon) {
 		d = { d.x / dl, d.y / dl, d.z / dl };

@@ -25,6 +25,8 @@
 #include <cstdio>
 #include <iterator>
 #include <string_view>
+#include "Easing.h"
+#include "MathUtility.h"
 
 namespace {
 	// リザルト画面の配置・時間・色（ファイルが無い・キーが無い時はこの初期値）
@@ -466,20 +468,6 @@ namespace {
 	// 1 分あたりの秒数
 	constexpr int kSecondsPerMinute = 60;
 
-
-	/// <summary>0〜1 に収める</summary>
-	/// <param name="v">値</param>
-	/// <returns>0〜1 に収めた値</returns>
-	float Clamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
-	/// <summary>3 次のイーズアウト</summary>
-	/// <param name="t">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float EaseOutCubic(float t) { t = 1.0f - Clamp01(t); return 1.0f - t * t * t; }
-	/// <summary>色の α に倍率を掛ける</summary>
-	/// <param name="c">色</param>
-	/// <param name="a">α の倍率</param>
-	/// <returns>α を掛けた色</returns>
-	Vector4 WithAlpha(const Vector4& c, float a) { return { c.x, c.y, c.z, c.w * a }; }
 	/// <summary>マスの数を 6 列で並べた時の段の数</summary>
 	/// <param name="count">マスの数</param>
 	/// <param name="minRows">少なくとも並べる段の数</param>
@@ -990,7 +978,7 @@ void ResultScene::Draw() {
 
 	DrawBackground(screenW, screenH);
 
-	const float ui = Clamp01(uiAlpha_);
+	const float ui = Easing::Clamp01(uiAlpha_);
 	if (ui > kUiVisibleAlpha) {
 		DrawRecordPanel(ui);
 		DrawEarnedEther(ui);
@@ -1003,7 +991,7 @@ void ResultScene::Draw() {
 
 void ResultScene::DrawBackground(float screenW, float screenH) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float zoom = 1.0f + resultLayout.zoomAmount * EaseOutCubic(time_ / resultLayout.zoomTime);
+	const float zoom = 1.0f + resultLayout.zoomAmount * Easing::EaseOutCubic01(time_ / resultLayout.zoomTime);
 
 	if (captureSprite_ && captureSize_.x > 0.0f && captureSize_.y > 0.0f) {
 		// 画面の縦横比で切り抜いて（はみ出す側を削る）、寄る分だけ真ん中を小さく切り抜く。
@@ -1029,7 +1017,7 @@ void ResultScene::DrawBackground(float screenW, float screenH) {
 	}
 
 	// 文字を読みやすくする暗がり（背景を見る間は消す）
-	const float ui = Clamp01(uiAlpha_);
+	const float ui = Easing::Clamp01(uiAlpha_);
 	if (ui > kUiVisibleAlpha) {
 		tr->DrawRect({ 0.0f, 0.0f }, { screenW, screenH }, { 0.0f, 0.0f, 0.0f, resultLayout.dimAlpha * ui });
 		// 左上と右側を少し濃く（細い帯を重ねてなめらかに）
@@ -1077,7 +1065,7 @@ void ResultScene::DrawFallbackBackground(float screenW, float screenH) {
 
 void ResultScene::DrawRecordPanel(float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = EaseOutCubic((time_ - resultLayout.recordAppear) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.recordAppear) / resultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
@@ -1114,7 +1102,7 @@ void ResultScene::DrawRecordPanel(float uiAlpha) {
 	float ry = y + resultLayout.recordRowsTop;
 	for (size_t i = 0; i < std::size(rows); ++i) {
 		// 1 行ずつ少し遅れて出す
-		const float rowA = a * Clamp01((time_ - resultLayout.recordAppear - resultLayout.recordRowStagger * static_cast<float>(i)) / resultLayout.recordRowFadeTime);
+		const float rowA = a * Easing::Clamp01((time_ - resultLayout.recordAppear - resultLayout.recordRowStagger * static_cast<float>(i)) / resultLayout.recordRowFadeTime);
 		tr->DrawText(rows[i].label, { x + resultLayout.recordRowPadX, ry + resultLayout.recordLabelOffsetY }, resultLayout.labelScale, { resultLayout.labelTextR, resultLayout.labelTextG, resultLayout.labelTextB, rowA }, resultLayout.textOutline,
 			{ 0.0f, 0.0f, 0.0f, rowA });
 		const float vw = tr->MeasureWidth(rows[i].value, resultLayout.valueScale);
@@ -1127,7 +1115,7 @@ void ResultScene::DrawRecordPanel(float uiAlpha) {
 void ResultScene::DrawEarnedEther(float uiAlpha) {
 	// 記録の下：このステージで手に入れたエーテル（数え上がる）
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = EaseOutCubic((time_ - resultLayout.recordAppear - resultLayout.earnedAppearDelay) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.recordAppear - resultLayout.earnedAppearDelay) / resultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
@@ -1141,8 +1129,8 @@ void ResultScene::DrawEarnedEther(float uiAlpha) {
 	DrawItemIcon(ether, { x + resultLayout.recordPadX, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) + resultLayout.earnedIconY }, resultLayout.smallIconSize, a);
 	tr->DrawText("獲得エーテル", { x + resultLayout.earnedLabelX, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) + resultLayout.earnedLabelY }, resultLayout.smallTextScale, { resultLayout.etherLabelR, resultLayout.etherLabelG, resultLayout.etherLabelB, a }, resultLayout.textOutline, shadow);
 
-	const float progress = Clamp01((time_ - resultLayout.etherStart) / resultLayout.etherCountTime);
-	const int shown = static_cast<int>(static_cast<float>(earnedEther_) * EaseOutCubic(progress) + 0.5f);
+	const float progress = Easing::Clamp01((time_ - resultLayout.etherStart) / resultLayout.etherCountTime);
+	const int shown = static_cast<int>(static_cast<float>(earnedEther_) * Easing::EaseOutCubic01(progress) + 0.5f);
 	const std::string text = "+" + WithCommas(shown);
 	const float scale = 0.95f;
 	const float w = tr->MeasureWidth(text, scale);
@@ -1153,7 +1141,7 @@ void ResultScene::DrawEarnedEther(float uiAlpha) {
 
 void ResultScene::DrawHandEther(float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = EaseOutCubic((time_ - resultLayout.panelAppear) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.panelAppear) / resultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
@@ -1180,11 +1168,11 @@ void ResultScene::DrawHandEther(float uiAlpha) {
 	// 売った分の「+N」：数字の左に出て、少し上がりながら消える
 	if (soldPopupTime_ < resultLayout.soldPopupTime && soldEtherPopup_ > 0) {
 		const float t = soldPopupTime_ / resultLayout.soldPopupTime;
-		const float pa = a * (1.0f - Clamp01((t - resultLayout.popupFadeStart) / resultLayout.popupFadeSpan)) * Clamp01(soldPopupTime_ / resultLayout.popupFadeIn);
+		const float pa = a * (1.0f - Easing::Clamp01((t - resultLayout.popupFadeStart) / resultLayout.popupFadeSpan)) * Easing::Clamp01(soldPopupTime_ / resultLayout.popupFadeIn);
 		const std::string popup = "+" + WithCommas(soldEtherPopup_);
 		const float ps = 0.7f;
 		const float pw = tr->MeasureWidth(popup, ps);
-		tr->DrawText(popup, { valueX - resultLayout.popupGap - pw, resultLayout.handY + resultLayout.handLabelY - resultLayout.popupRise * EaseOutCubic(t) }, ps,
+		tr->DrawText(popup, { valueX - resultLayout.popupGap - pw, resultLayout.handY + resultLayout.handLabelY - resultLayout.popupRise * Easing::EaseOutCubic01(t) }, ps,
 			{ 1.0f, resultLayout.popupColorG, resultLayout.popupColorB, pa }, resultLayout.textOutline, { 0.0f, 0.0f, 0.0f, pa });
 	}
 }
@@ -1193,7 +1181,7 @@ void ResultScene::DrawHandEther(float uiAlpha) {
 
 void ResultScene::DrawRewardPanel(float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = EaseOutCubic((time_ - resultLayout.panelAppear) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.panelAppear) / resultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
@@ -1241,7 +1229,7 @@ void ResultScene::DrawSlotGrid(const std::vector<RewardSlot>& slots, const Vecto
 		}
 
 		const RewardSlot& slot = slots[static_cast<size_t>(i)];
-		const float appear = Clamp01((time_ - slot.startTime + resultLayout.slotAppearLead) / resultLayout.slotAppearTime);
+		const float appear = Easing::Clamp01((time_ - slot.startTime + resultLayout.slotAppearLead) / resultLayout.slotAppearTime);
 		tr->DrawRect(pos, { resultLayout.slotSize, resultLayout.slotSize }, { 1.0f, 1.0f, 1.0f, resultLayout.slotFillAlpha * uiAlpha });
 		DrawFrame(pos, { resultLayout.slotSize, resultLayout.slotSize }, 1.0f, { 1.0f, 1.0f, 1.0f, resultLayout.slotFrameAlpha * uiAlpha });
 		if (appear <= 0.0f) {
@@ -1250,12 +1238,12 @@ void ResultScene::DrawSlotGrid(const std::vector<RewardSlot>& slots, const Vecto
 		const float a = appear * uiAlpha;
 
 		// 出たときに少し大きい所から収まる
-		const float pop = 1.0f + resultLayout.slotPopScale * (1.0f - EaseOutCubic(appear));
+		const float pop = 1.0f + resultLayout.slotPopScale * (1.0f - Easing::EaseOutCubic01(appear));
 		const float iconSize = resultLayout.slotSize * 0.5f * pop;
 		DrawItemIcon(*slot.item, { pos.x + (resultLayout.slotSize - iconSize) * 0.5f, pos.y + resultLayout.slotIconOffsetY + (resultLayout.slotSize * 0.5f - iconSize) * 0.5f },
 			iconSize, a);
 
-		const float progress = Clamp01((time_ - slot.startTime) / resultLayout.slotCountTime);
+		const float progress = Easing::Clamp01((time_ - slot.startTime) / resultLayout.slotCountTime);
 		const int shown = static_cast<int>(static_cast<float>(slot.count) * progress + 0.5f);
 		char buf[16];
 		std::snprintf(buf, sizeof(buf), "×%d", shown);
@@ -1299,7 +1287,7 @@ void ResultScene::DrawDescription(const PanelLayout& layout, float uiAlpha) {
 		return;
 	}
 	// まだ出ていないマスの説明は出さない（数え上げの順を崩さない）
-	const float a = uiAlpha * Clamp01((time_ - slot->startTime + resultLayout.slotAppearLead) / resultLayout.slotAppearTime);
+	const float a = uiAlpha * Easing::Clamp01((time_ - slot->startTime + resultLayout.slotAppearLead) / resultLayout.slotAppearTime);
 	if (a <= 0.0f) {
 		return;
 	}
@@ -1494,7 +1482,7 @@ void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 
 	if (backgroundOnly_) {
 		// 背景を見ている間：戻り方だけ少しの間出して消す
-		const float a = 1.0f - Clamp01((backgroundToggleTime_ - resultLayout.bgHintShowSeconds) / resultLayout.bgHintFadeSeconds);
+		const float a = 1.0f - Easing::Clamp01((backgroundToggleTime_ - resultLayout.bgHintShowSeconds) / resultLayout.bgHintFadeSeconds);
 		if (a <= 0.0f) {
 			return;
 		}
@@ -1503,7 +1491,7 @@ void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 		return;
 	}
 
-	const float appear = Clamp01((time_ - resultLayout.panelAppear) / resultLayout.hintAppearTime) * uiAlpha;
+	const float appear = Easing::Clamp01((time_ - resultLayout.panelAppear) / resultLayout.hintAppearTime) * uiAlpha;
 	if (appear <= 0.0f) {
 		return;
 	}

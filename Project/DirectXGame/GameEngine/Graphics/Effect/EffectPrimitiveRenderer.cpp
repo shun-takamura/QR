@@ -1,4 +1,5 @@
 #include "EffectPrimitiveRenderer.h"
+#include "DefaultTextures.h"
 #include "PrimitiveGenerator.h"
 #include "TextureManager.h"
 #include "RandomGenerator.h"
@@ -104,7 +105,7 @@ void EffectPrimitiveRenderer::Initialize(int primitiveType, const std::string& t
 
     // テクスチャ
     const std::string path = texturePath.empty()
-        ? std::string("Resources/Textures/white1x1.dds")
+        ? std::string(DefaultTextures::kWhite)
         : texturePath;
     mesh_.SetTexture(path);
 }
@@ -126,7 +127,7 @@ void EffectPrimitiveRenderer::InitializeDynamic(const MeshData& meshData, const 
     mesh_.SetColor({ 1.0f, 1.0f, 1.0f, 1.0f });
 
     const std::string path = texturePath.empty()
-        ? std::string("Resources/Textures/white1x1.dds")
+        ? std::string(DefaultTextures::kWhite)
         : texturePath;
     mesh_.SetTexture(path);
 }

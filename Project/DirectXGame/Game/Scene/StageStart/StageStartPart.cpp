@@ -30,23 +30,20 @@
 #include "InputManager.h"
 #include "Config/GameActions.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "Profiling/LoadProfiler.h"
 #include "SoundManager.h"
 #include "EnumNameTable.h"
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 受け渡しが無いときの外の光の倍率
 	constexpr float kFallbackSunScale = 0.2f;
 	// 受け渡しが無いときの縦の画角 [度]
@@ -77,8 +74,6 @@ namespace {
 	constexpr float kMinTargetLagSeconds = 1e-4f;
 	// モデルが無いときの背中の高さ [m]
 	constexpr float kFallbackBackHeight = 12.0f;
-	// Debug で始める所の選択肢の数
-	constexpr int kDebugStartCount = 3;
 
 	// HUB から IBL が来なかったときの縦穴の IBL（HubTemple と同じ）
 	constexpr const char* kFallbackIblPath = "Resources/Cubemaps/hub_temple_ibl.dds";
@@ -105,23 +100,6 @@ namespace {
 		{ kMechCatapultClip, true },
 		{ kMechLaunchClip, false },
 	};
-
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
-	}
-
-	/// <summary>a から b へ t で線形補間する</summary>
-	/// <param name="a">t = 0 の値</param>
-	/// <param name="b">t = 1 の値</param>
-	/// <param name="t">補間の割合</param>
-	/// <returns>補間した値</returns>
-	Vector3 LerpVector3(const Vector3& a, const Vector3& b, float t) {
-		return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t };
-	}
 
 	constexpr const char* kDebugStartNames[] = { "cloudTop", "descent", "inspection" };
 
@@ -569,7 +547,7 @@ void StageStartPart::UpdateBoard(float deltaTime, const Vector2& screenSize) {
 	}
 	const Vector3 liftOrigin = facility_->ToWorld({ 0.0f, facility_->GetLiftY(), 0.0f });
 	// 三人称のパネルはカメラの始めの構え（前進 0）から見た画面の位置に置く（発進で向きが変わっても動かない）
-	const Vector3 eye = { liftOrigin.x + thirdPersonEye_.x, liftOrigin.y + thirdPersonEye_.y, liftOrigin.z + thirdPersonEye_.z };
+	const Vector3 eye = Add(liftOrigin, thirdPersonEye_);
 	const Vector3 target = { liftOrigin.x + thirdPersonTarget_.x, liftOrigin.y + thirdPersonTarget_.y,
 		liftOrigin.z + thirdPersonTarget_.z };
 	const float aspect = screenSize.y > 1.0f ? screenSize.x / screenSize.y : kFallbackAspectWidth / kFallbackAspectHeight;
@@ -627,7 +605,7 @@ float StageStartPart::SpeedFactor() const {
 		return 0.0f;
 	}
 	const float maxSpeed = launch_->GetMaxSpeed();
-	float factor = maxSpeed > kMinSpeed ? SmoothStep01(launch_->GetSpeed() / maxSpeed) : 0.0f;
+	float factor = maxSpeed > kMinSpeed ? Easing::SmoothStep01(launch_->GetSpeed() / maxSpeed) : 0.0f;
 	// 射出口を抜けたら、白が引くのと同じ時間で線形に戻す（2026-10-19 ユーザー）
 	if (exitCrossTime_ >= 0.0f) {
 		const float u = glareAdaptSeconds_ > kMinSeconds ? (stateTime_ - exitCrossTime_) / glareAdaptSeconds_ : 1.0f;
@@ -669,11 +647,11 @@ void StageStartPart::UpdateGlare() {
 	if (exitCrossTime_ < 0.0f) {
 		// 射出口に近づくほど白っぽく
 		const float u = glareDistance_ > kMinLength ? 1.0f - toExit / glareDistance_ : 1.0f;
-		glare_ = glareMax_ * SmoothStep01(u);
+		glare_ = glareMax_ * Easing::SmoothStep01(u);
 	} else {
 		// 抜けたら目が慣れるように引いていく
 		const float u = glareAdaptSeconds_ > kMinSeconds ? (stateTime_ - exitCrossTime_) / glareAdaptSeconds_ : 1.0f;
-		glare_ = glareMax_ * (1.0f - SmoothStep01(u));
+		glare_ = glareMax_ * (1.0f - Easing::SmoothStep01(u));
 	}
 }
 
@@ -702,12 +680,12 @@ float StageStartPart::SkipWhiteAlpha() const {
 	}
 	const float t = skipFadeTime_;
 	if (t < skipFadeIn_) {
-		return SmoothStep01(skipFadeIn_ > kMinSeconds ? t / skipFadeIn_ : 1.0f);
+		return Easing::SmoothStep01(skipFadeIn_ > kMinSeconds ? t / skipFadeIn_ : 1.0f);
 	}
 	if (t < skipFadeIn_ + skipFadeHold_) {
 		return 1.0f;
 	}
-	return 1.0f - SmoothStep01(skipFadeOut_ > kMinSeconds ? (t - skipFadeIn_ - skipFadeHold_) / skipFadeOut_ : 1.0f);
+	return 1.0f - Easing::SmoothStep01(skipFadeOut_ > kMinSeconds ? (t - skipFadeIn_ - skipFadeHold_) / skipFadeOut_ : 1.0f);
 }
 
 void StageStartPart::UpdateOverlay(float deltaTime) {
@@ -830,7 +808,7 @@ void StageStartPart::LateUpdate(float deltaTime, const Vector2& screenSize) {
 		const Vector3 restAttach = { attach.x, attach.y, attach.z - MechTravel() };
 		// 外れたケーブルを三人称のカメラの目の前に横切らせる
 		const Vector3 liftOrigin = facility_->ToWorld({ 0.0f, facility_->GetLiftY(), 0.0f });
-		cable_->SetSweepTarget({ liftOrigin.x + thirdPersonEye_.x, liftOrigin.y + thirdPersonEye_.y, liftOrigin.z + thirdPersonEye_.z });
+		cable_->SetSweepTarget(Add(liftOrigin, thirdPersonEye_));
 		cable_->Update(deltaTime, CableAnchorWorld(), attach, restAttach, facility_->ToWorld({ 0.0f, 0.0f, 0.0f }).y);
 	}
 	UpdateBoard(deltaTime, screenSize);
@@ -847,29 +825,27 @@ void StageStartPart::ApplyCamera(float deltaTime) {
 	{
 		const float toExit = geometry_.catapultTunnelEndZ - travel;
 		const float nearness = exitDimDistance_ > kMinLength ? 1.0f - toExit / exitDimDistance_ : (toExit <= 0.0f ? 1.0f : 0.0f);
-		facility_->SetExitLightLevel(1.0f + (exitDimNear_ - 1.0f) * SmoothStep01(nearness));
+		facility_->SetExitLightLevel(1.0f + (exitDimNear_ - 1.0f) * Easing::SmoothStep01(nearness));
 	}
 	camera_->SetNearClip(nearClip_);
 	if (view_ == View::FirstPerson) {
 		const Vector3& e = handoff_.eyeOffset;
 		// 射出の速さに合わせて画角を広げる（射出口が迫ってくる感じ）
 		camera_->SetFovY(handoff_.fovY + DegToRad(fovKickDegrees_) * SpeedFactor());
-		camera_->SetTranslate({ mechOrigin.x + e.x, mechOrigin.y + e.y, mechOrigin.z + e.z });
+		camera_->SetTranslate(Add(mechOrigin, e));
 		camera_->SetRotate({ handoff_.eyePitch, handoff_.eyeYaw, 0.0f });
 	} else {
-		const Vector3 eye = { liftOrigin.x + thirdPersonEye_.x, liftOrigin.y + thirdPersonEye_.y, liftOrigin.z + thirdPersonEye_.z };
+		const Vector3 eye = Add(liftOrigin, thirdPersonEye_);
 		const Vector3 offset = ThirdPersonTargetAt(travel);
-		const Vector3 target = { mechOrigin.x + offset.x, mechOrigin.y + offset.y, mechOrigin.z + offset.z };
+		const Vector3 target = Add(mechOrigin, offset);
 		if (!smoothedTargetValid_ || thirdPersonTargetLag_ <= kMinTargetLagSeconds) {
 			smoothedTarget_ = target;
 			smoothedTargetValid_ = true;
 		} else {
 			const float k = 1.0f - std::exp(-deltaTime / thirdPersonTargetLag_);
-			smoothedTarget_ = { smoothedTarget_.x + (target.x - smoothedTarget_.x) * k,
-				smoothedTarget_.y + (target.y - smoothedTarget_.y) * k,
-				smoothedTarget_.z + (target.z - smoothedTarget_.z) * k };
+			smoothedTarget_ = Lerp(smoothedTarget_, target, k);
 		}
-		const Vector3 d = { smoothedTarget_.x - eye.x, smoothedTarget_.y - eye.y, smoothedTarget_.z - eye.z };
+		const Vector3 d = Subtract(smoothedTarget_, eye);
 		// yaw 0 が +Z、pitch は正が下向き（HubScene のカメラと同じ）
 		const float yaw = std::atan2(d.x, d.z);
 		const float pitch = -std::atan2(d.y, std::sqrt(d.x * d.x + d.z * d.z));
@@ -902,7 +878,7 @@ Vector3 StageStartPart::CableAttachWorld() const {
 		const Matrix4x4 m = mech_->GetJointWorldMatrix(cable_->GetAttachBone());
 		bone = { m.m[3][0], m.m[3][1], m.m[3][2] };
 	}
-	return { bone.x + o.x, bone.y + o.y, bone.z + o.z };
+	return Add(bone, o);
 }
 
 Vector3 StageStartPart::ThirdPersonTargetAt(float travel) const {
@@ -910,10 +886,10 @@ Vector3 StageStartPart::ThirdPersonTargetAt(float travel) const {
 	const float pass = (std::max)(thirdPersonEye_.z, 0.0f);
 	if (travel <= pass) {
 		const float u = pass > kMinLength ? travel / pass : 1.0f;
-		return LerpVector3(thirdPersonTarget_, thirdPersonPassTarget_, SmoothStep01(u));
+		return Lerp(thirdPersonTarget_, thirdPersonPassTarget_, Easing::SmoothStep01(u));
 	}
 	const float u = thirdPersonFarDistance_ > kMinLength ? (travel - pass) / thirdPersonFarDistance_ : 1.0f;
-	return LerpVector3(thirdPersonPassTarget_, thirdPersonFarTarget_, SmoothStep01(u));
+	return Lerp(thirdPersonPassTarget_, thirdPersonFarTarget_, Easing::SmoothStep01(u));
 }
 
 bool StageStartPart::DrawsCloudsThroughExit() const {
@@ -1001,8 +977,8 @@ void StageStartPart::RenderBoardTexture(ID3D12GraphicsCommandList* commandList) 
 	if (!active_) {
 		return;
 	}
-	board_->RenderBoardTexture(commandList);
-	tachometer_->RenderMeterTexture(commandList);
+	board_->RenderContentsTexture(commandList);
+	tachometer_->RenderContentsTexture(commandList);
 }
 
 bool StageStartPart::HasBloom() const {
@@ -1024,136 +1000,82 @@ void StageStartPart::DrawBloom(DirectXCore* dxCore) {
 	}
 }
 
+template <class Self, class Visitor>
+void StageStartPart::VisitTuning(Self& self, const Visitor& v) {
+	v("origin", self.origin_);
+	v("startUnitsAboveShaftBase", self.startUnitsAboveShaftBase_);
+	v("brakeDistance", self.brakeDistanceTuning_);
+	v("defaultDescentSpeed", self.defaultDescentSpeed_);
+	v("arriveShakeIntensity", self.arriveShakeIntensity_);
+	v("arriveShakeSeconds", self.arriveShakeSeconds_);
+	v("settleSeconds", self.settleSeconds_);
+	v("hallSunScale", self.hallSunScale_);
+	v("lampLevelInShaft", self.lampLevelInShaft_);
+	v("catapultIblPath", self.catapultIblPath_);
+	v("catapultReadyIblPath", self.catapultReadyIblPath_);
+	v("boardAppearDelay", self.boardAppearDelay_);
+	v("attractLaunchWait", self.attractLaunchWait_);
+	v("attractViewSwitchDelay", self.attractViewSwitchDelay_);
+	v("launchPanelHideDelay", self.launchPanelHideDelay_);
+	v("kickLeadSeconds", self.kickLeadSeconds_);
+	v("clampStopBeforeExit", self.clampStopBeforeExit_);
+	v("firstPersonAfterExitSeconds", self.firstPersonAfterExitSeconds_);
+	v("thirdPersonAfterExitSeconds", self.thirdPersonAfterExitSeconds_);
+	v("fovKickDegrees", self.fovKickDegrees_);
+	v("radialBlurMax", self.radialBlurMax_);
+	v("radialBlurThirdPerson", self.radialBlurThirdPerson_);
+	v("radialBlurMaskDistance", self.radialBlurMaskDistance_);
+	v("glareDistance", self.glareDistance_);
+	v("glareMax", self.glareMax_);
+	v("glareAdaptSeconds", self.glareAdaptSeconds_);
+	v("skipFadeIn", self.skipFadeIn_);
+	v("skipFadeHold", self.skipFadeHold_);
+	v("skipFadeOut", self.skipFadeOut_);
+	v("nearClip", self.nearClip_);
+	// 表示板の色は RGB で書く（α は 1）
+	Vector3 sign = { self.cockpitSignColor_.x, self.cockpitSignColor_.y, self.cockpitSignColor_.z };
+	v("cockpitSignColor", sign);
+	if constexpr (Visitor::kIsReader) {
+		self.cockpitSignColor_ = { sign.x, sign.y, sign.z, 1.0f };
+	}
+	v("lcdScrollSpeed", self.lcdScrollSpeed_);
+	v("thirdPersonEye", self.thirdPersonEye_);
+	v("thirdPersonTarget", self.thirdPersonTarget_);
+	v("thirdPersonPassTarget", self.thirdPersonPassTarget_);
+	v("thirdPersonFarTarget", self.thirdPersonFarTarget_);
+	v("thirdPersonFarDistance", self.thirdPersonFarDistance_);
+	v("thirdPersonTargetLag", self.thirdPersonTargetLag_);
+	v("exitDimNear", self.exitDimNear_);
+	v("exitDimDistance", self.exitDimDistance_);
+	v("cloudsThroughExit", self.cloudsThroughExit_);
+	v("skyAnchorOffset", self.skyAnchorOffset_);
+	v("thirdPersonFovDegrees", self.thirdPersonFovDegrees_);
+	v("mechScale", self.mechScale_);
+	v.Enum("debugStart", self.debugStart_, kDebugStartNames);
+	// 部品は自分の欄を読み書きする
+	v.Part("facility", *self.facility_);
+	if constexpr (Visitor::kIsReader) {
+		self.facility_->SetOrigin(self.origin_);
+	}
+	v.Part("checklist", *self.checklist_);
+	v.Part("board", *self.board_);
+	v.Part("cable", *self.cable_);
+	v.Part("launch", *self.launch_);
+	v.Part("tachometer", *self.tachometer_);
+	v.Part("thrusters", *self.thrusters_);
+	v.Part("lightning", *self.lightning_);
+}
+
 void StageStartPart::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	auto read = [&node](const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	};
-	origin_ = ReadVector3(node["origin"], origin_);
-	startUnitsAboveShaftBase_ = static_cast<int>(node["startUnitsAboveShaftBase"].AsDouble(startUnitsAboveShaftBase_));
-	read("brakeDistance", brakeDistanceTuning_);
-	read("defaultDescentSpeed", defaultDescentSpeed_);
-	read("arriveShakeIntensity", arriveShakeIntensity_);
-	read("arriveShakeSeconds", arriveShakeSeconds_);
-	read("settleSeconds", settleSeconds_);
-	read("hallSunScale", hallSunScale_);
-	read("lampLevelInShaft", lampLevelInShaft_);
-	catapultIblPath_ = node["catapultIblPath"].AsString(catapultIblPath_);
-	catapultReadyIblPath_ = node["catapultReadyIblPath"].AsString(catapultReadyIblPath_);
-	read("boardAppearDelay", boardAppearDelay_);
-	read("attractLaunchWait", attractLaunchWait_);
-	read("attractViewSwitchDelay", attractViewSwitchDelay_);
-	read("launchPanelHideDelay", launchPanelHideDelay_);
-	read("kickLeadSeconds", kickLeadSeconds_);
-	read("clampStopBeforeExit", clampStopBeforeExit_);
-	read("firstPersonAfterExitSeconds", firstPersonAfterExitSeconds_);
-	read("thirdPersonAfterExitSeconds", thirdPersonAfterExitSeconds_);
-	read("fovKickDegrees", fovKickDegrees_);
-	read("radialBlurMax", radialBlurMax_);
-	radialBlurThirdPerson_ = node["radialBlurThirdPerson"].AsBool(radialBlurThirdPerson_);
-	read("radialBlurMaskDistance", radialBlurMaskDistance_);
-	read("glareDistance", glareDistance_);
-	read("glareMax", glareMax_);
-	read("glareAdaptSeconds", glareAdaptSeconds_);
-	read("skipFadeIn", skipFadeIn_);
-	read("skipFadeHold", skipFadeHold_);
-	read("skipFadeOut", skipFadeOut_);
-	read("nearClip", nearClip_);
-	Vector3 sign = { cockpitSignColor_.x, cockpitSignColor_.y, cockpitSignColor_.z };
-	sign = ReadVector3(node["cockpitSignColor"], sign);
-	cockpitSignColor_ = { sign.x, sign.y, sign.z, 1.0f };
-	read("lcdScrollSpeed", lcdScrollSpeed_);
-	thirdPersonEye_ = ReadVector3(node["thirdPersonEye"], thirdPersonEye_);
-	thirdPersonTarget_ = ReadVector3(node["thirdPersonTarget"], thirdPersonTarget_);
-	thirdPersonPassTarget_ = ReadVector3(node["thirdPersonPassTarget"], thirdPersonPassTarget_);
-	thirdPersonFarTarget_ = ReadVector3(node["thirdPersonFarTarget"], thirdPersonFarTarget_);
-	read("thirdPersonFarDistance", thirdPersonFarDistance_);
-	read("thirdPersonTargetLag", thirdPersonTargetLag_);
-	read("exitDimNear", exitDimNear_);
-	read("exitDimDistance", exitDimDistance_);
-	cloudsThroughExit_ = node["cloudsThroughExit"].AsBool(cloudsThroughExit_);
-	skyAnchorOffset_ = ReadVector3(node["skyAnchorOffset"], skyAnchorOffset_);
-	read("thirdPersonFovDegrees", thirdPersonFovDegrees_);
-	read("mechScale", mechScale_);
-	{
-		const std::string start = node["debugStart"].AsString(kDebugStartNames[static_cast<int>(debugStart_)]);
-		for (int i = 0; i < kDebugStartCount; ++i) {
-			if (start == kDebugStartNames[i]) {
-				debugStart_ = static_cast<DebugStart>(i);
-			}
-		}
-	}
-	facility_->LoadTuning(node["facility"]);
-	facility_->SetOrigin(origin_);
-	checklist_->LoadTuning(node["checklist"]);
-	board_->LoadTuning(node["board"]);
-	cable_->LoadTuning(node["cable"]);
-	launch_->LoadTuning(node["launch"]);
-	tachometer_->LoadTuning(node["tachometer"]);
-	thrusters_->LoadTuning(node["thrusters"]);
-	lightning_->LoadTuning(node["lightning"]);
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void StageStartPart::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	auto write = [&node](const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	};
-	node["origin"] = MakeVector3(origin_);
-	node["startUnitsAboveShaftBase"] = JsonValue(static_cast<double>(startUnitsAboveShaftBase_));
-	write("brakeDistance", brakeDistanceTuning_);
-	write("defaultDescentSpeed", defaultDescentSpeed_);
-	write("arriveShakeIntensity", arriveShakeIntensity_);
-	write("arriveShakeSeconds", arriveShakeSeconds_);
-	write("settleSeconds", settleSeconds_);
-	write("hallSunScale", hallSunScale_);
-	write("lampLevelInShaft", lampLevelInShaft_);
-	node["catapultIblPath"] = JsonValue(catapultIblPath_);
-	node["catapultReadyIblPath"] = JsonValue(catapultReadyIblPath_);
-	write("boardAppearDelay", boardAppearDelay_);
-	write("attractLaunchWait", attractLaunchWait_);
-	write("attractViewSwitchDelay", attractViewSwitchDelay_);
-	write("launchPanelHideDelay", launchPanelHideDelay_);
-	write("kickLeadSeconds", kickLeadSeconds_);
-	write("clampStopBeforeExit", clampStopBeforeExit_);
-	write("firstPersonAfterExitSeconds", firstPersonAfterExitSeconds_);
-	write("thirdPersonAfterExitSeconds", thirdPersonAfterExitSeconds_);
-	write("fovKickDegrees", fovKickDegrees_);
-	write("radialBlurMax", radialBlurMax_);
-	node["radialBlurThirdPerson"] = JsonValue(radialBlurThirdPerson_);
-	write("radialBlurMaskDistance", radialBlurMaskDistance_);
-	write("glareDistance", glareDistance_);
-	write("glareMax", glareMax_);
-	write("glareAdaptSeconds", glareAdaptSeconds_);
-	write("skipFadeIn", skipFadeIn_);
-	write("skipFadeHold", skipFadeHold_);
-	write("skipFadeOut", skipFadeOut_);
-	write("nearClip", nearClip_);
-	node["cockpitSignColor"] = MakeVector3({ cockpitSignColor_.x, cockpitSignColor_.y, cockpitSignColor_.z });
-	write("lcdScrollSpeed", lcdScrollSpeed_);
-	node["thirdPersonEye"] = MakeVector3(thirdPersonEye_);
-	node["thirdPersonTarget"] = MakeVector3(thirdPersonTarget_);
-	node["thirdPersonPassTarget"] = MakeVector3(thirdPersonPassTarget_);
-	node["thirdPersonFarTarget"] = MakeVector3(thirdPersonFarTarget_);
-	write("thirdPersonFarDistance", thirdPersonFarDistance_);
-	write("thirdPersonTargetLag", thirdPersonTargetLag_);
-	write("exitDimNear", exitDimNear_);
-	write("exitDimDistance", exitDimDistance_);
-	node["cloudsThroughExit"] = JsonValue(cloudsThroughExit_);
-	node["skyAnchorOffset"] = MakeVector3(skyAnchorOffset_);
-	write("thirdPersonFovDegrees", thirdPersonFovDegrees_);
-	write("mechScale", mechScale_);
-	node["debugStart"] = JsonValue(std::string(kDebugStartNames[static_cast<int>(debugStart_)]));
-	facility_->SaveTuning(node["facility"]);
-	checklist_->SaveTuning(node["checklist"]);
-	board_->SaveTuning(node["board"]);
-	cable_->SaveTuning(node["cable"]);
-	launch_->SaveTuning(node["launch"]);
-	tachometer_->SaveTuning(node["tachometer"]);
-	thrusters_->SaveTuning(node["thrusters"]);
-	lightning_->SaveTuning(node["lightning"]);
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void StageStartPart::LoadCockpitTuning(const JsonValue& node) {
@@ -1162,6 +1084,18 @@ void StageStartPart::LoadCockpitTuning(const JsonValue& node) {
 
 void StageStartPart::OnImGui() {
 #ifdef _DEBUG
+	DrawStateControls();
+
+	DrawDescentAndViewTuning();
+
+	DrawLaunchTuning();
+
+	DrawInspectionTuning();
+#endif // _DEBUG
+}
+
+#ifdef _DEBUG
+void StageStartPart::DrawStateControls() {
 	ImGui::Text("state = %s (%.2f s)  view = %s  active = %s", StateName(state_), stateTime_,
 		view_ == View::FirstPerson ? "1st" : "3rd", active_ ? "yes" : "no");
 	if (state_ == State::Descent) {
@@ -1191,7 +1125,9 @@ void StageStartPart::OnImGui() {
 			debugStart_ = static_cast<DebugStart>(start);
 		}
 	}
+}
 
+void StageStartPart::DrawDescentAndViewTuning() {
 	ImGui::SeparatorText("Descent");
 	if (ImGui::DragFloat3("Origin", &origin_.x, 1.0f)) {
 		facility_->SetOrigin(origin_);
@@ -1248,7 +1184,9 @@ void StageStartPart::OnImGui() {
 	}
 	ImGui::DragFloat("3rd FovY (deg)", &thirdPersonFovDegrees_, 0.1f, 10.0f, 120.0f);
 	ImGui::DragFloat("Mech Scale", &mechScale_, 0.01f, 0.01f, 100.0f);
+}
 
+void StageStartPart::DrawLaunchTuning() {
 	ImGui::SeparatorText("Launch (F5)");
 	ImGui::DragFloat("Panel Hide Delay (3rd, s)", &launchPanelHideDelay_, 0.01f, 0.0f, 5.0f);
 	ImGui::DragFloat("Kick Lead (s before exit)", &kickLeadSeconds_, 0.01f, 0.0f, 3.0f);
@@ -1295,7 +1233,9 @@ void StageStartPart::OnImGui() {
 	if (ImGui::CollapsingHeader("Cable")) {
 		cable_->OnImGui();
 	}
+}
 
+void StageStartPart::DrawInspectionTuning() {
 	ImGui::SeparatorText("Inspection (F4)");
 	ImGui::Checkbox("Hold Checking (stay after all clear)", &holdChecking_);
 	ImGui::DragFloat("Board Appear Delay (s)", &boardAppearDelay_, 0.01f, 0.0f, 5.0f);
@@ -1314,5 +1254,5 @@ void StageStartPart::OnImGui() {
 	if (ImGui::CollapsingHeader("Cockpit Lighting (Hub.json)")) {
 		cockpitLighting_->OnImGui();
 	}
-#endif // _DEBUG
 }
+#endif

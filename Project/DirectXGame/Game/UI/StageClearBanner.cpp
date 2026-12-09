@@ -10,14 +10,13 @@
 #include "Text/TextRenderer.h"
 #include "Vector2.h"
 #include "Vector4.h"
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// これより短い区間は start を過ぎたら終わりとみなす [秒]
-	constexpr float kMinPhaseLength = 1e-4f;
 	// 帯の色（濃い紺）
 	constexpr float kBandColorRed = 0.02f;
 	constexpr float kBandColorGreen = 0.03f;
@@ -72,24 +71,6 @@ namespace {
 	constexpr float kSubOutlineThickness = 1.5f;
 	constexpr float kSubOutlineAlpha = 0.8f;
 
-	/// <summary>0..1 に収める</summary>
-	/// <param name="x">値</param>
-	/// <returns>0..1 に収めた値</returns>
-	float Clamp01(float x) { return (std::clamp)(x, 0.0f, 1.0f); }
-	/// <summary>0..1 の smoothstep</summary>
-	/// <param name="x">値（0..1 に収める）</param>
-	/// <returns>なめらかに補間した値（0..1）</returns>
-	float SmoothStep01(float x) { x = Clamp01(x); return x * x * (3.0f - 2.0f * x); }
-	/// <summary>0..1 の ease-out（3 次）</summary>
-	/// <param name="x">値（0..1 に収める）</param>
-	/// <returns>補間した値（0..1）</returns>
-	float EaseOutCubic(float x) { x = Clamp01(x); const float u = 1.0f - x; return 1.0f - u * u * u; }
-	/// <summary>区間 [start, start+len] での進み具合を求める</summary>
-	/// <param name="t">経過時間 [秒]</param>
-	/// <param name="start">区間の始まり [秒]</param>
-	/// <param name="len">区間の長さ [秒]（ほぼ 0 なら start を過ぎたら 1）</param>
-	/// <returns>進み具合（0..1）</returns>
-	float Phase(float t, float start, float len) { return len <= kMinPhaseLength ? (t >= start ? 1.0f : 0.0f) : Clamp01((t - start) / len); }
 }
 
 void StageClearBanner::Start(float clearTimeSec) {
@@ -123,7 +104,7 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 	const float bandBottom = cy + bandHeight_ * 0.5f;
 
 	// ----- 帯：中央から左右へ伸びる -----
-	const float bandOpen = EaseOutCubic(Phase(time_, 0.0f, bandOpenTime_));
+	const float bandOpen = Easing::EaseOutCubic01(Easing::SpanProgress01(time_, 0.0f, bandOpenTime_));
 	if (bandOpen > 0.0f) {
 		const float w = screenW * bandOpen;
 		tr->DrawRect({ (screenW - w) * 0.5f, bandTop }, { w, bandHeight_ }, { kBandColorRed, kBandColorGreen, kBandColorBlue, bandAlpha_ * bandOpen });
@@ -131,7 +112,7 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 
 	// ----- 金の線：上下の縁を、上は右へ・下は左へ走る -----
 	const Vector4 gold{ 1.0f, 0.82f, 0.42f, 1.0f };
-	const float lineP = EaseOutCubic(Phase(time_, lineStart_, lineTime_));
+	const float lineP = Easing::EaseOutCubic01(Easing::SpanProgress01(time_, lineStart_, lineTime_));
 	if (lineP > 0.0f) {
 		const float full = screenW * lineWidthRatio_;
 		const float left = (screenW - full) * 0.5f;
@@ -145,10 +126,10 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 
 	// ----- 文字：字間が詰まりながら出る。詰まりきる所で一瞬白く -----
 	constexpr const char* kText = "STAGE CLEAR";
-	const float textP = Phase(time_, textStart_, textTime_);
+	const float textP = Easing::SpanProgress01(time_, textStart_, textTime_);
 	if (textP > 0.0f) {
-		const float spacing = textSpacingFrom_ + (textSpacingTo_ - textSpacingFrom_) * EaseOutCubic(textP);
-		const float alpha = SmoothStep01(textP * kTextFadeInRate);
+		const float spacing = textSpacingFrom_ + (textSpacingTo_ - textSpacingFrom_) * Easing::EaseOutCubic01(textP);
+		const float alpha = Easing::SmoothStep01(textP * kTextFadeInRate);
 		// 詰まりきった直後（textP=1 から 0.25 秒）に白へ寄せて戻す
 		const float landT = time_ - (textStart_ + textTime_);
 		const float flash = (landT >= 0.0f && landT < kFlashDuration) ? (1.0f - landT / kFlashDuration) : 0.0f;
@@ -178,11 +159,11 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 	}
 
 	// ----- 光の筋：帯の中を左から右へ（文字の上に薄く重ねる。発光の層は使わない）-----
-	const float sweepP = Phase(time_, sweepStart_, sweepTime_);
+	const float sweepP = Easing::SpanProgress01(time_, sweepStart_, sweepTime_);
 	if (sweepP > 0.0f && sweepP < 1.0f) {
 		const float full = screenW * lineWidthRatio_;
 		const float left = (screenW - full) * 0.5f - sweepWidth_;
-		const float x = left + (full + sweepWidth_) * SmoothStep01(sweepP);
+		const float x = left + (full + sweepWidth_) * Easing::SmoothStep01(sweepP);
 		const float fade = std::sin(sweepP * kPi);
 		// 芯と、その両側の薄い縁
 		tr->DrawRect({ x - sweepWidth_ * 0.5f, bandTop }, { sweepWidth_, bandHeight_ }, { 1.0f, kSweepColorGreen, kSweepColorBlue, sweepAlpha_ * kSweepOuterAlphaRate * fade });
@@ -191,7 +172,7 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 	}
 
 	// ----- クリアタイム（帯の下の線のさらに下）-----
-	const float subP = SmoothStep01(Phase(time_, subStart_, subTime_));
+	const float subP = Easing::SmoothStep01(Easing::SpanProgress01(time_, subStart_, subTime_));
 	if (subP > 0.0f) {
 		const int cs = static_cast<int>(clearTime_ * kCentisecondsPerSecondF + 0.5f);
 		const int mm = (std::min)(cs / kCentisecondsPerMinute, kMaxDisplayMinutes);

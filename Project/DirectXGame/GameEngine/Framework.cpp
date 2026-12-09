@@ -57,6 +57,12 @@ namespace {
 	constexpr int kFontBakePixelHeight = 32;
 	// テキストのフォントのアトラスの一辺 [px]
 	constexpr int kFontAtlasSize = 1024;
+	// Assets.pack の候補パス（先頭から試す）
+	const char* const kPackCandidates[] = {
+		"Resources/Assets.pack",     // Release 配布: exe の横の Resources/（開発時の Project/Resources には無い）
+		"../Generated/Assets.pack",  // 開発時: CWD=Project/ から repo ルート Generated/
+		"../../Assets.pack",         // 直接実行: Generated/Output/Release/ から 2 段上
+	};
 	// 1 MB のバイト数
 	constexpr double kBytesPerMB = 1024.0 * 1024.0;
 	// 1 ms あたりの 100ns 単位の数（GetProcessTimes の単位 → ms）
@@ -126,54 +132,7 @@ void Framework::Initialize() {
 	// セッションログ基盤を最初に起こす（以降の Log() がファイルに残る）
 	SessionLogger::GetInstance()->Initialize();
 
-	// 中央乱数とリプレイの初期化。
-	//   --replay <dir> : そのセッションフォルダの input.log を再生（シードも session.log から復元）
-	//   --seed N        : シードを明示指定（再生時は --replay の復元より優先）
-	//   どちらも無ければ random_device でシード生成し、通常プレイを記録する。
-	{
-		uint32_t seed = 0;
-		bool seedProvided = false;
-		std::string replayDir;
-		int argc = 0;
-		LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
-		if (argv) {
-			for (int i = 1; i < argc; ++i) {
-				if (std::wcscmp(argv[i], L"--seed") == 0 && i + 1 < argc) {
-					seed = static_cast<uint32_t>(std::wcstoul(argv[i + 1], nullptr, kDecimalBase));
-					seedProvided = true;
-				} else if (std::wcscmp(argv[i], L"--replay") == 0 && i + 1 < argc) {
-					const std::wstring w = argv[i + 1];
-					// パスは ASCII 前提。wchar_t→char は明示キャストして C4244 を避ける
-					replayDir.clear();
-					replayDir.reserve(w.size());
-					for (wchar_t c : w) replayDir.push_back(static_cast<char>(c));
-				}
-			}
-			::LocalFree(argv);
-		}
-
-		const bool replay = !replayDir.empty();
-		if (replay) {
-			// input.log を読み込み、記録時シードも復元する
-			ReplaySystem::GetInstance()->InitializeReplay(replayDir);
-			if (!seedProvided && ReplaySystem::GetInstance()->HasLoadedSeed()) {
-				seed = ReplaySystem::GetInstance()->GetLoadedSeed();
-				seedProvided = true;
-			}
-		}
-		if (!seedProvided) {
-			std::random_device rd;
-			seed = rd();
-		}
-		RandomGenerator::GetInstance()->Initialize(seed);
-		Log("[Random] seed=" + std::to_string(seed) +
-			(replay ? " (replay)\n" : (seedProvided ? " (injected)\n" : " (generated)\n")));
-
-		// 通常プレイのときだけ記録を開始する（再生中は記録しない）
-		if (!replay) {
-			ReplaySystem::GetInstance()->InitializeRecord(seed);
-		}
-	}
+	InitializeRandomAndReplay();
 
 	// COMの初期化
 	HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
@@ -193,70 +152,7 @@ void Framework::Initialize() {
 
 	// アセットローダー初期化
 	// 優先順位: CLI 引数 > 環境変数 > Release ビルドのデフォルト pack > 個別ファイル直読み
-	{
-		bool usePack = false;
-#if defined(NDEBUG) && !defined(_DEBUG)
-		usePack = true;  // Release ビルドのデフォルト
-#endif
-		// CLI 引数 (--use-pack / --use-fs / --no-dstorage)
-		int argc = 0;
-		LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
-		if (argv) {
-			for (int i = 1; i < argc; ++i) {
-				if (std::wcscmp(argv[i], L"--use-pack") == 0) {
-					usePack = true;
-				} else if (std::wcscmp(argv[i], L"--use-fs") == 0) {
-					usePack = false;
-				} else if (std::wcscmp(argv[i], L"--no-dstorage") == 0) {
-					noDStorage_ = true;
-				} else if (std::wcscmp(argv[i], L"--bench-textures") == 0) {
-					benchTextures_ = true;
-				} else if (std::wcscmp(argv[i], L"--exit-after-bench") == 0) {
-					exitAfterBench_ = true;
-				} else if (std::wcscmp(argv[i], L"--exit-after") == 0 && i + 1 < argc) {
-					exitAfterSeconds_ = std::wcstod(argv[++i], nullptr);
-				}
-			}
-			::LocalFree(argv);
-		}
-		// 環境変数
-		if (size_t needed = 0; _wgetenv_s(&needed, nullptr, 0, L"USE_PACK_ASSETS") == 0 && needed > 0) {
-			std::wstring buf(needed, L'\0');
-			if (_wgetenv_s(&needed, buf.data(), buf.size(), L"USE_PACK_ASSETS") == 0) {
-				if (!buf.empty() && buf.front() == L'1') {
-					usePack = true;
-				} else if (!buf.empty() && buf.front() == L'0') {
-					usePack = false;
-				}
-			}
-		}
-
-		if (usePack) {
-			// 候補パス（先頭から試す）:
-			//   Release 配布: exe と同じ階層の Resources/Assets.pack
-			//   開発時 (CWD=Project/): リポジトリルート側の ../Generated/Assets.pack
-			const char* candidates[] = {
-				"Resources/Assets.pack",     // Release 配布: exe の横の Resources/（開発時の Project/Resources には無い）
-				"../Generated/Assets.pack",  // 開発時: CWD=Project/ から repo ルート Generated/
-				"../../Assets.pack",         // 直接実行: Generated/Output/Release/ から 2 段上
-			};
-			bool opened = false;
-			for (const char* p : candidates) {
-				if (AssetLocator::GetInstance()->InitializeFromPack(p)) {
-					Log(std::string("[AssetLocator] mode = pack (") + p + ")\n");
-					opened = true;
-					break;
-				}
-			}
-			if (!opened) {
-				AssetLocator::GetInstance()->InitializeFromFilesystem();
-				Log("[AssetLocator] pack mode requested but Assets.pack not found; falling back to FS\n");
-			}
-		} else {
-			AssetLocator::GetInstance()->InitializeFromFilesystem();
-			Log("[AssetLocator] mode = filesystem\n");
-		}
-	}
+	InitializeAssetLocator();
 
 	dxCore_ = std::make_unique<DirectXCore>();
 	dxCore_->Initialize(winApp_.get());
@@ -267,52 +163,7 @@ void Framework::Initialize() {
 	}
 
 	// DirectStorage 初期化（device 作成後すぐ）
-	if (DStorageManager::GetInstance()->Initialize(dxCore_->GetDevice())) {
-		// 診断: CWD と GDeflate GPU サポート状況をログ出力
-		{
-			std::error_code ec;
-			Log("[Diag] CWD = " + std::filesystem::current_path(ec).string() + "\n");
-		}
-		DSTORAGE_COMPRESSION_SUPPORT gdSupport =
-			DStorageManager::GetInstance()->QueryGDeflateSupport();
-		Log(std::format(
-			"[Diag] GDeflate support: GPU_OPTIMIZED={} GPU_FALLBACK={} CPU_FALLBACK={}\n",
-			(gdSupport & DSTORAGE_COMPRESSION_SUPPORT_GPU_OPTIMIZED) ? "Y" : "N",
-			(gdSupport & DSTORAGE_COMPRESSION_SUPPORT_GPU_FALLBACK)  ? "Y" : "N",
-			(gdSupport & DSTORAGE_COMPRESSION_SUPPORT_CPU_FALLBACK)  ? "Y" : "N"));
-
-		// pack ファイルを開く（dev/release で候補を順に試す）
-		const char* packCandidates[] = {
-			"Resources/Assets.pack",     // Release 配布: exe の横の Resources/（開発時の Project/Resources には無い）
-			"../Generated/Assets.pack",  // 開発時: CWD=Project/ から repo ルート Generated/
-			"../../Assets.pack",         // 直接実行: Generated/Output/Release/ から 2 段上
-		};
-		for (const char* p : packCandidates) {
-			std::error_code ec;
-			auto sz = std::filesystem::file_size(p, ec);
-			Log(std::format("[Diag] pack candidate '{}' : {}\n",
-				p, ec ? std::string("missing") : std::format("{} bytes", sz)));
-			if (DStorageManager::GetInstance()->OpenPackFile(p)) {
-				Log(std::format("[Diag] DStorage opened '{}'\n", p));
-				break;
-			}
-		}
-		// D.1 検証: pack ヘッダーを EnqueueMemoryRead で読んでログ出力
-		if (auto* file = DStorageManager::GetInstance()->GetPackFile()) {
-			uint32_t header[kPackHeaderWordCount] = {};
-			DStorageManager::GetInstance()->EnqueueMemoryRead(file, 0, sizeof(header), header);
-			DStorageManager::GetInstance()->SubmitAndWait();
-			Log("[DStorage TEST] magic=0x" + std::format("{:08X}", header[0]) +
-			    " version=" + std::to_string(header[1]) +
-			    " asset_count=" + std::to_string(header[2]) +
-			    " index_offset=" + std::to_string(header[3]) + "\n");
-		}
-		// --no-dstorage: 初期化後に経路を封じる（KPI 計測用）
-		if (noDStorage_) {
-			DStorageManager::GetInstance()->SetEnabled(false);
-			Log("[DStorage] disabled by --no-dstorage (KPI measurement)\n");
-		}
-	}
+	InitializeDirectStorage();
 
 	srvManager_ = std::make_unique<SRVManager>();
 	srvManager_->Initialize(dxCore_.get());
@@ -331,9 +182,195 @@ void Framework::Initialize() {
 	//   ここ（デバイス生成後）で呼んでも D3D12 に無視されるため以前のコードは実質無効だった）。
 	// GBV を使いたいときは実行時引数 --gpu-validation を付ける。
 
-	//=========================
-	// エラー、警告が出たら即停止
-	//=========================
+	// エラー、警告が出たら即停止（Debug のみ）
+	SetupDebugInfoQueue();
+
+	// dxcCompilerを初期化
+	InitializeShaderCompiler();
+
+	// 描画まわりのマネージャー（ライト・スプライト・テクスチャ・モデル・3D・影・スキニング・スカイボックス・パーティクル・文字・プリミティブ・線）
+	InitializeRenderingManagers();
+
+	// サウンドマネージャーの初期化
+	SoundManager::GetInstance()->Initialize();
+
+	// 初期化時（SoundManagerのInitialize後に呼ぶ）
+	CameraCapture::GetInstance()->Initialize();
+
+	//==============================
+	// Inputの初期化
+	//==============================
+	input_ = std::make_unique<InputManager>();
+	input_->Initialize(winApp_.get());
+
+	//==============================
+	// シーンランナー（実体はゲームの SceneManager）の初期化
+	//==============================
+	if (auto* runner = GetSceneRunner()) {
+		runner->Initialize(
+			spriteManager_.get(),
+			object3DManager_.get(),
+			skyboxManager_.get(),
+			dxCore_.get(),
+			srvManager_.get(),
+			input_.get(),
+			skinningComputeManager_.get()
+		);
+	}
+
+	// ViewportとScissor
+	InitializeViewport();
+}
+
+void Framework::InitializeRandomAndReplay() {
+	uint32_t seed = 0;
+	bool seedProvided = false;
+	std::string replayDir;
+	int argc = 0;
+	LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+	if (argv) {
+		for (int i = 1; i < argc; ++i) {
+			if (std::wcscmp(argv[i], L"--seed") == 0 && i + 1 < argc) {
+				seed = static_cast<uint32_t>(std::wcstoul(argv[i + 1], nullptr, kDecimalBase));
+				seedProvided = true;
+			} else if (std::wcscmp(argv[i], L"--replay") == 0 && i + 1 < argc) {
+				const std::wstring w = argv[i + 1];
+				// パスは ASCII 前提。wchar_t→char は明示キャストして C4244 を避ける
+				replayDir.clear();
+				replayDir.reserve(w.size());
+				for (wchar_t c : w) replayDir.push_back(static_cast<char>(c));
+			}
+		}
+		::LocalFree(argv);
+	}
+
+	const bool replay = !replayDir.empty();
+	if (replay) {
+		// input.log を読み込み、記録時シードも復元する
+		ReplaySystem::GetInstance()->InitializeReplay(replayDir);
+		if (!seedProvided && ReplaySystem::GetInstance()->HasLoadedSeed()) {
+			seed = ReplaySystem::GetInstance()->GetLoadedSeed();
+			seedProvided = true;
+		}
+	}
+	if (!seedProvided) {
+		std::random_device rd;
+		seed = rd();
+	}
+	RandomGenerator::GetInstance()->Initialize(seed);
+	Log("[Random] seed=" + std::to_string(seed) +
+		(replay ? " (replay)\n" : (seedProvided ? " (injected)\n" : " (generated)\n")));
+
+	// 通常プレイのときだけ記録を開始する（再生中は記録しない）
+	if (!replay) {
+		ReplaySystem::GetInstance()->InitializeRecord(seed);
+	}
+}
+
+void Framework::InitializeAssetLocator() {
+	bool usePack = false;
+#if defined(NDEBUG) && !defined(_DEBUG)
+	usePack = true;  // Release ビルドのデフォルト
+#endif
+	// CLI 引数 (--use-pack / --use-fs / --no-dstorage)
+	int argc = 0;
+	LPWSTR* argv = ::CommandLineToArgvW(::GetCommandLineW(), &argc);
+	if (argv) {
+		for (int i = 1; i < argc; ++i) {
+			if (std::wcscmp(argv[i], L"--use-pack") == 0) {
+				usePack = true;
+			} else if (std::wcscmp(argv[i], L"--use-fs") == 0) {
+				usePack = false;
+			} else if (std::wcscmp(argv[i], L"--no-dstorage") == 0) {
+				noDStorage_ = true;
+			} else if (std::wcscmp(argv[i], L"--bench-textures") == 0) {
+				benchTextures_ = true;
+			} else if (std::wcscmp(argv[i], L"--exit-after-bench") == 0) {
+				exitAfterBench_ = true;
+			} else if (std::wcscmp(argv[i], L"--exit-after") == 0 && i + 1 < argc) {
+				exitAfterSeconds_ = std::wcstod(argv[++i], nullptr);
+			}
+		}
+		::LocalFree(argv);
+	}
+	// 環境変数
+	if (size_t needed = 0; _wgetenv_s(&needed, nullptr, 0, L"USE_PACK_ASSETS") == 0 && needed > 0) {
+		std::wstring buf(needed, L'\0');
+		if (_wgetenv_s(&needed, buf.data(), buf.size(), L"USE_PACK_ASSETS") == 0) {
+			if (!buf.empty() && buf.front() == L'1') {
+				usePack = true;
+			} else if (!buf.empty() && buf.front() == L'0') {
+				usePack = false;
+			}
+		}
+	}
+
+	if (usePack) {
+		// 候補パス（kPackCandidates）を先頭から試す
+		bool opened = false;
+		for (const char* p : kPackCandidates) {
+			if (AssetLocator::GetInstance()->InitializeFromPack(p)) {
+				Log(std::string("[AssetLocator] mode = pack (") + p + ")\n");
+				opened = true;
+				break;
+			}
+		}
+		if (!opened) {
+			AssetLocator::GetInstance()->InitializeFromFilesystem();
+			Log("[AssetLocator] pack mode requested but Assets.pack not found; falling back to FS\n");
+		}
+	} else {
+		AssetLocator::GetInstance()->InitializeFromFilesystem();
+		Log("[AssetLocator] mode = filesystem\n");
+	}
+}
+
+void Framework::InitializeDirectStorage() {
+	if (!DStorageManager::GetInstance()->Initialize(dxCore_->GetDevice())) {
+		return;
+	}
+	// 診断: CWD と GDeflate GPU サポート状況をログ出力
+	{
+		std::error_code ec;
+		Log("[Diag] CWD = " + std::filesystem::current_path(ec).string() + "\n");
+	}
+	DSTORAGE_COMPRESSION_SUPPORT gdSupport =
+		DStorageManager::GetInstance()->QueryGDeflateSupport();
+	Log(std::format(
+		"[Diag] GDeflate support: GPU_OPTIMIZED={} GPU_FALLBACK={} CPU_FALLBACK={}\n",
+		(gdSupport & DSTORAGE_COMPRESSION_SUPPORT_GPU_OPTIMIZED) ? "Y" : "N",
+		(gdSupport & DSTORAGE_COMPRESSION_SUPPORT_GPU_FALLBACK)  ? "Y" : "N",
+		(gdSupport & DSTORAGE_COMPRESSION_SUPPORT_CPU_FALLBACK)  ? "Y" : "N"));
+
+	// pack ファイルを開く（dev/release で候補を順に試す）
+	for (const char* p : kPackCandidates) {
+		std::error_code ec;
+		auto sz = std::filesystem::file_size(p, ec);
+		Log(std::format("[Diag] pack candidate '{}' : {}\n",
+			p, ec ? std::string("missing") : std::format("{} bytes", sz)));
+		if (DStorageManager::GetInstance()->OpenPackFile(p)) {
+			Log(std::format("[Diag] DStorage opened '{}'\n", p));
+			break;
+		}
+	}
+	// D.1 検証: pack ヘッダーを EnqueueMemoryRead で読んでログ出力
+	if (auto* file = DStorageManager::GetInstance()->GetPackFile()) {
+		uint32_t header[kPackHeaderWordCount] = {};
+		DStorageManager::GetInstance()->EnqueueMemoryRead(file, 0, sizeof(header), header);
+		DStorageManager::GetInstance()->SubmitAndWait();
+		Log("[DStorage TEST] magic=0x" + std::format("{:08X}", header[0]) +
+		    " version=" + std::to_string(header[1]) +
+		    " asset_count=" + std::to_string(header[2]) +
+		    " index_offset=" + std::to_string(header[3]) + "\n");
+	}
+	// --no-dstorage: 初期化後に経路を封じる（KPI 計測用）
+	if (noDStorage_) {
+		DStorageManager::GetInstance()->SetEnabled(false);
+		Log("[DStorage] disabled by --no-dstorage (KPI measurement)\n");
+	}
+}
+
+void Framework::SetupDebugInfoQueue() {
 #ifdef _DEBUG
 	Microsoft::WRL::ComPtr<ID3D12InfoQueue> infoQueue = nullptr;
 	if (SUCCEEDED(dxCore_->GetDevice()->QueryInterface(IID_PPV_ARGS(&infoQueue)))) {
@@ -365,9 +402,10 @@ void Framework::Initialize() {
 		infoQueue->PushStorageFilter(&filter);
 	}
 #endif // _DEBUG
+}
 
-	// dxcCompilerを初期化
-	hr = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxcUtils_));
+void Framework::InitializeShaderCompiler() {
+	HRESULT hr = DxcCreateInstance(CLSID_DxcUtils, IID_PPV_ARGS(&dxcUtils_));
 	assert(SUCCEEDED(hr));
 	hr = DxcCreateInstance(CLSID_DxcCompiler, IID_PPV_ARGS(&dxcCompiler_));
 	assert(SUCCEEDED(hr));
@@ -375,7 +413,25 @@ void Framework::Initialize() {
 	// 現時点でincludeはしないがincludeに対応するための設定を行う
 	hr = dxcUtils_->CreateDefaultIncludeHandler(&includeHandler_);
 	assert(SUCCEEDED(hr));
+}
 
+void Framework::RunTextureBenchmarkIfRequested() {
+	if (!benchTextures_) {
+		return;
+	}
+	auto* lp = LoadProfiler::GetInstance();
+	lp->SetMeasurementMode(true);
+	const std::vector<std::string> paths =
+		TextureLoadBenchmark::LoadOrCreateList(TextureLoadBenchmark::kDefaultListPath);
+	lp->AddBenchResult(TextureLoadBenchmark::Run(dxCore_.get(), paths));
+	lp->AppendBenchCsv("Logs/load_bench.csv");
+	if (exitAfterBench_) {
+		lp->LogSummary();
+		endRequest_ = true;
+	}
+}
+
+void Framework::InitializeRenderingManagers() {
 	// ライトの初期化
 	LightManager::GetInstance()->Initialize(dxCore_.get());
 
@@ -389,18 +445,7 @@ void Framework::Initialize() {
 
 	// テクスチャロード計測（--bench-textures）。シーン/トランジション等がテクスチャを読む前に行い、
 	// 全 .dds を未ロードの状態から測る。読み込んだテクスチャはそのまま残り、以降のシーンで再利用される。
-	if (benchTextures_) {
-		auto* lp = LoadProfiler::GetInstance();
-		lp->SetMeasurementMode(true);
-		const std::vector<std::string> paths =
-			TextureLoadBenchmark::LoadOrCreateList(TextureLoadBenchmark::kDefaultListPath);
-		lp->AddBenchResult(TextureLoadBenchmark::Run(dxCore_.get(), paths));
-		lp->AppendBenchCsv("Logs/load_bench.csv");
-		if (exitAfterBench_) {
-			lp->LogSummary();
-			endRequest_ = true;
-		}
-	}
+	RunTextureBenchmarkIfRequested();
 
 	// モデルマネージャーの初期化
 	ModelManager::GetInstance()->Initialize(dxCore_.get());
@@ -440,37 +485,9 @@ void Framework::Initialize() {
 
 	// 線描画パイプラインの初期化
 	LineRenderer::GetInstance()->Initialize(dxCore_.get());
+}
 
-	// サウンドマネージャーの初期化
-	SoundManager::GetInstance()->Initialize();
-
-	// 初期化時（SoundManagerのInitialize後に呼ぶ）
-	CameraCapture::GetInstance()->Initialize();
-
-	//==============================
-	// Inputの初期化
-	//==============================
-	input_ = std::make_unique<InputManager>();
-	input_->Initialize(winApp_.get());
-
-	//==============================
-	// シーンランナー（実体はゲームの SceneManager）の初期化
-	//==============================
-	if (auto* runner = GetSceneRunner()) {
-		runner->Initialize(
-			spriteManager_.get(),
-			object3DManager_.get(),
-			skyboxManager_.get(),
-			dxCore_.get(),
-			srvManager_.get(),
-			input_.get(),
-			skinningComputeManager_.get()
-		);
-	}
-
-	//=========================
-	// ViewportとScissor
-	//=========================
+void Framework::InitializeViewport() {
 	// ビューポート（描画解像度。ゲームが後から変える場合は DirectXCore::GetRenderWidth を正とする）
 	viewport_.Width = static_cast<float>(dxCore_->GetRenderWidth());
 	viewport_.Height = static_cast<float>(dxCore_->GetRenderHeight());

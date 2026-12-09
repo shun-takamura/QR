@@ -220,6 +220,14 @@ public:
     const std::vector<std::string>& GetJointNames() const { return jointNames_; }
 
 private:
+    /// <summary>submesh ごとにマテリアル・テクスチャ・法線マップを貼り替えて分割ドローする（VBV / IBV は呼び出し側で結ぶ）</summary>
+    /// <param name="cmd">コマンドリスト</param>
+    void DrawSubmeshes(ID3D12GraphicsCommandList* cmd);
+    /// <summary>全インデックスを 1 回で描く（ID パス・影のパス。PSO とルートシグネチャはパス側で設定済み）</summary>
+    /// <param name="cmd">コマンドリスト</param>
+    /// <param name="vertexBufferView">使う頂点バッファ（スキニング済みなど）</param>
+    void DrawAllIndices(ID3D12GraphicsCommandList* cmd, const D3D12_VERTEX_BUFFER_VIEW& vertexBufferView);
+
     /// <summary>assimp 経路の頂点バッファを作る（DirectStorage 経路なら DEFAULT heap に作って転送）</summary>
     /// <param name="dxCore">デバイスの取得元</param>
     void CreateVertexData(DirectXCore* dxCore);
@@ -230,10 +238,6 @@ private:
     /// <param name="dxCore">デバイスの取得元</param>
     void CreateIndexData(DirectXCore* dxCore);
 
-    /// <summary>assimp のノードを再帰的に Node へ変換する（右手→左手に合わせて X を反転）</summary>
-    /// <param name="node">assimp のノード</param>
-    /// <returns>変換した Node</returns>
-    Node ReadNode(aiNode* node);
     /// <summary>assimp でモデルを読み、頂点・インデックス・ノード階層・スキンを modelData_ に入れる</summary>
     /// <param name="directoryPath">モデルのあるディレクトリ</param>
     /// <param name="filename">モデルのファイル名</param>

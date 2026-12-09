@@ -61,6 +61,20 @@ public:
 	const KeyConfig::Options& GetKeyConfigOptions() const { return keyConfigOptions_; }
 
 private:
+	// ----- Initialize の部品 -----
+	/// <summary>エンティティを作る・壊す時の処理（ゲームプレイの表・エディタ・コリジョンへの登録）を配線する</summary>
+	void WireEntityHooks();
+	/// <summary>エディタ（エンジン）がゲームの実体に触るための関数を配線する（今のシーン・タグ・コライダーなど）</summary>
+	void WireEditorHostHooks();
+	/// <summary>描画解像度を決める（既定はフル HD。--render-res <幅>x<高さ> で変える）</summary>
+	void ApplyRenderResolutionFromCommandLine();
+	/// <summary>全シーン共通の GPU パーティクルとエフェクトを初期化し、エフェクトの定義を全部読む</summary>
+	void InitializeEffects();
+	/// <summary>最初のシーンを作る（--start-scene で指定、--fullscreen で枠なしフルスクリーン）</summary>
+	void StartFirstScene();
+	/// <summary>ポストエフェクトを作り、白黒の演出の並びを読む</summary>
+	void InitializePostEffect();
+
 	// ----- 1 フレームの描画パス（Draw がこの順に呼ぶ。順番の理由は Game.cpp の各関数のコメント） -----
 	/// <summary>影の深度（CSM）を書く。受光側のリソースは Object3DManager に渡す</summary>
 	void RenderShadowPass();
@@ -109,6 +123,9 @@ private:
 	void RenderUIPass(Scene* scene);
 
 #ifdef _DEBUG
+	/// <summary>ビューポートに表示する、ポストエフェクト後の最終出力の RT を作る</summary>
+	void CreateViewportRenderTexture();
+
 	/// <summary>
 	/// ゲーム型に触るエディタウィンドウ／パネルを ImGuiManager へ追加登録する。
 	/// エンジン側はゲームを名指しできないため、配線はこちらから行う（依存性の逆転）。

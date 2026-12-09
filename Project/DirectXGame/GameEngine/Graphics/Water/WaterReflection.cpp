@@ -181,7 +181,7 @@ void WaterReflection::RenderInternal(const Matrix4x4& viewProjection, const Vect
 		if (!t->GetWorldBoundingSphere(center, radius)) {
 			return true;
 		}
-		const float distance = Length(Vector3{ center.x - camPos.x, center.y - camPos.y, center.z - camPos.z }) - radius;
+		const float distance = Length(Subtract(center, camPos)) - radius;
 		return distance <= farClip_;
 	};
 	visibleTargets_.clear();

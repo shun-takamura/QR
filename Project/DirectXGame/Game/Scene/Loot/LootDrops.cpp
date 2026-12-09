@@ -23,21 +23,6 @@ namespace {
 	// 自機の近くで縮んだときの大きさの最小（倍率）
 	constexpr float kShrinkMinScale = 0.4f;
 
-	/// <summary>2 つのベクトルを足す</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルを引く</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a − b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="a">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>a × s</returns>
-	Vector3 Scale(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
 }
 
 void LootDrops::Initialize(ILootDropsHost* host) {
@@ -100,7 +85,7 @@ void LootDrops::Spawn(const std::string& itemId, const std::string& prefab, int 
 	p.itemId = itemId;
 	p.amount = amount;
 	p.source = source;
-	p.offset = Sub(pos, target);
+	p.offset = Subtract(pos, target);
 	// 弾ける向き：上半分の球の中でばらつかせる
 	const float yaw = RandRange(0.0f, kTwoPi);
 	const float up = RandRange(kPopUpMin, 1.0f);

@@ -170,6 +170,13 @@ protected:
 	void ResetToIdle();
 
 private:
+	/// <summary>覆い始める（Start / StartCovered の共通部分）。遷移中なら何もしない</summary>
+	/// <param name="startState">最初の状態（FadeIn か、いきなり覆った Hold）</param>
+	/// <param name="onSceneChange">覆い切った時に呼ぶ関数</param>
+	/// <param name="playReveal">覆った後に明けるか</param>
+	/// <returns>始めたら true（遷移中で始めなかったら false）</returns>
+	bool BeginCover(TransitionState startState, std::function<void()> onSceneChange, bool playReveal);
+
 	/// <summary>何もしていない状態へ戻して OnFinished を呼ぶ</summary>
 	void Finish();
 

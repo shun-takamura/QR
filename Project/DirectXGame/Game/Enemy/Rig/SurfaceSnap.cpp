@@ -58,25 +58,6 @@ namespace {
 	// 裏で索引を作っているタスク（ClearCache で終わるのを待つ）
 	std::vector<std::future<void>> gBuildTasks;
 
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	Vector3 Mul(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
-	float Dot3(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-	Vector3 Cross3(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-
-	/// <summary>向きを行列で回す（平行移動は入れない）</summary>
-	/// <param name="v">向き</param>
-	/// <param name="m">行列（行ベクトル規約）</param>
-	/// <returns>回した向き</returns>
-	Vector3 TransformDir(const Vector3& v, const Matrix4x4& m) {
-		return {
-			v.x * m.m[0][0] + v.y * m.m[1][0] + v.z * m.m[2][0],
-			v.x * m.m[0][1] + v.y * m.m[1][1] + v.z * m.m[2][1],
-			v.x * m.m[0][2] + v.y * m.m[1][2] + v.z * m.m[2][2] };
-	}
-
 	/// <summary>頂点の位置（ローカル）</summary>
 	/// <param name="vd">頂点</param>
 	/// <returns>位置</returns>
@@ -191,44 +172,6 @@ namespace {
 		return e.grid.get();
 	}
 
-	/// <summary>三角形の上で点 p にいちばん近い点（Ericson「Real-Time Collision Detection」5.1.5）</summary>
-	/// <param name="p">点</param>
-	/// <param name="a">頂点 A</param>
-	/// <param name="b">頂点 B</param>
-	/// <param name="c">頂点 C</param>
-	/// <returns>いちばん近い点</returns>
-	Vector3 ClosestPointOnTriangle(const Vector3& p, const Vector3& a, const Vector3& b, const Vector3& c) {
-		const Vector3 ab = Sub(b, a), ac = Sub(c, a), ap = Sub(p, a);
-		const float d1 = Dot3(ab, ap), d2 = Dot3(ac, ap);
-		if (d1 <= 0.0f && d2 <= 0.0f) {
-			return a;
-		}
-		const Vector3 bp = Sub(p, b);
-		const float d3 = Dot3(ab, bp), d4 = Dot3(ac, bp);
-		if (d3 >= 0.0f && d4 <= d3) {
-			return b;
-		}
-		const float vc = d1 * d4 - d3 * d2;
-		if (vc <= 0.0f && d1 >= 0.0f && d3 <= 0.0f) {
-			return Add(a, Mul(ab, d1 / (d1 - d3)));
-		}
-		const Vector3 cp = Sub(p, c);
-		const float d5 = Dot3(ab, cp), d6 = Dot3(ac, cp);
-		if (d6 >= 0.0f && d5 <= d6) {
-			return c;
-		}
-		const float vb = d5 * d2 - d1 * d6;
-		if (vb <= 0.0f && d2 >= 0.0f && d6 <= 0.0f) {
-			return Add(a, Mul(ac, d2 / (d2 - d6)));
-		}
-		const float va = d3 * d6 - d5 * d4;
-		if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) {
-			return Add(b, Mul(Sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
-		}
-		const float denom = 1.0f / (va + vb + vc);
-		return Add(a, Add(Mul(ab, vb * denom), Mul(ac, vc * denom)));
-	}
-
 	/// <summary>吸着してよい物か（Terrain タグ、またはプレハブ由来でないタグなしの置物）</summary>
 	/// <param name="obj">Object3D</param>
 	/// <returns>吸着してよければ true</returns>
@@ -260,8 +203,8 @@ namespace SurfaceSnap {
 			Vector3 sphereCenter{};
 			float sphereRadius = 0.0f;
 			if (obj->GetWorldBoundingSphere(sphereCenter, sphereRadius)) {
-				const Vector3 d = Sub(pos, sphereCenter);
-				if (std::sqrt(Dot3(d, d)) - sphereRadius > bestDist) {
+				const Vector3 d = Subtract(pos, sphereCenter);
+				if (Length(d) - sphereRadius > bestDist) {
 					continue;
 				}
 			}
@@ -301,23 +244,23 @@ namespace SurfaceSnap {
 						const Vector3 b = TransformCoordinate(PositionOf(vb), world);
 						const Vector3 c = TransformCoordinate(PositionOf(vc), world);
 						const Vector3 q = ClosestPointOnTriangle(pos, a, b, c);
-						const Vector3 d = Sub(pos, q);
-						const float dist = std::sqrt(Dot3(d, d));
+						const Vector3 d = Subtract(pos, q);
+						const float dist = Length(d);
 						if (dist >= bestDist) {
 							continue;
 						}
-						Vector3 n = Cross3(Sub(b, a), Sub(c, a));
-						const float nl = std::sqrt(Dot3(n, n));
+						Vector3 n = Cross(Subtract(b, a), Subtract(c, a));
+						const float nl = Length(n);
 						if (nl < kNearZeroLength) {
 							continue; // つぶれた三角形
 						}
-						n = Mul(n, 1.0f / nl);
+						n = Scale(n, 1.0f / nl);
 						// 巻き方向に頼らず、頂点の法線（外向き）にそろえる
-						const Vector3 vn = TransformDir(
+						const Vector3 vn = TransformDirection(
 							{ va.normal.x + vb.normal.x + vc.normal.x, va.normal.y + vb.normal.y + vc.normal.y, va.normal.z + vb.normal.z + vc.normal.z },
 							world);
-						if (Dot3(n, vn) < 0.0f) {
-							n = Mul(n, -1.0f);
+						if (Dot(n, vn) < 0.0f) {
+							n = Scale(n, -1.0f);
 						}
 						bestDist = dist;
 						out.point = q;

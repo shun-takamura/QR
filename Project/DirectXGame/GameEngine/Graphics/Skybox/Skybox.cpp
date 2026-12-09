@@ -2,6 +2,7 @@
 #include "SkyboxManager.h"
 #include "PepperMacros.h"
 #include "Cloud/CloudLayer.h"
+#include "MathUtility.h"
 namespace {
     // 定数バッファの大きさを 256 バイト境界へ切り上げるためのマスク（256 - 1）
     constexpr int kConstantBufferAlignMask = 255;
@@ -125,10 +126,7 @@ void Skybox::Update(float deltaTime)
             t = 1.0f;
             isColorFading_ = false;
         }
-        currentColor_.x = colorFadeStart_.x + (colorFadeTarget_.x - colorFadeStart_.x) * t;
-        currentColor_.y = colorFadeStart_.y + (colorFadeTarget_.y - colorFadeStart_.y) * t;
-        currentColor_.z = colorFadeStart_.z + (colorFadeTarget_.z - colorFadeStart_.z) * t;
-        currentColor_.w = colorFadeStart_.w + (colorFadeTarget_.w - colorFadeStart_.w) * t;
+        currentColor_ = Lerp(colorFadeStart_, colorFadeTarget_, t);
         if (materialData_) {
             materialData_->color = currentColor_;
         }

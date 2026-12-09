@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "MathUtility.h"
 
 namespace {
 	// 新しいスプラインの既定の制御点の左右の広がり [m]
@@ -69,11 +70,7 @@ Vector3 SplineCurveActor::Sample(float t01) const {
 	if (n == 2) {
 		// 線形補間
 		float t = std::clamp(t01, 0.0f, 1.0f);
-		return {
-			points_[0].x + (points_[1].x - points_[0].x) * t,
-			points_[0].y + (points_[1].y - points_[0].y) * t,
-			points_[0].z + (points_[1].z - points_[0].z) * t,
-		};
+		return Lerp(points_[0], points_[1], t);
 	}
 
 	// Catmull-Rom: n-1 セグメント。t01 をどのセグメントに落とすか
@@ -87,23 +84,7 @@ Vector3 SplineCurveActor::Sample(float t01) const {
 	const Vector3& p2 = Clamped(points_, seg + 1);
 	const Vector3& p3 = Clamped(points_, seg + 2);
 
-	float t2 = tLocal * tLocal;
-	float t3 = t2 * tLocal;
-
-	Vector3 r;
-	r.x = 0.5f * ((2.0f * p1.x) +
-		(-p0.x + p2.x) * tLocal +
-		(2.0f * p0.x - 5.0f * p1.x + 4.0f * p2.x - p3.x) * t2 +
-		(-p0.x + 3.0f * p1.x - 3.0f * p2.x + p3.x) * t3);
-	r.y = 0.5f * ((2.0f * p1.y) +
-		(-p0.y + p2.y) * tLocal +
-		(2.0f * p0.y - 5.0f * p1.y + 4.0f * p2.y - p3.y) * t2 +
-		(-p0.y + 3.0f * p1.y - 3.0f * p2.y + p3.y) * t3);
-	r.z = 0.5f * ((2.0f * p1.z) +
-		(-p0.z + p2.z) * tLocal +
-		(2.0f * p0.z - 5.0f * p1.z + 4.0f * p2.z - p3.z) * t2 +
-		(-p0.z + 3.0f * p1.z - 3.0f * p2.z + p3.z) * t3);
-	return r;
+	return CatmullRom(p0, p1, p2, p3, tLocal);
 }
 
 void SplineCurveActor::DrawDebug() const {

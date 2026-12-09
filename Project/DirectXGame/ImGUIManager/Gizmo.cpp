@@ -32,17 +32,6 @@ namespace {
         return r;
     }
 
-    /// <summary>外積（プロジェクトに Cross 関数が無いためここで実装）</summary>
-    /// <param name="a">左辺</param>
-    /// <param name="b">右辺</param>
-    /// <returns>a × b</returns>
-    Vector3 Cross(const Vector3& a, const Vector3& b) {
-        return {
-            a.y * b.z - a.z * b.y,
-            a.z * b.x - a.x * b.z,
-            a.x * b.y - a.y * b.x
-        };
-    }
 }
 
 bool Gizmo::WorldToScreen(const Vector3& worldPos, const Matrix4x4& viewProj,
@@ -103,17 +92,72 @@ void Gizmo::Draw(IImGuiEditable* selected, const Camera* camera,
     };
 
     // スクリーン座標に変換
-    ImVec2 originScreen;
-    if (!WorldToScreen(origin, viewProj, imagePos, imageSize, originScreen)) {
+    ScreenAxes axes;
+    if (!WorldToScreen(origin, viewProj, imagePos, imageSize, axes.origin)) {
         return;
     }
-
-    ImVec2 axisEndScreen[3];
-    bool axisVisible[3] = { false, false, false };
     for (int i = 0; i < 3; ++i) {
-        axisVisible[i] = WorldToScreen(axisEndWorld[i], viewProj, imagePos, imageSize, axisEndScreen[i]);
+        axes.visible[i] = WorldToScreen(axisEndWorld[i], viewProj, imagePos, imageSize, axes.axisEnd[i]);
     }
 
+    ImGuiIO& io = ImGui::GetIO();
+    ImVec2 mousePos = io.MousePos;
+
+    // ホバー判定（ドラッグ中は無視）
+    const int hoverAxis = (activeAxis_ < 0) ? FindHoverAxis(mousePos, axes) : -1;
+
+    DrawHandles(axes, hoverAxis);
+
+    // ドラッグ開始
+    if (activeAxis_ < 0 && hoverAxis >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        BeginDrag(hoverAxis, mousePos, origin, camera);
+    }
+
+    // ドラッグ中
+    if (activeAxis_ >= 0) {
+        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            ImVec2 mouseDelta = ImVec2(
+                mousePos.x - dragStartMousePos_.x,
+                mousePos.y - dragStartMousePos_.y
+            );
+            Vector3 newPos{};
+            const bool moved = (activeAxis_ == kCenterAxis)
+                ? DragFree(mouseDelta, viewProj, imagePos, imageSize, newPos)
+                : DragAlongAxis(mouseDelta, viewProj, imagePos, imageSize, newPos);
+            if (moved) {
+                *translatePtr = newPos;
+            }
+        } else {
+            // ドラッグ終了
+            activeAxis_ = -1;
+        }
+    }
+}
+
+int Gizmo::FindHoverAxis(ImVec2 mousePos, const ScreenAxes& axes) {
+    // 中央ハンドル（白円）を最優先でヒット判定し、軸ハンドルは外側にある分だけを扱う
+    float dxc = mousePos.x - axes.origin.x;
+    float dyc = mousePos.y - axes.origin.y;
+    float distCenter = std::sqrt(dxc * dxc + dyc * dyc);
+    if (distCenter < kCenterRadius + kHandleHitThreshold * 0.5f) {
+        return kCenterAxis;  // 中央 = 自由移動
+    }
+    int hoverAxis = -1;
+    float minDist = kHandleHitThreshold;
+    for (int i = 0; i < 3; ++i) {
+        if (!axes.visible[i]) {
+            continue;
+        }
+        float dist = DistancePointToLineSegment(mousePos, axes.origin, axes.axisEnd[i]);
+        if (dist < minDist) {
+            minDist = dist;
+            hoverAxis = i;
+        }
+    }
+    return hoverAxis;
+}
+
+void Gizmo::DrawHandles(const ScreenAxes& axes, int hoverAxis) const {
     // 描画用カラー
     const ImU32 colors[3] = {
         IM_COL32(255, 60, 60, 255),   // X = 赤
@@ -124,166 +168,121 @@ void Gizmo::Draw(IImGuiEditable* selected, const Camera* camera,
 
     // ImGuiの描画リスト（最前面）
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
-    ImGuiIO& io = ImGui::GetIO();
-    ImVec2 mousePos = io.MousePos;
-
-    // ホバー判定（ドラッグ中は無視）
-    // 中央ハンドル（白円）を最優先でヒット判定し、軸ハンドルは外側にある分だけを扱う
-    int hoverAxis = -1;
-    if (activeAxis_ < 0) {
-        // まず中央の白円
-        float dxc = mousePos.x - originScreen.x;
-        float dyc = mousePos.y - originScreen.y;
-        float distCenter = std::sqrt(dxc * dxc + dyc * dyc);
-        if (distCenter < kCenterRadius + kHandleHitThreshold * 0.5f) {
-            hoverAxis = kCenterAxis;  // 中央 = 自由移動
-        } else {
-            float minDist = kHandleHitThreshold;
-            for (int i = 0; i < 3; ++i) {
-                if (!axisVisible[i]) {
-                    continue;
-                }
-                float dist = DistancePointToLineSegment(mousePos, originScreen, axisEndScreen[i]);
-                if (dist < minDist) {
-                    minDist = dist;
-                    hoverAxis = i;
-                }
-            }
-        }
-    }
-
-    // 描画
     for (int i = 0; i < 3; ++i) {
-        if (!axisVisible[i]) {
+        if (!axes.visible[i]) {
             continue;
         }
         ImU32 col = colors[i];
         if (i == hoverAxis || i == activeAxis_) {
             col = hoverColor;
         }
-        drawList->AddLine(originScreen, axisEndScreen[i], col, kHandleThickness);
-        drawList->AddCircleFilled(axisEndScreen[i], kAxisTipRadius, col);
+        drawList->AddLine(axes.origin, axes.axisEnd[i], col, kHandleThickness);
+        drawList->AddCircleFilled(axes.axisEnd[i], kAxisTipRadius, col);
     }
     // 中央の白円（hover/drag 中は黄色）
-    {
-        ImU32 centerCol = kCenterColor;
-        if (hoverAxis == kCenterAxis || activeAxis_ == kCenterAxis) {
-            centerCol = hoverColor;
-        }
-        drawList->AddCircleFilled(originScreen, kCenterRadius, centerCol);
+    ImU32 centerCol = kCenterColor;
+    if (hoverAxis == kCenterAxis || activeAxis_ == kCenterAxis) {
+        centerCol = hoverColor;
+    }
+    drawList->AddCircleFilled(axes.origin, kCenterRadius, centerCol);
+}
+
+void Gizmo::BeginDrag(int axis, ImVec2 mousePos, const Vector3& origin, const Camera* camera) {
+    activeAxis_ = axis;
+    dragStartMousePos_ = mousePos;
+    dragStartTranslate_ = origin;
+
+    // 自由移動の場合のみカメラ基底をキャッシュ（ドラッグ中固定）
+    if (activeAxis_ == kCenterAxis) {
+        Vector3 camForward = camera->GetForward();
+        Vector3 camUp = camera->GetUp();
+        Vector3 right = Normalize(Cross(camUp, camForward));
+        Vector3 up = Cross(camForward, right);
+        dragCameraRight_ = right;
+        dragCameraUp_ = up;
+    }
+}
+
+bool Gizmo::DragFree(ImVec2 mouseDelta, const Matrix4x4& viewProj, ImVec2 imagePos, ImVec2 imageSize, Vector3& outPos) {
+    // 自由移動：カメラ右・上ベクトルでスクリーンプレーン投影
+    ImVec2 startOriginScreen, rightTipScreen, upTipScreen;
+    Vector3 rightTipWorld = {
+        dragStartTranslate_.x + dragCameraRight_.x,
+        dragStartTranslate_.y + dragCameraRight_.y,
+        dragStartTranslate_.z + dragCameraRight_.z
+    };
+    Vector3 upTipWorld = {
+        dragStartTranslate_.x + dragCameraUp_.x,
+        dragStartTranslate_.y + dragCameraUp_.y,
+        dragStartTranslate_.z + dragCameraUp_.z
+    };
+    if (!WorldToScreen(dragStartTranslate_, viewProj, imagePos, imageSize, startOriginScreen) ||
+        !WorldToScreen(rightTipWorld, viewProj, imagePos, imageSize, rightTipScreen) ||
+        !WorldToScreen(upTipWorld, viewProj, imagePos, imageSize, upTipScreen)) {
+        return false;
     }
 
-    // ドラッグ開始
-    if (activeAxis_ < 0 && hoverAxis >= 0 && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-        activeAxis_ = hoverAxis;
-        dragStartMousePos_ = mousePos;
-        dragStartTranslate_ = origin;
+    ImVec2 rightDir2D = ImVec2(
+        rightTipScreen.x - startOriginScreen.x,
+        rightTipScreen.y - startOriginScreen.y);
+    ImVec2 upDir2D = ImVec2(
+        upTipScreen.x - startOriginScreen.x,
+        upTipScreen.y - startOriginScreen.y);
 
-        // 自由移動の場合のみカメラ基底をキャッシュ（ドラッグ中固定）
-        if (activeAxis_ == kCenterAxis) {
-            Vector3 camForward = camera->GetForward();
-            Vector3 camUp = camera->GetUp();
-            Vector3 right = Normalize(Cross(camUp, camForward));
-            Vector3 up = Cross(camForward, right);
-            dragCameraRight_ = right;
-            dragCameraUp_ = up;
-        }
+    float rightLenSq = rightDir2D.x * rightDir2D.x + rightDir2D.y * rightDir2D.y;
+    float upLenSq = upDir2D.x * upDir2D.x + upDir2D.y * upDir2D.y;
+
+    float worldDxRight = (rightLenSq > kMinLengthSq)
+        ? (mouseDelta.x * rightDir2D.x + mouseDelta.y * rightDir2D.y) / rightLenSq
+        : 0.0f;
+    float worldDyUp = (upLenSq > kMinLengthSq)
+        ? (mouseDelta.x * upDir2D.x + mouseDelta.y * upDir2D.y) / upLenSq
+        : 0.0f;
+
+    outPos = {
+        dragStartTranslate_.x + dragCameraRight_.x * worldDxRight + dragCameraUp_.x * worldDyUp,
+        dragStartTranslate_.y + dragCameraRight_.y * worldDxRight + dragCameraUp_.y * worldDyUp,
+        dragStartTranslate_.z + dragCameraRight_.z * worldDxRight + dragCameraUp_.z * worldDyUp,
+    };
+    return true;
+}
+
+bool Gizmo::DragAlongAxis(ImVec2 mouseDelta, const Matrix4x4& viewProj, ImVec2 imagePos, ImVec2 imageSize, Vector3& outPos) {
+    // 軸拘束移動
+    Vector3 axisDir = { 0, 0, 0 };
+    if (activeAxis_ == 0) {
+        axisDir.x = 1.0f;
+    } else if (activeAxis_ == 1) {
+        axisDir.y = 1.0f;
+    } else {
+        axisDir.z = 1.0f;
     }
 
-    // ドラッグ中
-    if (activeAxis_ >= 0) {
-        if (ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-            ImVec2 mouseDelta = ImVec2(
-                mousePos.x - dragStartMousePos_.x,
-                mousePos.y - dragStartMousePos_.y
-            );
-
-            if (activeAxis_ == kCenterAxis) {
-                // ============================================
-                // 自由移動：カメラ右・上ベクトルでスクリーンプレーン投影
-                // ============================================
-                ImVec2 startOriginScreen, rightTipScreen, upTipScreen;
-                Vector3 rightTipWorld = {
-                    dragStartTranslate_.x + dragCameraRight_.x,
-                    dragStartTranslate_.y + dragCameraRight_.y,
-                    dragStartTranslate_.z + dragCameraRight_.z
-                };
-                Vector3 upTipWorld = {
-                    dragStartTranslate_.x + dragCameraUp_.x,
-                    dragStartTranslate_.y + dragCameraUp_.y,
-                    dragStartTranslate_.z + dragCameraUp_.z
-                };
-                if (WorldToScreen(dragStartTranslate_, viewProj, imagePos, imageSize, startOriginScreen) &&
-                    WorldToScreen(rightTipWorld, viewProj, imagePos, imageSize, rightTipScreen) &&
-                    WorldToScreen(upTipWorld, viewProj, imagePos, imageSize, upTipScreen)) {
-
-                    ImVec2 rightDir2D = ImVec2(
-                        rightTipScreen.x - startOriginScreen.x,
-                        rightTipScreen.y - startOriginScreen.y);
-                    ImVec2 upDir2D = ImVec2(
-                        upTipScreen.x - startOriginScreen.x,
-                        upTipScreen.y - startOriginScreen.y);
-
-                    float rightLenSq = rightDir2D.x * rightDir2D.x + rightDir2D.y * rightDir2D.y;
-                    float upLenSq = upDir2D.x * upDir2D.x + upDir2D.y * upDir2D.y;
-
-                    float worldDxRight = (rightLenSq > kMinLengthSq)
-                        ? (mouseDelta.x * rightDir2D.x + mouseDelta.y * rightDir2D.y) / rightLenSq
-                        : 0.0f;
-                    float worldDyUp = (upLenSq > kMinLengthSq)
-                        ? (mouseDelta.x * upDir2D.x + mouseDelta.y * upDir2D.y) / upLenSq
-                        : 0.0f;
-
-                    Vector3 newPos = {
-                        dragStartTranslate_.x + dragCameraRight_.x * worldDxRight + dragCameraUp_.x * worldDyUp,
-                        dragStartTranslate_.y + dragCameraRight_.y * worldDxRight + dragCameraUp_.y * worldDyUp,
-                        dragStartTranslate_.z + dragCameraRight_.z * worldDxRight + dragCameraUp_.z * worldDyUp,
-                    };
-                    *translatePtr = newPos;
-                }
-            } else {
-                // ============================================
-                // 軸拘束移動（既存ロジック）
-                // ============================================
-                Vector3 axisDir = { 0, 0, 0 };
-                if (activeAxis_ == 0) {
-                    axisDir.x = 1.0f;
-                } else if (activeAxis_ == 1) {
-                    axisDir.y = 1.0f;
-                } else {
-                    axisDir.z = 1.0f;
-                }
-
-                ImVec2 startOriginScreen, startAxisEndScreen;
-                Vector3 startAxisEndWorld = {
-                    dragStartTranslate_.x + axisDir.x,
-                    dragStartTranslate_.y + axisDir.y,
-                    dragStartTranslate_.z + axisDir.z
-                };
-                if (WorldToScreen(dragStartTranslate_, viewProj, imagePos, imageSize, startOriginScreen) &&
-                    WorldToScreen(startAxisEndWorld, viewProj, imagePos, imageSize, startAxisEndScreen)) {
-
-                    ImVec2 axisDir2D = ImVec2(
-                        startAxisEndScreen.x - startOriginScreen.x,
-                        startAxisEndScreen.y - startOriginScreen.y
-                    );
-                    float axisLen2DSq = axisDir2D.x * axisDir2D.x + axisDir2D.y * axisDir2D.y;
-
-                    if (axisLen2DSq > kMinLengthSq) {
-                        float worldDelta = (mouseDelta.x * axisDir2D.x + mouseDelta.y * axisDir2D.y) / axisLen2DSq;
-
-                        Vector3 newPos = {
-                            dragStartTranslate_.x + axisDir.x * worldDelta,
-                            dragStartTranslate_.y + axisDir.y * worldDelta,
-                            dragStartTranslate_.z + axisDir.z * worldDelta
-                        };
-                        *translatePtr = newPos;
-                    }
-                }
-            }
-        } else {
-            // ドラッグ終了
-            activeAxis_ = -1;
-        }
+    ImVec2 startOriginScreen, startAxisEndScreen;
+    Vector3 startAxisEndWorld = {
+        dragStartTranslate_.x + axisDir.x,
+        dragStartTranslate_.y + axisDir.y,
+        dragStartTranslate_.z + axisDir.z
+    };
+    if (!WorldToScreen(dragStartTranslate_, viewProj, imagePos, imageSize, startOriginScreen) ||
+        !WorldToScreen(startAxisEndWorld, viewProj, imagePos, imageSize, startAxisEndScreen)) {
+        return false;
     }
+
+    ImVec2 axisDir2D = ImVec2(
+        startAxisEndScreen.x - startOriginScreen.x,
+        startAxisEndScreen.y - startOriginScreen.y
+    );
+    float axisLen2DSq = axisDir2D.x * axisDir2D.x + axisDir2D.y * axisDir2D.y;
+    if (axisLen2DSq <= kMinLengthSq) {
+        return false;
+    }
+    float worldDelta = (mouseDelta.x * axisDir2D.x + mouseDelta.y * axisDir2D.y) / axisLen2DSq;
+
+    outPos = {
+        dragStartTranslate_.x + axisDir.x * worldDelta,
+        dragStartTranslate_.y + axisDir.y * worldDelta,
+        dragStartTranslate_.z + axisDir.z * worldDelta
+    };
+    return true;
 }

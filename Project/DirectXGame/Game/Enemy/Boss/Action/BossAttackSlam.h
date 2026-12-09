@@ -42,7 +42,7 @@ public:
 		if (!bp) { phase_ = Phase::Done; return; }
 
 		if (phase_ == Phase::Crouch) {
-			SetBossTelegraphTint(ctx, { 1.0f, 1.0f, 1.0f }, timer_, crouchTime_); // 弾幕系=黄 / 近接系=白
+			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, crouchTime_);
 			SetArms(ctx, kCrouchRaise, kCrouchSwing, kCrouchSmoothTime); // 両腕を振り上げる
 			float t = (crouchTime_ > kMinDuration) ? (timer_ / crouchTime_) : 1.0f;
 			if (t > 1.0f) {

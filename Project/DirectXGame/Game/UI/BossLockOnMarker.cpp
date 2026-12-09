@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -28,14 +29,6 @@ namespace {
 	// 4 つの三角の間の角度 [rad]
 	constexpr float kChevronStepAngle = kPi * 0.5f;
 
-	/// <summary>0〜1 を ease-out（3 次）にかける</summary>
-	/// <param name="u">入力（0〜1 に切る）</param>
-	/// <returns>なめらかに止まる 0〜1</returns>
-	float EaseOutCubic(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		const float inv = 1.0f - u;
-		return 1.0f - inv * inv * inv;
-	}
 }
 
 BossLockOnMarker::BossLockOnMarker() = default;
@@ -91,7 +84,7 @@ bool BossLockOnMarker::ComputeAppearance(float& outScale, float& outAlpha) const
 	if (engageTime_ >= 0.0f) {
 		// 入った：大きい所から縮んで、見えてくる
 		const float u = (engageSeconds_ > kNearZero) ? engageTime_ / engageSeconds_ : 1.0f;
-		const float e = EaseOutCubic(u);
+		const float e = Easing::EaseOutCubic01(u);
 		outScale = engageStartScale_ + (1.0f - engageStartScale_) * e;
 		outAlpha = std::clamp(u, 0.0f, 1.0f);
 		return true;
@@ -102,7 +95,7 @@ bool BossLockOnMarker::ComputeAppearance(float& outScale, float& outAlpha) const
 		if (u >= 1.0f) {
 			return false;
 		}
-		outScale = 1.0f + (releaseEndScale_ - 1.0f) * EaseOutCubic(u);
+		outScale = 1.0f + (releaseEndScale_ - 1.0f) * Easing::EaseOutCubic01(u);
 		outAlpha = 1.0f - u;
 		return true;
 	}
@@ -150,7 +143,7 @@ void BossLockOnMarker::Update(float dt, bool lockOn, const Vector3* targetWorld,
 	// 入った直後だけ回りながら縮み、縮み切った時に上下左右でぴたりと止まる
 	spin_ = 0.0f;
 	if (engageTime_ >= 0.0f && engageSeconds_ > kNearZero) {
-		spin_ = engageSpinAngle_ * (1.0f - EaseOutCubic(engageTime_ / engageSeconds_));
+		spin_ = engageSpinAngle_ * (1.0f - Easing::EaseOutCubic01(engageTime_ / engageSeconds_));
 	}
 
 	// 上（0）・右（90 度）・下・左の順に置く。上に置いた三角は下（中心）を指すので、置いた角度だけ回せば全部中心を指す

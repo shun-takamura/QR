@@ -1,4 +1,5 @@
 #include "TextureManager.h"
+#include "DefaultTextures.h"
 #include "DDSHeader.h"
 #include "AssetLocator.h"
 #include "DStorageManager.h"
@@ -16,6 +17,8 @@ namespace {
     constexpr int kDDSExtensionLength = 4;
     // DDS のヘッダー（マジック 4 + 124 + DXT10 拡張 20 = 148B）を読む一時バッファの大きさ [byte]
     constexpr int kDDSHeaderReadBufferSize = 200;
+    // 白のフォールバックテクスチャの各チャンネルの値（0〜255）
+    constexpr uint8_t kWhiteChannel = 255;
 }
 
 uint32_t TextureManager::kSRVIndexTop = 1;
@@ -127,6 +130,40 @@ void TextureManager::CreateSolidColorTexture(const std::string& name, uint8_t r,
     textureData.loadState = TextureData::LoadState::GPUReady;
 
     OutputDebugStringA(("TextureManager: Created solid color texture: " + name + "\n").c_str());
+}
+
+const std::string& TextureManager::EnsureWhiteTexture()
+{
+    static const std::string kWhite = DefaultTextures::kWhite;
+    if (!HasTexture(kWhite)) {
+        CreateSolidColorTexture(kWhite, kWhiteChannel, kWhiteChannel, kWhiteChannel, kWhiteChannel);
+    }
+    return kWhite;
+}
+
+void TextureManager::LoadTextureOrWhite(std::string& filePath)
+{
+    if (filePath.empty()) {
+        filePath = EnsureWhiteTexture();
+    }
+    LoadTexture(filePath);
+    if (!HasTexture(filePath)) {
+        filePath = EnsureWhiteTexture();
+        LoadTexture(filePath);
+    }
+}
+
+bool TextureManager::LoadLinearTextureOrClear(std::string& filePath)
+{
+    if (filePath.empty()) {
+        return false;
+    }
+    LoadTextureLinear(filePath);
+    if (!HasTexture(filePath)) {
+        filePath.clear();
+        return false;
+    }
+    return true;
 }
 
 void TextureManager::CreateDynamicTexture(const std::string& name, uint32_t width, uint32_t height,
@@ -343,18 +380,52 @@ void TextureManager::UpdateDynamicTexture(const std::string& name, const uint8_t
 
 void TextureManager::LoadTextureCPU(const std::string& filePath, bool linear)
 {
+    if (!ClaimTextureSlot(filePath, linear)) {
+        return;
+    }
+    if (TryRegisterDirectStorageTexture(filePath)) {
+        return;
+    }
+
+    DirectX::ScratchImage image{};
+    DirectX::ScratchImage mipImages{};
+    if (!DecodeTextureBytes(filePath, linear, image) || !BuildMipChain(image, linear, mipImages)) {
+        std::lock_guard<std::mutex> lock(textureDatasMutex_);
+        textureDatas.erase(filePath);
+        return;
+    }
+
+    // --- 結果を書き戻す ---
+    {
+        std::lock_guard<std::mutex> lock(textureDatasMutex_);
+        auto it = textureDatas.find(filePath);
+        if (it == textureDatas.end()) {
+            return;
+        }
+        it->second.metadata = mipImages.GetMetadata();
+        it->second.cpuImage = std::move(mipImages);
+        it->second.loadState = TextureData::LoadState::CPUReady;
+    }
+}
+
+bool TextureManager::ClaimTextureSlot(const std::string& filePath, bool linear)
+{
     // 既にエントリがある（CPU/GPU いずれかのフェーズが進行中 or 完了）なら何もしない
     {
         std::lock_guard<std::mutex> lock(textureDatasMutex_);
         if (textureDatas.contains(filePath)) {
-            return;
+            return false;
         }
         // プレースホルダエントリを置いて多重ロードを防ぐ
         TextureData& slot = textureDatas[filePath];
         slot.loadState = TextureData::LoadState::Unloaded;
         slot.isLinear = linear;
     }
+    return true;
+}
 
+bool TextureManager::TryRegisterDirectStorageTexture(const std::string& filePath)
+{
     // --- pack モード + DirectStorage 利用可能 + .dds なら DirectStorage 経路 ---
     // 診断用フラグ: false の間は DStorage 経路をスキップし AssetLocator::LoadAll 経由にする
     constexpr bool kEnableDirectStoragePath = true;
@@ -432,7 +503,7 @@ void TextureManager::LoadTextureCPU(const std::string& filePath, bool linear)
                                     (unsigned)it->second.dsUncompressedSize);
                                 OutputDebugStringA(dbg);
                             }
-                            return;
+                            return true;
                         }
                     }
                 }
@@ -440,19 +511,20 @@ void TextureManager::LoadTextureCPU(const std::string& filePath, bool linear)
             // ここに来たら DirectStorage 経路は使えない → フォールバック
         }
     }
+    return false;
+}
 
+bool TextureManager::DecodeTextureBytes(const std::string& filePath, bool linear, DirectX::ScratchImage& image)
+{
     // --- AssetLocator 経由でバイト列取得（FS/Pack 両モード対応）→ Memory API でデコード ---
     std::vector<uint8_t> bytes = AssetLocator::GetInstance()->LoadAll(filePath);
     if (bytes.empty()) {
         OutputDebugStringA(("LoadTextureCPU: LoadAll returned empty for '" + filePath
                             + "' (mode=" + AssetLocator::GetInstance()->GetModeName()
                             + ")\n").c_str());
-        std::lock_guard<std::mutex> lock(textureDatasMutex_);
-        textureDatas.erase(filePath);
-        return;
+        return false;
     }
 
-    DirectX::ScratchImage image{};
     HRESULT hr;
     const bool isDDS = filePath.size() >= kDDSExtensionLength &&
         std::equal(filePath.end() - kDDSExtensionLength, filePath.end(), ".dds",
@@ -473,38 +545,26 @@ void TextureManager::LoadTextureCPU(const std::string& filePath, bool linear)
         sprintf_s(hrbuf, " (hr=0x%08X)", static_cast<unsigned>(hr));
         OutputDebugStringA(("LoadTextureCPU: Decode failed for '" + filePath
                             + "'" + hrbuf + "\n").c_str());
-        std::lock_guard<std::mutex> lock(textureDatasMutex_);
-        textureDatas.erase(filePath);
-        return;
+        return false;
     }
+    return true;
+}
 
-    DirectX::ScratchImage mipImages{};
+bool TextureManager::BuildMipChain(DirectX::ScratchImage& image, bool linear, DirectX::ScratchImage& mipImages)
+{
     if (DirectX::IsCompressed(image.GetMetadata().format)) {
         // 圧縮フォーマット（BC7/BC6H など）は既存ミップを使う
         mipImages = std::move(image);
     } else {
         auto filter = linear ? DirectX::TEX_FILTER_DEFAULT : DirectX::TEX_FILTER_SRGB;
-        hr = DirectX::GenerateMipMaps(
+        const HRESULT hr = DirectX::GenerateMipMaps(
             image.GetImages(), image.GetImageCount(), image.GetMetadata(),
             filter, 0, mipImages);
         if (FAILED(hr)) {
-            std::lock_guard<std::mutex> lock(textureDatasMutex_);
-            textureDatas.erase(filePath);
-            return;
+            return false;
         }
     }
-
-    // --- 結果を書き戻す ---
-    {
-        std::lock_guard<std::mutex> lock(textureDatasMutex_);
-        auto it = textureDatas.find(filePath);
-        if (it == textureDatas.end()) {
-            return;
-        }
-        it->second.metadata = mipImages.GetMetadata();
-        it->second.cpuImage = std::move(mipImages);
-        it->second.loadState = TextureData::LoadState::CPUReady;
-    }
+    return true;
 }
 
 void TextureManager::LoadTextureGPU(const std::string& filePath)

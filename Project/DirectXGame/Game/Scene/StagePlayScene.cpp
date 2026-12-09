@@ -1,5 +1,6 @@
 ﻿#include "StagePlayScene.h"
 #include "Enemy/Rig/SurfaceSnap.h"
+#include "DefaultTextures.h"
 #include "Score/GameSession.h"
 #include "PepperMacros.h"
 #include "Components/Gameplay.h"
@@ -91,6 +92,7 @@
 #include "ScenePreloader.h"
 #include <shellapi.h> // CommandLineToArgvW（計測用の起動引数）
 #include <cwchar>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -127,14 +129,6 @@ namespace {
 	constexpr int kCornerBitZ = 4;
 	// 長さ・秒数・w がこれ以下なら 0 とみなす（0 割りを避ける）
 	constexpr float kTinyEpsilon = 1e-4f;
-	// JSON の配列を Vector2 として読むのに要る要素数
-	constexpr size_t kVec2ComponentCount = 2;
-	// JSON の配列を Vector3 として読むのに要る要素数
-	constexpr size_t kVec3ComponentCount = 3;
-	// JSON の配列を Vector4 として読むのに要る要素数
-	constexpr size_t kVec4ComponentCount = 4;
-	// 分身の数（上・右・下・左）。JSON の配列を読むループ用
-	constexpr size_t kJdCloneCountSize = 4;
 	// 分身の数（上・右・下・左）
 	constexpr int kJdCloneCount = 4;
 	/// <summary>分身 1 体分の置き場所の向き（縦の軸・横の軸それぞれの符号）</summary>
@@ -164,17 +158,8 @@ namespace {
 	constexpr float kJdStanceFade = 0.1f;
 	// 演出の強さがこれ以下なら掛けない
 	constexpr float kVisibleEpsilon = 0.001f;
-	// なめらかな補間 3t²−2t³ の t² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// 長さ・距離がこれより大きければ向きを求める
 	constexpr float kNearZero = 1e-3f;
-	/// <summary>向きをオイラー角（ピッチ→ヨー、ロールなし）にする。エフェクトを向きへ回す時に使う</summary>
-	/// <param name="dir">向き（正規化済み）</param>
-	/// <returns>(pitch, yaw, 0) [ラジアン]</returns>
-	Vector3 DirectionToEulerPitchYaw(const Vector3& dir) {
-		const float horizLen = std::sqrt(dir.x * dir.x + dir.z * dir.z);
-		return { std::atan2(-dir.y, horizLen), std::atan2(dir.x, dir.z), 0.0f };
-	}
 	// 追加回避の間、射撃禁止を延ばし続ける秒数 [秒]
 	constexpr float kDodgeShootLockoutSeconds = 0.05f;
 	// 被弾無敵の残り時間を無敵でない状態（0 以下）に戻すときの値の大きさ（−2）
@@ -389,807 +374,339 @@ void StagePlayScene::VisitBossHpBarTuning(Self& self, const Visitor& visitor) {
 	visitor("rageMarkWidth", self.bossHpRageMarkWidth_);
 }
 
-void StagePlayScene::LoadTuningFromJson() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kStagePlayTuningPath, loaded)) {
-		return;
-	}
-	const JsonValue& root = loaded;
+template <class Self, class Visitor>
+void StagePlayScene::VisitTuning(Self& self, const Visitor& v) {
 
-	const JsonValue& off = root["player"]["localOffset"];
-	if (off.IsArray() && off.Size() >= kVec3ComponentCount) {
-		playerLocalOffset_ = {
-			static_cast<float>(off[0].AsDouble(playerLocalOffset_.x)),
-			static_cast<float>(off[1].AsDouble(playerLocalOffset_.y)),
-			static_cast<float>(off[2].AsDouble(playerLocalOffset_.z)),
-		};
-	}
-	// レールカメラのチューニング（speed/rotKeys）は RailStagePart 側で読む（キー名は不変）。
-	if (railStage_) {
-		railStage_->LoadFromJson(root);
-	}
-	// 環境セクション（root["sections"]）は StageEnvironment 側で読む。
-	if (stageEnv_) {
-		stageEnv_->LoadFromJson(root);
-	}
-	// クリップ面（RailStagePart と同じ root["camera"] に相乗り。キーは別なので競合しない）
-	cameraNearClip_ = static_cast<float>(root["camera"]["nearClip"].AsDouble(cameraNearClip_));
-	cameraFarClip_  = static_cast<float>(root["camera"]["farClip"].AsDouble(cameraFarClip_));
+	v.Section("player", [&](const auto& p) {
+		p("localOffset", self.playerLocalOffset_);
+		p("moveSpeed", self.playerMoveSpeed_);
+		p("clipMargin", self.playerClipMargin_);
+		p("smoothTime", self.playerSmoothTime_);
+		p("attackMoveSpeedScale", self.attackMoveSpeedScale_);
+		p("moveStateDelay", self.moveStateDelay_);
+		p("moveStateLeanDeg", self.moveStateLeanDeg_);
+		p.Section("look", [&](const auto& look) {
+			look("environmentCoefficient", self.playerLook_.environmentCoefficient);
+			look("overrideMaterial", self.playerLook_.overrideMaterial);
+			look("metallic", self.playerLook_.metallic);
+			look("roughness", self.playerLook_.roughness);
+			look("baseGlow", self.playerLook_.baseGlow);
+		});
+	});
+	// 敵の弾の偏差射撃の割合（値は敵の弾の側が持つ）
+	v.Section("enemyShot", [&](const auto& shot) {
+		float leadRate = self.GetEnemyShotLeadRate();
+		shot("leadRate", leadRate);
+		if constexpr (Visitor::kIsReader) {
+			self.SetEnemyShotLeadRate(leadRate);
+		}
+	});
 
-	playerSmoothTime_ = static_cast<float>(
-		root["player"]["smoothTime"].AsDouble(playerSmoothTime_));
-	attackMoveSpeedScale_ = static_cast<float>(
-		root["player"]["attackMoveSpeedScale"].AsDouble(attackMoveSpeedScale_));
-	moveStateDelay_ = static_cast<float>(
-		root["player"]["moveStateDelay"].AsDouble(moveStateDelay_));
-	moveStateLeanDeg_ = static_cast<float>(
-		root["player"]["moveStateLeanDeg"].AsDouble(moveStateLeanDeg_));
-	if (const JsonValue& look = root["player"]["look"]; look.IsObject()) {
-		playerLook_.environmentCoefficient = static_cast<float>(look["environmentCoefficient"].AsDouble(playerLook_.environmentCoefficient));
-		playerLook_.overrideMaterial = look["overrideMaterial"].AsBool(playerLook_.overrideMaterial);
-		playerLook_.metallic = static_cast<float>(look["metallic"].AsDouble(playerLook_.metallic));
-		playerLook_.roughness = static_cast<float>(look["roughness"].AsDouble(playerLook_.roughness));
-		playerLook_.baseGlow = static_cast<float>(look["baseGlow"].AsDouble(playerLook_.baseGlow));
-	}
-	SetEnemyShotLeadRate(static_cast<float>(
-		root["enemyShot"]["leadRate"].AsDouble(GetEnemyShotLeadRate())));
-
-	// ----- skybox -----
-	const JsonValue& sky = root["skybox"];
-	if (sky.IsObject()) {
-		const JsonValue& tint = sky["tint"];
-		if (tint.IsArray() && tint.Size() >= kVec4ComponentCount) {
-			skyboxTint_ = {
-				static_cast<float>(tint[0].AsDouble(skyboxTint_.x)),
-				static_cast<float>(tint[1].AsDouble(skyboxTint_.y)),
-				static_cast<float>(tint[2].AsDouble(skyboxTint_.z)),
-				static_cast<float>(tint[3].AsDouble(skyboxTint_.w)),
-			};
+	// レールカメラのチューニング（speed/rotKeys）は RailStagePart 側で読み書きする（キー名は不変）。
+	// RailStagePart::SaveToJson は root["camera"] を丸ごと差し替えるので、クリップ面は必ずその後に書く。
+	if constexpr (Visitor::kIsReader) {
+		if (self.railStage_) {
+			self.railStage_->LoadFromJson(v.Json());
 		}
-		const JsonValue& dark = sky["specialDarkColor"];
-		if (dark.IsArray() && dark.Size() >= kVec4ComponentCount) {
-			specialSkyboxDarkColor_ = {
-				static_cast<float>(dark[0].AsDouble(specialSkyboxDarkColor_.x)),
-				static_cast<float>(dark[1].AsDouble(specialSkyboxDarkColor_.y)),
-				static_cast<float>(dark[2].AsDouble(specialSkyboxDarkColor_.z)),
-				static_cast<float>(dark[3].AsDouble(specialSkyboxDarkColor_.w)),
-			};
+		const JsonValue& camera = v.Json()["camera"];
+		self.cameraNearClip_ = static_cast<float>(camera["nearClip"].AsDouble(self.cameraNearClip_));
+		self.cameraFarClip_  = static_cast<float>(camera["farClip"].AsDouble(self.cameraFarClip_));
+		if (self.stageEnv_) {
+			self.stageEnv_->LoadFromJson(v.Json());
 		}
-		specialSkyboxFadeIn_     = static_cast<float>(sky["specialFadeIn"].AsDouble(specialSkyboxFadeIn_));
-		specialSkyboxFadeOut_    = static_cast<float>(sky["specialFadeOut"].AsDouble(specialSkyboxFadeOut_));
-		bossSkyboxBlendDuration_ = static_cast<float>(sky["bossBlendDuration"].AsDouble(bossSkyboxBlendDuration_));
-		if (sky["defaultPath"].IsString()) {
-			defaultSkyboxPath_ = sky["defaultPath"].AsString();
+	} else {
+		if (self.railStage_) {
+			self.railStage_->SaveToJson(v.Json());
 		}
-		if (sky["bossPath"].IsString()) {
-			bossSkyboxPath_    = sky["bossPath"].AsString();
+		v.Json()["camera"]["nearClip"] = static_cast<double>(self.cameraNearClip_);
+		v.Json()["camera"]["farClip"]  = static_cast<double>(self.cameraFarClip_);
+		if (self.stageEnv_) {
+			self.stageEnv_->SaveToJson(v.Json());
 		}
 	}
 
-	const JsonValue& spd = root["player"]["moveSpeed"];
-	if (spd.IsArray() && spd.Size() >= kVec2ComponentCount) {
-		playerMoveSpeed_.x = static_cast<float>(spd[0].AsDouble(playerMoveSpeed_.x));
-		playerMoveSpeed_.y = static_cast<float>(spd[1].AsDouble(playerMoveSpeed_.y));
-	}
-	const JsonValue& mar = root["player"]["clipMargin"];
-	if (mar.IsArray() && mar.Size() >= kVec2ComponentCount) {
-		playerClipMargin_.x = static_cast<float>(mar[0].AsDouble(playerClipMargin_.x));
-		playerClipMargin_.y = static_cast<float>(mar[1].AsDouble(playerClipMargin_.y));
-	}
+	v.Section("skybox", [&](const auto& sky) {
+		sky("tint", self.skyboxTint_);
+		sky("specialDarkColor", self.specialSkyboxDarkColor_);
+		sky("specialFadeIn", self.specialSkyboxFadeIn_);
+		sky("specialFadeOut", self.specialSkyboxFadeOut_);
+		sky("bossBlendDuration", self.bossSkyboxBlendDuration_);
+		sky("defaultPath", self.defaultSkyboxPath_);
+		sky("bossPath", self.bossSkyboxPath_);
+	});
 
-	// ----- aim -----
-	const JsonValue& aim = root["aim"];
-	if (aim.IsObject()) {
-		aimPlaneDistance_     = static_cast<float>(aim["planeDistance"].AsDouble(aimPlaneDistance_));
-		aimSmoothTime_        = static_cast<float>(aim["smoothTime"].AsDouble(aimSmoothTime_));
-		aimAssistPixelScale_  = static_cast<float>(aim["assistPixelScale"].AsDouble(aimAssistPixelScale_));
-		aimReticleOverlapRate_ = static_cast<float>(aim["reticleOverlapRate"].AsDouble(aimReticleOverlapRate_));
-		aimConvergePx_        = static_cast<float>(aim["convergePx"].AsDouble(aimConvergePx_));
-		reticleOuterMinPx_    = static_cast<float>(aim["reticleOuterMinPx"].AsDouble(reticleOuterMinPx_));
-		reticleOuterMaxPx_    = static_cast<float>(aim["reticleOuterMaxPx"].AsDouble(reticleOuterMaxPx_));
-		reticleOuterSizeMinPx_ = static_cast<float>(aim["reticleOuterSizeMinPx"].AsDouble(reticleOuterSizeMinPx_));
-		reticleOuterSizeMaxPx_ = static_cast<float>(aim["reticleOuterSizeMaxPx"].AsDouble(reticleOuterSizeMaxPx_));
-	}
-
-	// ----- camera idle sway -----
-	const JsonValue& sway = root["idleSway"];
-	if (sway.IsObject()) {
-		idleSwayEnabled_ = sway["enabled"].AsBool(idleSwayEnabled_);
-		const JsonValue& ra = sway["rotAmp"];
-		if (ra.IsArray() && ra.Size() >= kVec3ComponentCount) {
-			idleSwayRotAmp_ = {
-				static_cast<float>(ra[0].AsDouble(idleSwayRotAmp_.x)),
-				static_cast<float>(ra[1].AsDouble(idleSwayRotAmp_.y)),
-				static_cast<float>(ra[2].AsDouble(idleSwayRotAmp_.z)),
-			};
-		}
-		idleSwayPosAmp_ = static_cast<float>(sway["posAmp"].AsDouble(idleSwayPosAmp_));
-		idleSwaySpeed_  = static_cast<float>(sway["speed"].AsDouble(idleSwaySpeed_));
-	}
-
-	// ----- damage / invincibility -----
-	const JsonValue& dmg = root["damage"];
-	if (dmg.IsObject()) {
-		playerInvincibilityDuration_  = static_cast<float>(dmg["invincibilityDuration"].AsDouble(playerInvincibilityDuration_));
-		shootLockoutDuration_         = static_cast<float>(dmg["shootLockoutDuration"].AsDouble(shootLockoutDuration_));
-		damageBlinkFrequency_         = static_cast<float>(dmg["blinkFrequency"].AsDouble(damageBlinkFrequency_));
-		damageBlinkAlpha_             = static_cast<float>(dmg["blinkAlpha"].AsDouble(damageBlinkAlpha_));
-		auto readGlow = [](const JsonValue& a, Vector3& v) {
-			if (!a.IsArray() || a.Size() < kVec3ComponentCount) {
-				return;
-			}
-			v = { static_cast<float>(a[0].AsDouble(v.x)), static_cast<float>(a[1].AsDouble(v.y)), static_cast<float>(a[2].AsDouble(v.z)) };
-		};
-		readGlow(dmg["blinkEmissive"], damageBlinkEmissive_);
-		readGlow(dmg["dodgeBlinkEmissive"], dodgeBlinkEmissive_);
-		damageCameraShakeIntensity_   = static_cast<float>(dmg["cameraShakeIntensity"].AsDouble(damageCameraShakeIntensity_));
-		damageCameraShakeDuration_    = static_cast<float>(dmg["cameraShakeDuration"].AsDouble(damageCameraShakeDuration_));
-		JsonTuning::ReadInt(dmg, "defaultContactDamage", defaultContactDamage_);
-	}
-
-	// ----- bossHpBar（ボス戦の HP バー）-----
-	if (root["bossHpBar"].IsObject()) {
-		VisitBossHpBarTuning(*this, JsonTuning::Reader(root["bossHpBar"]));
-	}
-
-	// ----- shieldGuard（盾を構える。LB / LShift）-----
-	const JsonValue& guard = root["shieldGuard"];
-	if (guard.IsObject()) {
-		shieldGuardAngleDeg_       = static_cast<float>(guard["angleDeg"].AsDouble(shieldGuardAngleDeg_));
-		shieldGuardMoveSpeedScale_ = static_cast<float>(guard["moveSpeedScale"].AsDouble(shieldGuardMoveSpeedScale_));
-	}
-
-	// ----- dodge（回避）-----
-	const JsonValue& dodge = root["dodge"];
-	if (dodge.IsObject()) {
-		dodgeJustWindow_     = static_cast<float>(dodge["justWindow"].AsDouble(dodgeJustWindow_));
-		dodgeIFrameDuration_ = static_cast<float>(dodge["iframeDuration"].AsDouble(dodgeIFrameDuration_));
-		dodgeCooldown_       = static_cast<float>(dodge["cooldown"].AsDouble(dodgeCooldown_));
-		dodgeActionLock_     = static_cast<float>(dodge["actionLock"].AsDouble(dodgeActionLock_));
-		dodgeImpulse_.x      = static_cast<float>(dodge["impulseX"].AsDouble(dodgeImpulse_.x));
-		dodgeImpulse_.y      = static_cast<float>(dodge["impulseY"].AsDouble(dodgeImpulse_.y));
-	}
-
-	// ----- melee（近接：生成高さ・サイズ倍率）-----
-	const JsonValue& melee = root["melee"];
-	if (melee.IsObject()) {
-		meleeOriginHeight_  = static_cast<float>(melee["originHeight"].AsDouble(meleeOriginHeight_));
-		meleeBossSizeScale_ = static_cast<float>(melee["bossSizeScale"].AsDouble(meleeBossSizeScale_));
-		meleeHitStopPlayerScale_ = static_cast<float>(melee["hitStopPlayerScale"].AsDouble(meleeHitStopPlayerScale_));
-		meleeHitStopWorldScale_  = static_cast<float>(melee["hitStopWorldScale"].AsDouble(meleeHitStopWorldScale_));
-		meleeHitShakePerSecond_  = static_cast<float>(melee["hitShakePerSecond"].AsDouble(meleeHitShakePerSecond_));
-		meleeHitShakeTail_       = static_cast<float>(melee["hitShakeTail"].AsDouble(meleeHitShakeTail_));
-		const JsonValue& wave = melee["bladeWave"];
-		if (wave.IsObject()) {
-			bladeWavePrefab_      = wave["prefab"].AsString(bladeWavePrefab_);
-			bladeWaveDamageScale_ = static_cast<float>(wave["damageScale"].AsDouble(bladeWaveDamageScale_));
-			bladeWaveSpeed_       = static_cast<float>(wave["speed"].AsDouble(bladeWaveSpeed_));
-			bladeWaveDistance_    = static_cast<float>(wave["distance"].AsDouble(bladeWaveDistance_));
-			bladeWaveRail_        = wave["rail"].AsBool(bladeWaveRail_);
-			bladeWaveBoss_        = wave["boss"].AsBool(bladeWaveBoss_);
-		}
-		const JsonValue& trail = melee["bladeTrail"];
-		if (trail.IsObject()) {
-			BladeTrailAppearance& t = bladeTrailLook_;
-			t.lifetime      = static_cast<float>(trail["lifetime"].AsDouble(t.lifetime));
-			t.intensity     = static_cast<float>(trail["intensity"].AsDouble(t.intensity));
-			t.alpha         = static_cast<float>(trail["alpha"].AsDouble(t.alpha));
-			t.fadePower     = static_cast<float>(trail["fadePower"].AsDouble(t.fadePower));
-			t.edgeSharpness = static_cast<float>(trail["edgeSharpness"].AsDouble(t.edgeSharpness));
-			t.innerAlpha    = static_cast<float>(trail["innerAlpha"].AsDouble(t.innerAlpha));
-			t.minSpeed      = static_cast<float>(trail["minSpeed"].AsDouble(t.minSpeed));
-			t.fullSpeed     = static_cast<float>(trail["fullSpeed"].AsDouble(t.fullSpeed));
-			t.bloomScale    = static_cast<float>(trail["bloomScale"].AsDouble(t.bloomScale));
-		}
-	}
-
-	// ----- justDodge（ジャスト回避スロー）-----
-	const JsonValue& jd = root["justDodge"];
-	if (jd.IsObject()) {
-		justDodgeSlowWorld_     = static_cast<float>(jd["slowWorld"].AsDouble(justDodgeSlowWorld_));
-		justDodgeReceiptWindow_ = static_cast<float>(jd["receiptWindow"].AsDouble(justDodgeReceiptWindow_));
-		justDodgeFadeIn_        = static_cast<float>(jd["fadeIn"].AsDouble(justDodgeFadeIn_));
-		justDodgeFadeOut_       = static_cast<float>(jd["fadeOut"].AsDouble(justDodgeFadeOut_));
-		justDodgeScore_         = static_cast<int>(jd["score"].AsInt(static_cast<int64_t>(justDodgeScore_)));
-		jdCloneOffset_     = static_cast<float>(jd["cloneOffset"].AsDouble(jdCloneOffset_));
-		jdCamPullback_     = static_cast<float>(jd["camPullback"].AsDouble(jdCamPullback_));
-		jdCamFovAdd_       = static_cast<float>(jd["camFovAdd"].AsDouble(jdCamFovAdd_));
-		jdSelectThreshold_ = static_cast<float>(jd["selectThreshold"].AsDouble(jdSelectThreshold_));
-		jdSpreadDuration_  = static_cast<float>(jd["spreadDuration"].AsDouble(jdSpreadDuration_));
-		jdMergeDuration_   = static_cast<float>(jd["mergeDuration"].AsDouble(jdMergeDuration_));
-		jdMeleeApproachDuration_ = static_cast<float>(jd["meleeApproachDuration"].AsDouble(jdMeleeApproachDuration_));
-		jdMeleeReturnDuration_   = static_cast<float>(jd["meleeReturnDuration"].AsDouble(jdMeleeReturnDuration_));
-		jdMeleeApproachDist_     = static_cast<float>(jd["meleeApproachDist"].AsDouble(jdMeleeApproachDist_));
-		jdDodgeReturnDuration_   = static_cast<float>(jd["dodgeReturnDuration"].AsDouble(jdDodgeReturnDuration_));
-		bossFacingTurnSmoothTime_ = static_cast<float>(jd["bossFacingTurnSmooth"].AsDouble(bossFacingTurnSmoothTime_));
-		jdBossWarpDelay_        = static_cast<float>(jd["bossWarpDelay"].AsDouble(jdBossWarpDelay_));
-		jdBossCamSwingDuration_ = static_cast<float>(jd["bossCamSwingDuration"].AsDouble(jdBossCamSwingDuration_));
-		{
-			const JsonValue& em = jd["dodgeExpandedMargin"];
-			if (em.IsArray() && em.Size() >= kVec2ComponentCount) {
-				jdDodgeExpandedMargin_.x = static_cast<float>(em[0].AsDouble(jdDodgeExpandedMargin_.x));
-				jdDodgeExpandedMargin_.y = static_cast<float>(em[1].AsDouble(jdDodgeExpandedMargin_.y));
-			}
-			const JsonValue& mc = jd["meleeCamOffset"];
-			if (mc.IsArray() && mc.Size() >= kVec3ComponentCount) {
-				jdMeleeCameraOffset_ = {
-					static_cast<float>(mc[0].AsDouble(jdMeleeCameraOffset_.x)),
-					static_cast<float>(mc[1].AsDouble(jdMeleeCameraOffset_.y)),
-					static_cast<float>(mc[2].AsDouble(jdMeleeCameraOffset_.z)),
-				};
-			}
-			const JsonValue& ml = jd["meleeCamLookOffset"];
-			if (ml.IsArray() && ml.Size() >= kVec3ComponentCount) {
-				jdMeleeCameraLookOffset_ = {
-					static_cast<float>(ml[0].AsDouble(jdMeleeCameraLookOffset_.x)),
-					static_cast<float>(ml[1].AsDouble(jdMeleeCameraLookOffset_.y)),
-					static_cast<float>(ml[2].AsDouble(jdMeleeCameraLookOffset_.z)),
-				};
+	v.Section("aim", [&](const auto& aim) {
+		aim("planeDistance", self.aimPlaneDistance_);
+		aim("smoothTime", self.aimSmoothTime_);
+		aim("assistPixelScale", self.aimAssistPixelScale_);
+		aim("reticleOverlapRate", self.aimReticleOverlapRate_);
+		aim("convergePx", self.aimConvergePx_);
+		aim("reticleOuterMinPx", self.reticleOuterMinPx_);
+		aim("reticleOuterMaxPx", self.reticleOuterMaxPx_);
+		aim("reticleOuterSizeMinPx", self.reticleOuterSizeMinPx_);
+		aim("reticleOuterSizeMaxPx", self.reticleOuterSizeMaxPx_);
+		if constexpr (!Visitor::kIsReader) {
+			// レティクルがあれば、ImGui で触った今の値を書く
+			if (self.reticle_) {
+				aim.Json()["reticleOuterMinPx"] = static_cast<double>(self.reticle_->GetLockOnMinPxOutside());
+				aim.Json()["reticleOuterMaxPx"] = static_cast<double>(self.reticle_->GetLockOnMaxPxOutside());
+				aim.Json()["reticleOuterSizeMinPx"] = static_cast<double>(self.reticle_->GetOuterSizeMin());
+				aim.Json()["reticleOuterSizeMaxPx"] = static_cast<double>(self.reticle_->GetOuterSizeMax());
 			}
 		}
-		const JsonValue& cpArr = jd["clonePaths"];
-		if (cpArr.IsArray()) {
-			for (size_t i = 0; i < cpArr.Size() && i < kJdCloneCountSize; ++i) {
-				jdClonePath_[i] = cpArr[i].AsString(jdClonePath_[i]);
-			}
-		}
-		const JsonValue& cc = jd["cloneColor"];
-		if (cc.IsArray() && cc.Size() >= kVec4ComponentCount) {
-			jdCloneColor_.x = static_cast<float>(cc[0].AsDouble(jdCloneColor_.x));
-			jdCloneColor_.y = static_cast<float>(cc[1].AsDouble(jdCloneColor_.y));
-			jdCloneColor_.z = static_cast<float>(cc[2].AsDouble(jdCloneColor_.z));
-			jdCloneColor_.w = static_cast<float>(cc[3].AsDouble(jdCloneColor_.w));
-		}
-		jdClonePreviewSpeed_ = static_cast<float>(jd["clonePreviewSpeed"].AsDouble(jdClonePreviewSpeed_));
-		const JsonValue& peArr = jd["clonePreviewEnd"];
-		if (peArr.IsArray()) {
-			for (size_t i = 0; i < peArr.Size() && i < kJdCloneCountSize; ++i) {
-				jdClonePreviewEnd_[i] = std::clamp(static_cast<float>(peArr[i].AsDouble(jdClonePreviewEnd_[i])), 0.0f, 1.0f);
-			}
-		}
-		// 見せ方の切り替え（24 番 §16）：clones＝案 A／camera＝案 B
-		// キーが無い時は案 B（既定）
-		jdPresentation_ = (jd["presentation"].AsString(kJdPresentationCamera) == kJdPresentationClones)
-			? JdPresentation::Clones : JdPresentation::Camera;
-		jdMeleeWorldScale_ = (std::max)(0.0f, static_cast<float>(jd["meleeWorldScale"].AsDouble(jdMeleeWorldScale_)));
-		jdMenu_.LoadFromJson(jd["menu"]);
-		jdCameraPart_.LoadFromJson(jd["camera"]);
-	}
+	});
 
-	// ----- heal（回復）-----
-	const JsonValue& heal = root["heal"];
-	if (heal.IsObject()) {
-		healAmount_       = static_cast<int>(heal["amount"].AsInt(static_cast<int64_t>(healAmount_)));
-		healSmallAmount_  = static_cast<int>(heal["smallAmount"].AsInt(static_cast<int64_t>(healSmallAmount_)));
-		healMaxStg_       = static_cast<int>(heal["maxStg"].AsInt(static_cast<int64_t>(healMaxStg_)));
-		healMaxBoss_      = static_cast<int>(heal["maxBoss"].AsInt(static_cast<int64_t>(healMaxBoss_)));
-	}
-	// ----- special gauge -----
-	const JsonValue& sg = root["special"];
-	if (sg.IsObject()) {
-		specialGaugeMaxStormLock_   = static_cast<float>(sg["gaugeMaxStormLock"].AsDouble(specialGaugeMaxStormLock_));
-		specialGaugeMaxShatterline_ = static_cast<float>(sg["gaugeMaxShatterline"].AsDouble(specialGaugeMaxShatterline_));
-		specialCooldown_          = static_cast<float>(sg["cooldown"].AsDouble(specialCooldown_));
-		equippedSpecial_          = (sg["equipped"].AsInt(static_cast<int64_t>(equippedSpecial_)) == 1)
-			? SpecialKind::Shatterline : SpecialKind::StormLock;
-		// 装備中種別の実効上限をミラー
-		specialGaugeMax_       = SpecialGaugeMaxFor(equippedSpecial_);
-		shatterline_.LoadTuning(sg);
-		dodgeSpecialGaugeGain_ = static_cast<float>(sg["dodgeGain"].AsDouble(dodgeSpecialGaugeGain_));
-		meleeLateGaugeRate_    = static_cast<float>(sg["meleeLateRate"].AsDouble(meleeLateGaugeRate_));
-		stormLock_.LoadTuning(sg);
+	v.Section("idleSway", [&](const auto& sway) {
+		sway("enabled", self.idleSwayEnabled_);
+		sway("rotAmp", self.idleSwayRotAmp_);
+		sway("posAmp", self.idleSwayPosAmp_);
+		sway("speed", self.idleSwaySpeed_);
+	});
+
+	v.Section("damage", [&](const auto& dmg) {
+		dmg("invincibilityDuration", self.playerInvincibilityDuration_);
+		dmg("shootLockoutDuration", self.shootLockoutDuration_);
+		dmg("blinkFrequency", self.damageBlinkFrequency_);
+		dmg("blinkAlpha", self.damageBlinkAlpha_);
+		dmg("blinkEmissive", self.damageBlinkEmissive_);
+		dmg("dodgeBlinkEmissive", self.dodgeBlinkEmissive_);
+		dmg("cameraShakeIntensity", self.damageCameraShakeIntensity_);
+		dmg("cameraShakeDuration", self.damageCameraShakeDuration_);
+		dmg("defaultContactDamage", self.defaultContactDamage_);
+	});
+
+	v.Section("bossHpBar", [&](const auto& bar) { VisitBossHpBarTuning(self, bar); });
+
+	v.Section("shieldGuard", [&](const auto& guard) {
+		guard("angleDeg", self.shieldGuardAngleDeg_);
+		guard("moveSpeedScale", self.shieldGuardMoveSpeedScale_);
+	});
+
+	v.Section("dodge", [&](const auto& dodge) {
+		dodge("justWindow", self.dodgeJustWindow_);
+		dodge("iframeDuration", self.dodgeIFrameDuration_);
+		dodge("cooldown", self.dodgeCooldown_);
+		dodge("actionLock", self.dodgeActionLock_);
+		dodge("impulseX", self.dodgeImpulse_.x);
+		dodge("impulseY", self.dodgeImpulse_.y);
+	});
+
+	v.Section("melee", [&](const auto& melee) {
+		melee("originHeight", self.meleeOriginHeight_);
+		melee("bossSizeScale", self.meleeBossSizeScale_);
+		melee("hitStopPlayerScale", self.meleeHitStopPlayerScale_);
+		melee("hitStopWorldScale", self.meleeHitStopWorldScale_);
+		melee("hitShakePerSecond", self.meleeHitShakePerSecond_);
+		melee("hitShakeTail", self.meleeHitShakeTail_);
+		melee.Section("bladeTrail", [&](const auto& trail) {
+			trail("lifetime", self.bladeTrailLook_.lifetime);
+			trail("intensity", self.bladeTrailLook_.intensity);
+			trail("alpha", self.bladeTrailLook_.alpha);
+			trail("fadePower", self.bladeTrailLook_.fadePower);
+			trail("edgeSharpness", self.bladeTrailLook_.edgeSharpness);
+			trail("innerAlpha", self.bladeTrailLook_.innerAlpha);
+			trail("minSpeed", self.bladeTrailLook_.minSpeed);
+			trail("fullSpeed", self.bladeTrailLook_.fullSpeed);
+			trail("bloomScale", self.bladeTrailLook_.bloomScale);
+		});
+		melee.Section("bladeWave", [&](const auto& wave) {
+			wave("prefab", self.bladeWavePrefab_);
+			wave("damageScale", self.bladeWaveDamageScale_);
+			wave("speed", self.bladeWaveSpeed_);
+			wave("distance", self.bladeWaveDistance_);
+			wave("rail", self.bladeWaveRail_);
+			wave("boss", self.bladeWaveBoss_);
+		});
+	});
+
+	v.Section("justDodge", [&](const auto& jd) {
+		jd("slowWorld", self.justDodgeSlowWorld_);
+		jd("receiptWindow", self.justDodgeReceiptWindow_);
+		jd("fadeIn", self.justDodgeFadeIn_);
+		jd("fadeOut", self.justDodgeFadeOut_);
+		jd("score", self.justDodgeScore_);
+		jd("cloneOffset", self.jdCloneOffset_);
+		jd("camPullback", self.jdCamPullback_);
+		jd("camFovAdd", self.jdCamFovAdd_);
+		jd("selectThreshold", self.jdSelectThreshold_);
+		jd("spreadDuration", self.jdSpreadDuration_);
+		jd("mergeDuration", self.jdMergeDuration_);
+		jd("meleeApproachDuration", self.jdMeleeApproachDuration_);
+		jd("meleeReturnDuration", self.jdMeleeReturnDuration_);
+		jd("meleeApproachDist", self.jdMeleeApproachDist_);
+		jd("dodgeReturnDuration", self.jdDodgeReturnDuration_);
+		jd("bossFacingTurnSmooth", self.bossFacingTurnSmoothTime_);
+		jd("bossWarpDelay", self.jdBossWarpDelay_);
+		jd("bossCamSwingDuration", self.jdBossCamSwingDuration_);
+		jd("dodgeExpandedMargin", self.jdDodgeExpandedMargin_);
+		jd("meleeCamOffset", self.jdMeleeCameraOffset_);
+		jd("meleeCamLookOffset", self.jdMeleeCameraLookOffset_);
+		jd("clonePaths", self.jdClonePath_);
+		jd("cloneColor", self.jdCloneColor_);
+		jd("clonePreviewSpeed", self.jdClonePreviewSpeed_);
+		jd("clonePreviewEnd", self.jdClonePreviewEnd_);
+		// 見せ方の切り替え（24 番 §16）：clones＝案 A／camera＝案 B。キーが無い時は案 B（既定）
+		if constexpr (Visitor::kIsReader) {
+			for (float& end : self.jdClonePreviewEnd_) {
+				end = Easing::Clamp01(end);
+			}
+			self.jdPresentation_ = (jd.Json()["presentation"].AsString(kJdPresentationCamera) == kJdPresentationClones)
+				? JdPresentation::Clones : JdPresentation::Camera;
+		} else {
+			jd.Json()["presentation"] = JsonValue(std::string(self.IsJdCameraPresentation() ? kJdPresentationCamera : kJdPresentationClones));
+		}
+		jd("meleeWorldScale", self.jdMeleeWorldScale_);
+		if constexpr (Visitor::kIsReader) {
+			self.jdMeleeWorldScale_ = (std::max)(0.0f, self.jdMeleeWorldScale_);
+			self.jdMenu_.LoadFromJson(jd.Json()["menu"]);
+			self.jdCameraPart_.LoadFromJson(jd.Json()["camera"]);
+		} else {
+			jd.Json()["menu"]   = self.jdMenu_.ToJson();
+			jd.Json()["camera"] = self.jdCameraPart_.ToJson();
+		}
+	});
+
+	v.Section("heal", [&](const auto& heal) {
+		heal("amount", self.healAmount_);
+		heal("smallAmount", self.healSmallAmount_);
+		heal("maxStg", self.healMaxStg_);
+		heal("maxBoss", self.healMaxBoss_);
+	});
+
+	v.Section("special", [&](const auto& sg) {
+		sg("gaugeMaxStormLock", self.specialGaugeMaxStormLock_);
+		sg("gaugeMaxShatterline", self.specialGaugeMaxShatterline_);
+		sg("cooldown", self.specialCooldown_);
+		int equipped = static_cast<int>(self.equippedSpecial_);
+		sg("equipped", equipped);
+		if constexpr (Visitor::kIsReader) {
+			self.equippedSpecial_ = (equipped == 1) ? SpecialKind::Shatterline : SpecialKind::StormLock;
+			// 装備中種別の実効上限をミラー
+			self.specialGaugeMax_ = self.SpecialGaugeMaxFor(self.equippedSpecial_);
+			self.shatterline_.LoadTuning(sg.Json());
+		} else {
+			self.shatterline_.SaveTuning(sg.Json());
+		}
+		sg("dodgeGain", self.dodgeSpecialGaugeGain_);
+		sg("meleeLateRate", self.meleeLateGaugeRate_);
+		if constexpr (Visitor::kIsReader) {
+			self.stormLock_.LoadTuning(sg.Json());
+		} else {
+			self.stormLock_.SaveTuning(sg.Json());
+		}
 		// 両方の必殺技で使う自機の体の中心と、体を囲む楕円
-		specialPlayerCenterOffset_ = static_cast<float>(sg["centerOffset"].AsDouble(specialPlayerCenterOffset_));
+		sg("centerOffset", self.specialPlayerCenterOffset_);
 		// ボス戦で浮く高さと時間
-		specialBossLiftHeight_   = static_cast<float>(sg["bossLiftHeight"].AsDouble(specialBossLiftHeight_));
-		specialBossLiftRiseTime_ = static_cast<float>(sg["bossLiftRiseTime"].AsDouble(specialBossLiftRiseTime_));
-		specialBossLiftFallTime_ = static_cast<float>(sg["bossLiftFallTime"].AsDouble(specialBossLiftFallTime_));
-		specialBodyEllipseH_ = static_cast<float>(sg["bodyEllipseH"].AsDouble(specialBodyEllipseH_));
-		specialBodyEllipseV_ = static_cast<float>(sg["bodyEllipseV"].AsDouble(specialBodyEllipseV_));
+		sg("bossLiftHeight", self.specialBossLiftHeight_);
+		sg("bossLiftRiseTime", self.specialBossLiftRiseTime_);
+		sg("bossLiftFallTime", self.specialBossLiftFallTime_);
+		sg("bodyEllipseH", self.specialBodyEllipseH_);
+		sg("bodyEllipseV", self.specialBodyEllipseV_);
 		// ゲージ UI
-		const JsonValue& bar = sg["bar"];
-		if (bar.IsObject()) {
-			gaugeBarMaxWidth_ = static_cast<float>(bar["maxWidth"].AsDouble(gaugeBarMaxWidth_));
-			gaugeBarHeight_   = static_cast<float>(bar["height"].AsDouble(gaugeBarHeight_));
-			gaugeBarPosX_     = static_cast<float>(bar["posX"].AsDouble(gaugeBarPosX_));
-			gaugeBarPosY_     = static_cast<float>(bar["posY"].AsDouble(gaugeBarPosY_));
-			const JsonValue& bgC = bar["bgColor"];
-			if (bgC.IsArray() && bgC.Size() >= kVec4ComponentCount) {
-				gaugeBarBgColor_ = {
-					static_cast<float>(bgC[0].AsDouble(gaugeBarBgColor_.x)),
-					static_cast<float>(bgC[1].AsDouble(gaugeBarBgColor_.y)),
-					static_cast<float>(bgC[2].AsDouble(gaugeBarBgColor_.z)),
-					static_cast<float>(bgC[3].AsDouble(gaugeBarBgColor_.w))
-				};
-			}
-			const JsonValue& fgC = bar["fgColor"];
-			if (fgC.IsArray() && fgC.Size() >= kVec4ComponentCount) {
-				gaugeBarFgColor_ = {
-					static_cast<float>(fgC[0].AsDouble(gaugeBarFgColor_.x)),
-					static_cast<float>(fgC[1].AsDouble(gaugeBarFgColor_.y)),
-					static_cast<float>(fgC[2].AsDouble(gaugeBarFgColor_.z)),
-					static_cast<float>(fgC[3].AsDouble(gaugeBarFgColor_.w))
-				};
-			}
-			const JsonValue& fuC = bar["fullColor"];
-			if (fuC.IsArray() && fuC.Size() >= kVec4ComponentCount) {
-				gaugeBarFullColor_ = {
-					static_cast<float>(fuC[0].AsDouble(gaugeBarFullColor_.x)),
-					static_cast<float>(fuC[1].AsDouble(gaugeBarFullColor_.y)),
-					static_cast<float>(fuC[2].AsDouble(gaugeBarFullColor_.z)),
-					static_cast<float>(fuC[3].AsDouble(gaugeBarFullColor_.w))
-				};
-			}
+		sg.Section("bar", [&](const auto& bar) {
+			bar("maxWidth", self.gaugeBarMaxWidth_);
+			bar("height", self.gaugeBarHeight_);
+			bar("posX", self.gaugeBarPosX_);
+			bar("posY", self.gaugeBarPosY_);
+			bar("bgColor", self.gaugeBarBgColor_);
+			bar("fgColor", self.gaugeBarFgColor_);
+			bar("fullColor", self.gaugeBarFullColor_);
+		});
+	});
+
+	v.Section("hpBar", [&](const auto& hpb) {
+		hpb("maxWidth", self.hpBarMaxWidth_);
+		hpb("height", self.hpBarHeight_);
+		hpb("lerpSpeed", self.hpBarLerpSpeed_);
+		hpb("posX", self.hpBarPosX_);
+		hpb("posY", self.hpBarPosY_);
+	});
+
+	v.Section("score", [&](const auto& sc) {
+		sc.Section("label", [&](const auto& lb) {
+			lb("scale", self.scoreLabelScale_);
+			lb("offsetX", self.scoreLabelOffsetX_);
+			lb("offsetY", self.scoreLabelOffsetY_);
+			lb("color", self.scoreLabelColor_);
+			lb("outlineThickness", self.scoreLabelOutlineThickness_);
+			lb("outlineColor", self.scoreLabelOutlineColor_);
+		});
+		sc.Section("number", [&](const auto& nb) {
+			nb("scale", self.scoreNumberScale_);
+			nb("offsetX", self.scoreNumberOffsetX_);
+			nb("offsetY", self.scoreNumberOffsetY_);
+			nb("color", self.scoreNumberColor_);
+			nb("outlineThickness", self.scoreNumberOutlineThickness_);
+			nb("outlineColor", self.scoreNumberOutlineColor_);
+		});
+	});
+
+	// レティクルのチャージアニメーション
+	v.Section("reticle", [&](const auto& ret) {
+		ret("outerChargeStartRadius", self.outerChargeStartRadius_);
+		ret("outerChargeEndRadius", self.outerChargeEndRadius_);
+		ret("outerChargeEasingDuration", self.outerChargeEasingDuration_);
+		ret("outerRotationSpeed", self.outerRotationSpeed_);
+		ret("outerRotationSpeedStage2", self.outerRotationSpeedStage2_);
+	});
+
+	// 精密射撃モード
+	v.Section("precision", [&](const auto& pa) {
+		pa("fovY", self.precisionFovY_);
+		pa("camOffset", self.precisionCamOffset_);
+		pa("fadeSpeed", self.precisionFadeSpeed_);
+		pa("stickScale", self.precisionStickScale_);
+		pa("vignette", self.precisionVignette_);
+		pa("blurIntensity", self.precisionBlurIntensity_);
+		pa("blurInnerRadius", self.precisionBlurInnerRadius_);
+		pa("blurFalloff", self.precisionBlurFalloff_);
+		pa("blurMaxPx", self.precisionBlurMaxPx_);
+	});
+
+	// ステージ進行ステートマシン
+	v.Section("phase", [&](const auto& ph) {
+		ph("seekMaxSec", self.seekMaxSec_);
+		ph("landingDurationSec", self.landingDuration_);
+	});
+
+	// 部品が自分の欄を読み書きする（streaming＝11 番 L9、stageStart など＝16_StageStart.md、
+	// playerDeath＝19_GameOverAndDifficulty.md §1、clearSequence＝23_StageClear.md §4 B）
+	auto& root = v.Json();
+	auto tuning = [&](auto* part, const char* key) {
+		if (!part) {
+			return;
 		}
-	}
-
-	// ----- HP bar UI -----
-	const JsonValue& hpb = root["hpBar"];
-	if (hpb.IsObject()) {
-		hpBarMaxWidth_  = static_cast<float>(hpb["maxWidth"].AsDouble(hpBarMaxWidth_));
-		hpBarHeight_    = static_cast<float>(hpb["height"].AsDouble(hpBarHeight_));
-		hpBarLerpSpeed_ = static_cast<float>(hpb["lerpSpeed"].AsDouble(hpBarLerpSpeed_));
-		hpBarPosX_      = static_cast<float>(hpb["posX"].AsDouble(hpBarPosX_));
-		hpBarPosY_      = static_cast<float>(hpb["posY"].AsDouble(hpBarPosY_));
-	}
-
-	// ----- Score UI -----
-	auto readColor = [](const JsonValue& arr, Vector4& dst) {
-		if (arr.IsArray() && arr.Size() >= kVec4ComponentCount) {
-			dst.x = static_cast<float>(arr[0].AsDouble(dst.x));
-			dst.y = static_cast<float>(arr[1].AsDouble(dst.y));
-			dst.z = static_cast<float>(arr[2].AsDouble(dst.z));
-			dst.w = static_cast<float>(arr[3].AsDouble(dst.w));
+		if constexpr (Visitor::kIsReader) {
+			part->LoadTuning(root[key]);
+		} else {
+			part->SaveTuning(root[key]);
 		}
 	};
-	const JsonValue& sc = root["score"];
-	if (sc.IsObject()) {
-		const JsonValue& lb = sc["label"];
-		if (lb.IsObject()) {
-			scoreLabelScale_   = static_cast<float>(lb["scale"].AsDouble(scoreLabelScale_));
-			scoreLabelOffsetX_ = static_cast<float>(lb["offsetX"].AsDouble(scoreLabelOffsetX_));
-			scoreLabelOffsetY_ = static_cast<float>(lb["offsetY"].AsDouble(scoreLabelOffsetY_));
-			readColor(lb["color"], scoreLabelColor_);
-			scoreLabelOutlineThickness_ = static_cast<float>(lb["outlineThickness"].AsDouble(scoreLabelOutlineThickness_));
-			readColor(lb["outlineColor"], scoreLabelOutlineColor_);
-		}
-		const JsonValue& nb = sc["number"];
-		if (nb.IsObject()) {
-			scoreNumberScale_   = static_cast<float>(nb["scale"].AsDouble(scoreNumberScale_));
-			scoreNumberOffsetX_ = static_cast<float>(nb["offsetX"].AsDouble(scoreNumberOffsetX_));
-			scoreNumberOffsetY_ = static_cast<float>(nb["offsetY"].AsDouble(scoreNumberOffsetY_));
-			readColor(nb["color"], scoreNumberColor_);
-			scoreNumberOutlineThickness_ = static_cast<float>(nb["outlineThickness"].AsDouble(scoreNumberOutlineThickness_));
-			readColor(nb["outlineColor"], scoreNumberOutlineColor_);
-		}
+	tuning(self.streaming_.get(), "streaming");
+	tuning(self.stageStart_.get(), "stageStart");
+	tuning(self.cloudTopIntro_.get(), "cloudTopIntro");
+	tuning(self.playerWings_.get(), "playerWings");
+	tuning(&self.playerThrusters_, "playerThrusters");
+	tuning(self.playerDeath_.get(), "playerDeath");
+	tuning(&self.clearSeq_, "clearSequence");
+	// ロックオンの照準マーカーとボス戦の水は、読み込みはそれぞれの Initialize で行う
+	if constexpr (!Visitor::kIsReader) {
+		tuning(self.bossLockOnMarker_.get(), "bossLockOnMarker");
+		tuning(self.bossWater_.get(), "bossWater");
 	}
+}
 
-	// ----- reticle (チャージアニメーション) -----
-	const JsonValue& ret = root["reticle"];
-	if (ret.IsObject()) {
-		outerChargeStartRadius_     = static_cast<float>(ret["outerChargeStartRadius"].AsDouble(outerChargeStartRadius_));
-		outerChargeEndRadius_       = static_cast<float>(ret["outerChargeEndRadius"].AsDouble(outerChargeEndRadius_));
-		outerChargeEasingDuration_  = static_cast<float>(ret["outerChargeEasingDuration"].AsDouble(outerChargeEasingDuration_));
-		outerRotationSpeed_         = static_cast<float>(ret["outerRotationSpeed"].AsDouble(outerRotationSpeed_));
-		outerRotationSpeedStage2_   = static_cast<float>(ret["outerRotationSpeedStage2"].AsDouble(outerRotationSpeedStage2_));
+void StagePlayScene::LoadTuningFromJson() {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kStagePlayTuningPath, root)) {
+		return;
 	}
-
-	// ----- precision aim (精密射撃モード) -----
-	const JsonValue& pa = root["precision"];
-	if (pa.IsObject()) {
-		precisionFovY_            = static_cast<float>(pa["fovY"].AsDouble(precisionFovY_));
-		const JsonValue& co = pa["camOffset"];
-		if (co.IsArray() && co.Size() >= kVec3ComponentCount) {
-			precisionCamOffset_ = {
-				static_cast<float>(co[0].AsDouble(precisionCamOffset_.x)),
-				static_cast<float>(co[1].AsDouble(precisionCamOffset_.y)),
-				static_cast<float>(co[2].AsDouble(precisionCamOffset_.z)),
-			};
-		}
-		precisionFadeSpeed_       = static_cast<float>(pa["fadeSpeed"].AsDouble(precisionFadeSpeed_));
-		precisionStickScale_      = static_cast<float>(pa["stickScale"].AsDouble(precisionStickScale_));
-		precisionVignette_        = static_cast<float>(pa["vignette"].AsDouble(precisionVignette_));
-		precisionBlurIntensity_   = static_cast<float>(pa["blurIntensity"].AsDouble(precisionBlurIntensity_));
-		precisionBlurInnerRadius_ = static_cast<float>(pa["blurInnerRadius"].AsDouble(precisionBlurInnerRadius_));
-		precisionBlurFalloff_     = static_cast<float>(pa["blurFalloff"].AsDouble(precisionBlurFalloff_));
-		precisionBlurMaxPx_       = static_cast<float>(pa["blurMaxPx"].AsDouble(precisionBlurMaxPx_));
-	}
-
-	// スタート演出（16_StageStart.md）
-	if (stageStart_) {
-		stageStart_->LoadTuning(root["stageStart"]);
-	}
-	if (cloudTopIntro_) {
-		cloudTopIntro_->LoadTuning(root["cloudTopIntro"]);
-	}
-	if (playerWings_) {
-		playerWings_->LoadTuning(root["playerWings"]);
-	}
-	playerThrusters_.LoadTuning(root["playerThrusters"]);
-	// 死亡演出（19_GameOverAndDifficulty.md §1）
-	if (playerDeath_) {
-		playerDeath_->LoadTuning(root["playerDeath"]);
-	}
-	// ボス撃破の段取りと STAGE CLEAR の表示（23_StageClear.md §4 B）
-	clearSeq_.LoadTuning(root["clearSequence"]);
-
-	// ----- phase（ステージ進行ステートマシン）-----
-	const JsonValue& ph = root["phase"];
-	if (ph.IsObject()) {
-		seekMaxSec_      = static_cast<float>(ph["seekMaxSec"].AsDouble(seekMaxSec_));
-		landingDuration_ = static_cast<float>(ph["landingDurationSec"].AsDouble(landingDuration_));
-	}
-
-	// ----- streaming（区間ごとのストリーミング。11 番 L9）-----
-	if (streaming_) {
-		streaming_->LoadTuning(root["streaming"]);
-	}
+	VisitTuning(*this, JsonTuning::Reader(root));
 }
 
 void StagePlayScene::SaveTuningToJson() const {
 	JsonValue root = JsonValue::MakeObject();
-
-	JsonValue offArr = JsonValue::MakeArray();
-	offArr.Push(JsonValue(static_cast<double>(playerLocalOffset_.x)));
-	offArr.Push(JsonValue(static_cast<double>(playerLocalOffset_.y)));
-	offArr.Push(JsonValue(static_cast<double>(playerLocalOffset_.z)));
-	JsonValue spdArr = JsonValue::MakeArray();
-	spdArr.Push(JsonValue(static_cast<double>(playerMoveSpeed_.x)));
-	spdArr.Push(JsonValue(static_cast<double>(playerMoveSpeed_.y)));
-	JsonValue marArr = JsonValue::MakeArray();
-	marArr.Push(JsonValue(static_cast<double>(playerClipMargin_.x)));
-	marArr.Push(JsonValue(static_cast<double>(playerClipMargin_.y)));
-	JsonValue playerObj = JsonValue::MakeObject();
-	playerObj["localOffset"] = std::move(offArr);
-	playerObj["moveSpeed"]   = std::move(spdArr);
-	playerObj["clipMargin"]  = std::move(marArr);
-	playerObj["smoothTime"]  = static_cast<double>(playerSmoothTime_);
-	playerObj["attackMoveSpeedScale"] = static_cast<double>(attackMoveSpeedScale_);
-	playerObj["moveStateDelay"] = static_cast<double>(moveStateDelay_);
-	playerObj["moveStateLeanDeg"] = static_cast<double>(moveStateLeanDeg_);
-	{
-		JsonValue look = JsonValue::MakeObject();
-		look["environmentCoefficient"] = static_cast<double>(playerLook_.environmentCoefficient);
-		look["overrideMaterial"] = JsonValue(playerLook_.overrideMaterial);
-		look["metallic"] = static_cast<double>(playerLook_.metallic);
-		look["roughness"] = static_cast<double>(playerLook_.roughness);
-		look["baseGlow"] = static_cast<double>(playerLook_.baseGlow);
-		playerObj["look"] = std::move(look);
-	}
-	root["player"] = std::move(playerObj);
-	JsonValue enemyShotObj = JsonValue::MakeObject();
-	enemyShotObj["leadRate"] = static_cast<double>(GetEnemyShotLeadRate());
-	root["enemyShot"] = std::move(enemyShotObj);
-
-	// レールカメラのチューニング（speed/rotKeys）は RailStagePart 側で書く（キー名は不変）。
-	if (railStage_) {
-		railStage_->SaveToJson(root);
-	}
-	// RailStagePart::SaveToJson は root["camera"] を丸ごと差し替えるので、必ずその後に書く。
-	root["camera"]["nearClip"] = static_cast<double>(cameraNearClip_);
-	root["camera"]["farClip"]  = static_cast<double>(cameraFarClip_);
-	if (stageEnv_) {
-		stageEnv_->SaveToJson(root);
-	}
-
-	JsonValue skyObj = JsonValue::MakeObject();
-	{
-		JsonValue tint = JsonValue::MakeArray();
-		tint.Push(JsonValue(static_cast<double>(skyboxTint_.x)));
-		tint.Push(JsonValue(static_cast<double>(skyboxTint_.y)));
-		tint.Push(JsonValue(static_cast<double>(skyboxTint_.z)));
-		tint.Push(JsonValue(static_cast<double>(skyboxTint_.w)));
-		skyObj["tint"] = std::move(tint);
-
-		JsonValue dark = JsonValue::MakeArray();
-		dark.Push(JsonValue(static_cast<double>(specialSkyboxDarkColor_.x)));
-		dark.Push(JsonValue(static_cast<double>(specialSkyboxDarkColor_.y)));
-		dark.Push(JsonValue(static_cast<double>(specialSkyboxDarkColor_.z)));
-		dark.Push(JsonValue(static_cast<double>(specialSkyboxDarkColor_.w)));
-		skyObj["specialDarkColor"] = std::move(dark);
-
-		skyObj["specialFadeIn"]     = static_cast<double>(specialSkyboxFadeIn_);
-		skyObj["specialFadeOut"]    = static_cast<double>(specialSkyboxFadeOut_);
-		skyObj["bossBlendDuration"] = static_cast<double>(bossSkyboxBlendDuration_);
-		skyObj["defaultPath"]       = JsonValue(defaultSkyboxPath_);
-		skyObj["bossPath"]          = JsonValue(bossSkyboxPath_);
-	}
-	root["skybox"] = std::move(skyObj);
-
-	JsonValue aimObj = JsonValue::MakeObject();
-	aimObj["planeDistance"]      = static_cast<double>(aimPlaneDistance_);
-	aimObj["smoothTime"]         = static_cast<double>(aimSmoothTime_);
-	aimObj["assistPixelScale"]   = static_cast<double>(aimAssistPixelScale_);
-	aimObj["reticleOverlapRate"] = static_cast<double>(aimReticleOverlapRate_);
-	aimObj["convergePx"]         = static_cast<double>(aimConvergePx_);
-	aimObj["reticleOuterMinPx"]  = static_cast<double>(reticle_ ? reticle_->GetLockOnMinPxOutside() : reticleOuterMinPx_);
-	aimObj["reticleOuterMaxPx"]  = static_cast<double>(reticle_ ? reticle_->GetLockOnMaxPxOutside() : reticleOuterMaxPx_);
-	aimObj["reticleOuterSizeMinPx"] = static_cast<double>(reticle_ ? reticle_->GetOuterSizeMin() : reticleOuterSizeMinPx_);
-	aimObj["reticleOuterSizeMaxPx"] = static_cast<double>(reticle_ ? reticle_->GetOuterSizeMax() : reticleOuterSizeMaxPx_);
-	root["aim"] = std::move(aimObj);
-
-	JsonValue swayObj = JsonValue::MakeObject();
-	swayObj["enabled"] = idleSwayEnabled_;
-	JsonValue swayRot = JsonValue::MakeArray();
-	swayRot.Push(JsonValue(static_cast<double>(idleSwayRotAmp_.x)));
-	swayRot.Push(JsonValue(static_cast<double>(idleSwayRotAmp_.y)));
-	swayRot.Push(JsonValue(static_cast<double>(idleSwayRotAmp_.z)));
-	swayObj["rotAmp"] = std::move(swayRot);
-	swayObj["posAmp"] = static_cast<double>(idleSwayPosAmp_);
-	swayObj["speed"]  = static_cast<double>(idleSwaySpeed_);
-	root["idleSway"] = std::move(swayObj);
-
-	JsonValue dmgObj = JsonValue::MakeObject();
-	dmgObj["invincibilityDuration"] = static_cast<double>(playerInvincibilityDuration_);
-	dmgObj["shootLockoutDuration"]  = static_cast<double>(shootLockoutDuration_);
-	dmgObj["blinkFrequency"]        = static_cast<double>(damageBlinkFrequency_);
-	dmgObj["blinkAlpha"]            = static_cast<double>(damageBlinkAlpha_);
-	auto writeGlow = [](const Vector3& v) {
-		JsonValue a = JsonValue::MakeArray();
-		a.Push(JsonValue(static_cast<double>(v.x)));
-		a.Push(JsonValue(static_cast<double>(v.y)));
-		a.Push(JsonValue(static_cast<double>(v.z)));
-		return a;
-	};
-	dmgObj["blinkEmissive"]         = writeGlow(damageBlinkEmissive_);
-	dmgObj["dodgeBlinkEmissive"]    = writeGlow(dodgeBlinkEmissive_);
-	dmgObj["cameraShakeIntensity"]  = static_cast<double>(damageCameraShakeIntensity_);
-	dmgObj["cameraShakeDuration"]   = static_cast<double>(damageCameraShakeDuration_);
-	JsonTuning::WriteInt(dmgObj, "defaultContactDamage", defaultContactDamage_);
-	root["damage"] = std::move(dmgObj);
-
-	JsonValue hpBarObj = JsonValue::MakeObject();
-	VisitBossHpBarTuning(*this, JsonTuning::Writer(hpBarObj));
-	root["bossHpBar"] = std::move(hpBarObj);
-
-	JsonValue guardObj = JsonValue::MakeObject();
-	guardObj["angleDeg"]       = static_cast<double>(shieldGuardAngleDeg_);
-	guardObj["moveSpeedScale"] = static_cast<double>(shieldGuardMoveSpeedScale_);
-	root["shieldGuard"] = std::move(guardObj);
-
-	JsonValue dodgeObj = JsonValue::MakeObject();
-	dodgeObj["justWindow"]     = static_cast<double>(dodgeJustWindow_);
-	dodgeObj["iframeDuration"] = static_cast<double>(dodgeIFrameDuration_);
-	dodgeObj["cooldown"]       = static_cast<double>(dodgeCooldown_);
-	dodgeObj["actionLock"]     = static_cast<double>(dodgeActionLock_);
-	dodgeObj["impulseX"]       = static_cast<double>(dodgeImpulse_.x);
-	dodgeObj["impulseY"]       = static_cast<double>(dodgeImpulse_.y);
-	root["dodge"] = std::move(dodgeObj);
-
-	JsonValue meleeObj = JsonValue::MakeObject();
-	meleeObj["originHeight"]  = static_cast<double>(meleeOriginHeight_);
-	meleeObj["bossSizeScale"] = static_cast<double>(meleeBossSizeScale_);
-	meleeObj["hitStopPlayerScale"] = static_cast<double>(meleeHitStopPlayerScale_);
-	meleeObj["hitStopWorldScale"]  = static_cast<double>(meleeHitStopWorldScale_);
-	meleeObj["hitShakePerSecond"]  = static_cast<double>(meleeHitShakePerSecond_);
-	meleeObj["hitShakeTail"]       = static_cast<double>(meleeHitShakeTail_);
-	{
-		const BladeTrailAppearance& t = bladeTrailLook_;
-		JsonValue trail = JsonValue::MakeObject();
-		trail["lifetime"]      = static_cast<double>(t.lifetime);
-		trail["intensity"]     = static_cast<double>(t.intensity);
-		trail["alpha"]         = static_cast<double>(t.alpha);
-		trail["fadePower"]     = static_cast<double>(t.fadePower);
-		trail["edgeSharpness"] = static_cast<double>(t.edgeSharpness);
-		trail["innerAlpha"]    = static_cast<double>(t.innerAlpha);
-		trail["minSpeed"]      = static_cast<double>(t.minSpeed);
-		trail["fullSpeed"]     = static_cast<double>(t.fullSpeed);
-		trail["bloomScale"]    = static_cast<double>(t.bloomScale);
-		meleeObj["bladeTrail"] = std::move(trail);
-	}
-	{
-		JsonValue wave = JsonValue::MakeObject();
-		wave["prefab"]      = bladeWavePrefab_;
-		wave["damageScale"] = static_cast<double>(bladeWaveDamageScale_);
-		wave["speed"]       = static_cast<double>(bladeWaveSpeed_);
-		wave["distance"]    = static_cast<double>(bladeWaveDistance_);
-		wave["rail"]        = bladeWaveRail_;
-		wave["boss"]        = bladeWaveBoss_;
-		meleeObj["bladeWave"] = std::move(wave);
-	}
-	root["melee"] = std::move(meleeObj);
-
-	JsonValue jdObj = JsonValue::MakeObject();
-	jdObj["slowWorld"]     = static_cast<double>(justDodgeSlowWorld_);
-	jdObj["receiptWindow"] = static_cast<double>(justDodgeReceiptWindow_);
-	jdObj["fadeIn"]        = static_cast<double>(justDodgeFadeIn_);
-	jdObj["fadeOut"]       = static_cast<double>(justDodgeFadeOut_);
-	jdObj["score"]         = static_cast<int64_t>(justDodgeScore_);
-	jdObj["cloneOffset"]     = static_cast<double>(jdCloneOffset_);
-	jdObj["camPullback"]     = static_cast<double>(jdCamPullback_);
-	jdObj["camFovAdd"]       = static_cast<double>(jdCamFovAdd_);
-	jdObj["selectThreshold"] = static_cast<double>(jdSelectThreshold_);
-	jdObj["spreadDuration"]  = static_cast<double>(jdSpreadDuration_);
-	jdObj["mergeDuration"]   = static_cast<double>(jdMergeDuration_);
-	jdObj["meleeApproachDuration"] = static_cast<double>(jdMeleeApproachDuration_);
-	jdObj["meleeReturnDuration"]   = static_cast<double>(jdMeleeReturnDuration_);
-	jdObj["meleeApproachDist"]     = static_cast<double>(jdMeleeApproachDist_);
-	jdObj["dodgeReturnDuration"]   = static_cast<double>(jdDodgeReturnDuration_);
-	jdObj["bossFacingTurnSmooth"]  = static_cast<double>(bossFacingTurnSmoothTime_);
-	jdObj["bossWarpDelay"]         = static_cast<double>(jdBossWarpDelay_);
-	jdObj["bossCamSwingDuration"]  = static_cast<double>(jdBossCamSwingDuration_);
-	{
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(jdDodgeExpandedMargin_.x)));
-		arr.Push(JsonValue(static_cast<double>(jdDodgeExpandedMargin_.y)));
-		jdObj["dodgeExpandedMargin"] = std::move(arr);
-	}
-	{
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(jdMeleeCameraOffset_.x)));
-		arr.Push(JsonValue(static_cast<double>(jdMeleeCameraOffset_.y)));
-		arr.Push(JsonValue(static_cast<double>(jdMeleeCameraOffset_.z)));
-		jdObj["meleeCamOffset"] = std::move(arr);
-	}
-	{
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(jdMeleeCameraLookOffset_.x)));
-		arr.Push(JsonValue(static_cast<double>(jdMeleeCameraLookOffset_.y)));
-		arr.Push(JsonValue(static_cast<double>(jdMeleeCameraLookOffset_.z)));
-		jdObj["meleeCamLookOffset"] = std::move(arr);
-	}
-	{
-		JsonValue cpArr = JsonValue::MakeArray();
-		for (int i = 0; i < kJdCloneCount; ++i) cpArr.Push(JsonValue(jdClonePath_[i]));
-		jdObj["clonePaths"] = std::move(cpArr);
-	}
-	{
-		JsonValue ccArr = JsonValue::MakeArray();
-		ccArr.Push(JsonValue(static_cast<double>(jdCloneColor_.x)));
-		ccArr.Push(JsonValue(static_cast<double>(jdCloneColor_.y)));
-		ccArr.Push(JsonValue(static_cast<double>(jdCloneColor_.z)));
-		ccArr.Push(JsonValue(static_cast<double>(jdCloneColor_.w)));
-		jdObj["cloneColor"] = std::move(ccArr);
-	}
-	jdObj["clonePreviewSpeed"] = static_cast<double>(jdClonePreviewSpeed_);
-	{
-		JsonValue peArr = JsonValue::MakeArray();
-		for (int i = 0; i < kJdCloneCount; ++i) {
-			peArr.Push(JsonValue(static_cast<double>(jdClonePreviewEnd_[i])));
-		}
-		jdObj["clonePreviewEnd"] = std::move(peArr);
-	}
-	jdObj["presentation"]    = JsonValue(std::string(IsJdCameraPresentation() ? kJdPresentationCamera : kJdPresentationClones));
-	jdObj["meleeWorldScale"] = static_cast<double>(jdMeleeWorldScale_);
-	jdObj["menu"]            = jdMenu_.ToJson();
-	jdObj["camera"]          = jdCameraPart_.ToJson();
-	root["justDodge"] = std::move(jdObj);
-
-	JsonValue healObj = JsonValue::MakeObject();
-	healObj["amount"]      = static_cast<int64_t>(healAmount_);
-	healObj["smallAmount"] = static_cast<int64_t>(healSmallAmount_);
-	healObj["maxStg"]      = static_cast<int64_t>(healMaxStg_);
-	healObj["maxBoss"]     = static_cast<int64_t>(healMaxBoss_);
-	root["heal"] = std::move(healObj);
-
-	JsonValue sgObj = JsonValue::MakeObject();
-	sgObj["gaugeMaxStormLock"]   = static_cast<double>(specialGaugeMaxStormLock_);
-	sgObj["gaugeMaxShatterline"] = static_cast<double>(specialGaugeMaxShatterline_);
-	sgObj["cooldown"]          = static_cast<double>(specialCooldown_);
-	sgObj["equipped"]          = static_cast<int64_t>(equippedSpecial_);
-	shatterline_.SaveTuning(sgObj);
-	sgObj["dodgeGain"] = static_cast<double>(dodgeSpecialGaugeGain_);
-	sgObj["meleeLateRate"]   = static_cast<double>(meleeLateGaugeRate_);
-	stormLock_.SaveTuning(sgObj);
-	sgObj["centerOffset"] = static_cast<double>(specialPlayerCenterOffset_);
-	sgObj["bossLiftHeight"]   = static_cast<double>(specialBossLiftHeight_);
-	sgObj["bossLiftRiseTime"] = static_cast<double>(specialBossLiftRiseTime_);
-	sgObj["bossLiftFallTime"] = static_cast<double>(specialBossLiftFallTime_);
-	sgObj["bodyEllipseH"] = static_cast<double>(specialBodyEllipseH_);
-	sgObj["bodyEllipseV"] = static_cast<double>(specialBodyEllipseV_);
-	// ゲージ UI
-	JsonValue barObj = JsonValue::MakeObject();
-	barObj["maxWidth"] = static_cast<double>(gaugeBarMaxWidth_);
-	barObj["height"]   = static_cast<double>(gaugeBarHeight_);
-	barObj["posX"]     = static_cast<double>(gaugeBarPosX_);
-	barObj["posY"]     = static_cast<double>(gaugeBarPosY_);
-	auto pushV4 = [](const Vector4& v) {
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(v.x)));
-		arr.Push(JsonValue(static_cast<double>(v.y)));
-		arr.Push(JsonValue(static_cast<double>(v.z)));
-		arr.Push(JsonValue(static_cast<double>(v.w)));
-		return arr;
-	};
-	barObj["bgColor"]   = pushV4(gaugeBarBgColor_);
-	barObj["fgColor"]   = pushV4(gaugeBarFgColor_);
-	barObj["fullColor"] = pushV4(gaugeBarFullColor_);
-	sgObj["bar"] = std::move(barObj);
-	root["special"] = std::move(sgObj);
-
-	JsonValue hpbObj = JsonValue::MakeObject();
-	hpbObj["maxWidth"]  = static_cast<double>(hpBarMaxWidth_);
-	hpbObj["height"]    = static_cast<double>(hpBarHeight_);
-	hpbObj["lerpSpeed"] = static_cast<double>(hpBarLerpSpeed_);
-	hpbObj["posX"]      = static_cast<double>(hpBarPosX_);
-	hpbObj["posY"]      = static_cast<double>(hpBarPosY_);
-	root["hpBar"] = std::move(hpbObj);
-
-	auto colorToArr = [](const Vector4& c) {
-		JsonValue a = JsonValue::MakeArray();
-		a.Push(JsonValue(static_cast<double>(c.x)));
-		a.Push(JsonValue(static_cast<double>(c.y)));
-		a.Push(JsonValue(static_cast<double>(c.z)));
-		a.Push(JsonValue(static_cast<double>(c.w)));
-		return a;
-	};
-	JsonValue scObj = JsonValue::MakeObject();
-	JsonValue lbObj = JsonValue::MakeObject();
-	lbObj["scale"]            = static_cast<double>(scoreLabelScale_);
-	lbObj["offsetX"]          = static_cast<double>(scoreLabelOffsetX_);
-	lbObj["offsetY"]          = static_cast<double>(scoreLabelOffsetY_);
-	lbObj["color"]            = colorToArr(scoreLabelColor_);
-	lbObj["outlineThickness"] = static_cast<double>(scoreLabelOutlineThickness_);
-	lbObj["outlineColor"]     = colorToArr(scoreLabelOutlineColor_);
-	scObj["label"]   = std::move(lbObj);
-	JsonValue nbObj = JsonValue::MakeObject();
-	nbObj["scale"]            = static_cast<double>(scoreNumberScale_);
-	nbObj["offsetX"]          = static_cast<double>(scoreNumberOffsetX_);
-	nbObj["offsetY"]          = static_cast<double>(scoreNumberOffsetY_);
-	nbObj["color"]            = colorToArr(scoreNumberColor_);
-	nbObj["outlineThickness"] = static_cast<double>(scoreNumberOutlineThickness_);
-	nbObj["outlineColor"]     = colorToArr(scoreNumberOutlineColor_);
-	scObj["number"]  = std::move(nbObj);
-	root["score"] = std::move(scObj);
-
-	// ----- reticle (チャージアニメーション) -----
-	JsonValue retObj = JsonValue::MakeObject();
-	retObj["outerChargeStartRadius"]    = static_cast<double>(outerChargeStartRadius_);
-	retObj["outerChargeEndRadius"]      = static_cast<double>(outerChargeEndRadius_);
-	retObj["outerChargeEasingDuration"] = static_cast<double>(outerChargeEasingDuration_);
-	retObj["outerRotationSpeed"]        = static_cast<double>(outerRotationSpeed_);
-	retObj["outerRotationSpeedStage2"]  = static_cast<double>(outerRotationSpeedStage2_);
-	root["reticle"] = std::move(retObj);
-
-	// ----- precision aim (精密射撃モード) -----
-	JsonValue paObj = JsonValue::MakeObject();
-	paObj["fovY"]            = static_cast<double>(precisionFovY_);
-	JsonValue camOffArr = JsonValue::MakeArray();
-	camOffArr.Push(JsonValue(static_cast<double>(precisionCamOffset_.x)));
-	camOffArr.Push(JsonValue(static_cast<double>(precisionCamOffset_.y)));
-	camOffArr.Push(JsonValue(static_cast<double>(precisionCamOffset_.z)));
-	paObj["camOffset"]       = std::move(camOffArr);
-	paObj["fadeSpeed"]       = static_cast<double>(precisionFadeSpeed_);
-	paObj["stickScale"]      = static_cast<double>(precisionStickScale_);
-	paObj["vignette"]        = static_cast<double>(precisionVignette_);
-	paObj["blurIntensity"]   = static_cast<double>(precisionBlurIntensity_);
-	paObj["blurInnerRadius"] = static_cast<double>(precisionBlurInnerRadius_);
-	paObj["blurFalloff"]     = static_cast<double>(precisionBlurFalloff_);
-	paObj["blurMaxPx"]       = static_cast<double>(precisionBlurMaxPx_);
-	root["precision"] = std::move(paObj);
-
-	// ----- phase（ステージ進行ステートマシン）-----
-	JsonValue phObj = JsonValue::MakeObject();
-	phObj["seekMaxSec"]         = static_cast<double>(seekMaxSec_);
-	phObj["landingDurationSec"] = static_cast<double>(landingDuration_);
-	root["phase"] = std::move(phObj);
-
-	// ----- streaming（区間ごとのストリーミング。11 番 L9）-----
-	if (streaming_) {
-		streaming_->SaveTuning(root["streaming"]);
-	}
-
-	if (stageStart_) {
-		stageStart_->SaveTuning(root["stageStart"]);
-	}
-	if (cloudTopIntro_) {
-		cloudTopIntro_->SaveTuning(root["cloudTopIntro"]);
-	}
-	if (playerWings_) {
-		playerWings_->SaveTuning(root["playerWings"]);
-	}
-	playerThrusters_.SaveTuning(root["playerThrusters"]);
-	if (playerDeath_) {
-		playerDeath_->SaveTuning(root["playerDeath"]);
-	}
-	clearSeq_.SaveTuning(root["clearSequence"]);
-	if (bossLockOnMarker_) {
-		bossLockOnMarker_->SaveTuning(root["bossLockOnMarker"]);
-	}
-	if (bossWater_) {
-		bossWater_->SaveTuning(root["bossWater"]);
-	}
-
+	VisitTuning(*this, JsonTuning::Writer(root));
 	JsonTuning::SaveFile(kStagePlayTuningPath, root);
 }
 
@@ -1284,8 +801,8 @@ void StagePlayScene::ApplyJustDodgeCamera(const Vector3& playerWorldPos)
 
 void StagePlayScene::ToSphericalAroundPivot(const Vector3& p, const Vector3& pivot, float& outYaw, float& outPitch, float& outRadius) const
 {
-	Vector3 d{ p.x - pivot.x, p.y - pivot.y, p.z - pivot.z };
-	outRadius = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	Vector3 d = Subtract(p, pivot);
+	outRadius = Length(d);
 	if (outRadius < kTinyEpsilon) { outYaw = 0.0f; outPitch = 0.0f; return; }
 	outYaw   = std::atan2(d.x, d.z);
 	outPitch = std::asin(std::clamp(d.y / outRadius, -1.0f, 1.0f));
@@ -1327,25 +844,17 @@ void StagePlayScene::ApplyJustDodgeMeleeCamera(const Vector3& playerWorldPos)
 		target.y = playerWorldPos.y;
 	}
 
-	Vector3 fwd{ target.x - playerWorldPos.x, target.y - playerWorldPos.y, target.z - playerWorldPos.z };
-	float flen = std::sqrt(fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z);
+	Vector3 fwd = Subtract(target, playerWorldPos);
+	float flen = Length(fwd);
 	if (flen < kTinyEpsilon) { fwd = { 0.0f, 0.0f, 1.0f }; flen = 1.0f; }
 	fwd.x /= flen; fwd.y /= flen; fwd.z /= flen;
 
 	const Vector3 worldUp{ 0.0f, 1.0f, 0.0f };
-	Vector3 rgt{
-		worldUp.y * fwd.z - worldUp.z * fwd.y,
-		worldUp.z * fwd.x - worldUp.x * fwd.z,
-		worldUp.x * fwd.y - worldUp.y * fwd.x,
-	};
-	float rlen = std::sqrt(rgt.x * rgt.x + rgt.y * rgt.y + rgt.z * rgt.z);
+	Vector3 rgt = Cross(worldUp, fwd);
+	float rlen = Length(rgt);
 	if (rlen < kTinyEpsilon) { rgt = { 1.0f, 0.0f, 0.0f }; rlen = 1.0f; }
 	rgt.x /= rlen; rgt.y /= rlen; rgt.z /= rlen;
-	Vector3 up{
-		fwd.y * rgt.z - fwd.z * rgt.y,
-		fwd.z * rgt.x - fwd.x * rgt.z,
-		fwd.x * rgt.y - fwd.y * rgt.x,
-	};
+	Vector3 up = Cross(fwd, rgt);
 
 	const Vector3& off = jdMeleeCameraOffset_;
 	Vector3 eye{
@@ -1363,10 +872,9 @@ void StagePlayScene::ApplyJustDodgeMeleeCamera(const Vector3& playerWorldPos)
 
 		float t = jdBossCamSwingTimer_ / jdBossCamSwingDuration_;
 		if (t < 1.0f) {
-			const float e = t * t * (kSmoothStepCubicCoeff - 2.0f * t); // smoothstep
+			const float e = Easing::SmoothStep01(t);
 			float dyaw = targetYaw - jdBossCamSwingStartYaw_;
-			while (dyaw >  kPi) dyaw -= kTwoPi;
-			while (dyaw < -kPi) dyaw += kTwoPi;
+			dyaw = WrapAngle(dyaw);
 			const float yawB    = jdBossCamSwingStartYaw_    + dyaw * e;
 			const float pitchB  = jdBossCamSwingStartPitch_  + (targetPitch  - jdBossCamSwingStartPitch_)  * e;
 			const float radiusB = jdBossCamSwingStartRadius_ + (targetRadius - jdBossCamSwingStartRadius_) * e;
@@ -1388,8 +896,8 @@ void StagePlayScene::ApplyJustDodgeMeleeCamera(const Vector3& playerWorldPos)
 	};
 
 	// look ←→ eye から yaw/pitch を逆算
-	Vector3 dir{ look.x - eye.x, look.y - eye.y, look.z - eye.z };
-	float dlen = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+	Vector3 dir = Subtract(look, eye);
+	float dlen = Length(dir);
 	if (dlen < kTinyEpsilon) {
 		return;
 	}
@@ -1563,10 +1071,24 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 		return;
 	}
 
-	// 選んだ分身の今のコマと位置を覚える（本体はその続きから・その位置で動き出す）
-	float cloneClipTime = 0.0f;
 	bool hasClonePos = false;
 	Vector3 clonePos{ 0.0f, 0.0f, 0.0f };
+	const float cloneClipTime = PrepareCloneCounterAction(dir, hasClonePos, clonePos);
+
+	// ボス戦（地上文脈）の派生。
+	if (phase_ == Phase::Boss) {
+		BeginBossCounterAction(dir, moveDelta, cloneClipTime, hasClonePos, clonePos);
+		return;
+	}
+	BeginRailCounterAction(dir, moveDelta, cloneClipTime);
+}
+
+float StagePlayScene::PrepareCloneCounterAction(CounterDir dir, bool& hasClonePos, Vector3& clonePos)
+{
+	// 選んだ分身の今のコマと位置を覚える（本体はその続きから・その位置で動き出す）
+	float cloneClipTime = 0.0f;
+	hasClonePos = false;
+	clonePos = { 0.0f, 0.0f, 0.0f };
 	const int chosenIndex = static_cast<int>(dir) - 1;
 	if (chosenIndex >= 0 && chosenIndex < static_cast<int>(jdClones_.size()) && jdClones_[chosenIndex]) {
 		const auto* chosen = static_cast<AnimatedObject3DInstance*>(jdClones_[chosenIndex]);
@@ -1610,100 +1132,108 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 	}
 	// 派生を選んだら、ジャスト回避になった元の回避のアニメの続きは出さない（選ばなければ続きをそのまま鳴らす）
 	StopDodgeAnim();
+	return cloneClipTime;
+}
 
-	// ボス戦（地上文脈）の派生。
-	if (phase_ == Phase::Boss) {
-		jdChosen_            = dir;
-		jdSelecting_         = false;
-		jdMerging_           = false;
-		jdActionPhase_       = JdActionPhase::None;
-		jdActionPhaseTimer_  = 0.0f;
-		jdMeleeCameraActive_ = false;
+void StagePlayScene::ApplyCounterHeal(float cloneClipTime)
+{
+	if (player_) {
+		Gameplay::Of(player_).GetHP().Heal(healSmallAmount_);
+	}
+	SoundManager::GetInstance()->Play2DSound("se_player_heal");
+	playerAnim_.Trigger(PlayerAnimState::Heal, cloneClipTime);
+}
 
-		// 回復・追加回避は、選んだ分身の位置（地面の上・高さは今のまま）へ本体を移してボスへ向ける
-		// （近接はボスの背後へワープするので移さない）。闘技場の外は次のフレームの地上移動が中へ戻す
-		if ((dir == CounterDir::Left || dir == CounterDir::Down) && player_) {
-			if (hasClonePos) {
-				Vector3 p = player_->GetTranslate();
-				p.x = clonePos.x;
-				p.z = clonePos.z;
-				player_->SetTranslate(p);
-			}
-			float yaw = bossFacingYaw_;
-			if (CounterTargetYaw(yaw)) {
-				bossFacingYaw_ = yaw;
-				bossFacingInit_ = true;
-				player_->SetRotate({ 0.0f, bossFacingYaw_, 0.0f });
-			}
+void StagePlayScene::BeginBossCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime, bool hasClonePos, const Vector3& clonePos)
+{
+	jdChosen_            = dir;
+	jdSelecting_         = false;
+	jdMerging_           = false;
+	jdActionPhase_       = JdActionPhase::None;
+	jdActionPhaseTimer_  = 0.0f;
+	jdMeleeCameraActive_ = false;
+
+	// 回復・追加回避は、選んだ分身の位置（地面の上・高さは今のまま）へ本体を移してボスへ向ける
+	// （近接はボスの背後へワープするので移さない）。闘技場の外は次のフレームの地上移動が中へ戻す
+	if ((dir == CounterDir::Left || dir == CounterDir::Down) && player_) {
+		if (hasClonePos) {
+			Vector3 p = player_->GetTranslate();
+			p.x = clonePos.x;
+			p.z = clonePos.z;
+			player_->SetTranslate(p);
 		}
-
-		switch (dir) {
-			case CounterDir::Left: {
-				// 回復（小回復・無制限）。HP 操作は座標系に依存しないので STG と同一。即終了。
-				if (player_) {
-					Gameplay::Of(player_).GetHP().Heal(healSmallAmount_);
-				}
-				SoundManager::GetInstance()->Play2DSound("se_player_heal");
-				playerAnim_.Trigger(PlayerAnimState::Heal, cloneClipTime);
-				LogBuffer::GetInstance()->Add("JustDodge derive (Boss): Left(回復)", LogBuffer::Level::Info);
-				justDodgeCounterActive_ = false;
-				EndJustDodgeCounterAction();
-			} break;
-			case CounterDir::Down: {
-				// 追加回避：地上ダッシュ＋無敵窓＋射撃禁止＋必殺技ゲージ。即終了。
-				// ダッシュ初速は groundVelocity_ に入り、justDodgeActive_ 中は移動入力がゼロ化される
-				// ため、以降の指数減衰でダッシュだけが乗って自然停止する（通常回避と同じ手触り）。
-				dodgeActive_          = true;
-				dodgeTimer_           = 0.0f;
-				dodgeCooldownTimer_   = dodgeCooldown_;
-				dodgeActionLockTimer_ = dodgeActionLock_;
-				if (bossStage_) {
-					bossStage_->ApplyDashImpulse(moveDelta);
-				}
-				TriggerDodgeAnim(moveDelta, cloneClipTime);   // 新しい回避として、分身のコマの続きから
-				shootLockoutTimer_ = (std::max)(shootLockoutTimer_, dodgeIFrameDuration_);
-				specialGauge_ = (std::min)(specialGaugeMax_, specialGauge_ + dodgeSpecialGaugeGain_);
-				LogBuffer::GetInstance()->Add("JustDodge derive (Boss): Down(追加回避)", LogBuffer::Level::Info);
-				justDodgeCounterActive_ = false;
-				EndJustDodgeCounterAction();
-			} break;
-			case CounterDir::Up:
-			case CounterDir::Right: {
-				// 近接（強=Up / 弱=Right）：ボスの背後へワープして攻撃し、戻らない。
-				// 詰め寄り終点＝ボス中心から「ボス→プレイヤー方向の逆符号」に jdMeleeApproachDist_ 離した点
-				// （STGは同符号＝手前に接近。符号を反転するだけで背後になる）。
-				if (player_) {
-					jdApproachWorldStart_ = player_->GetTranslate();
-				}
-				// 回避した攻撃の持ち主（腕・拳など）ではなくボスの本体を基準に、水平だけで決める
-				// （手足の後ろや宙に出て、判定がボスに届かないことがあった）。高さは今の地面のまま。
-				// 「背後」はボスの向きの後ろ（自機から見た反対側だと、突進がすれ違った後はボスの進む先になり、
-				// ワープした所へ突っ込んできた）。ボスの向きが取れなければ自機から見た反対側
-				jdApproachWorldGoal_ = jdApproachWorldStart_;
-				ComputeBossWarpGoal(jdApproachWorldStart_, jdApproachWorldGoal_);
-				// Approach はここでは「ワープ待ち」の意味で流用（jdBossWarpDelay_ 経過で
-				// UpdateJustDodgeCounterAction が実際のワープ＋攻撃発生を行う）。
-				jdActionPhase_       = JdActionPhase::Approach;
-				jdActionPhaseTimer_  = 0.0f;
-				jdMeleeCameraActive_ = true;
-				if (bossStage_) { // 残留速度が派生後に持ち越されないように
-					bossStage_->StopGroundVelocity();
-				}
-				// 0＝世界を止める／0 より大きい＝止めずに進める（ワープ先はワープの瞬間のボスの位置で決め直す。24 番 §16.2）
-				SetTimeScale(TimeGroup::World, jdMeleeWorldScale_);
-				justDodgeCounterActive_ = true; // UpdateJustDodgeCounterAction に進行を委ねる
-				LogBuffer::GetInstance()->Add(
-					std::string("JustDodge derive (Boss): ") + ((dir == CounterDir::Up) ? "Up(近接強)" : "Right(近接弱)"),
-					LogBuffer::Level::Info);
-			} break;
-			default: {
-				justDodgeCounterActive_ = false;
-				EndJustDodgeCounterAction();
-			} break;
+		float yaw = bossFacingYaw_;
+		if (CounterTargetYaw(yaw)) {
+			bossFacingYaw_ = yaw;
+			bossFacingInit_ = true;
+			player_->SetRotate({ 0.0f, bossFacingYaw_, 0.0f });
 		}
-		return;
 	}
 
+	switch (dir) {
+		case CounterDir::Left: {
+			// 回復（小回復・無制限）。HP 操作は座標系に依存しないので STG と同一。即終了。
+			ApplyCounterHeal(cloneClipTime);
+			LogBuffer::GetInstance()->Add("JustDodge derive (Boss): Left(回復)", LogBuffer::Level::Info);
+			justDodgeCounterActive_ = false;
+			EndJustDodgeCounterAction();
+		} break;
+		case CounterDir::Down: {
+			// 追加回避：地上ダッシュ＋無敵窓＋射撃禁止＋必殺技ゲージ。即終了。
+			// ダッシュ初速は groundVelocity_ に入り、justDodgeActive_ 中は移動入力がゼロ化される
+			// ため、以降の指数減衰でダッシュだけが乗って自然停止する（通常回避と同じ手触り）。
+			dodgeActive_          = true;
+			dodgeTimer_           = 0.0f;
+			dodgeCooldownTimer_   = dodgeCooldown_;
+			dodgeActionLockTimer_ = dodgeActionLock_;
+			if (bossStage_) {
+				bossStage_->ApplyDashImpulse(moveDelta);
+			}
+			TriggerDodgeAnim(moveDelta, cloneClipTime);   // 新しい回避として、分身のコマの続きから
+			shootLockoutTimer_ = (std::max)(shootLockoutTimer_, dodgeIFrameDuration_);
+			specialGauge_ = (std::min)(specialGaugeMax_, specialGauge_ + dodgeSpecialGaugeGain_);
+			LogBuffer::GetInstance()->Add("JustDodge derive (Boss): Down(追加回避)", LogBuffer::Level::Info);
+			justDodgeCounterActive_ = false;
+			EndJustDodgeCounterAction();
+		} break;
+		case CounterDir::Up:
+		case CounterDir::Right: {
+			// 近接（強=Up / 弱=Right）：ボスの背後へワープして攻撃し、戻らない。
+			// 詰め寄り終点＝ボス中心から「ボス→プレイヤー方向の逆符号」に jdMeleeApproachDist_ 離した点
+			// （STGは同符号＝手前に接近。符号を反転するだけで背後になる）。
+			if (player_) {
+				jdApproachWorldStart_ = player_->GetTranslate();
+			}
+			// 回避した攻撃の持ち主（腕・拳など）ではなくボスの本体を基準に、水平だけで決める
+			// （手足の後ろや宙に出て、判定がボスに届かないことがあった）。高さは今の地面のまま。
+			// 「背後」はボスの向きの後ろ（自機から見た反対側だと、突進がすれ違った後はボスの進む先になり、
+			// ワープした所へ突っ込んできた）。ボスの向きが取れなければ自機から見た反対側
+			jdApproachWorldGoal_ = jdApproachWorldStart_;
+			ComputeBossWarpGoal(jdApproachWorldStart_, jdApproachWorldGoal_);
+			// Approach はここでは「ワープ待ち」の意味で流用（jdBossWarpDelay_ 経過で
+			// UpdateJustDodgeCounterAction が実際のワープ＋攻撃発生を行う）。
+			jdActionPhase_       = JdActionPhase::Approach;
+			jdActionPhaseTimer_  = 0.0f;
+			jdMeleeCameraActive_ = true;
+			if (bossStage_) { // 残留速度が派生後に持ち越されないように
+				bossStage_->StopGroundVelocity();
+			}
+			// 0＝世界を止める／0 より大きい＝止めずに進める（ワープ先はワープの瞬間のボスの位置で決め直す。24 番 §16.2）
+			SetTimeScale(TimeGroup::World, jdMeleeWorldScale_);
+			justDodgeCounterActive_ = true; // UpdateJustDodgeCounterAction に進行を委ねる
+			LogBuffer::GetInstance()->Add(
+				std::string("JustDodge derive (Boss): ") + ((dir == CounterDir::Up) ? "Up(近接強)" : "Right(近接弱)"),
+				LogBuffer::Level::Info);
+		} break;
+		default: {
+			justDodgeCounterActive_ = false;
+			EndJustDodgeCounterAction();
+		} break;
+	}
+}
+
+void StagePlayScene::BeginRailCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime)
+{
 	// 復帰用に「派生開始時の playerInputOffset_」を保存（近接派生の元位置復帰で使う）。
 	jdReturnOffset_ = playerInputOffset_;
 
@@ -1727,43 +1257,7 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 	switch (dir) {
 		case CounterDir::Up:
 		case CounterDir::Right: {
-			// 近接（強=Up は Y1〜Y4 / 弱=Right は B1〜B4 の自動連撃）。
-			// フロー：ワールド空間で詰め寄り(Approach) → 攻撃発生(Active=既存meleeパイプ) → 元位置へ復帰(Return)。
-			// camera-local 平面（z 固定）では z 差で melee 判定が届かないので、ワールド座標で直接補間する。
-			if (player_) {
-				Vector3* pp = player_->GetEditableTranslate();
-				jdApproachWorldStart_ = pp ? *pp : Vector3{0.0f, 0.0f, 0.0f}; // テレポート後の現位置
-				// 派生終了で戻すワールド位置 = jdReturnOffset_ をワールドへ変換
-				if (camera_) {
-					jdReturnWorldPos_ = TransformCoordinate(
-						{ playerLocalOffset_.x + jdReturnOffset_.x,
-						  playerLocalOffset_.y + jdReturnOffset_.y,
-						  playerLocalOffset_.z }, camera_->GetWorldMatrix());
-				} else {
-					jdReturnWorldPos_ = jdApproachWorldStart_;
-				}
-			}
-			// 詰め寄り終点 = 敵から「プレイヤー方向」へ jdMeleeApproachDist_ 離した位置
-			jdApproachWorldGoal_ = jdApproachWorldStart_;
-			jdApproachDir_ = { 0.0f, 0.0f, 0.0f };
-			if (jdCounterTarget_) {
-				if (Vector3* tp = jdCounterTarget_->GetEditableTranslate()) {
-					Vector3 epos = *tp;
-					Vector3 d{ jdApproachWorldStart_.x - epos.x,
-					           jdApproachWorldStart_.y - epos.y,
-					           jdApproachWorldStart_.z - epos.z };
-					float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
-					if (dl > kNearZero) {
-						d.x /= dl; d.y /= dl; d.z /= dl;
-						jdApproachDir_ = d; // 世界を止めない時は、この向きのまま行き先を毎フレーム取り直す
-						jdApproachWorldGoal_ = {
-							epos.x + d.x * jdMeleeApproachDist_,
-							epos.y + d.y * jdMeleeApproachDist_,
-							epos.z + d.z * jdMeleeApproachDist_,
-						};
-					}
-				}
-			}
+			SetupRailMeleeApproach();
 
 			jdActionPhase_       = JdActionPhase::Approach;
 			jdActionPhaseTimer_  = 0.0f;
@@ -1803,11 +1297,7 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 
 		case CounterDir::Left: {
 			// 回復（小回復・無制限）：上限チェックなし
-			if (player_) {
-				Gameplay::Of(player_).GetHP().Heal(healSmallAmount_);
-			}
-			SoundManager::GetInstance()->Play2DSound("se_player_heal");
-			playerAnim_.Trigger(PlayerAnimState::Heal, cloneClipTime);
+			ApplyCounterHeal(cloneClipTime);
 			// 即座に派生終了（演出はジャスト回避のフェードアウトに任せる）
 			EndJustDodgeCounterAction();
 		} break;
@@ -1820,6 +1310,49 @@ void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& mo
 		dir == CounterDir::Right ? "Right(近接弱)" :
 		dir == CounterDir::Down  ? "Down(追加回避)" : "Left(回復)";
 	LogBuffer::GetInstance()->Add(std::string("JustDodge derive: ") + name, LogBuffer::Level::Info);
+}
+
+void StagePlayScene::SetupRailMeleeApproach()
+{
+	// 近接（強=Up は Y1〜Y4 / 弱=Right は B1〜B4 の自動連撃）。
+	// フロー：ワールド空間で詰め寄り(Approach) → 攻撃発生(Active=既存meleeパイプ) → 元位置へ復帰(Return)。
+	// camera-local 平面（z 固定）では z 差で melee 判定が届かないので、ワールド座標で直接補間する。
+	if (player_) {
+		Vector3* pp = player_->GetEditableTranslate();
+		jdApproachWorldStart_ = pp ? *pp : Vector3{0.0f, 0.0f, 0.0f}; // テレポート後の現位置
+		// 派生終了で戻すワールド位置 = jdReturnOffset_ をワールドへ変換
+		if (camera_) {
+			jdReturnWorldPos_ = TransformCoordinate(
+				{ playerLocalOffset_.x + jdReturnOffset_.x,
+				  playerLocalOffset_.y + jdReturnOffset_.y,
+				  playerLocalOffset_.z }, camera_->GetWorldMatrix());
+		} else {
+			jdReturnWorldPos_ = jdApproachWorldStart_;
+		}
+	}
+	// 詰め寄り終点 = 敵から「プレイヤー方向」へ jdMeleeApproachDist_ 離した位置
+	jdApproachWorldGoal_ = jdApproachWorldStart_;
+	jdApproachDir_ = { 0.0f, 0.0f, 0.0f };
+	if (jdCounterTarget_) {
+		if (Vector3* tp = jdCounterTarget_->GetEditableTranslate()) {
+			Vector3 epos = *tp;
+			Vector3 d{ jdApproachWorldStart_.x - epos.x,
+			           jdApproachWorldStart_.y - epos.y,
+			           jdApproachWorldStart_.z - epos.z };
+			float dl = Length(d);
+			if (dl > kNearZero) {
+				d.x /= dl;
+				d.y /= dl;
+				d.z /= dl;
+				jdApproachDir_ = d; // 世界を止めない時は、この向きのまま行き先を毎フレーム取り直す
+				jdApproachWorldGoal_ = {
+					epos.x + d.x * jdMeleeApproachDist_,
+					epos.y + d.y * jdMeleeApproachDist_,
+					epos.z + d.z * jdMeleeApproachDist_,
+				};
+			}
+		}
+	}
 }
 
 void StagePlayScene::EndJustDodgeCounterAction()
@@ -2097,7 +1630,7 @@ void StagePlayScene::RefreshJdMeleeGoal()
 {
 	// 詰め寄り・攻撃中：敵の今の位置から、最初に決めた向きへ jdMeleeApproachDist_ 離した所
 	const bool towardEnemy = jdActionPhase_ == JdActionPhase::Approach || jdActionPhase_ == JdActionPhase::Active;
-	const float dirLenSq = jdApproachDir_.x * jdApproachDir_.x + jdApproachDir_.y * jdApproachDir_.y + jdApproachDir_.z * jdApproachDir_.z;
+	const float dirLenSq = LengthSquared(jdApproachDir_);
 	if (towardEnemy && dirLenSq > kSquaredEpsilon && jdCounterTarget_ && IsSpecialTargetAlive(jdCounterTarget_)) {
 		if (const Vector3* tp = jdCounterTarget_->GetEditableTranslate()) {
 			jdApproachWorldGoal_ = {
@@ -2130,7 +1663,7 @@ void StagePlayScene::UpdateJustDodgeMenu(InputActionMap* actions, float dt)
 	if (!IsJdCameraPresentation() && player_ && camera_) {
 		const Vector3 p = player_->GetTranslate();
 		Vector2 px;
-		if (JustDodgeMenuPart::ProjectToScreen({ p.x + bodyOffset.x, p.y + bodyOffset.y, p.z + bodyOffset.z }, camera_.get(), px)) {
+		if (JustDodgeMenuPart::ProjectToScreen(Add(p, bodyOffset), camera_.get(), px)) {
 			center = px;
 		}
 	}
@@ -2304,29 +1837,21 @@ void StagePlayScene::ComputeAimBasis(Vector3& right, Vector3& up, Vector3& forwa
 				tgt = *tp;
 			}
 		}
-		fwd = { tgt.x - ppos.x, tgt.y - ppos.y, tgt.z - ppos.z };
+		fwd = Subtract(tgt, ppos);
 	}
-	float flen = std::sqrt(fwd.x * fwd.x + fwd.y * fwd.y + fwd.z * fwd.z);
+	float flen = Length(fwd);
 	if (flen < kBasisEpsilon) { fwd = { 0.0f, 0.0f, 1.0f }; flen = 1.0f; }
 	fwd.x /= flen; fwd.y /= flen; fwd.z /= flen;
 
 	// 右 = worldUp × 前
 	const Vector3 worldUp{ 0.0f, 1.0f, 0.0f };
-	Vector3 rgt{
-		worldUp.y * fwd.z - worldUp.z * fwd.y,
-		worldUp.z * fwd.x - worldUp.x * fwd.z,
-		worldUp.x * fwd.y - worldUp.y * fwd.x,
-	};
-	float rlen = std::sqrt(rgt.x * rgt.x + rgt.y * rgt.y + rgt.z * rgt.z);
+	Vector3 rgt = Cross(worldUp, fwd);
+	float rlen = Length(rgt);
 	if (rlen < kBasisEpsilon) { rgt = { 1.0f, 0.0f, 0.0f }; rlen = 1.0f; } // 前が真上/真下のときの保険
 	rgt.x /= rlen; rgt.y /= rlen; rgt.z /= rlen;
 
 	// 上 = 前 × 右
-	up = {
-		fwd.y * rgt.z - fwd.z * rgt.y,
-		fwd.z * rgt.x - fwd.x * rgt.z,
-		fwd.x * rgt.y - fwd.y * rgt.x,
-	};
+	up = Cross(fwd, rgt);
 	forward = fwd;
 	right = rgt;
 }
@@ -2374,7 +1899,7 @@ void StagePlayScene::LaunchComboProjectile(const MeleeLaunch& launch, float dama
 	// 溜め：放つ所の少し前に溜めのエフェクト（UpdateMeleeLaunches が自機に付けていく）
 	if (!launch.chargeEffect.empty()) {
 		l.chargeHandle = EffectManager::GetInstance()->Play(launch.chargeEffect, MeleeLaunchFront(l));
-		EffectManager::GetInstance()->SetRotation(l.chargeHandle, DirectionToEulerPitchYaw(l.dir));
+		EffectManager::GetInstance()->SetRotation(l.chargeHandle, DirectionToEuler(l.dir));
 	}
 	if (launch.delay <= 0.0f) {
 		FireMeleeLaunch(l);
@@ -2391,13 +1916,13 @@ void StagePlayScene::AimMeleeLaunch(PendingMeleeLaunch& l) const
 	Vector3 root = PlayerShotOrigin();
 	Vector3 tip = root;
 	if (GetMeleeBladeSegment(0.0f, 0.0f, root, tip)) {
-		l.span = { tip.x - root.x, tip.y - root.y, tip.z - root.z };
+		l.span = Subtract(tip, root);
 	} else {
 		l.span = meleeBasisRight_;
 	}
 	l.origin = root;
-	Vector3 dir{ firingTarget_.x - root.x, firingTarget_.y - root.y, firingTarget_.z - root.z };
-	const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+	Vector3 dir = Subtract(firingTarget_, root);
+	const float len = Length(dir);
 	l.dir = (len > kNearZero) ? Vector3{ dir.x / len, dir.y / len, dir.z / len } : meleeBasisForward_;
 }
 
@@ -2433,7 +1958,7 @@ void StagePlayScene::UpdateMeleeLaunches(float dt)
 			AimMeleeLaunch(l);
 		}
 		const Vector3 front = MeleeLaunchFront(l);
-		const Vector3 euler = DirectionToEulerPitchYaw(l.dir);
+		const Vector3 euler = DirectionToEuler(l.dir);
 		if (l.chargeHandle != 0) {
 			if (em->IsAlive(l.chargeHandle)) {
 				em->SetPosition(l.chargeHandle, front);
@@ -2487,15 +2012,15 @@ void StagePlayScene::FireBladeWave(int attackPower)
 		return;
 	}
 	// 射撃弾と同じく、レティクルの先（firingTarget_）へ飛ばす。レティクルが無い向きなら近接の判定の前
-	Vector3 dir{ firingTarget_.x - root.x, firingTarget_.y - root.y, firingTarget_.z - root.z };
-	const float dirLen = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+	Vector3 dir = Subtract(firingTarget_, root);
+	const float dirLen = Length(dir);
 	if (dirLen > kNearZero) {
 		dir = { dir.x / dirLen, dir.y / dirLen, dir.z / dirLen };
 	} else {
 		dir = meleeBasisForward_;
 	}
 	// 三日月の幅＝刃の向き（飛ぶ向きに直交させるのは弾の側）
-	Vector3 span{ tip.x - root.x, tip.y - root.y, tip.z - root.z };
+	Vector3 span = Subtract(tip, root);
 
 	const int damage = attackPower > 0
 		? (std::max)(1, static_cast<int>(std::lround(static_cast<float>(attackPower) * bladeWaveDamageScale_)))
@@ -2515,8 +2040,8 @@ bool StagePlayScene::GetMeleeBladeSegment(float reachRail, float reachBoss, Vect
 	// 伸び切った長さで取る（技の出始めは刃がまだ伸びている途中でも、判定は刃の長さで出す）
 	outRoot = weaponBlade_->GetRootWorld();
 	const Vector3 tip = weaponBlade_->GetTipWorld(true);
-	Vector3 dir{ tip.x - outRoot.x, tip.y - outRoot.y, tip.z - outRoot.z };
-	const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+	Vector3 dir = Subtract(tip, outRoot);
+	const float len = Length(dir);
 	if (len <= kNearZero) {
 		return false;
 	}
@@ -2720,11 +2245,7 @@ void StagePlayScene::ApplyPrecisionCamera(const Vector3& playerWorldPos)
 	};
 
 	const float b = precisionBlend_;
-	camera_->SetTranslate({
-		baseEye.x + (targetEye.x - baseEye.x) * b,
-		baseEye.y + (targetEye.y - baseEye.y) * b,
-		baseEye.z + (targetEye.z - baseEye.z) * b,
-	});
+	camera_->SetTranslate(Lerp(baseEye, targetEye, b));
 	// FOV ズーム併用（向き＝GetRotate は変えない＝レール注視点方向を維持）
 	camera_->SetFovY(baseFovY_ + (precisionFovY_ - baseFovY_) * b);
 	camera_->Update();
@@ -2737,6 +2258,25 @@ void StagePlayScene::OnImGuiTuning() {
 	bool changed = false;
 	ImGui::TextDisabled("Auto-saved to: %s", kStagePlayTuningPath);
 
+	changed |= DrawTuningPlayerSections();
+	changed |= DrawTuningStageSections();
+	changed |= DrawTuningSkyAndShootingSections();
+	changed |= DrawTuningAimSection();
+	changed |= DrawTuningSpecialSection();
+	changed |= DrawTuningDamageSections();
+	changed |= DrawTuningHudSections();
+	changed |= DrawTuningPresentationSections();
+
+	// 末尾で一括保存（変更があれば即書き出し）
+	if (changed) {
+		SaveTuningToJson();
+	}
+#endif
+}
+
+#ifdef _DEBUG
+bool StagePlayScene::DrawTuningPlayerSections() {
+	bool changed = false;
 	if (ImGui::CollapsingHeader("Player")) {
 		ImGui::DragFloat3("Local Offset", &playerLocalOffset_.x, 0.05f);
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -2847,7 +2387,11 @@ void StagePlayScene::OnImGuiTuning() {
 			ImGui::TreePop();
 		}
 	}
+	return changed;
+}
 
+bool StagePlayScene::DrawTuningStageSections() {
+	bool changed = false;
 	if (ImGui::CollapsingHeader("Stage Phase", ImGuiTreeNodeFlags_DefaultOpen)) {
 		static const char* kPhaseNames[] = { "Rail", "Landing", "Boss", "StageStart" };
 		ImGui::TextColored(ImVec4(kPhaseTextR, kPhaseTextGB, kPhaseTextGB, 1.0f), "Phase: %s", kPhaseNames[(int)phase_]);
@@ -2922,7 +2466,11 @@ void StagePlayScene::OnImGuiTuning() {
 	if (gravityOrb_ && ImGui::CollapsingHeader("Boss GravityOrb（必殺技）")) {
 		gravityOrb_->OnImGui();
 	}
+	return changed;
+}
 
+bool StagePlayScene::DrawTuningSkyAndShootingSections() {
+	bool changed = false;
 	if (ImGui::CollapsingHeader("Skybox")) {
 		// 候補 Cubemap（手持ちの3枚）。新しい dds を足したらここに追記する。
 		static const char* kCubemaps[] = {
@@ -3059,7 +2607,11 @@ void StagePlayScene::OnImGuiTuning() {
 			changed = true;
 		}
 	}
+	return changed;
+}
 
+bool StagePlayScene::DrawTuningAimSection() {
+	bool changed = false;
 	if (ImGui::CollapsingHeader("Aim / Lock-on")) {
 		ImGui::DragFloat("Aim Plane Distance (m)", &aimPlaneDistance_, 1.0f, 5.0f, 500.0f, "%.1f");
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
@@ -3164,7 +2716,11 @@ void StagePlayScene::OnImGuiTuning() {
 			ImGui::SetTooltip("チャージ中の外枠の回る速さ。1 段階目は対角の 2 つ、2 段階目でもう一方の対角の 2 つがそろう");
 		}
 	}
+	return changed;
+}
 
+bool StagePlayScene::DrawTuningSpecialSection() {
+	bool changed = false;
 	if (ImGui::CollapsingHeader("Special (Shatterline) / Heal", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::TextUnformatted("必殺技（装備・ゲージ・クールタイム）");
 		// 装備中種別（Storm Lock / Shatterline）。本来は2択装備制で発動ボタン共通。
@@ -3289,7 +2845,11 @@ void StagePlayScene::OnImGuiTuning() {
 			healUsedStg_, healMaxStg_, healUsedBoss_, healMaxBoss_,
 			specialGauge_, specialGaugeMax_);
 	}
+	return changed;
+}
 
+bool StagePlayScene::DrawTuningDamageSections() {
+	bool changed = false;
 	if (ImGui::CollapsingHeader("Boss HP Bar")) {
 		ImGui::DragFloat("Width##BossHp", &bossHpBarWidth_, 1.0f, 0.0f, 1600.0f, "%.0f px");
 		changed |= ImGui::IsItemDeactivatedAfterEdit();
@@ -3368,26 +2928,37 @@ void StagePlayScene::OnImGuiTuning() {
 				hp.currentHP, hp.maxHP, playerInvincibilityTimer_, shootLockoutTimer_);
 		}
 	}
+	return changed;
+}
 
+bool StagePlayScene::DrawTuningHudSections() {
+	bool changed = false;
 	if (ImGui::CollapsingHeader("HP Bar UI")) {
-		if (ImGui::DragFloat("Bar Max Width", &hpBarMaxWidth_, 2.0f, 50.0f, 1000.0f, "%.0f")) {
+		// 大きさ・位置を変えたら赤い帯（目標）と緑の帯（今）の両方へすぐ反映する
+		auto applyBarSize = [this]() {
 			if (hpBarBackground_) {
 				hpBarBackground_->SetSize({ hpBarMaxWidth_ * hpBarTargetRatio_, hpBarHeight_ });
 			}
 			if (hpBarForeground_) {
 				hpBarForeground_->SetSize({ hpBarMaxWidth_ * hpBarCurrentRatio_, hpBarHeight_ });
 			}
+		};
+		auto applyBarPosition = [this]() {
+			if (hpBarBackground_) {
+				hpBarBackground_->SetPosition({ hpBarPosX_, hpBarPosY_ });
+			}
+			if (hpBarForeground_) {
+				hpBarForeground_->SetPosition({ hpBarPosX_, hpBarPosY_ });
+			}
+		};
+		if (ImGui::DragFloat("Bar Max Width", &hpBarMaxWidth_, 2.0f, 50.0f, 1000.0f, "%.0f")) {
+			applyBarSize();
 		}
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
 			changed = true;
 		}
 		if (ImGui::DragFloat("Bar Height", &hpBarHeight_, 1.0f, 4.0f, 80.0f, "%.0f")) {
-			if (hpBarBackground_) {
-				hpBarBackground_->SetSize({ hpBarMaxWidth_ * hpBarTargetRatio_, hpBarHeight_ });
-			}
-			if (hpBarForeground_) {
-				hpBarForeground_->SetSize({ hpBarMaxWidth_ * hpBarCurrentRatio_, hpBarHeight_ });
-			}
+			applyBarSize();
 		}
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
 			changed = true;
@@ -3397,23 +2968,13 @@ void StagePlayScene::OnImGuiTuning() {
 			changed = true;
 		}
 		if (ImGui::DragFloat("Bar Pos X", &hpBarPosX_, 1.0f, 0.0f, 2000.0f, "%.0f")) {
-			if (hpBarBackground_) {
-				hpBarBackground_->SetPosition({ hpBarPosX_, hpBarPosY_ });
-			}
-			if (hpBarForeground_) {
-				hpBarForeground_->SetPosition({ hpBarPosX_, hpBarPosY_ });
-			}
+			applyBarPosition();
 		}
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
 			changed = true;
 		}
 		if (ImGui::DragFloat("Bar Pos Y", &hpBarPosY_, 1.0f, 0.0f, 2000.0f, "%.0f")) {
-			if (hpBarBackground_) {
-				hpBarBackground_->SetPosition({ hpBarPosX_, hpBarPosY_ });
-			}
-			if (hpBarForeground_) {
-				hpBarForeground_->SetPosition({ hpBarPosX_, hpBarPosY_ });
-			}
+			applyBarPosition();
 		}
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
 			changed = true;
@@ -3496,7 +3057,11 @@ void StagePlayScene::OnImGuiTuning() {
 		}
 		ImGui::PopID();
 	}
+	return changed;
+}
 
+bool StagePlayScene::DrawTuningPresentationSections() {
+	bool changed = false;
 	// ----- LightningRuntime テスト（Phase2B動作確認用、必殺技実装後に削除予定） -----
 	if (ImGui::CollapsingHeader("Lightning Runtime Test")) {
 		ImGui::TextDisabled("動的雷ランタイム（毎寿命でランダム再生成）。");
@@ -3515,7 +3080,7 @@ void StagePlayScene::OnImGuiTuning() {
 			lp.maxOffsetRatio = kTestBoltMaxOffsetRatio;
 			lp.branchProbability = kTestBoltBranchProbability;
 			lp.branchLengthScale = kTestBoltBranchLengthScale;
-			lightningTest_->Initialize(lp, "Resources/Textures/white1x1.dds", PrimitivePipeline::kBlendModeAdd);
+			lightningTest_->Initialize(lp, DefaultTextures::kWhite, PrimitivePipeline::kBlendModeAdd);
 			// 始終点
 			if (camera_) {
 				Vector3 camPos = camera_->GetTranslate();
@@ -3533,7 +3098,6 @@ void StagePlayScene::OnImGuiTuning() {
 		ImGui::TextDisabled("※ 始終点はSpawn時のカメラに固定。動的追従の正式版はStorm Lock実装時に。");
 	}
 
-	// 末尾で一括保存（変更があれば即書き出し）
 	if (stageStart_ && ImGui::CollapsingHeader("Stage Start (16 F3 / 18-3 IN)")) {
 		stageStart_->OnImGui();
 		if (ImGui::Button("Play From Descent (Phase)")) {
@@ -3639,14 +3203,101 @@ void StagePlayScene::OnImGuiTuning() {
 	if (ImGui::CollapsingHeader("Player Anim (25)")) {
 		playerAnim_.OnImGui();
 	}
-
-	if (changed) {
-		SaveTuningToJson();
-	}
-#endif
+	return changed;
 }
+#endif
 
 void StagePlayScene::Initialize() {
+	ResetRunRecords();
+
+	// ゲームオーバー画面の「ボス戦からリトライ」要求とスナップショットを読み出す。
+	// このアタリで再取得されるまではチェックポイントを無効化しておく
+	// （ボス到達前に力尽きた新しいアタリへ前回の値が漏れないように）。
+	const bool bossRetryRequested = GetGameSession()->GetBossRetryState()->ConsumeBossRetryRequest();
+	const bool haveBossCheckpoint = GetGameSession()->GetBossRetryState()->HasCheckpoint();
+	const int  ckPlayerHP         = GetGameSession()->GetBossRetryState()->GetCheckpointPlayerHP();
+	const float ckSpecialGauge    = GetGameSession()->GetBossRetryState()->GetCheckpointSpecialGauge();
+	GetGameSession()->GetBossRetryState()->ClearCheckpoint();
+
+	CreateStageParts();
+
+	// 調整値の読み込み（プレイヤー生成 / RailCamera 設定より前に行う）
+	// 区間 StagePlay/* は差し替えの重さの内訳（SceneManager が profile.log の scene_phase 行に出す）
+	{
+		LOAD_PHASE("StagePlay/Tuning");
+		LoadTuningFromJson();
+	}
+
+	// HUB から渡された値は必ずここで取って捨てる（リトライなどで古い値を拾わないように）
+	StageStartHandoff handoff;
+	const bool fromHub = StageStartHandoff::Take(handoff);
+	// HUB の降下の続き（③IN）から始めるときは、降下に要らない物の初期化を降下中のフレームへ回す（16 番 F7 C'）
+	const bool deferRest = fromHub && !handoff.skipToCloudTop && !bossRetryRequested
+		&& FindCommandLineValue(L"--bench-hold").empty();
+	deferredInit_.clear();
+	deferredInitNext_ = 0;
+	deferredInitActive_ = false;
+	deferredInitFrames_ = 0;
+	deferredInitWallMs_ = 0.0;
+
+	InitializeCameraAndSky();
+
+	InitializeRailCloudsAndStart();
+
+	phase_ = Phase::Rail;
+	prevPhase_ = Phase::Rail;
+	landingTimer_ = 0.0f;
+	paused_ = false;
+	SoundManager::GetInstance()->Play2DSoundLooped("bgm_stage", kBgmVolume);
+
+	QueueDeferredPartSteps();
+	QueueDeferredSceneSteps();
+	// 「ボス戦からリトライ」：Rail/Landing を飛ばしてボス戦開始時点のHP・必殺技ゲージへ復元する。
+	// prevPhase_ は Phase::Rail のまま（上で設定済み）なので、Update() 初回のフェーズ遷移エッジ検出で
+	// bossStage_->Enter() が自動的に走る。（後回しにするのは HUB から来たときだけなのでここは必ず Initialize の中）
+	if (bossRetryRequested && haveBossCheckpoint) {
+		deferredInit_.push_back({ "StagePlay/BossRetry", [this, ckPlayerHP, ckSpecialGauge]() {
+			if (!player_) {
+				return true;
+			}
+			phase_ = Phase::Boss;
+			HP& hp = Gameplay::Of(player_).GetHP();
+			hp.currentHP = std::clamp(ckPlayerHP, 0, hp.maxHP);
+			specialGauge_ = std::clamp(ckSpecialGauge, 0.0f, specialGaugeMax_);
+			return true;
+		} });
+	}
+	if (!deferRest) {
+		CompleteDeferredInit();
+	}
+
+	BeginStageStartSequence(fromHub, handoff);
+
+	// 自機の姿勢（ボス戦からのリトライは Stand）
+	if (deferRest) {
+		// 配置（SceneJson）がレールを本物に差し替えるので、射出口の向こうの雲の上の位置も取り直す
+		deferredInit_.push_back({ "StagePlay/PlayerPose", [this]() {
+			if (railStage_ && stageStart_) {
+				stageStart_->SetSkyAnchor(railStage_->SampleCameraPathAtSec(0.0f));
+			}
+			ApplyPlayerPose();
+			return true;
+		} });
+		deferredInitActive_ = true;
+		deferredInitSkipFrame_ = true;
+	}
+	else {
+		ApplyPlayerPose();
+	}
+
+	// --bench-hold <秒>：その秒へシークしてレールを止める（同じ画面のまま GPU 時間を測る用）
+	if (const std::wstring w = FindCommandLineValue(L"--bench-hold"); !w.empty()) {
+		benchHoldSec_ = static_cast<float>(std::wcstod(w.c_str(), nullptr));
+		Seek(benchHoldSec_);
+	}
+}
+
+void StagePlayScene::ResetRunRecords() {
 	Game::GetPostEffect()->ResetEffects();
 	// 画面の水滴の値（川・雲の縦穴の 2 組）。ResetEffects で既定に戻るので、ここで読み直す
 	Game::GetPostEffect()->screenDroplet->LoadSettings("Resources/Json/Tuning/ScreenDroplet.json");
@@ -3661,16 +3312,9 @@ void StagePlayScene::Initialize() {
 	GetGameSession()->GetStageClearRecord()->ResetForNewRun();
 	clearSeq_.Reset();
 	bossIntro_.Reset();
+}
 
-	// ゲームオーバー画面の「ボス戦からリトライ」要求とスナップショットを読み出す。
-	// このアタリで再取得されるまではチェックポイントを無効化しておく
-	// （ボス到達前に力尽きた新しいアタリへ前回の値が漏れないように）。
-	const bool bossRetryRequested = GetGameSession()->GetBossRetryState()->ConsumeBossRetryRequest();
-	const bool haveBossCheckpoint = GetGameSession()->GetBossRetryState()->HasCheckpoint();
-	const int  ckPlayerHP         = GetGameSession()->GetBossRetryState()->GetCheckpointPlayerHP();
-	const float ckSpecialGauge    = GetGameSession()->GetBossRetryState()->GetCheckpointSpecialGauge();
-	GetGameSession()->GetBossRetryState()->ClearCheckpoint();
-
+void StagePlayScene::CreateStageParts() {
 	// RailStagePart を先に construct（LoadTuningFromJson が内部で railStage_->LoadFromJson を呼ぶため）。
 	railStage_ = std::make_unique<RailStagePart>();
 	// StageEnvironment も同様（LoadTuningFromJson で root["sections"] を読む）。
@@ -3698,26 +3342,9 @@ void StagePlayScene::Initialize() {
 	// ストリーミングの時刻表（LoadTuningFromJson で root["streaming"] を読む。配置を読む前に要る＝どれを後回しにするか）
 	streaming_ = std::make_unique<StageStreaming>();
 	streaming_->Initialize(this, "STAGEPLAY");
+}
 
-	// 調整値の読み込み（プレイヤー生成 / RailCamera 設定より前に行う）
-	// 区間 StagePlay/* は差し替えの重さの内訳（SceneManager が profile.log の scene_phase 行に出す）
-	{
-		LOAD_PHASE("StagePlay/Tuning");
-		LoadTuningFromJson();
-	}
-
-	// HUB から渡された値は必ずここで取って捨てる（リトライなどで古い値を拾わないように）
-	StageStartHandoff handoff;
-	const bool fromHub = StageStartHandoff::Take(handoff);
-	// HUB の降下の続き（③IN）から始めるときは、降下に要らない物の初期化を降下中のフレームへ回す（16 番 F7 C'）
-	const bool deferRest = fromHub && !handoff.skipToCloudTop && !bossRetryRequested
-		&& FindCommandLineValue(L"--bench-hold").empty();
-	deferredInit_.clear();
-	deferredInitNext_ = 0;
-	deferredInitActive_ = false;
-	deferredInitFrames_ = 0;
-	deferredInitWallMs_ = 0.0;
-
+void StagePlayScene::InitializeCameraAndSky() {
 	camera_ = std::make_unique<Camera>();
 	camera_->SetTranslate({ 0.0f, 0.0f, -kInitialCameraBackZ });
 	camera_->SetRotate({ 0.0f, 0.0f, 0.0f });
@@ -3745,7 +3372,9 @@ void StagePlayScene::Initialize() {
 	stageEnv_->InitializeClouds(GetDxCore());
 	stageEnv_->Reset(0.0f);   // ステージ先頭のセクションを即時適用（セクション0件なら無効果）
 	LoadProfiler::GetInstance()->EndPhase("StagePlay/SkyEnv");
+}
 
+void StagePlayScene::InitializeRailCloudsAndStart() {
 	// STG（Rail）専用ロジック一式の初期化（レールカメラ用スプライン・向きキー・Wave定義ロード）。
 	// LoadTuningFromJson() で読み込み済みの speed/rotKeys を使ってセットアップする。
 	{
@@ -3783,13 +3412,9 @@ void StagePlayScene::Initialize() {
 			stageStart_->LoadCockpitTuning(hubRoot["cockpitLighting"]);
 		}
 	}
+}
 
-	phase_ = Phase::Rail;
-	prevPhase_ = Phase::Rail;
-	landingTimer_ = 0.0f;
-	paused_ = false;
-	SoundManager::GetInstance()->Play2DSoundLooped("bgm_stage", kBgmVolume);
-
+void StagePlayScene::QueueDeferredPartSteps() {
 	// ここから下は降下に要らない物。並びは今までの Initialize と同じ（後の段は前の段の結果を使う）
 	// 三人称で映すカタパルトの機体（一人称の降下では映らない。止まってから V で三人称にできる）
 	deferredInit_.push_back({ "StageStart/Mech", [this]() {
@@ -3846,7 +3471,7 @@ void StagePlayScene::Initialize() {
 	deferredInit_.push_back({ "StagePlay/UI", [this]() {
 		if (GetSpriteManager()) {
 			pauseDimSprite_ = std::make_unique<SpriteInstance>();
-			pauseDimSprite_->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", "PauseDim");
+			pauseDimSprite_->Initialize(GetSpriteManager(), DefaultTextures::kWhite, "PauseDim");
 			pauseDimSprite_->SetPosition({ 0.0f, 0.0f });
 			pauseDimSprite_->SetSize({ static_cast<float>(WindowsApplication::kUIWidth),
 				static_cast<float>(WindowsApplication::kUIHeight) });
@@ -3870,6 +3495,9 @@ void StagePlayScene::Initialize() {
 		reticleBaseStickSpeed_ = reticle_->GetStickSpeed();   // 精密射撃モードの感度低下の基準
 		return true;
 	} });
+}
+
+void StagePlayScene::QueueDeferredSceneSteps() {
 	// 配置（StagePlay.json）：読む → 数個ずつ作る → 自機と武器 → レールと雲の縦穴 → HP の UI（後回しのときは別々のフレーム）
 	deferredInit_.push_back({ "StagePlay/SceneJsonRead", [this]() {
 		deferredSceneLoaded_ = false;
@@ -3948,78 +3576,37 @@ void StagePlayScene::Initialize() {
 		}
 		return next >= names.size();
 	} });
-	// 「ボス戦からリトライ」：Rail/Landing を飛ばしてボス戦開始時点のHP・必殺技ゲージへ復元する。
-	// prevPhase_ は Phase::Rail のまま（上で設定済み）なので、Update() 初回のフェーズ遷移エッジ検出で
-	// bossStage_->Enter() が自動的に走る。（後回しにするのは HUB から来たときだけなのでここは必ず Initialize の中）
-	if (bossRetryRequested && haveBossCheckpoint) {
-		deferredInit_.push_back({ "StagePlay/BossRetry", [this, ckPlayerHP, ckSpecialGauge]() {
-			if (!player_) {
-				return true;
-			}
-			phase_ = Phase::Boss;
-			HP& hp = Gameplay::Of(player_).GetHP();
-			hp.currentHP = std::clamp(ckPlayerHP, 0, hp.maxHP);
-			specialGauge_ = std::clamp(ckSpecialGauge, 0.0f, specialGaugeMax_);
-			return true;
-		} });
-	}
-	if (!deferRest) {
-		CompleteDeferredInit();
-	}
+}
 
+void StagePlayScene::BeginStageStartSequence(bool fromHub, const StageStartHandoff& handoff) {
 	// スタート演出。HUB から来たら③IN の降下から、HUB を通らずに来たら（リトライ・デバッグの直接開始）雲の上から
 	// （2026-10-18 ユーザー決定）。ボス戦からのリトライはスタート演出なし
-	{
-		LOAD_PHASE("StagePlay/StageStartBegin");
-		// 射出口の向こうに見せる雲の上＝レールの t=0 のカメラ位置（雲の上の場面 S4 と同じ景色）
-		if (railStage_) {
-			stageStart_->SetSkyAnchor(railStage_->SampleCameraPathAtSec(0.0f));
+	LOAD_PHASE("StagePlay/StageStartBegin");
+	// 射出口の向こうに見せる雲の上＝レールの t=0 のカメラ位置（雲の上の場面 S4 と同じ景色）
+	if (railStage_) {
+		stageStart_->SetSkyAnchor(railStage_->SampleCameraPathAtSec(0.0f));
+	}
+	if (phase_ != Phase::Boss) {
+		if (fromHub && handoff.skipToCloudTop) {
+			// HUB の降下中にスキップした：雲の上から（白フェードが開く）
+			stageStart_->BeginFromCloudTop();
 		}
-		if (phase_ != Phase::Boss) {
-			if (fromHub && handoff.skipToCloudTop) {
-				// HUB の降下中にスキップした：雲の上から（白フェードが開く）
-				stageStart_->BeginFromCloudTop();
-			}
-			else if (fromHub) {
-				stageStart_->BeginDescent(handoff);
-			}
+		else if (fromHub) {
+			stageStart_->BeginDescent(handoff);
+		}
 #ifdef _DEBUG
-			else if (stageStart_->GetDebugStart() == StageStartPart::DebugStart::Descent) {
-				stageStart_->BeginDescent(stageStart_->MakeDefaultHandoff());
-			}
-			else if (stageStart_->GetDebugStart() == StageStartPart::DebugStart::Inspection) {
-				stageStart_->BeginInspection(stageStart_->MakeDefaultHandoff());
-			}
-#endif
-			else {
-				stageStart_->BeginFromCloudTop();
-			}
-			phase_ = Phase::StageStart;
-			prevPhase_ = Phase::StageStart;
+		else if (stageStart_->GetDebugStart() == StageStartPart::DebugStart::Descent) {
+			stageStart_->BeginDescent(stageStart_->MakeDefaultHandoff());
 		}
-	}
-
-	// 自機の姿勢（ボス戦からのリトライは Stand）
-	if (deferRest) {
-		// 配置（SceneJson）がレールを本物に差し替えるので、射出口の向こうの雲の上の位置も取り直す
-		deferredInit_.push_back({ "StagePlay/PlayerPose", [this]() {
-			if (railStage_ && stageStart_) {
-				stageStart_->SetSkyAnchor(railStage_->SampleCameraPathAtSec(0.0f));
-			}
-			ApplyPlayerPose();
-			return true;
-		} });
-		deferredInitActive_ = true;
-		deferredInitSkipFrame_ = true;
-	}
-	else {
-		ApplyPlayerPose();
-	}
-
-	// --bench-hold <秒>：その秒へシークしてレールを止める（同じ画面のまま GPU 時間を測る用）
-	if (const std::wstring w = FindCommandLineValue(L"--bench-hold"); !w.empty()) {
-		benchHoldSec_ = static_cast<float>(std::wcstod(w.c_str(), nullptr));
-		Seek(benchHoldSec_);
+		else if (stageStart_->GetDebugStart() == StageStartPart::DebugStart::Inspection) {
+			stageStart_->BeginInspection(stageStart_->MakeDefaultHandoff());
+		}
+#endif
+		else {
+			stageStart_->BeginFromCloudTop();
+		}
+		phase_ = Phase::StageStart;
+		prevPhase_ = Phase::StageStart;
 	}
 }
 
@@ -4183,7 +3770,7 @@ void StagePlayScene::CreateBossHpBarUI() {
 	bossRageMarkRatio_ = BossStateMachine::LoadTuning().rageHpRatio;
 	auto make = [&](const char* name, const Vector4& color) {
 		auto s = std::make_unique<SpriteInstance>();
-		s->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", name);
+		s->Initialize(GetSpriteManager(), DefaultTextures::kWhite, name);
 		s->SetColor(color);
 		return s;
 	};
@@ -4532,16 +4119,9 @@ void StagePlayScene::Update() {
 	// クリアタイム（23 番 §2.1）：レールに出てからボス撃破まで。実時間（スローで伸ばさない）。
 	// ポーズ中とスタート演出中は上で return するので足されない。撃破で MarkCleared した後は足さない
 	GetGameSession()->GetStageClearRecord()->AddPlayTime(GetScaledDeltaTime(TimeGroup::UI));
-	// 雲の上の回り込みの間は操作を受け付けない（16 番 §1。レールは t=0 から進める）。バインドの無い入力マップ＝何も押されていない
-	static InputActionMap kNoInput;
 	// ボスの登場ムービー。スキップの長押しは下で入力を止める前の本物の入力で読む（終わったフレームから操作できる）
 	UpdateBossIntro(actions);
-	// 着陸（谷の出口 → 闘技場）と、ボスの登場ムービー・撃破 → STAGE CLEAR の間も同じ
-	if (IsCloudTopIntroActive() || IsPlayerDying() || phase_ == Phase::Landing
-		|| (phase_ == Phase::Boss && (clearSeq_.IsActive() || bossIntro_.IsActive()))) {
-		actions = &kNoInput;
-	}
-
+	actions = FilterInputForCutscenes(actions);
 	UpdateStagePhase(actions);
 
 	// フェーズ遷移エッジ検出（自動遷移・F4 手動の両方をここで一元処理）
@@ -4554,13 +4134,33 @@ void StagePlayScene::Update() {
 	// 拾った物の表示（実時間。スローでも普通の速さで出入りする）
 	lootLog_.Update(GetScaledDeltaTime(TimeGroup::UI), *GetGameSession()->GetLootLedger());
 
+	UpdateBossArenaWater();
+	UpdateWorldAndEntities(actions);
+	UpdatePlayerActionsAndEnemies(actions);
+	WriteFrameStateLog();
+}
+
+InputActionMap* StagePlayScene::FilterInputForCutscenes(InputActionMap* actions) {
+	// 雲の上の回り込みの間は操作を受け付けない（16 番 §1。レールは t=0 から進める）。バインドの無い入力マップ＝何も押されていない
+	static InputActionMap kNoInput;
+	// 着陸（谷の出口 → 闘技場）と、ボスの登場ムービー・撃破 → STAGE CLEAR の間も同じ
+	if (IsCloudTopIntroActive() || IsPlayerDying() || phase_ == Phase::Landing
+		|| (phase_ == Phase::Boss && (clearSeq_.IsActive() || bossIntro_.IsActive()))) {
+		return &kNoInput;
+	}
+	return actions;
+}
+
+void StagePlayScene::UpdateBossArenaWater() {
 	// 闘技場の水（足場の床・海）。World 時間で進める（スロー中は波も遅い）
 	if (bossWater_ && bossStage_ && IsBossArenaVisible()) {
 		bossWater_->SetArena(bossStage_->GetArenaCenter(), bossStage_->GetGroundY(),
 			bossStage_->GetWaterRadius(), bossStage_->GetSeaY());
 		bossWater_->Update(GetScaledDeltaTime(TimeGroup::World));
 	}
+}
 
+void StagePlayScene::UpdateWorldAndEntities(InputActionMap* actions) {
 	UpdateBaseCamera(actions);
 	// 盾の構えは移動の速さ・射撃・近接・被弾の判定より先に決める
 	UpdateShieldGuard(actions);
@@ -4592,7 +4192,9 @@ void StagePlayScene::Update() {
 	// 実 delta（unscaled）を渡す。各エフェクト成分は EffectDef の TimeGroup（既定 World）で内部スケールされる。
 	// 必殺技の全停止中でも進めたい演出は TimeGroup=Effect にしておけば動く（Effect グループ既定 1.0）。
 	{ PEPPER_SCOPE("StagePlay::UpdateGlobalEffects"); UpdateGlobalEffects(camera_.get(), GetDxCore()->GetDeltaTime()); }
+}
 
+void StagePlayScene::UpdatePlayerActionsAndEnemies(InputActionMap* actions) {
 	// ジャスト回避演出のタイマ更新。受付期間/フェードは実時間（UI グループ）で計測する
 	// （World をスローにしても受付 3 秒は実時間で一定にしたいため）。
 	UpdateJustDodgeEffect(GetScaledDeltaTime(TimeGroup::UI));
@@ -4637,8 +4239,6 @@ void StagePlayScene::Update() {
 	if (lightningTest_ && lightningTest_->IsActive()) {
 		lightningTest_->Update(camera_.get(), GetDxCore()->GetDeltaTime());
 	}
-
-	WriteFrameStateLog();
 }
 
 // Pause アクションでポーズを開閉する。開閉したフレームとポーズ中は true（ゲームを進めない）
@@ -4770,7 +4370,7 @@ void StagePlayScene::ApplySpecialBossLift(float dt) {
 		specialBossLiftT_ = (std::max)(specialBossLiftT_ - dt / duration, target);
 	}
 	const float t = specialBossLiftT_;
-	const float lift = specialBossLiftHeight_ * t * t * (kSmoothStepCubicCoeff - 2.0f * t);
+	const float lift = specialBossLiftHeight_ * Easing::SmoothStep01(t);
 	// 地上の移動（UpdatePlayerGroundMovement）が毎フレーム高さを床に戻すので、浮く分を足すだけでよい
 	Vector3 pos = player_->GetTranslate();
 	pos.y += lift;
@@ -5103,14 +4703,9 @@ void StagePlayScene::UpdateBossPlayerFacing(const Vector2& moveDelta, const Vect
 		Vector3 gfwd, gright;
 		bossStage_->ComputeGroundBasis(gfwd, gright);
 		float d = std::atan2(gfwd.x, gfwd.z) - specialBossFacingStartYaw_;
-		while (d > kPi) {
-			d -= kTwoPi;
-		}
-		while (d < -kPi) {
-			d += kTwoPi;
-		}
+		d = WrapAngle(d);
 		const float t = specialBossLiftT_;
-		bossFacingYaw_ = specialBossFacingStartYaw_ + d * t * t * (kSmoothStepCubicCoeff - 2.0f * t);
+		bossFacingYaw_ = specialBossFacingStartYaw_ + d * Easing::SmoothStep01(t);
 		bossFacingInit_ = true;
 		return;
 	}
@@ -5140,8 +4735,7 @@ void StagePlayScene::UpdateBossPlayerFacing(const Vector2& moveDelta, const Vect
 	if (!bossFacingInit_) { bossFacingYaw_ = targetYaw; bossFacingInit_ = true; }
 	else if (hasTarget) {
 		float d = targetYaw - bossFacingYaw_;
-		while (d >  kPi) d -= kTwoPi;
-		while (d < -kPi) d += kTwoPi;
+		d = WrapAngle(d);
 		const float a = (bossFacingTurnSmoothTime_ > kTinyEpsilon)
 			? (1.0f - std::exp(-dt / bossFacingTurnSmoothTime_)) : 1.0f;
 		bossFacingYaw_ += d * a;
@@ -5428,7 +5022,7 @@ void StagePlayScene::MoveRailPlayerInsideScreen(float dt) {
 	// 候補位置でコライダーの 8 つの角が画面のどこまで届くか（NDC の絶対値の最大）
 	auto colliderNdcAt = [&](float ox, float oy, float& outMaxX, float& outMaxY) {
 		const Vector3 p = placeAt(ox, oy);
-		const Vector3 center{ p.x + colOffset.x, p.y + colOffset.y, p.z + colOffset.z };
+		const Vector3 center = Add(p, colOffset);
 		return ColliderMaxAbsNdc(center, axes, he, vp, outMaxX, outMaxY);
 	};
 	// from から to へ動いてよいか。許容枠に収まるか、枠の外にいても「はみ出しが今より増えない」なら通す
@@ -5569,35 +5163,18 @@ Vector3 StagePlayScene::ComputeRailPlayerWorldPos() {
 	// camera-local 平面では z が固定で melee 判定が遠方の敵に届かないため、
 	// ワールド空間で敵手前まで詰め寄って攻撃→元位置へ戻す。
 	if (jdMeleeCameraActive_) {
-		auto easeOutCubic = [](float t) {
-			if (t < 0.0f) {
-				t = 0.0f;
-			}
-			if (t > 1.0f) {
-				t = 1.0f;
-			}
-			return 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
-		};
 		if (jdActionPhase_ == JdActionPhase::Approach) {
 			float t = (jdMeleeApproachDuration_ > kTinyEpsilon)
 				? (jdActionPhaseTimer_ / jdMeleeApproachDuration_) : 1.0f;
-			const float e = easeOutCubic(t);
-			worldPos = {
-				jdApproachWorldStart_.x + (jdApproachWorldGoal_.x - jdApproachWorldStart_.x) * e,
-				jdApproachWorldStart_.y + (jdApproachWorldGoal_.y - jdApproachWorldStart_.y) * e,
-				jdApproachWorldStart_.z + (jdApproachWorldGoal_.z - jdApproachWorldStart_.z) * e,
-			};
+			const float e = Easing::EaseOutCubic01(t);
+			worldPos = Lerp(jdApproachWorldStart_, jdApproachWorldGoal_, e);
 		} else if (jdActionPhase_ == JdActionPhase::Active) {
 			worldPos = jdApproachWorldGoal_;
 		} else if (jdActionPhase_ == JdActionPhase::Return) {
 			float t = (jdMeleeReturnDuration_ > kTinyEpsilon)
 				? (jdActionPhaseTimer_ / jdMeleeReturnDuration_) : 1.0f;
-			const float e = easeOutCubic(t);
-			worldPos = {
-				jdApproachWorldGoal_.x + (jdReturnWorldPos_.x - jdApproachWorldGoal_.x) * e,
-				jdApproachWorldGoal_.y + (jdReturnWorldPos_.y - jdApproachWorldGoal_.y) * e,
-				jdApproachWorldGoal_.z + (jdReturnWorldPos_.z - jdApproachWorldGoal_.z) * e,
-			};
+			const float e = Easing::EaseOutCubic01(t);
+			worldPos = Lerp(jdApproachWorldGoal_, jdReturnWorldPos_, e);
 		}
 		playerVelocity_ = { 0.0f, 0.0f };
 	}
@@ -5882,43 +5459,14 @@ void StagePlayScene::UpdateReticle() {
 }
 
 // 照準（狙う敵・発射先・自機の向き・ロックオン表示）
-void StagePlayScene::UpdateAimTarget() {
-	// ----- 照準ターゲット計算（プレイヤー回転 + 発射方向の元） -----
-	if (!player_ || !reticle_ || !camera_) {
-		return;
-	}
-	const Vector2 rp = reticle_->GetPosition();
-	const float ndcX = (rp.x / float(WindowsApplication::kUIWidth)) * 2.0f - 1.0f;
-	const float ndcY = 1.0f - (rp.y / float(WindowsApplication::kUIHeight)) * 2.0f;
-	const Matrix4x4 invVP = Inverse(camera_->GetViewProjectionMatrix());
-	const Vector3 farWorld = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);
-	const Vector3 camPos = camera_->GetTranslate();
-	Vector3 rayDir{ farWorld.x - camPos.x, farWorld.y - camPos.y, farWorld.z - camPos.z };
-	const float rayLen = std::sqrt(rayDir.x * rayDir.x + rayDir.y * rayDir.y + rayDir.z * rayDir.z);
-	if (rayLen > kSquaredEpsilon) {
-		rayDir.x /= rayLen; rayDir.y /= rayLen; rayDir.z /= rayLen;
-	}
-
-	// 敵レイヒット判定（Enemy タグ、Sphere collider のみ）
-	bool hitEnemy = false;
-	// bestT は「最も近い候補までの距離」。aimPlaneDistance_ は target 用なので使わない。
-	float bestT = (std::numeric_limits<float>::max)();
-	float hitEnemyRadius = 0.0f;
-	// 軽ホーミング用：レティクル中心から最近の敵を画面距離で追跡
-	IImGuiEditable* nearestLocal = nullptr;
-	float nearestPx = (std::numeric_limits<float>::max)();
-	float nearestDist = 0.0f; // nearestLocal までのカメラ距離（非ロック射撃の収束深度）
-	// ロックオン対象（強ホーミング用）
-	IImGuiEditable* lockedLocal = nullptr;
-	Vector3 desiredTarget{
-		camPos.x + rayDir.x * aimPlaneDistance_,
-		camPos.y + rayDir.y * aimPlaneDistance_,
-		camPos.z + rayDir.z * aimPlaneDistance_,
-	};
-
-	// 敵中心をワールド→スクリーン pixel に投影
-	const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
-	auto projectToPixel = [&](const Vector3& w, Vector2& outPx, float& outClipW) -> bool {
+namespace {
+	/// <summary>ワールドの点を UI の仮想解像度の画面 pixel へ投影する（画面外でも返す）</summary>
+	/// <param name="vp">ViewProjection 行列</param>
+	/// <param name="w">ワールドの点</param>
+	/// <param name="outPx">画面 pixel</param>
+	/// <param name="outClipW">クリップ w（＝前方距離）</param>
+	/// <returns>カメラの前方なら true</returns>
+	bool ProjectToUiPixel(const Matrix4x4& vp, const Vector3& w, Vector2& outPx, float& outClipW) {
 		const float wx = w.x * vp.m[0][0] + w.y * vp.m[1][0] + w.z * vp.m[2][0] + vp.m[3][0];
 		const float wy = w.x * vp.m[0][1] + w.y * vp.m[1][1] + w.z * vp.m[2][1] + vp.m[3][1];
 		const float ww = w.x * vp.m[0][3] + w.y * vp.m[1][3] + w.z * vp.m[2][3] + vp.m[3][3];
@@ -5931,109 +5479,148 @@ void StagePlayScene::UpdateAimTarget() {
 		outPx.y = (1.0f - (ndcY * 0.5f + 0.5f)) * static_cast<float>(WindowsApplication::kUIHeight);
 		outClipW = ww;
 		return true;
+	}
+}
+
+void StagePlayScene::UpdateAimTarget() {
+	// ----- 照準ターゲット計算（プレイヤー回転 + 発射方向の元） -----
+	if (!player_ || !reticle_ || !camera_) {
+		return;
+	}
+	const Vector2 rp = reticle_->GetPosition();
+	const float ndcX = (rp.x / float(WindowsApplication::kUIWidth)) * 2.0f - 1.0f;
+	const float ndcY = 1.0f - (rp.y / float(WindowsApplication::kUIHeight)) * 2.0f;
+	const Matrix4x4 invVP = Inverse(camera_->GetViewProjectionMatrix());
+	const Vector3 farWorld = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);
+	const Vector3 camPos = camera_->GetTranslate();
+	Vector3 rayDir = Subtract(farWorld, camPos);
+	const float rayLen = Length(rayDir);
+	if (rayLen > kSquaredEpsilon) {
+		rayDir.x /= rayLen;
+		rayDir.y /= rayLen;
+		rayDir.z /= rayLen;
+	}
+
+	// 敵レイヒット判定（Enemy タグ、Sphere collider のみ）。何も無ければレティクルの ray の aim plane を狙う
+	AimScan scan;
+	scan.desiredTarget = {
+		camPos.x + rayDir.x * aimPlaneDistance_,
+		camPos.y + rayDir.y * aimPlaneDistance_,
+		camPos.z + rayDir.z * aimPlaneDistance_,
 	};
-
-	const Matrix4x4& projMat = camera_->GetProjectionMatrix();
-	const float invTanHalfFovY = projMat.m[1][1];
-	const float clientH = static_cast<float>(WindowsApplication::kUIHeight);
-
-	auto checkEnemy = [&](IImGuiEditable* e, const Vector3& pos) {
-		if (!e) {
-			return;
-		}
-		const EntityTag etag = Gameplay::Of(e).GetTag();
-		const bool isEnemy = (etag == EntityTag::Enemy);
-		const bool isBoss  = (etag == EntityTag::Boss);
-		// ボスはレティクルの視覚フィードバック（色/サイズ/近接レンジ）だけ対象にする。
-		// 照準吸着(desiredTarget)やホーミング(locked/nearest)は付けない＝手動狙いのまま。
-		if (!isEnemy && !isBoss) {
-			return;
-		}
-		const auto& col = Gameplay::Of(e).GetCollider();
-		if (!col.enabled || col.shape != ColliderShape::Sphere) {
-			return;
-		}
-		const Vector3 center{ pos.x + col.offset.x, pos.y + col.offset.y, pos.z + col.offset.z };
-
-		// 敵中心をスクリーン投影
-		Vector2 enemyPx{};
-		float clipW = 0.0f;
-		if (!projectToPixel(center, enemyPx, clipW)) {
-			return;
-		}
-
-		// カメラから敵中心までの距離
-		const Vector3 toEnemy{ center.x - camPos.x, center.y - camPos.y, center.z - camPos.z };
-		const float dist = std::sqrt(toEnemy.x * toEnemy.x + toEnemy.y * toEnemy.y + toEnemy.z * toEnemy.z);
-		if (dist < kTinyEpsilon) {
-			return;
-		}
-
-		// 敵の見かけ半径(px)
-		const float pixelRadius = col.radius * clientH * invTanHalfFovY * 0.5f / dist;
-
-		// レティクルとの pixel 距離
-		const float dx = enemyPx.x - rp.x;
-		const float dy = enemyPx.y - rp.y;
-		const float dPx = std::sqrt(dx * dx + dy * dy);
-
-		// 許容範囲：見かけ半径 × アシスト倍率 ＋ レティクル自身の半径 × 重なり率。
-		// レティクル中心だけで判定すると、遠くの小さな敵は輪が重なっていてもロックされず、
-		// 視差で弾が敵の横を抜けてしまうため、レティクルの大きさも許容に含める。
-		const float reticleRadiusPx = reticle_->GetSize() * 0.5f * aimReticleOverlapRate_;
-		const float assistThreshold = pixelRadius * aimAssistPixelScale_ + reticleRadiusPx;
-
-		// 画面上最近の敵を更新（軽ホーミング先候補）。ボスは対象外（手動狙い）。
-		if (isEnemy && dPx < nearestPx) {
-			nearestPx = dPx;
-			nearestLocal = e;
-			nearestDist = dist;
-		}
-
-		if (dPx <= assistThreshold && dist < bestT) {
-			bestT = dist;
-			hitEnemyRadius = col.radius;
-			hitEnemy = true;
-			if (isEnemy) {
-				// ロックオン時は敵中心へ吸い込み（パルテナ式）＋強ホーミング。ボスには付けない。
-				desiredTarget = center;
-				lockedLocal = e;
-			} else {
-				// ボス：近接レンジ判定用にターゲット中心だけ渡す（射撃方向は下で camera-forward に戻す）。
-				desiredTarget = center;
-			}
-		}
-	};
-
 	for (auto& p : GetDynamicPrimitives()) {
 		if (p) {
-			checkEnemy(p.get(), *p->GetEditableTranslate());
+			ScanAimEnemy(p.get(), *p->GetEditableTranslate(), camPos, scan);
 		}
 	}
 	for (auto& a : GetDynamicAnimated()) {
 		if (a) {
-			checkEnemy(a.get(), a->GetTranslate());
+			ScanAimEnemy(a.get(), a->GetTranslate(), camPos, scan);
 		}
 	}
 	for (auto& o : GetDynamicObjects()) {
 		if (o) {
-			checkEnemy(o.get(), *o->GetEditableTranslate());
+			ScanAimEnemy(o.get(), *o->GetEditableTranslate(), camPos, scan);
 		}
 	}
 
+	ResolveFiringTarget(scan, camPos, rayDir);
+
+	UpdatePlayerFacing(scan.desiredTarget);
+	UpdateReticleLockDisplay(scan.hitEnemy, scan.bestT, scan.hitEnemyRadius, scan.desiredTarget);
+
+	// 弾発射時のホーミング選択用にメンバへ反映
+	lockedEnemy_  = scan.lockedLocal;
+	nearestEnemy_ = scan.nearestLocal;
+}
+
+void StagePlayScene::ScanAimEnemy(IImGuiEditable* e, const Vector3& pos, const Vector3& camPos, AimScan& scan) const {
+	const Vector2 rp = reticle_->GetPosition();
+	const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
+	const float invTanHalfFovY = camera_->GetProjectionMatrix().m[1][1];
+	const float clientH = static_cast<float>(WindowsApplication::kUIHeight);
+
+	if (!e) {
+		return;
+	}
+	const EntityTag etag = Gameplay::Of(e).GetTag();
+	const bool isEnemy = (etag == EntityTag::Enemy);
+	const bool isBoss  = (etag == EntityTag::Boss);
+	// ボスはレティクルの視覚フィードバック（色/サイズ/近接レンジ）だけ対象にする。
+	// 照準吸着(desiredTarget)やホーミング(locked/nearest)は付けない＝手動狙いのまま。
+	if (!isEnemy && !isBoss) {
+		return;
+	}
+	const auto& col = Gameplay::Of(e).GetCollider();
+	if (!col.enabled || col.shape != ColliderShape::Sphere) {
+		return;
+	}
+	const Vector3 center = Add(pos, col.offset);
+
+	// 敵中心をスクリーン投影
+	Vector2 enemyPx{};
+	float clipW = 0.0f;
+	if (!ProjectToUiPixel(vp, center, enemyPx, clipW)) {
+		return;
+	}
+
+	// カメラから敵中心までの距離
+	const Vector3 toEnemy = Subtract(center, camPos);
+	const float dist = Length(toEnemy);
+	if (dist < kTinyEpsilon) {
+		return;
+	}
+
+	// 敵の見かけ半径(px)
+	const float pixelRadius = col.radius * clientH * invTanHalfFovY * 0.5f / dist;
+
+	// レティクルとの pixel 距離
+	const float dx = enemyPx.x - rp.x;
+	const float dy = enemyPx.y - rp.y;
+	const float dPx = std::sqrt(dx * dx + dy * dy);
+
+	// 許容範囲：見かけ半径 × アシスト倍率 ＋ レティクル自身の半径 × 重なり率。
+	// レティクル中心だけで判定すると、遠くの小さな敵は輪が重なっていてもロックされず、
+	// 視差で弾が敵の横を抜けてしまうため、レティクルの大きさも許容に含める。
+	const float reticleRadiusPx = reticle_->GetSize() * 0.5f * aimReticleOverlapRate_;
+	const float assistThreshold = pixelRadius * aimAssistPixelScale_ + reticleRadiusPx;
+
+	// 画面上最近の敵を更新（軽ホーミング先候補）。ボスは対象外（手動狙い）。
+	if (isEnemy && dPx < scan.nearestPx) {
+		scan.nearestPx = dPx;
+		scan.nearestLocal = e;
+		scan.nearestDist = dist;
+	}
+
+	if (dPx <= assistThreshold && dist < scan.bestT) {
+		scan.bestT = dist;
+		scan.hitEnemyRadius = col.radius;
+		scan.hitEnemy = true;
+		if (isEnemy) {
+			// ロックオン時は敵中心へ吸い込み（パルテナ式）＋強ホーミング。ボスには付けない。
+			scan.desiredTarget = center;
+			scan.lockedLocal = e;
+		} else {
+			// ボス：近接レンジ判定用にターゲット中心だけ渡す（射撃方向は ResolveFiringTarget で camera-forward に戻す）。
+			scan.desiredTarget = center;
+		}
+	}
+}
+
+void StagePlayScene::ResolveFiringTarget(const AimScan& scan, const Vector3& camPos, const Vector3& rayDir) {
 	// 弾発射用は Lerp 前の即時 target（ロックオン直後でも遅れずに敵へ向かう）
-	firingTarget_ = desiredTarget;
+	firingTarget_ = scan.desiredTarget;
 	// 非ロック時は aim plane（遠方）へ撃つため、自機とカメラの位置差による視差で手前の敵の横を抜ける。
 	// レティクル付近に敵がいれば、レティクルの ray 上でその敵と同じ深さの点を狙って収束させる。
-	if (!lockedLocal && nearestLocal && nearestPx <= aimConvergePx_ && nearestDist > kNearZero) {
+	if (!scan.lockedLocal && scan.nearestLocal && scan.nearestPx <= aimConvergePx_ && scan.nearestDist > kNearZero) {
 		firingTarget_ = {
-			camPos.x + rayDir.x * nearestDist,
-			camPos.y + rayDir.y * nearestDist,
-			camPos.z + rayDir.z * nearestDist,
+			camPos.x + rayDir.x * scan.nearestDist,
+			camPos.y + rayDir.y * scan.nearestDist,
+			camPos.z + rayDir.z * scan.nearestDist,
 		};
 	}
 	// ボス戦は照準吸着なし＝発射方向は常にカメラ前方（中央 reticle の ray）。
-	// checkEnemy がボス中心へ desiredTarget を寄せても、射撃は手動狙いのままにする。
+	// ScanAimEnemy がボス中心へ desiredTarget を寄せても、射撃は手動狙いのままにする。
 	if (phase_ == Phase::Boss) {
 		firingTarget_ = {
 			camPos.x + rayDir.x * aimPlaneDistance_,
@@ -6041,13 +5628,6 @@ void StagePlayScene::UpdateAimTarget() {
 			camPos.z + rayDir.z * aimPlaneDistance_,
 		};
 	}
-
-	UpdatePlayerFacing(desiredTarget);
-	UpdateReticleLockDisplay(hitEnemy, bestT, hitEnemyRadius, desiredTarget);
-
-	// 弾発射時のホーミング選択用にメンバへ反映
-	lockedEnemy_  = lockedLocal;
-	nearestEnemy_ = nearestLocal;
 }
 
 // 自機の向き：狙う点をなめらかに追い、段階・演出ごとの決まった向きを優先する
@@ -6077,7 +5657,7 @@ void StagePlayScene::UpdatePlayerFacing(const Vector3& desiredTarget) {
 			aimTgt = *tp;
 		}
 	}
-	const Vector3 toAim{ aimTgt.x - bodyPos.x, aimTgt.y - bodyPos.y, aimTgt.z - bodyPos.z };
+	const Vector3 toAim = Subtract(aimTgt, bodyPos);
 	const float horiz = std::sqrt(toAim.x * toAim.x + toAim.z * toAim.z);
 	if (GetSceneTimeScale() == 0.0f && !jdMeleeCameraActive_) {
 		// シーン停止中（エディタ Pause）はレティクル追従を止めて固定アングルで構える。
@@ -6345,8 +5925,8 @@ void StagePlayScene::UpdateChargeLevel(float dtP) {
 void StagePlayScene::FirePlayerShot() {
 	const Vector3 origin = PlayerShotOrigin();
 	// 発射方向は Lerp 前の即時 target を使う（ロックオン直後の弾が遅れて飛ぶのを防ぐ）
-	Vector3 dir{ firingTarget_.x - origin.x, firingTarget_.y - origin.y, firingTarget_.z - origin.z };
-	const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+	Vector3 dir = Subtract(firingTarget_, origin);
+	const float len = Length(dir);
 	if (len > kSquaredEpsilon) {
 		dir.x /= len; dir.y /= len; dir.z /= len;
 		// ロックオン中の敵を優先、外なら画面上最近の敵に軽ホーミング
@@ -6562,25 +6142,11 @@ void StagePlayScene::Draw() {
 
 	// Skybox を最初に描画（深度書き込みなしの ReadOnly DSV）
 	auto* commandList = GetDxCore()->GetCommandList();
-	auto rtvHandle = Game::GetPostEffect()->GetSceneRenderTarget()->GetRTVHandle();
-	auto readOnlyDsv = GetDxCore()->GetReadOnlyDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &readOnlyDsv);
+	BindSceneTarget(true);
+	DrawSkybox(skybox_.get());
 
-	GetSkyboxManager()->DrawSetting();
-	if (skybox_) {
-		skybox_->Draw(GetDxCore());
-	}
-
-	// 通常 DSV に戻す（以降のオブジェクト描画用）
-	auto normalDsv = GetDxCore()->GetDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &normalDsv);
-
-	// 3Dオブジェクトの共通描画設定（Object3D / Animated 描画前に必要）
-	GetObject3DManager()->DrawSetting();
-
-	// rootParameter[3]=DirectionalLight / [5]=PointLight / [6]=SpotLight を bind
-	// （Object3DInstance::Draw はライト系を bind しないため、ここで一括設定しないと GBV #935 が出る）
-	LightManager::GetInstance()->BindLights(commandList);
+	// 通常 DSV に戻し、3D オブジェクトの共通描画設定とライトを結ぶ
+	BeginSceneObjects();
 
 	// Scene の動的エンティティ描画
 	DrawDynamicObjects();
@@ -6697,7 +6263,7 @@ bool StagePlayScene::UpdateStageStart() {
 	if (stageEnv_ && stageStart_->DrawsCloudsThroughExit()) {
 		const Vector3 e = camera_->GetTranslate();
 		const Vector3 o = stageStart_->GetSkyViewOffset();
-		stageEnv_->UpdateClouds(dt, { e.x + o.x, e.y + o.y, e.z + o.z });
+		stageEnv_->UpdateClouds(dt, Add(e, o));
 	}
 	UpdateDynamicObjects();
 	UpdateDynamicAnimated(dt);
@@ -6708,27 +6274,11 @@ void StagePlayScene::DrawStageStart() {
 	auto* commandList = GetDxCore()->GetCommandList();
 	// 表示板の中身を RenderTexture へ（RTV とビューポートを切り替えるので、シーンの RT を描き始める前に）
 	stageStart_->RenderBoardTexture(commandList);
-	{
-		// シーン RT は描画解像度
-		const float w = static_cast<float>(GetDxCore()->GetRenderWidth());
-		const float h = static_cast<float>(GetDxCore()->GetRenderHeight());
-		D3D12_VIEWPORT viewport{ 0.0f, 0.0f, w, h, 0.0f, 1.0f };
-		D3D12_RECT scissor{ 0, 0, static_cast<LONG>(w), static_cast<LONG>(h) };
-		commandList->RSSetViewports(1, &viewport);
-		commandList->RSSetScissorRects(1, &scissor);
-	}
-	auto rtvHandle = Game::GetPostEffect()->GetSceneRenderTarget()->GetRTVHandle();
-	auto readOnlyDsv = GetDxCore()->GetReadOnlyDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &readOnlyDsv);
-	GetSkyboxManager()->DrawSetting();
-	if (skybox_) {
-		skybox_->Draw(GetDxCore());
-	}
-
-	auto normalDsv = GetDxCore()->GetDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &normalDsv);
-	GetObject3DManager()->DrawSetting();
-	LightManager::GetInstance()->BindLights(commandList);
+	// シーン RT は描画解像度
+	SetSceneViewport();
+	BindSceneTarget(true);
+	DrawSkybox(skybox_.get());
+	BeginSceneObjects();
 	// 施設とコクピット（一人称）／演出専用の機体（三人称）。ステージの物は離れた所にあり閉じた施設の中からは
 	// 見えないので描かない。ゲームの自機は SetPlayerHidden で隠している
 	stageStart_->Draw(GetDxCore());
@@ -6738,7 +6288,7 @@ void StagePlayScene::DrawStageStart() {
 		Camera skyCamera = *camera_;
 		const Vector3 e = camera_->GetTranslate();
 		const Vector3 o = stageStart_->GetSkyViewOffset();
-		skyCamera.SetTranslate({ e.x + o.x, e.y + o.y, e.z + o.z });
+		skyCamera.SetTranslate(Add(e, o));
 		skyCamera.Update();
 		stageEnv_->DrawRaymarchClouds(skyCamera, Game::GetPostEffect()->GetSceneRenderTarget());
 	}
@@ -7277,7 +6827,7 @@ void StagePlayScene::InitializeHPBarUI() {
 
 	// 赤ゲージ背景（補間で遅延追従）
 	auto bgSprite = std::make_unique<SpriteInstance>();
-	bgSprite->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", "HPBarBackground");
+	bgSprite->Initialize(GetSpriteManager(), DefaultTextures::kWhite, "HPBarBackground");
 	bgSprite->SetPosition(hpBarPos);
 	bgSprite->SetSize({ hpBarMaxWidth_, hpBarHeight_ });
 	bgSprite->SetColor({ 1.0f, 0.0f, 0.0f, 1.0f });
@@ -7285,7 +6835,7 @@ void StagePlayScene::InitializeHPBarUI() {
 
 	// 緑ゲージ前景（現在HP に即時追従）
 	auto fgSprite = std::make_unique<SpriteInstance>();
-	fgSprite->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", "HPBarForeground");
+	fgSprite->Initialize(GetSpriteManager(), DefaultTextures::kWhite, "HPBarForeground");
 	fgSprite->SetPosition(hpBarPos);
 	fgSprite->SetSize({ hpBarMaxWidth_, hpBarHeight_ });
 	fgSprite->SetColor({ 0.0f, 1.0f, 0.0f, 1.0f });
@@ -7297,6 +6847,16 @@ void StagePlayScene::InitializeHPBarUI() {
 	// プレイヤー HP を有効化（プレハブで enabled=false の場合に備えて）
 	if (player_) {
 		Gameplay::Of(player_).GetHP().enabled = true;
+	}
+}
+
+namespace {
+	/// <summary>ジャスト回避中にすり抜ける攻撃か（回避できる攻撃はジャスト回避の間は当たらない）</summary>
+	/// <param name="justInv">ジャスト回避中か</param>
+	/// <param name="dd">攻撃の性質</param>
+	/// <returns>すり抜けるなら true</returns>
+	bool PassesThroughJustDodge(bool justInv, const DamageDealer& dd) {
+		return justInv && dd.dodgeable;
 	}
 }
 
@@ -7319,321 +6879,43 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 		shootLockoutTimer_ -= deltaTime;
 	}
 
-	const bool justInv    = justDodgeActive_;                                    // ジャスト回避中：無敵・点滅なし
-	const bool dodgeInv   = dodgeActive_ && dodgeTimer_ <= dodgeIFrameDuration_; // 回避無敵：水色点滅
-	const bool dmgInv     = playerInvincibilityTimer_ > 0.0f;                    // 被弾無敵：赤/白点滅
-	const bool specialInv = specialActive_ && specialInvincible_;                // 必殺技発動中（後隙除く）：完全無敵
-	const bool invincible = justInv || dodgeInv || dmgInv || specialInv;
-
-	// 色のコマは発光を足して色を付ける（色を掛ける作りだと、青い自機の新モデルに赤を掛けてもほぼ黒になり、
-	// 被弾が白のコマ＝自機の青だけに見えた。2026-10-19 実機）。半透明は今まで通り色の α
-	const float blinkFreq = damageBlinkFrequency_;
-	const Vector3 noGlow = { 0.0f, 0.0f, 0.0f };
-	if (IsPlayerDying()) {
-		// 死亡演出の間は点滅させない（エーテルの光は ApplyPlayerLook が足す）
-		playerBlinkGlow_ = noGlow;
-	} else if (justInv) {
-		// ジャスト回避中は無敵だが点滅させない（ソリッド表示）
-		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, 1.0f });
-		playerBlinkGlow_ = noGlow;
-	} else if (dodgeInv) {
-		// 回避（〜ジャスト窓〜回避無敵）：水色／素の点滅
-		float phase = std::fmod(dodgeTimer_ * blinkFreq, 1.0f);
-		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, damageBlinkAlpha_ });
-		playerBlinkGlow_ = phase < 0.5f ? noGlow : dodgeBlinkEmissive_;
-	} else if (dmgInv) {
-		// 被弾無敵：赤／素の点滅
-		float phase = std::fmod(playerInvincibilityTimer_ * blinkFreq, 1.0f);
-		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, damageBlinkAlpha_ });
-		playerBlinkGlow_ = phase < 0.5f ? noGlow : damageBlinkEmissive_;
-	} else if (wasInvincible_) {
-		// 無敵終了直後に通常色へ戻す（1度だけ）
-		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, 1.0f });
-		playerBlinkGlow_ = noGlow;
-	}
-	wasInvincible_ = invincible;
+	PlayerInvincibility inv;
+	inv.just    = justDodgeActive_;                                    // ジャスト回避中：無敵・点滅なし
+	inv.dodge   = dodgeActive_ && dodgeTimer_ <= dodgeIFrameDuration_; // 回避無敵：水色点滅
+	inv.damage  = playerInvincibilityTimer_ > 0.0f;                    // 被弾無敵：赤/白点滅
+	inv.special = specialActive_ && specialInvincible_;                // 必殺技発動中（後隙除く）：完全無敵
+	ApplyInvincibilityBlink(inv);
 
 	// ----- 敵攻撃との接触判定（敵弾＋突進）-----
 	// ジャスト回避中は回避できる攻撃をスルー。それ以外は、回避ジャスト窓内の接触＝ジャスト回避成立、
 	// 各種無敵中＝ダメージ無効、いずれでもなければ通常被弾。死亡演出の間は当たらない。
 	// 回避できない攻撃（DamageDealer::dodgeable=false。ボスの必殺技）は無敵・バリア・ガードのどれも効かない。
-	// ガード・ジャスト回避・バリア・被弾のどれかで処理した攻撃は ConsumeEnemyAttack で消し、同じ攻撃が続けて当たらないようにする
+	// ガード・ジャスト回避・バリア・被弾のどれかで処理した攻撃は ConsumeIncomingHit で消し、同じ攻撃が続けて当たらないようにする
 	const bool stageClearing = (phase_ == Phase::Boss && clearSeq_.IsActive());
 	if (!IsPlayerDying() && !stageClearing) {
-		const Vector3 playerPos = player_->GetTranslate();
-
-		// 敵弾の当たり判定はプレハブのカプセル。中心・軸は UpdatePlayerColliderPose が決めたもの（デバッグ描画と同じ）
-		if (!Gameplay::Of(player_).HasColliderPose()) {
-			UpdatePlayerColliderPose();
+		IncomingHit hit;
+		hit.sourcePos = player_->GetTranslate();
+		FindEnemyProjectileHit(inv.just, hit);
+		if (!hit.found) {
+			FindEnemyContactHit(inv.just, hit);
 		}
-		const Collider& playerCol = Gameplay::Of(player_).GetCollider();
-		const Vector3 bodyCenter = Gameplay::Of(player_).GetColliderPoseCenter();
-		const Vector3* capsuleAxes = Gameplay::Of(player_).GetColliderPoseAxes();
-
-		bool            hitFound = false;
-		int             incomingDamage = 0;
-		PrimitiveInstance* hitBullet = nullptr; // 当たった敵弾
-		PrimitiveInstance* hitVolume = nullptr; // 当たった弾以外の判定ボリューム（BossMeleeHit 等）
-		IImGuiEditable* attacker = nullptr; // ジャスト演出のハイライト対象
-		bool            heavyHit = false;   // 近接系の判定ボリューム（ボス戦のノックバックを大きくする）
-		Vector3         hitSourcePos = playerPos; // ノックバックの押し出し元
-		bool            hitGuardable = true;      // 当たった攻撃の性質（DamageDealer）
-		bool            hitDodgeable = true;
-		bool            hitJustDodgeable = true;
-
-		// ジャスト回避中は回避できる攻撃を探さない（回避できない攻撃だけ当たる）
-		const auto passesThrough = [justInv](const DamageDealer& dd) {
-			return justInv && dd.dodgeable;
-		};
-		const auto takeProps = [&](const DamageDealer& dd) {
-			hitGuardable = dd.guardable;
-			hitDodgeable = dd.dodgeable;
-			hitJustDodgeable = dd.justDodgeable;
-		};
-
-		// 敵弾（最初に当たった 1 発だけを見る）
-		ForEachEnemyBullet([&](PrimitiveInstance* bullet) {
-			if (hitFound) {
-				return;
-			}
-			if (passesThrough(Gameplay::Of(bullet).GetDamageDealer())) {
-				return;
-			}
-			const Vector3* bp = bullet->GetEditableTranslate();
-			if (!bp) {
-				return;
-			}
-			const float bulletR = Gameplay::Of(bullet).GetCollider().radius;
-			if (CollisionGeometry::TestSphereCapsule(*bp, bulletR, bodyCenter, capsuleAxes,
-				playerCol.capsuleHeight, playerCol.capsuleRadius)) {
-				incomingDamage = Gameplay::Of(bullet).GetDamageDealer().damage;
-				if (incomingDamage <= 0) {
-					incomingDamage = defaultContactDamage_;
-				}
-				hitBullet = bullet;
-				takeProps(Gameplay::Of(bullet).GetDamageDealer());
-				// 弾の発射元は不明なので画面上最近の敵を演出対象にする。ただしボスは Enemy タグ
-				// ではないため nearestEnemy_ が更新されず、STG時代の破棄済みポインタが残ったまま
-				// になりうる（ダングリング参照でクラッシュする）。ボス戦はボス本体を直接使う。
-				attacker = (phase_ == Phase::Boss && bossStage_) ? bossStage_->GetBossEntity() : nearestEnemy_;
-				hitSourcePos = *bp;
-				hitFound = true;
-			}
-		});
-
-		// 敵のビーム（Turret）と CreateBall の球（27 番 §4.2・§6）。ジャスト回避中は回避できる物を見ない
-		EnemyBeamPart::BeamId hitBeam = EnemyBeamPart::kInvalidBeam;
-		EnemyBallPart::BallId hitBall = EnemyBallPart::kInvalidBall;
-		if (!hitFound && enemyBeam_) {
-			EnemyBeamPart::PlayerHit bh;
-			if (enemyBeam_->FindPlayerHit(bodyCenter, capsuleAxes, playerCol.capsuleHeight, playerCol.capsuleRadius, justInv, bh)) {
-				hitBeam = bh.id;
-				incomingDamage = bh.damage > 0 ? bh.damage : defaultContactDamage_;
-				attacker = bh.attacker;
-				hitSourcePos = bh.sourcePos;
-				hitGuardable = bh.guardable;
-				hitDodgeable = bh.dodgeable;
-				hitJustDodgeable = bh.justDodgeable;
-				hitFound = true;
-			}
-		}
-		if (!hitFound && enemyBall_) {
-			EnemyBallPart::PlayerHit bh;
-			if (enemyBall_->FindPlayerHit(bodyCenter, capsuleAxes, playerCol.capsuleHeight, playerCol.capsuleRadius, justInv, bh)) {
-				hitBall = bh.id;
-				incomingDamage = bh.damage > 0 ? bh.damage : defaultContactDamage_;
-				attacker = bh.attacker;
-				hitSourcePos = bh.sourcePos;
-				hitFound = true;
-			}
-		}
-
-		// 処理した攻撃を消す（敵弾・判定ボリューム・敵のビーム・球）
-		const auto consumeHit = [&]() {
-			ConsumeEnemyAttack(hitBullet, hitVolume);
-			if (hitBeam != EnemyBeamPart::kInvalidBeam && enemyBeam_) {
-				enemyBeam_->ConsumeHit(hitBeam);
-			}
-			if (hitBall != EnemyBallPart::kInvalidBall && enemyBall_) {
-				enemyBall_->ConsumeHit(hitBall);
-			}
-		};
-
-		// 突進など「攻撃接触中」の敵（弾が当たっていない場合のみ。ただの移動接触は IsContactDamageActive()=false で除外）
-		// 形どおり（球・カプセル・OBB）に判定する。谷の障害物は細長いカプセル／梁なので球の距離では合わない
-		if (!hitFound) {
-			const Collider& pc = Gameplay::Of(player_).GetCollider();
-			CollisionGeometry::WorldData pw;
-			const bool playerShape = pc.enabled && CollisionManager::GetWorldData(player_, pc, pw);
-			ForEachEnemyController([&](const EnemyController& ctrl) {
-				if (!playerShape || hitFound) {
-					return;
-				}
-				if (!ctrl.IsContactDamageActive() || !ctrl.GetEntity()) {
-					return;
-				}
-				if (passesThrough(Gameplay::Of(ctrl.GetEntity()).GetDamageDealer())) {
-					return;
-				}
-				IImGuiEditable* e = ctrl.GetEntity();
-				const Vector3* ep = e->GetEditableTranslate();
-				if (!ep) {
-					return;
-				}
-				const Collider& ec = Gameplay::Of(e).GetCollider();
-				CollisionGeometry::WorldData ew;
-				if (!CollisionGeometry::TryGetWorldData(e, ec, ew)) {
-					return;
-				}
-				if (CollisionGeometry::TestPair(pc, pw, ec, ew)) {
-					incomingDamage = Gameplay::Of(e).GetDamageDealer().damage;
-					if (incomingDamage <= 0) {
-						incomingDamage = defaultContactDamage_;
-					}
-					attacker = e;
-					hitSourcePos = *ep;
-					// 敵の本体は消せないので消費はしない（同じ敵が続けて当たらないのは被弾無敵に任せる）
-					takeProps(Gameplay::Of(e).GetDamageDealer());
-					hitFound = true;
-				}
-			});
-		}
-
-		// 弾以外の敵攻撃判定（ボスの近接/突進の BossMeleeHit 等）。OBB もあるので CollisionManager と同じ判定を使う。
-		// 以前は CollisionManager の自動ダメージ（毎フレーム・無敵無視）だけで処理されていて即死の原因だった。
-		if (!hitFound) {
-			const Collider& pc = Gameplay::Of(player_).GetCollider();
-			CollisionGeometry::WorldData pw;
-			if (pc.enabled && CollisionManager::GetWorldData(player_, pc, pw)) {
-				for (auto& p : GetDynamicPrimitives()) {
-					if (!p || Gameplay::Of(p.get()).GetTag() != EntityTag::EnemyAttack) {
-						continue;
-					}
-					if (IsBullet(p.get())) {
-						continue;
-					}
-					const Collider& vc = Gameplay::Of(p.get()).GetCollider();
-					if (!vc.enabled) {
-						continue;
-					}
-					if (passesThrough(Gameplay::Of(p.get()).GetDamageDealer())) {
-						continue;
-					}
-					CollisionGeometry::WorldData vw;
-					if (!CollisionGeometry::TryGetWorldData(p.get(), vc, vw)) {
-						continue;
-					}
-					if (!CollisionGeometry::TestPair(pc, pw, vc, vw)) {
-						continue;
-					}
-
-					incomingDamage = Gameplay::Of(p.get()).GetDamageDealer().damage;
-					if (incomingDamage <= 0) {
-						incomingDamage = defaultContactDamage_;
-					}
-					// 判定ボリュームは攻撃後すぐ破棄されるので、演出対象・押し出し元はボス本体にする
-					IImGuiEditable* boss = (phase_ == Phase::Boss && bossStage_) ? bossStage_->GetBossEntity() : nullptr;
-					attacker = boss;
-					const Vector3* src = boss ? boss->GetEditableTranslate() : p->GetEditableTranslate();
-					if (src) {
-						hitSourcePos = *src;
-					}
-					hitVolume = p.get();
-					takeProps(Gameplay::Of(p.get()).GetDamageDealer());
-					heavyHit = true;
-					hitFound = true;
-					break;
-				}
-			}
+		if (!hit.found) {
+			FindEnemyAttackVolumeHit(inv.just, hit);
 		}
 
 		// 防御系のバリア（RB）が張られている間は、バリアが受ける（ジャスト回避もダメージも起きない。20 番 §3.2）
 		// 回避中でも先にバリアが受ける（バリアの間はジャスト回避が起きない）。被弾無敵・必殺技の無敵の間は減らさない
 		// 回避できない攻撃（ボスの必殺技）はバリアも通る。ガード不能の攻撃は受けられる
-		if (hitFound && hitDodgeable && !dmgInv && !specialInv && flightUnit_ &&
-			flightUnit_->TryAbsorbHit(DifficultyProfile::ScaleInt(incomingDamage, GetGameSession()->GetDifficultyProfile()->GetDamageScale()))) {
-			consumeHit();
-			hitFound = false;
+		if (hit.found && hit.dodgeable && !inv.damage && !inv.special && flightUnit_ &&
+			flightUnit_->TryAbsorbHit(DifficultyProfile::ScaleInt(hit.damage, GetGameSession()->GetDifficultyProfile()->GetDamageScale()))) {
+			ConsumeIncomingHit(hit);
+			hit.found = false;
 		}
-
-		// 近接の技の前方ガード（24 番 §8。Y1 の盾を構えた突進）：正面から守る角度の内側で受けた攻撃は通さない（攻撃は消す）
-		// ガード不能の攻撃（DamageDealer::guardable=false）は通す。
-		// 盾の構え（LB / LShift）も同じ決まりで守る。両方の時は広い方の角度
-		float guardAngleDeg = 0.0f;
-		const bool meleeGuard = meleeCombo_.IsGuarding(guardAngleDeg);
-		if (shieldGuarding_) {
-			guardAngleDeg = meleeGuard ? (std::max)(guardAngleDeg, shieldGuardAngleDeg_) : shieldGuardAngleDeg_;
+		if (hit.found && TryGuardIncomingHit(hit)) {
+			hit.found = false;
 		}
-		if (hitFound && hitGuardable && (meleeGuard || shieldGuarding_)) {
-			Vector3 front{};
-			if (phase_ == Phase::Boss) {
-				front = { std::sin(bossFacingYaw_), 0.0f, std::cos(bossFacingYaw_) };
-			} else {
-				Vector3 aimRight, aimUp;
-				ComputeAimBasis(aimRight, aimUp, front);
-			}
-			Vector3 toSource{ hitSourcePos.x - playerPos.x, hitSourcePos.y - playerPos.y, hitSourcePos.z - playerPos.z };
-			// ボス戦は水平だけで見る（地上の攻撃は高さがまちまち）
-			if (phase_ == Phase::Boss) {
-				toSource.y = 0.0f;
-			}
-			const float srcLen = std::sqrt(toSource.x * toSource.x + toSource.y * toSource.y + toSource.z * toSource.z);
-			const float frontLen = std::sqrt(front.x * front.x + front.y * front.y + front.z * front.z);
-			// 攻撃元が自機と重なっている（向きが出ない）時は正面から来たものとして守る
-			const bool inFront = (srcLen <= kTinyEpsilon || frontLen <= kTinyEpsilon)
-				|| ((toSource.x * front.x + toSource.y * front.y + toSource.z * front.z) / (srcLen * frontLen)
-					>= std::cos(DegToRad(guardAngleDeg)));
-			if (inFront) {
-				consumeHit();
-				// ボス戦の地上は攻撃元から離れる向きへ少し下がる（レールの間は位置をレールが決めるので下がらない）
-				float pushDistance = 0.0f;
-				float pushTime = 0.0f;
-				if (phase_ == Phase::Boss && bossStage_ && meleeCombo_.GetGuardPushback(pushDistance, pushTime)) {
-					bossStage_->ApplyGuardPushback(hitSourcePos, pushDistance, pushTime);
-				}
-				if (IsShieldBeamVisible()) {
-					beamShield_->Flash(1.0f);
-				}
-				hitFound = false;
-			}
-		}
-
-		if (hitFound) {
-			const float justWindow = dodgeJustWindow_ + (flightUnit_ ? flightUnit_->GetJustDodgeWindowBonus() : 0.0f)
-				+ meleeCombo_.GetBuffJustWindowAdd();
-			if (hitDodgeable && hitJustDodgeable && dodgeActive_ && dodgeTimer_ <= justWindow) {
-				// ジャスト回避成立（スロー＋演出＋回復ストック＋スコア）。演出が終わった後に同じ攻撃が当たらないよう攻撃は消す
-				TriggerJustDodge(attacker);
-				dodgeActive_ = false; // 回避無敵を消費し、以降はジャスト無敵へ移行
-				consumeHit();
-			} else if (hitDodgeable && (dodgeInv || dmgInv || specialInv)) {
-				// 無敵中：ダメージ無効（弾はそのまま通過＝既存の被弾無敵と同様）。回避できない攻撃には無敵が効かない
-			} else {
-				// 通常被弾（敵の攻撃のダメージに純度の倍率。19 番 §5）。防御系の常時の軽減もここで掛ける
-				int damage = DifficultyProfile::ScaleInt(incomingDamage, GetGameSession()->GetDifficultyProfile()->GetDamageScale());
-				if (flightUnit_) {
-					damage = flightUnit_->ModifyIncomingDamage(damage);
-				}
-				if (const ShieldDef* shield = GetGameSession()->GetLoadoutState()->GetShield()) {
-					damage = shield->ReduceDamage(damage);
-				}
-				// ビームシールドは受けた瞬間だけ強く光る
-				if (IsShieldBeamVisible()) {
-					beamShield_->Flash(1.0f);
-				}
-				OnPlayerTakeDamage(damage, !hitDodgeable);
-				// ボス戦：攻撃元から離れる向きへノックバック（弾=小 / 近接=大）。大技のスーパーアーマー中は吹き飛ばない
-				if (phase_ == Phase::Boss && bossStage_ && !meleeCombo_.HasSuperArmor()) {
-					bossStage_->ApplyKnockback(hitSourcePos, heavyHit);
-				}
-				// 被弾エフェクト：攻撃側（敵弾）の "hit" ＋ プレイヤーの "hurt" を再生
-				IImGuiEditable* atkPrefab = hitBullet
-					? static_cast<IImGuiEditable*>(hitBullet)
-					: attacker;
-				PlayHitEffects(atkPrefab, player_, player_->GetTranslate());
-				// 1 つの攻撃が当たるのは 1 回だけ（回避できない攻撃は被弾無敵で止まらないので、ここで消さないと毎フレーム当たる）
-				consumeHit();
-			}
+		if (hit.found) {
+			ResolveIncomingHit(hit, inv);
 		}
 	}
 
@@ -7651,6 +6933,295 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 			SceneManager::GetInstance()->ChangeScene("GAMEOVER");
 		}
 	}
+}
+
+void StagePlayScene::ApplyInvincibilityBlink(const PlayerInvincibility& inv) {
+	const bool invincible = inv.just || inv.dodge || inv.damage || inv.special;
+
+	// 色のコマは発光を足して色を付ける（色を掛ける作りだと、青い自機の新モデルに赤を掛けてもほぼ黒になり、
+	// 被弾が白のコマ＝自機の青だけに見えた。2026-10-19 実機）。半透明は今まで通り色の α
+	const float blinkFreq = damageBlinkFrequency_;
+	const Vector3 noGlow = { 0.0f, 0.0f, 0.0f };
+	if (IsPlayerDying()) {
+		// 死亡演出の間は点滅させない（エーテルの光は ApplyPlayerLook が足す）
+		playerBlinkGlow_ = noGlow;
+	} else if (inv.just) {
+		// ジャスト回避中は無敵だが点滅させない（ソリッド表示）
+		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, 1.0f });
+		playerBlinkGlow_ = noGlow;
+	} else if (inv.dodge) {
+		// 回避（〜ジャスト窓〜回避無敵）：水色／素の点滅
+		float phase = std::fmod(dodgeTimer_ * blinkFreq, 1.0f);
+		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, damageBlinkAlpha_ });
+		playerBlinkGlow_ = phase < 0.5f ? noGlow : dodgeBlinkEmissive_;
+	} else if (inv.damage) {
+		// 被弾無敵：赤／素の点滅
+		float phase = std::fmod(playerInvincibilityTimer_ * blinkFreq, 1.0f);
+		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, damageBlinkAlpha_ });
+		playerBlinkGlow_ = phase < 0.5f ? noGlow : damageBlinkEmissive_;
+	} else if (wasInvincible_) {
+		// 無敵終了直後に通常色へ戻す（1度だけ）
+		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, 1.0f });
+		playerBlinkGlow_ = noGlow;
+	}
+	wasInvincible_ = invincible;
+}
+
+void StagePlayScene::TakeAttackProps(IncomingHit& hit, const DamageDealer& dd) {
+	hit.guardable = dd.guardable;
+	hit.dodgeable = dd.dodgeable;
+	hit.justDodgeable = dd.justDodgeable;
+}
+
+void StagePlayScene::FindEnemyProjectileHit(bool justInv, IncomingHit& hit) {
+	// 敵弾の当たり判定はプレハブのカプセル。中心・軸は UpdatePlayerColliderPose が決めたもの（デバッグ描画と同じ）
+	if (!Gameplay::Of(player_).HasColliderPose()) {
+		UpdatePlayerColliderPose();
+	}
+	const Collider& playerCol = Gameplay::Of(player_).GetCollider();
+	const Vector3 bodyCenter = Gameplay::Of(player_).GetColliderPoseCenter();
+	const Vector3* capsuleAxes = Gameplay::Of(player_).GetColliderPoseAxes();
+
+	// 敵弾（最初に当たった 1 発だけを見る）。ジャスト回避中は回避できる攻撃を探さない（回避できない攻撃だけ当たる）
+	ForEachEnemyBullet([&](PrimitiveInstance* bullet) {
+		if (hit.found) {
+			return;
+		}
+		if (PassesThroughJustDodge(justInv, Gameplay::Of(bullet).GetDamageDealer())) {
+			return;
+		}
+		const Vector3* bp = bullet->GetEditableTranslate();
+		if (!bp) {
+			return;
+		}
+		const float bulletR = Gameplay::Of(bullet).GetCollider().radius;
+		if (CollisionGeometry::TestSphereCapsule(*bp, bulletR, bodyCenter, capsuleAxes,
+			playerCol.capsuleHeight, playerCol.capsuleRadius)) {
+			hit.damage = Gameplay::Of(bullet).GetDamageDealer().damage;
+			if (hit.damage <= 0) {
+				hit.damage = defaultContactDamage_;
+			}
+			hit.bullet = bullet;
+			TakeAttackProps(hit, Gameplay::Of(bullet).GetDamageDealer());
+			// 弾の発射元は不明なので画面上最近の敵を演出対象にする。ただしボスは Enemy タグ
+			// ではないため nearestEnemy_ が更新されず、STG時代の破棄済みポインタが残ったまま
+			// になりうる（ダングリング参照でクラッシュする）。ボス戦はボス本体を直接使う。
+			hit.attacker = (phase_ == Phase::Boss && bossStage_) ? bossStage_->GetBossEntity() : nearestEnemy_;
+			hit.sourcePos = *bp;
+			hit.found = true;
+		}
+	});
+
+	// 敵のビーム（Turret）と CreateBall の球（27 番 §4.2・§6）。ジャスト回避中は回避できる物を見ない
+	if (!hit.found && enemyBeam_) {
+		EnemyBeamPart::PlayerHit bh;
+		if (enemyBeam_->FindPlayerHit(bodyCenter, capsuleAxes, playerCol.capsuleHeight, playerCol.capsuleRadius, justInv, bh)) {
+			hit.beam = bh.id;
+			hit.damage = bh.damage > 0 ? bh.damage : defaultContactDamage_;
+			hit.attacker = bh.attacker;
+			hit.sourcePos = bh.sourcePos;
+			hit.guardable = bh.guardable;
+			hit.dodgeable = bh.dodgeable;
+			hit.justDodgeable = bh.justDodgeable;
+			hit.found = true;
+		}
+	}
+	if (!hit.found && enemyBall_) {
+		EnemyBallPart::PlayerHit bh;
+		if (enemyBall_->FindPlayerHit(bodyCenter, capsuleAxes, playerCol.capsuleHeight, playerCol.capsuleRadius, justInv, bh)) {
+			hit.ball = bh.id;
+			hit.damage = bh.damage > 0 ? bh.damage : defaultContactDamage_;
+			hit.attacker = bh.attacker;
+			hit.sourcePos = bh.sourcePos;
+			hit.found = true;
+		}
+	}
+}
+
+void StagePlayScene::FindEnemyContactHit(bool justInv, IncomingHit& hit) {
+	// 突進など「攻撃接触中」の敵（弾が当たっていない場合のみ。ただの移動接触は IsContactDamageActive()=false で除外）
+	// 形どおり（球・カプセル・OBB）に判定する。谷の障害物は細長いカプセル／梁なので球の距離では合わない
+	const Collider& pc = Gameplay::Of(player_).GetCollider();
+	CollisionGeometry::WorldData pw;
+	const bool playerShape = pc.enabled && CollisionManager::GetWorldData(player_, pc, pw);
+	ForEachEnemyController([&](const EnemyController& ctrl) {
+		if (!playerShape || hit.found) {
+			return;
+		}
+		if (!ctrl.IsContactDamageActive() || !ctrl.GetEntity()) {
+			return;
+		}
+		if (PassesThroughJustDodge(justInv, Gameplay::Of(ctrl.GetEntity()).GetDamageDealer())) {
+			return;
+		}
+		IImGuiEditable* e = ctrl.GetEntity();
+		const Vector3* ep = e->GetEditableTranslate();
+		if (!ep) {
+			return;
+		}
+		const Collider& ec = Gameplay::Of(e).GetCollider();
+		CollisionGeometry::WorldData ew;
+		if (!CollisionGeometry::TryGetWorldData(e, ec, ew)) {
+			return;
+		}
+		if (CollisionGeometry::TestPair(pc, pw, ec, ew)) {
+			hit.damage = Gameplay::Of(e).GetDamageDealer().damage;
+			if (hit.damage <= 0) {
+				hit.damage = defaultContactDamage_;
+			}
+			hit.attacker = e;
+			hit.sourcePos = *ep;
+			// 敵の本体は消せないので消費はしない（同じ敵が続けて当たらないのは被弾無敵に任せる）
+			TakeAttackProps(hit, Gameplay::Of(e).GetDamageDealer());
+			hit.found = true;
+		}
+	});
+}
+
+void StagePlayScene::FindEnemyAttackVolumeHit(bool justInv, IncomingHit& hit) {
+	// 弾以外の敵攻撃判定（ボスの近接/突進の BossMeleeHit 等）。OBB もあるので CollisionManager と同じ判定を使う。
+	// 以前は CollisionManager の自動ダメージ（毎フレーム・無敵無視）だけで処理されていて即死の原因だった。
+	const Collider& pc = Gameplay::Of(player_).GetCollider();
+	CollisionGeometry::WorldData pw;
+	if (!pc.enabled || !CollisionManager::GetWorldData(player_, pc, pw)) {
+		return;
+	}
+	for (auto& p : GetDynamicPrimitives()) {
+		if (!p || Gameplay::Of(p.get()).GetTag() != EntityTag::EnemyAttack) {
+			continue;
+		}
+		if (IsBullet(p.get())) {
+			continue;
+		}
+		const Collider& vc = Gameplay::Of(p.get()).GetCollider();
+		if (!vc.enabled) {
+			continue;
+		}
+		if (PassesThroughJustDodge(justInv, Gameplay::Of(p.get()).GetDamageDealer())) {
+			continue;
+		}
+		CollisionGeometry::WorldData vw;
+		if (!CollisionGeometry::TryGetWorldData(p.get(), vc, vw)) {
+			continue;
+		}
+		if (!CollisionGeometry::TestPair(pc, pw, vc, vw)) {
+			continue;
+		}
+
+		hit.damage = Gameplay::Of(p.get()).GetDamageDealer().damage;
+		if (hit.damage <= 0) {
+			hit.damage = defaultContactDamage_;
+		}
+		// 判定ボリュームは攻撃後すぐ破棄されるので、演出対象・押し出し元はボス本体にする
+		IImGuiEditable* boss = (phase_ == Phase::Boss && bossStage_) ? bossStage_->GetBossEntity() : nullptr;
+		hit.attacker = boss;
+		const Vector3* src = boss ? boss->GetEditableTranslate() : p->GetEditableTranslate();
+		if (src) {
+			hit.sourcePos = *src;
+		}
+		hit.volume = p.get();
+		TakeAttackProps(hit, Gameplay::Of(p.get()).GetDamageDealer());
+		hit.heavy = true;
+		hit.found = true;
+		break;
+	}
+}
+
+void StagePlayScene::ConsumeIncomingHit(const IncomingHit& hit) {
+	ConsumeEnemyAttack(hit.bullet, hit.volume);
+	if (hit.beam != EnemyBeamPart::kInvalidBeam && enemyBeam_) {
+		enemyBeam_->ConsumeHit(hit.beam);
+	}
+	if (hit.ball != EnemyBallPart::kInvalidBall && enemyBall_) {
+		enemyBall_->ConsumeHit(hit.ball);
+	}
+}
+
+bool StagePlayScene::TryGuardIncomingHit(const IncomingHit& hit) {
+	// 近接の技の前方ガード（24 番 §8。Y1 の盾を構えた突進）：正面から守る角度の内側で受けた攻撃は通さない（攻撃は消す）
+	// ガード不能の攻撃（DamageDealer::guardable=false）は通す。
+	// 盾の構え（LB / LShift）も同じ決まりで守る。両方の時は広い方の角度
+	float guardAngleDeg = 0.0f;
+	const bool meleeGuard = meleeCombo_.IsGuarding(guardAngleDeg);
+	if (shieldGuarding_) {
+		guardAngleDeg = meleeGuard ? (std::max)(guardAngleDeg, shieldGuardAngleDeg_) : shieldGuardAngleDeg_;
+	}
+	if (!hit.guardable || !(meleeGuard || shieldGuarding_)) {
+		return false;
+	}
+	const Vector3 playerPos = player_->GetTranslate();
+	Vector3 front{};
+	if (phase_ == Phase::Boss) {
+		front = { std::sin(bossFacingYaw_), 0.0f, std::cos(bossFacingYaw_) };
+	} else {
+		Vector3 aimRight, aimUp;
+		ComputeAimBasis(aimRight, aimUp, front);
+	}
+	Vector3 toSource = Subtract(hit.sourcePos, playerPos);
+	// ボス戦は水平だけで見る（地上の攻撃は高さがまちまち）
+	if (phase_ == Phase::Boss) {
+		toSource.y = 0.0f;
+	}
+	const float srcLen = Length(toSource);
+	const float frontLen = Length(front);
+	// 攻撃元が自機と重なっている（向きが出ない）時は正面から来たものとして守る
+	const bool inFront = (srcLen <= kTinyEpsilon || frontLen <= kTinyEpsilon)
+		|| ((Dot(toSource, front)) / (srcLen * frontLen)
+			>= std::cos(DegToRad(guardAngleDeg)));
+	if (!inFront) {
+		return false;
+	}
+	ConsumeIncomingHit(hit);
+	// ボス戦の地上は攻撃元から離れる向きへ少し下がる（レールの間は位置をレールが決めるので下がらない）
+	float pushDistance = 0.0f;
+	float pushTime = 0.0f;
+	if (phase_ == Phase::Boss && bossStage_ && meleeCombo_.GetGuardPushback(pushDistance, pushTime)) {
+		bossStage_->ApplyGuardPushback(hit.sourcePos, pushDistance, pushTime);
+	}
+	if (IsShieldBeamVisible()) {
+		beamShield_->Flash(1.0f);
+	}
+	return true;
+}
+
+void StagePlayScene::ResolveIncomingHit(const IncomingHit& hit, const PlayerInvincibility& inv) {
+	const float justWindow = dodgeJustWindow_ + (flightUnit_ ? flightUnit_->GetJustDodgeWindowBonus() : 0.0f)
+		+ meleeCombo_.GetBuffJustWindowAdd();
+	if (hit.dodgeable && hit.justDodgeable && dodgeActive_ && dodgeTimer_ <= justWindow) {
+		// ジャスト回避成立（スロー＋演出＋回復ストック＋スコア）。演出が終わった後に同じ攻撃が当たらないよう攻撃は消す
+		TriggerJustDodge(hit.attacker);
+		dodgeActive_ = false; // 回避無敵を消費し、以降はジャスト無敵へ移行
+		ConsumeIncomingHit(hit);
+		return;
+	}
+	if (hit.dodgeable && (inv.dodge || inv.damage || inv.special)) {
+		// 無敵中：ダメージ無効（弾はそのまま通過＝既存の被弾無敵と同様）。回避できない攻撃には無敵が効かない
+		return;
+	}
+	// 通常被弾（敵の攻撃のダメージに純度の倍率。19 番 §5）。防御系の常時の軽減もここで掛ける
+	int damage = DifficultyProfile::ScaleInt(hit.damage, GetGameSession()->GetDifficultyProfile()->GetDamageScale());
+	if (flightUnit_) {
+		damage = flightUnit_->ModifyIncomingDamage(damage);
+	}
+	if (const ShieldDef* shield = GetGameSession()->GetLoadoutState()->GetShield()) {
+		damage = shield->ReduceDamage(damage);
+	}
+	// ビームシールドは受けた瞬間だけ強く光る
+	if (IsShieldBeamVisible()) {
+		beamShield_->Flash(1.0f);
+	}
+	OnPlayerTakeDamage(damage, !hit.dodgeable);
+	// ボス戦：攻撃元から離れる向きへノックバック（弾=小 / 近接=大）。大技のスーパーアーマー中は吹き飛ばない
+	if (phase_ == Phase::Boss && bossStage_ && !meleeCombo_.HasSuperArmor()) {
+		bossStage_->ApplyKnockback(hit.sourcePos, hit.heavy);
+	}
+	// 被弾エフェクト：攻撃側（敵弾）の "hit" ＋ プレイヤーの "hurt" を再生
+	IImGuiEditable* atkPrefab = hit.bullet
+		? static_cast<IImGuiEditable*>(hit.bullet)
+		: hit.attacker;
+	PlayHitEffects(atkPrefab, player_, player_->GetTranslate());
+	// 1 つの攻撃が当たるのは 1 回だけ（回避できない攻撃は被弾無敵で止まらないので、ここで消さないと毎フレーム当たる）
+	ConsumeIncomingHit(hit);
 }
 
 void StagePlayScene::ConsumeEnemyAttack(PrimitiveInstance* bullet, PrimitiveInstance* volume) {
@@ -7805,7 +7376,7 @@ void StagePlayScene::InitializeSpecialGaugeUI() {
 
 	// 背景（暗色フル幅）
 	auto bg = std::make_unique<SpriteInstance>();
-	bg->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", "SpecialGaugeBackground");
+	bg->Initialize(GetSpriteManager(), DefaultTextures::kWhite, "SpecialGaugeBackground");
 	bg->SetPosition(pos);
 	bg->SetSize({ gaugeBarMaxWidth_, gaugeBarHeight_ });
 	bg->SetColor(gaugeBarBgColor_);
@@ -7813,7 +7384,7 @@ void StagePlayScene::InitializeSpecialGaugeUI() {
 
 	// 前景（現在値）
 	auto fg = std::make_unique<SpriteInstance>();
-	fg->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", "SpecialGaugeForeground");
+	fg->Initialize(GetSpriteManager(), DefaultTextures::kWhite, "SpecialGaugeForeground");
 	fg->SetPosition(pos);
 	fg->SetSize({ 0.0f, gaugeBarHeight_ });
 	fg->SetColor(gaugeBarFgColor_);
@@ -8296,21 +7867,21 @@ void StagePlayScene::UpdatePlayerColliderPose() {
 void StagePlayScene::ApplyRailAimRotation(const Vector3& toAim) {
 	// 上の基準を世界の上でなくカメラの上にする。雲の中の降下（ほぼ真下を向く）でも、照準が少し動いただけで
 	// ヨーが大きく回ることがない。水平飛行ではカメラの上≒世界の上なので今までと同じ向きになる
-	const float len = std::sqrt(toAim.x * toAim.x + toAim.y * toAim.y + toAim.z * toAim.z);
+	const float len = Length(toAim);
 	if (len < kBasisEpsilon || !camera_) {
 		return;
 	}
 	const Vector3 f{ toAim.x / len, toAim.y / len, toAim.z / len };
 	const Matrix4x4 camRot = MakeCameraRotateMatrix(camera_->GetRotate());
 	const Vector3 refUp{ camRot.m[1][0], camRot.m[1][1], camRot.m[1][2] };
-	Vector3 r{ refUp.y * f.z - refUp.z * f.y, refUp.z * f.x - refUp.x * f.z, refUp.x * f.y - refUp.y * f.x };
-	float rl = std::sqrt(r.x * r.x + r.y * r.y + r.z * r.z);
+	Vector3 r = Cross(refUp, f);
+	float rl = Length(r);
 	if (rl < kTinyEpsilon) {
 		r = { camRot.m[0][0], camRot.m[0][1], camRot.m[0][2] };
 		rl = 1.0f;
 	}
 	r = { r.x / rl, r.y / rl, r.z / rl };
-	const Vector3 u{ f.y * r.z - f.z * r.y, f.z * r.x - f.x * r.z, f.x * r.y - f.y * r.x };
+	const Vector3 u = Cross(f, r);
 
 	// 行（右・上・前）＝ Rx·Ry·Rz から角度を取り出す（Object3D の回転順。MakeRotateMatrix とは逆順なので自前で解く）
 	const float sinYaw = (std::max)(-1.0f, (std::min)(1.0f, -r.z));
@@ -8498,8 +8069,8 @@ void StagePlayScene::UpdatePlayerBeams(float dt) {
 			chargeBeamId_ = PlayerBeamPart::kInvalidBeam;
 		} else {
 			const Vector3 origin = PlayerShotOrigin();
-			Vector3 dir{ firingTarget_.x - origin.x, firingTarget_.y - origin.y, firingTarget_.z - origin.z };
-			const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+			Vector3 dir = Subtract(firingTarget_, origin);
+			const float len = Length(dir);
 			if (len > kSquaredEpsilon) {
 				dir = { dir.x / len, dir.y / len, dir.z / len };
 				playerBeam_->SetPose(chargeBeamId_, origin, dir);
@@ -8720,7 +8291,7 @@ Vector3 StagePlayScene::SpecialBoltStart(const Vector3& playerPos, const Vector3
 	const Vector3 camRight = { camRot.m[0][0], camRot.m[0][1], camRot.m[0][2] };
 	const Vector3 camUp    = { camRot.m[1][0], camRot.m[1][1], camRot.m[1][2] };
 	// dir をカメラ平面に投影した成分から角度を求める
-	const float cx = dir.x * camRight.x + dir.y * camRight.y + dir.z * camRight.z;
+	const float cx = Dot(dir, camRight);
 	const float cy = dir.x * camUp.x    + dir.y * camUp.y    + dir.z * camUp.z;
 	const float ct = std::cos(std::atan2(cy, cx));
 	const float st = std::sin(std::atan2(cy, cx));
