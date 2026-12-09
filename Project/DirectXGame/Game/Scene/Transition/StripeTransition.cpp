@@ -238,18 +238,26 @@ void StripeTransition::OnImGui() {
 		ImGui::Separator();
 		ImGui::Text("=== Debug Controls ===");
 
+		// 帯の位置を計算し直してスプライトにも反映する
+		auto refreshStripes = [this]() {
+			UpdateStripePositions();
+			for (size_t i = 0; i < stripes_.size(); ++i) {
+				stripes_[i]->Update();
+			}
+		};
+		// 全部の帯を出し切った状態で表示する
+		auto showAllStripes = [this, &refreshStripes]() {
+			for (size_t i = 0; i < stripeProgress_.size(); ++i) {
+				stripeProgress_[i] = 1.0f;
+			}
+			refreshStripes();
+		};
+
 		// 強制表示トグル
 		if (ImGui::Checkbox("Force Show Stripes", &debugForceShow_)) {
 			if (debugForceShow_) {
 				// 強制表示をONにしたら位置を更新
-				for (size_t i = 0; i < stripeProgress_.size(); ++i) {
-					stripeProgress_[i] = 1.0f;
-				}
-				UpdateStripePositions();
-				// スプライトも更新
-				for (size_t i = 0; i < stripes_.size(); ++i) {
-					stripes_[i]->Update();
-				}
+				showAllStripes();
 			}
 		}
 
@@ -262,10 +270,7 @@ void StripeTransition::OnImGui() {
 		changed |= ImGui::SliderFloat("Stripe Height", &debugStripeHeight_, 100.0f, 2000.0f);
 
 		if (changed && debugForceShow_) {
-			UpdateStripePositions();
-			for (size_t i = 0; i < stripes_.size(); ++i) {
-				stripes_[i]->Update();
-			}
+			refreshStripes();
 		}
 
 		ImGui::Separator();
@@ -290,13 +295,7 @@ void StripeTransition::OnImGui() {
 			needsRecreate_ = true;
 			CreateStripes();
 			if (debugForceShow_) {
-				for (size_t i = 0; i < stripeProgress_.size(); ++i) {
-					stripeProgress_[i] = 1.0f;
-				}
-				UpdateStripePositions();
-				for (size_t i = 0; i < stripes_.size(); ++i) {
-					stripes_[i]->Update();
-				}
+				showAllStripes();
 			}
 		}
 

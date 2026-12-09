@@ -162,56 +162,47 @@ void SoundManager::Unload(const std::string& name)
 
 void SoundManager::Play2DSound(const std::string& name, float volume)
 {
-    auto it = soundDatas_.find(name);
-    if (it == soundDatas_.end()) { return; }
-
-    Stop2DSound(name);
-
-    SoundData& soundData = it->second;
-
-    IXAudio2SourceVoice* pSourceVoice = nullptr;
-    HRESULT result = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex);
-    assert(SUCCEEDED(result));
-
-    XAUDIO2_BUFFER buf{};
-    buf.pAudioData = soundData.buffer.data();
-    buf.AudioBytes = static_cast<UINT32>(soundData.buffer.size());
-    buf.Flags = XAUDIO2_END_OF_STREAM;
-
-    pSourceVoice->SetVolume(volume);
-    pSourceVoice->SubmitSourceBuffer(&buf);
-    pSourceVoice->Start();
-
-    sourceVoices2D_[name] = pSourceVoice;
+    Start2DSound(name, volume, false);
 }
 
 void SoundManager::Play2DSoundLooped(const std::string& name, float volume)
+{
+    Start2DSound(name, volume, true);
+}
+
+void SoundManager::Start2DSound(const std::string& name, float volume, bool loop)
 {
     auto it = soundDatas_.find(name);
     if (it == soundDatas_.end()) { return; }
 
     Stop2DSound(name);
 
-    SoundData& soundData = it->second;
+    IXAudio2SourceVoice* pSourceVoice = CreateVoiceWithBuffer(it->second, 0, loop);
+    pSourceVoice->SetVolume(volume);
+    pSourceVoice->Start();
 
+    sourceVoices2D_[name] = pSourceVoice;
+}
+
+IXAudio2SourceVoice* SoundManager::CreateVoiceWithBuffer(const SoundData& soundData, UINT32 voiceFlags, bool loop)
+{
     IXAudio2SourceVoice* pSourceVoice = nullptr;
-    HRESULT result = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex);
+    HRESULT result = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex, voiceFlags);
     assert(SUCCEEDED(result));
 
     XAUDIO2_BUFFER buf{};
     buf.pAudioData = soundData.buffer.data();
     buf.AudioBytes = static_cast<UINT32>(soundData.buffer.size());
     buf.Flags = XAUDIO2_END_OF_STREAM;
-    // LoopBegin=0 / LoopLength=0 でバッファ全体を対象にし、無限ループさせる。
-    buf.LoopBegin = 0;
-    buf.LoopLength = 0;
-    buf.LoopCount = XAUDIO2_LOOP_INFINITE;
+    if (loop) {
+        // LoopBegin=0 / LoopLength=0 でバッファ全体を対象にし、無限ループさせる。
+        buf.LoopBegin = 0;
+        buf.LoopLength = 0;
+        buf.LoopCount = XAUDIO2_LOOP_INFINITE;
+    }
 
-    pSourceVoice->SetVolume(volume);
     pSourceVoice->SubmitSourceBuffer(&buf);
-    pSourceVoice->Start();
-
-    sourceVoices2D_[name] = pSourceVoice;
+    return pSourceVoice;
 }
 
 void SoundManager::Stop2DSound(const std::string& name)
@@ -243,17 +234,7 @@ uint32_t SoundManager::Play3DSound(
     SoundData& soundData = it->second;
 
     // XAUDIO2_VOICE_USEFILTER: 距離による音の篭り(LPF)を使うために必要
-    IXAudio2SourceVoice* pSourceVoice = nullptr;
-    HRESULT result = xAudio2_->CreateSourceVoice(
-        &pSourceVoice, &soundData.wfex, XAUDIO2_VOICE_USEFILTER);
-    assert(SUCCEEDED(result));
-
-    XAUDIO2_BUFFER buf{};
-    buf.pAudioData = soundData.buffer.data();
-    buf.AudioBytes = static_cast<UINT32>(soundData.buffer.size());
-    buf.Flags = XAUDIO2_END_OF_STREAM;
-
-    pSourceVoice->SubmitSourceBuffer(&buf);
+    IXAudio2SourceVoice* pSourceVoice = CreateVoiceWithBuffer(soundData, XAUDIO2_VOICE_USEFILTER, false);
     pSourceVoice->Start();
 
     SoundEmitter3D emitter3d;

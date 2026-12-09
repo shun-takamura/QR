@@ -1,4 +1,5 @@
 #include "TitleDemoMovie.h"
+#include "DefaultTextures.h"
 
 #include "Media/MoviePlayer.h"
 #include "SpriteInstance.h"
@@ -14,10 +15,10 @@
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include "Easing.h"
 
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/TitleDemo.json";
-	constexpr const char* kWhiteTexture = "Resources/Textures/white1x1.dds";
 	constexpr const char* kMovieTextureName = "##TitleDemoMovie##";
 	// マウスの移動を「触った」と数える量（1 フレームの移動量の合計 [カウント]。机の振動などで戻らないように少し持たせる）
 	constexpr long kMouseMoveThreshold = 3;
@@ -26,13 +27,6 @@ namespace {
 	// 1 フレームの経過時間の上限（ロードなどで止まったときに一気に進めない）
 	constexpr float kMaxDeltaSeconds = 0.1f;
 
-	/// <summary>経過時間を長さに対する割合にする</summary>
-	/// <param name="time">経過 [秒]</param>
-	/// <param name="duration">長さ [秒]</param>
-	/// <returns>0〜1。長さが 0 以下なら 1</returns>
-	float Ratio(float time, float duration) {
-		return (duration > 0.0f) ? std::clamp(time / duration, 0.0f, 1.0f) : 1.0f;
-	}
 }
 
 TitleDemoMovie::TitleDemoMovie() = default;
@@ -44,9 +38,9 @@ void TitleDemoMovie::Initialize(SpriteManager* spriteManager, InputManager* inpu
 	LoadTuning();
 	player_ = std::make_unique<MoviePlayer>();
 
-	TextureManager::GetInstance()->LoadTexture(kWhiteTexture);
+	TextureManager::GetInstance()->LoadTexture(DefaultTextures::kWhite);
 	blackSprite_ = std::make_unique<SpriteInstance>();
-	blackSprite_->Initialize(spriteManager_, kWhiteTexture, "TitleDemoBlack");
+	blackSprite_->Initialize(spriteManager_, DefaultTextures::kWhite, "TitleDemoBlack");
 	blackSprite_->SetPosition({ 0.0f, 0.0f });
 	blackSprite_->SetSize({ static_cast<float>(WindowsApplication::kUIWidth), static_cast<float>(WindowsApplication::kUIHeight) });
 	blackSprite_->SetColor({ 0.0f, 0.0f, 0.0f, 0.0f });
@@ -178,7 +172,7 @@ void TitleDemoMovie::Update(bool canIdle, bool ignoreActivity) {
 				LogBuffer::GetInstance()->Add("TitleDemoMovie: 動画を読めない: " + moviePath, LogBuffer::Level::Warning);
 			}
 			// フェードインの途中なら、今の黒の濃さから戻す
-			const float alpha = (state_ == State::FadeIn) ? Ratio(stateTime_, fadeInSeconds) : 1.0f;
+			const float alpha = (state_ == State::FadeIn) ? Easing::Progress01(stateTime_, fadeInSeconds) : 1.0f;
 			player_->Stop();
 			ChangeState(State::FadeOut);
 			stateTime_ = (1.0f - alpha) * returnFadeSeconds;
@@ -225,7 +219,7 @@ void TitleDemoMovie::UpdateMovieSprite() {
 	movieSprite_->SetSize({ w, h });
 	movieSprite_->SetTextureLeftTop({ 0.0f, 0.0f });
 	movieSprite_->SetTextureSize({ movieW, movieH });
-	movieSprite_->SetColor({ 1.0f, 1.0f, 1.0f, Ratio(movieTime_, movieFadeInSeconds) });
+	movieSprite_->SetColor({ 1.0f, 1.0f, 1.0f, Easing::Progress01(movieTime_, movieFadeInSeconds) });
 }
 
 void TitleDemoMovie::Draw() {
@@ -235,10 +229,10 @@ void TitleDemoMovie::Draw() {
 
 	float blackAlpha = 1.0f;
 	if (state_ == State::FadeIn) {
-		blackAlpha = Ratio(stateTime_, fadeInSeconds);
+		blackAlpha = Easing::Progress01(stateTime_, fadeInSeconds);
 	}
 	if (state_ == State::FadeOut) {
-		blackAlpha = 1.0f - Ratio(stateTime_, returnFadeSeconds);
+		blackAlpha = 1.0f - Easing::Progress01(stateTime_, returnFadeSeconds);
 	}
 
 	// 新しいフレームをテクスチャへ（コピーをコマンドリストに積むので描画の前に）

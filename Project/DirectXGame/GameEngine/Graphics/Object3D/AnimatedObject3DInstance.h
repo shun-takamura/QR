@@ -138,6 +138,17 @@ class AnimatedObject3DInstance : public IImGuiEditable {
     /// <summary>カメラ CB（Object3DManager の PS b2）を作ってマップする</summary>
     /// <param name="dxCore">デバイスの取得元</param>
     void CreateCameraResource(DirectXCore* dxCore);
+    // OnImGuiInspector の中身（USE_IMGUI のときだけ定義）
+    /// <summary>Inspector の Transform 欄</summary>
+    void DrawTransformInspector();
+    /// <summary>Inspector の Animation 欄（再生・クリップ・速さ）</summary>
+    void DrawAnimationInspector();
+    /// <summary>Inspector の Skeleton Debug 欄（骨の表示）</summary>
+    void DrawSkeletonDebugInspector();
+    /// <summary>Inspector の Material 欄</summary>
+    void DrawMaterialInspector();
+    /// <summary>Inspector の Texture 欄（Sprite のドラッグ&ドロップ受け入れ）</summary>
+    void DrawTextureInspector();
 
 public:
     AnimatedObject3DInstance() = default;

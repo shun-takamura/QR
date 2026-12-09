@@ -18,6 +18,7 @@
 
 // USE_IMGUI はこのプロジェクトでは未定義。RailStagePart / StagePlayScene と同じく直接 include する。
 #include "imgui.h"
+#include "Easing.h"
 
 namespace {
 
@@ -31,37 +32,10 @@ namespace {
 	constexpr float kNearZero = 1e-3f;
 	// 長さがこれ以下なら向きを変えない
 	constexpr float kTinyEpsilon = 1e-4f;
-	// なめらかな補間 3x²−2x³ の x² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// 光の向きの長さがこれ以下なら正規化しない
 	constexpr float kSquaredEpsilon = 1e-6f;
 	// 「Add Section」で足すセクションを前のセクションの何秒後に置くか [秒]（1 セクション＝1 分）
 	constexpr float kNewSectionIntervalSec = 60.0f;
-
-	/// <summary>線形補間</summary>
-	/// <param name="a">始めの値</param>
-	/// <param name="b">終わりの値</param>
-	/// <param name="t">割合（0〜1）</param>
-	/// <returns>補間した値</returns>
-	float Lerp1(float a, float b, float t) { return a + (b - a) * t; }
-
-	/// <summary>Vector3 の成分ごとの線形補間</summary>
-	/// <param name="a">始めの値</param>
-	/// <param name="b">終わりの値</param>
-	/// <param name="t">割合（0〜1）</param>
-	/// <returns>補間した値</returns>
-	Vector3 Lerp3(const Vector3& a, const Vector3& b, float t) {
-		return { Lerp1(a.x, b.x, t), Lerp1(a.y, b.y, t), Lerp1(a.z, b.z, t) };
-	}
-
-	/// <summary>Vector4 の成分ごとの線形補間</summary>
-	/// <param name="a">始めの値</param>
-	/// <param name="b">終わりの値</param>
-	/// <param name="t">割合（0〜1）</param>
-	/// <returns>補間した値</returns>
-	Vector4 Lerp4(const Vector4& a, const Vector4& b, float t) {
-		return { Lerp1(a.x, b.x, t), Lerp1(a.y, b.y, t), Lerp1(a.z, b.z, t), Lerp1(a.w, b.w, t) };
-	}
 
 	/// <summary>セクションの素の環境値を取り出す</summary>
 	/// <param name="s">セクション</param>
@@ -79,25 +53,14 @@ namespace {
 		return v;
 	}
 
-	/// <summary>Vector3 が完全に同じか</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>全成分が等しければ true</returns>
-	bool SameVec3(const Vector3& a, const Vector3& b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
-	/// <summary>Vector4 が完全に同じか</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>全成分が等しければ true</returns>
-	bool SameVec4(const Vector4& a, const Vector4& b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w; }
-
 	/// <summary>前回書き込んだ値と同じか。同じならライト等に書き込まない（区間の途中で外から変えた値を潰さないため）</summary>
 	/// <param name="a">比べる環境値</param>
 	/// <param name="b">比べる環境値</param>
 	/// <returns>全部の値が等しければ true</returns>
 	bool SameValues(const StageEnvValues& a, const StageEnvValues& b) {
-		return SameVec4(a.skyTint, b.skyTint) && SameVec3(a.lightDir, b.lightDir)
-			&& SameVec4(a.lightColor, b.lightColor) && a.lightIntensity == b.lightIntensity
-			&& SameVec4(a.fogColor, b.fogColor) && a.fogNear == b.fogNear
+		return IsEqual(a.skyTint, b.skyTint) && IsEqual(a.lightDir, b.lightDir)
+			&& IsEqual(a.lightColor, b.lightColor) && a.lightIntensity == b.lightIntensity
+			&& IsEqual(a.fogColor, b.fogColor) && a.fogNear == b.fogNear
 			&& a.fogFar == b.fogFar && a.fogDensity == b.fogDensity;
 	}
 
@@ -108,14 +71,14 @@ namespace {
 	/// <returns>補間した環境値</returns>
 	StageEnvValues BlendValues(const StageEnvValues& a, const StageEnvValues& b, float t) {
 		StageEnvValues v{};
-		v.skyTint = Lerp4(a.skyTint, b.skyTint, t);
-		v.lightDir = Lerp3(a.lightDir, b.lightDir, t);
-		v.lightColor = Lerp4(a.lightColor, b.lightColor, t);
-		v.lightIntensity = Lerp1(a.lightIntensity, b.lightIntensity, t);
-		v.fogColor = Lerp4(a.fogColor, b.fogColor, t);
-		v.fogNear = Lerp1(a.fogNear, b.fogNear, t);
-		v.fogFar = Lerp1(a.fogFar, b.fogFar, t);
-		v.fogDensity = Lerp1(a.fogDensity, b.fogDensity, t);
+		v.skyTint = Lerp(a.skyTint, b.skyTint, t);
+		v.lightDir = Lerp(a.lightDir, b.lightDir, t);
+		v.lightColor = Lerp(a.lightColor, b.lightColor, t);
+		v.lightIntensity = Lerp(a.lightIntensity, b.lightIntensity, t);
+		v.fogColor = Lerp(a.fogColor, b.fogColor, t);
+		v.fogNear = Lerp(a.fogNear, b.fogNear, t);
+		v.fogFar = Lerp(a.fogFar, b.fogFar, t);
+		v.fogDensity = Lerp(a.fogDensity, b.fogDensity, t);
 		return v;
 	}
 
@@ -234,13 +197,9 @@ float StageEnvironment::GetCloudDropletTarget(const Vector3& eyePosition) const 
 	if (!p.enabled || p.opacity <= 0.0f) {
 		return 0.0f;
 	}
-	auto smooth = [](float edge0, float edge1, float x) {
-		const float t = std::clamp((x - edge0) / (std::max)(edge1 - edge0, kNearZero), 0.0f, 1.0f);
-		return t * t * (kSmoothStepCubicCoeff - 2.0f * t);
-	};
 	const float y = eyePosition.y;
-	const float inside = smooth(p.bottom, p.bottom + kCloudDropletEdge, y)
-	                   * (1.0f - smooth(p.top - kCloudDropletEdge, p.top, y));
+	const float inside = Easing::SmoothStep(p.bottom, p.bottom + kCloudDropletEdge, y, kNearZero)
+	                   * (1.0f - Easing::SmoothStep(p.top - kCloudDropletEdge, p.top, y, kNearZero));
 	return inside * (std::min)(p.opacity, 1.0f);
 }
 
@@ -362,7 +321,7 @@ void StageEnvironment::ApplyValues(const StageEnvValues& v, bool applyTint) {
 	auto* lm = LightManager::GetInstance();
 	if (lm && lm->GetDirectionalLightData()) {
 		Vector3 dir = v.lightDir;
-		const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+		const float len = Length(dir);
 		if (len > kSquaredEpsilon) {
 			dir = { dir.x / len, dir.y / len, dir.z / len };
 		}
@@ -443,119 +402,76 @@ void StageEnvironment::Reset(float stageSec) {
 	ApplyValues(current_, true);
 }
 
-void StageEnvironment::LoadFromJson(const JsonValue& root) {
-	// 雲海のパラメータは GPU の準備（InitializeRaymarchClouds）より先に読まれるので、器だけ先に作って持っておく
-	if (root["raymarchClouds"].IsObject()) {
-		if (!raymarcher_) {
-			raymarcher_ = std::make_unique<CloudRaymarcher>();
+template <class Self, class Visitor>
+void StageEnvironment::VisitTuning(Self& self, const Visitor& v) {
+	v.List("sections", self.sections_, [](auto& s, const auto& o) {
+		o("name", s.name);
+		o("startSec", s.startSec);
+		o("blendSec", s.blendSec);
+		o("skyboxPath", s.skyboxPath);
+		o("iblPath", s.iblPath);
+		o("skyboxTint", s.skyboxTint);
+
+		o("lightDir", s.lightDir);
+		o("lightColor", s.lightColor);
+		o("lightIntensity", s.lightIntensity);
+
+		o("fogColor", s.fogColor);
+		o("fogNear", s.fogNear);
+		o("fogFar", s.fogFar);
+		o("fogDensity", s.fogDensity);
+	});
+	if constexpr (Visitor::kIsReader) {
+		if (v.Json()["sections"].IsArray()) {
+			std::stable_sort(self.sections_.begin(), self.sections_.end(),
+				[](const StageSection& a, const StageSection& b) { return a.startSec < b.startSec; });
+			self.skyIndex_ = -1;
 		}
-		raymarcher_->LoadFromJson(root["raymarchClouds"]);
+	}
+
+	// 雲海のパラメータは GPU の準備（InitializeRaymarchClouds）より先に読まれるので、器だけ先に作って持っておく
+	if (v.IncludeIf(self.raymarcher_ != nullptr)) {
+		v.Section("raymarchClouds", [&self](const auto& clouds) {
+			if constexpr (Visitor::kIsReader) {
+				if (!self.raymarcher_) {
+					self.raymarcher_ = std::make_unique<CloudRaymarcher>();
+				}
+				self.raymarcher_->LoadFromJson(clouds.Json());
+			} else {
+				self.raymarcher_->SaveToJson(clouds.Json());
+			}
+		});
 	}
 	// 遠景の雲のパラメータも GPU の準備（InitializeClouds）より先に読まれるので、器だけ先に作って持っておく
-	if (const JsonValue& cloud = root["cloudLayer"]; cloud.IsObject()) {
-		CreateCloudLayer();
-		CloudLayer::Params params = cloudLayer_->GetParams();
-		JsonTuning::Load(cloud, params);
-		cloudLayer_->SetParams(params);
+	if (v.IncludeIf(self.cloudLayer_ != nullptr)) {
+		v.Section("cloudLayer", [&self](const auto& cloud) {
+			if constexpr (Visitor::kIsReader) {
+				self.CreateCloudLayer();
+			}
+			CloudLayer::Params params = self.cloudLayer_->GetParams();
+			params.Visit(cloud);
+			if constexpr (Visitor::kIsReader) {
+				self.cloudLayer_->SetParams(params);
+			}
+		});
 	}
-	if (const JsonValue& flow = root["cloudFlow"]; flow.IsObject()) {
-		cloudFlow_.speed = static_cast<float>(flow["speed"].AsDouble(cloudFlow_.speed));
-		cloudFlow_.fadeStartSec = static_cast<float>(flow["fadeStartSec"].AsDouble(cloudFlow_.fadeStartSec));
-		cloudFlow_.fadeEndSec = static_cast<float>(flow["fadeEndSec"].AsDouble(cloudFlow_.fadeEndSec));
-	}
-	if (const JsonValue& off = root["raymarchCloudsOff"]; off.IsObject()) {
-		raymarchOff_.sec = static_cast<float>(off["sec"].AsDouble(raymarchOff_.sec));
-		raymarchOff_.fadeSec = static_cast<float>(off["fadeSec"].AsDouble(raymarchOff_.fadeSec));
-	}
+	v.Section("cloudFlow", [&self](const auto& flow) {
+		flow("speed", self.cloudFlow_.speed);
+		flow("fadeStartSec", self.cloudFlow_.fadeStartSec);
+		flow("fadeEndSec", self.cloudFlow_.fadeEndSec);
+	});
+	v.Section("raymarchCloudsOff", [&self](const auto& off) {
+		off("sec", self.raymarchOff_.sec);
+		off("fadeSec", self.raymarchOff_.fadeSec);
+	});
+}
 
-	const JsonValue& arr = root["sections"];
-	if (!arr.IsArray()) {
-		return;
-	}
-
-	sections_.clear();
-	for (size_t i = 0; i < arr.Size(); ++i) {
-		const JsonValue& o = arr[i];
-		if (!o.IsObject()) {
-			continue;
-		}
-
-		StageSection s{};
-		if (o["name"].IsString()) {
-			s.name = o["name"].AsString();
-		}
-		s.startSec = static_cast<float>(o["startSec"].AsDouble(s.startSec));
-		s.blendSec = static_cast<float>(o["blendSec"].AsDouble(s.blendSec));
-		if (o["skyboxPath"].IsString()) {
-			s.skyboxPath = o["skyboxPath"].AsString();
-		}
-		if (o["iblPath"].IsString()) {
-			s.iblPath = o["iblPath"].AsString();
-		}
-		s.skyboxTint = ReadVector4(o["skyboxTint"], s.skyboxTint);
-
-		s.lightDir = ReadVector3(o["lightDir"], s.lightDir);
-		s.lightColor = ReadVector4(o["lightColor"], s.lightColor);
-		s.lightIntensity = static_cast<float>(o["lightIntensity"].AsDouble(s.lightIntensity));
-
-		s.fogColor = ReadVector4(o["fogColor"], s.fogColor);
-		s.fogNear = static_cast<float>(o["fogNear"].AsDouble(s.fogNear));
-		s.fogFar = static_cast<float>(o["fogFar"].AsDouble(s.fogFar));
-		s.fogDensity = static_cast<float>(o["fogDensity"].AsDouble(s.fogDensity));
-
-		sections_.push_back(std::move(s));
-	}
-
-	std::stable_sort(sections_.begin(), sections_.end(),
-		[](const StageSection& a, const StageSection& b) { return a.startSec < b.startSec; });
-	skyIndex_ = -1;
+void StageEnvironment::LoadFromJson(const JsonValue& root) {
+	VisitTuning(*this, JsonTuning::Reader(root));
 }
 
 void StageEnvironment::SaveToJson(JsonValue& root) const {
-	JsonValue arr = JsonValue::MakeArray();
-	for (const auto& s : sections_) {
-		JsonValue o = JsonValue::MakeObject();
-		o["name"] = JsonValue(s.name);
-		o["startSec"] = static_cast<double>(s.startSec);
-		o["blendSec"] = static_cast<double>(s.blendSec);
-		o["skyboxPath"] = JsonValue(s.skyboxPath);
-		o["iblPath"] = JsonValue(s.iblPath);
-		o["skyboxTint"] = MakeVector4(s.skyboxTint);
-
-		o["lightDir"] = MakeVector3(s.lightDir);
-		o["lightColor"] = MakeVector4(s.lightColor);
-		o["lightIntensity"] = static_cast<double>(s.lightIntensity);
-
-		o["fogColor"] = MakeVector4(s.fogColor);
-		o["fogNear"] = static_cast<double>(s.fogNear);
-		o["fogFar"] = static_cast<double>(s.fogFar);
-		o["fogDensity"] = static_cast<double>(s.fogDensity);
-
-		arr.Push(std::move(o));
-	}
-	root["sections"] = std::move(arr);
-
-	if (raymarcher_) {
-		JsonValue clouds;
-		raymarcher_->SaveToJson(clouds);
-		root["raymarchClouds"] = std::move(clouds);
-	}
-	if (cloudLayer_) {
-		root["cloudLayer"] = JsonTuning::Save(cloudLayer_->GetParams());
-	}
-	{
-		JsonValue flow = JsonValue::MakeObject();
-		flow["speed"] = static_cast<double>(cloudFlow_.speed);
-		flow["fadeStartSec"] = static_cast<double>(cloudFlow_.fadeStartSec);
-		flow["fadeEndSec"] = static_cast<double>(cloudFlow_.fadeEndSec);
-		root["cloudFlow"] = std::move(flow);
-	}
-	{
-		JsonValue off = JsonValue::MakeObject();
-		off["sec"] = static_cast<double>(raymarchOff_.sec);
-		off["fadeSec"] = static_cast<double>(raymarchOff_.fadeSec);
-		root["raymarchCloudsOff"] = std::move(off);
-	}
+	VisitTuning(*this, JsonTuning::Writer(root));
 }
 
 void StageEnvironment::OnImGuiTuning(bool& changed, const std::function<void(float)>& seekTo) {
@@ -563,15 +479,22 @@ void StageEnvironment::OnImGuiTuning(bool& changed, const std::function<void(flo
 		return;
 	}
 
-	// 候補 Cubemap。StagePlayScene の "Skybox" セクションと同じ並び。
-	static const char* kCubemaps[] = {
-		"",   // = 前のセクションを引き継ぐ
-		"Resources/Cubemaps/title_clear_sky.dds",
-		"Resources/Cubemaps/rogland_clear_night_8k.dds",
-		"Resources/Cubemaps/rogland_clear_night_4k.dds",
-		"Resources/Cubemaps/passendorf_snow_8k.dds",
-	};
+	DrawSectionList(changed, seekTo);
 
+	// ----- 選択セクションの編集 -----
+	if (selected_ < 0 || selected_ >= static_cast<int>(sections_.size())) {
+		ImGui::TextDisabled("（一覧から選択すると編集できます）");
+		return;
+	}
+	StageSection& s = sections_[selected_];
+	ImGui::SeparatorText("Selected");
+
+	DrawSectionTiming(s, changed);
+	DrawSectionSky(s, changed);
+	DrawSectionLightAndFog(s, changed);
+}
+
+void StageEnvironment::DrawSectionList(bool& changed, const std::function<void(float)>& seekTo) {
 	ImGui::TextDisabled("道中の空/光/フォグを経過秒で切り替える。0件なら従来動作。");
 	ImGui::Text("Now: sky=%d  tint=(%.2f %.2f %.2f)  lightI=%.2f",
 		skyIndex_, current_.skyTint.x, current_.skyTint.y, current_.skyTint.z, current_.lightIntensity);
@@ -609,15 +532,9 @@ void StageEnvironment::OnImGuiTuning(bool& changed, const std::function<void(flo
 		}
 		ImGui::PopID();
 	}
+}
 
-	// ----- 選択セクションの編集 -----
-	if (selected_ < 0 || selected_ >= static_cast<int>(sections_.size())) {
-		ImGui::TextDisabled("（一覧から選択すると編集できます）");
-		return;
-	}
-	StageSection& s = sections_[selected_];
-	ImGui::SeparatorText("Selected");
-
+void StageEnvironment::DrawSectionTiming(StageSection& s, bool& changed) {
 	// 入力中に毎フレーム詰め直すと編集が打ち消されるので、選択が変わった時だけ同期する。
 	static char nameBuf[64] = {};
 	static int  nameBufFor = -2;
@@ -642,6 +559,17 @@ void StageEnvironment::OnImGuiTuning(bool& changed, const std::function<void(flo
 	}
 	if (ImGui::DragFloat("Blend (s)", &s.blendSec, 0.1f, 0.0f, 30.0f, "%.1f")) {}
 	if (ImGui::IsItemDeactivatedAfterEdit()) { skyIndex_ = -1; changed = true; }
+}
+
+void StageEnvironment::DrawSectionSky(StageSection& s, bool& changed) {
+	// 候補 Cubemap。StagePlayScene の "Skybox" セクションと同じ並び。
+	static const char* kCubemaps[] = {
+		"",   // = 前のセクションを引き継ぐ
+		"Resources/Cubemaps/title_clear_sky.dds",
+		"Resources/Cubemaps/rogland_clear_night_8k.dds",
+		"Resources/Cubemaps/rogland_clear_night_4k.dds",
+		"Resources/Cubemaps/passendorf_snow_8k.dds",
+	};
 
 	ImGui::SeparatorText("Sky");
 	int sel = 0;
@@ -679,7 +607,9 @@ void StageEnvironment::OnImGuiTuning(bool& changed, const std::function<void(flo
 	if (ImGui::IsItemDeactivatedAfterEdit()) {
 		changed = true;
 	}
+}
 
+void StageEnvironment::DrawSectionLightAndFog(StageSection& s, bool& changed) {
 	ImGui::SeparatorText("Directional Light");
 	ImGui::DragFloat3("Direction", &s.lightDir.x, 0.01f, -1.0f, 1.0f, "%.2f");
 	if (ImGui::IsItemDeactivatedAfterEdit()) {

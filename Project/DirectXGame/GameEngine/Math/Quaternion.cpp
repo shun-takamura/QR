@@ -13,7 +13,7 @@ Quaternion IdentityQuaternion()
 
 Quaternion Normalize(const Quaternion& q)
 {
-    float length = sqrtf(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    float length = std::sqrt(Dot(q, q));
     if (length == 0.0f) {
         return IdentityQuaternion();
     }
@@ -173,4 +173,86 @@ Matrix4x4 MakeAffineMatrix(const Vector3& scale, const Quaternion& rotate, const
 
     // 拡縮 → 回転 → 平行移動 の順
     return Multiply(Multiply(scaleMatrix, rotateMatrix), translateMatrix);
+}
+
+Quaternion QuaternionFromEulerAxes(const Vector3& euler)
+{
+	const Quaternion qx = MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, euler.x);
+	const Quaternion qy = MakeRotateAxisAngleQuaternion({ 0.0f, 1.0f, 0.0f }, euler.y);
+	const Quaternion qz = MakeRotateAxisAngleQuaternion({ 0.0f, 0.0f, 1.0f }, euler.z);
+	return Multiply(Multiply(qx, qy), qz);
+}
+
+Quaternion QuaternionFromRows(const Vector3& x, const Vector3& y, const Vector3& z)
+{
+	// Shepperd の方法の係数
+	constexpr float kHalf = 0.5f;
+	constexpr float kQuarter = 0.25f;
+	const float m00 = x.x, m01 = x.y, m02 = x.z;
+	const float m10 = y.x, m11 = y.y, m12 = y.z;
+	const float m20 = z.x, m21 = z.y, m22 = z.z;
+	const float trace = m00 + m11 + m22;
+	Quaternion q{ 0.0f, 0.0f, 0.0f, 1.0f };
+	if (trace > 0.0f) {
+		const float w = kHalf * std::sqrt(1.0f + trace);
+		const float k = kQuarter / w;
+		q = { (m12 - m21) * k, (m20 - m02) * k, (m01 - m10) * k, w };
+	} else if (m00 >= m11 && m00 >= m22) {
+		const float qx = kHalf * std::sqrt(1.0f + m00 - m11 - m22);
+		const float k = kQuarter / qx;
+		q = { qx, (m01 + m10) * k, (m20 + m02) * k, (m12 - m21) * k };
+	} else if (m11 >= m22) {
+		const float qy = kHalf * std::sqrt(1.0f - m00 + m11 - m22);
+		const float k = kQuarter / qy;
+		q = { (m01 + m10) * k, qy, (m12 + m21) * k, (m20 - m02) * k };
+	} else {
+		const float qz = kHalf * std::sqrt(1.0f - m00 - m11 + m22);
+		const float k = kQuarter / qz;
+		q = { (m20 + m02) * k, (m12 + m21) * k, qz, (m01 - m10) * k };
+	}
+	return q;
+}
+
+bool EulerFromSpanAndForward(Vector3& span, const Vector3& forward, Vector3& outEuler, Quaternion& outQuat)
+{
+	// 軸の長さがこれ以下なら向きが決まらない
+	constexpr float kMinAxisLength = 1e-6f;
+	Vector3 x = Subtract(span, Scale(forward, Dot(span, forward)));
+	const float xl = Length(x);
+	if (xl <= kMinAxisLength) {
+		return false;
+	}
+	x = Scale(x, 1.0f / xl);
+	// 行が X×Y＝Z になる回転：Z＝X×前、Y＝Z×X
+	Vector3 z = Cross(x, forward);
+	const float zl = Length(z);
+	if (zl <= kMinAxisLength) {
+		return false;
+	}
+	z = Scale(z, 1.0f / zl);
+	const Vector3 y = Cross(z, x);
+	outEuler = {
+		std::atan2(-z.y, z.z),
+		std::asin(std::clamp(z.x, -1.0f, 1.0f)),
+		std::atan2(-y.x, x.x),
+	};
+	outQuat = QuaternionFromRows(x, y, z);
+	span = x;
+	return true;
+}
+
+Vector3 EulerRotatingFromTo(const Vector3& from, const Vector3& to, float alignedCos, const Vector3& fallbackAxis, float minAxisLength)
+{
+	const Vector3 dir = Normalize(to);
+	const float c = Dot(from, dir);
+	if (c > alignedCos) {
+		return { 0.0f, 0.0f, 0.0f };
+	}
+	const Vector3 axis = SafeNormalize(Cross(from, dir), fallbackAxis, minAxisLength);
+	const float angle = std::acos(c < -1.0f ? -1.0f : c);
+	Quaternion q = MakeRotateAxisAngleQuaternion(axis, angle);
+	if (Dot(TransformMatrix(from, MakeRotateMatrix(q)), dir) < 0.0f) {
+		q = MakeRotateAxisAngleQuaternion(axis, -angle);
+	}
+	return EulerFromQuaternion(q);
 }

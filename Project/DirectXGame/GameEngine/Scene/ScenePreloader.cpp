@@ -1,4 +1,5 @@
 #include "ScenePreloader.h"
+#include "DefaultTextures.h"
 #include "DirectXCore.h"
 #include "DStorageManager.h"
 #include "TextureManager.h"
@@ -379,7 +380,7 @@ void ScenePreloader::EndRecording(const std::string& sceneName) {
 		for (const TextureEntry& t : recorded.textures) seenTextures.insert(t.path);
 		auto addTexture = [&](const std::string& path, bool linear) {
 			// 白のフォールバックは手続きで作る物なのでファイルから読まない
-			if (path.empty() || path == "Resources/Textures/white1x1.dds") {
+			if (path.empty() || path == DefaultTextures::kWhite) {
 				return;
 			}
 			if (seenTextures.insert(path).second) {

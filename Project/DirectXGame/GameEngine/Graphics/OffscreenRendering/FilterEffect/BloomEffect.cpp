@@ -111,17 +111,7 @@ void BloomEffect::CreateRootSignature(DirectXCore* dxCore)
 	desc.pStaticSamplers = &sampler;
 	desc.NumStaticSamplers = 1;
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob, errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			OutputDebugStringA(static_cast<char*>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = dxCore->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-		signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = DirectXCore::CreateRootSignature(dxCore->GetDevice(), desc);
 }
 
 void BloomEffect::CreatePipelines(DirectXCore* dxCore, const D3D12_GRAPHICS_PIPELINE_STATE_DESC& basePsoDesc)

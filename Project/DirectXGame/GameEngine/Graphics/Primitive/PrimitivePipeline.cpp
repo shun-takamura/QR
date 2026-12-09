@@ -1,4 +1,6 @@
 ﻿#include "PrimitivePipeline.h"
+#include "BlendModeDesc.h"
+#include "DirectXCore.h"
 #include "PrimitiveMesh.h"
 #include "Log.h"
 #include <cassert>
@@ -102,7 +104,6 @@ void PrimitivePipeline::PreDraw(BlendMode blendMode, bool depthWrite, bool cullB
 }
 
 void PrimitivePipeline::CreateRootSignature() {
-    HRESULT hr;
 
     // DescriptorRange: SRV(t0) - テクスチャ用（PS）
     D3D12_DESCRIPTOR_RANGE descriptorRangeTexture[1] = {};
@@ -169,21 +170,7 @@ void PrimitivePipeline::CreateRootSignature() {
     rootSignatureDesc.pStaticSamplers = staticSamplers;
     rootSignatureDesc.NumStaticSamplers = _countof(staticSamplers);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-    hr = D3D12SerializeRootSignature(&rootSignatureDesc,
-        D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-        assert(false);
-    }
-
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0,
-        signatureBlob->GetBufferPointer(),
-        signatureBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rootSignatureDesc);
 }
 
 void PrimitivePipeline::CreateGraphicsPipelineState(BlendMode blendMode, bool depthWrite, bool cullBackface,
@@ -230,46 +217,8 @@ void PrimitivePipeline::CreateGraphicsPipelineState(BlendMode blendMode, bool de
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID;
 
     // BlendState
-    D3D12_BLEND_DESC blend{};
-    blend.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-    blend.RenderTarget[0].BlendEnable = TRUE;
-    blend.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-    blend.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-    // 透過部分(src.a=0)で destAlpha を保持し、ImGui Viewport 表示時に下のImGui背景が透けないようにする
-    blend.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
-
-    switch (blendMode) {
-    case kBlendModeNone:
-        blend.RenderTarget[0].BlendEnable = FALSE;
-        break;
-    case kBlendModeNormal:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
-        break;
-    case kBlendModeAdd:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-    case kBlendModeSubtract:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-    case kBlendModeMultiply:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_ZERO;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_SRC_COLOR;
-        break;
-    case kBlendModeScreen:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-    default:
-        break;
-    }
+    static_assert(PrimitivePipeline::kBlendModeScreen == BlendModeDesc::kScreen && PrimitivePipeline::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode);
 
     // DepthStencil（depthWrite引数で書き込み有無を切り替え）
     D3D12_DEPTH_STENCIL_DESC depthStencil{};
@@ -333,16 +282,7 @@ void PrimitivePipeline::CreateIdPassObjects() {
     rsDesc.pParameters = rootParams;
     rsDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob, errBlob;
-    hr = D3D12SerializeRootSignature(&rsDesc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr) && errBlob) {
-        Log(static_cast<char*>(errBlob->GetBufferPointer()));
-    }
-    assert(SUCCEEDED(hr));
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&idRootSignature_));
-    assert(SUCCEEDED(hr));
+    idRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rsDesc);
 
     // ----- PSO -----
     IDxcBlob* vs = dxCore_->LoadShaderBlob(L"Resources/Shaders/Primitive/Primitive.VS.hlsl", L"vs_6_0");

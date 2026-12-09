@@ -2,21 +2,18 @@
 
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
 #include <string>
 #include <utility>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3t² − 2t³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3t² − 2t³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 区間の始まりと終わりの値の差がこれより小さければ補間せず始まりの値を返す
 	constexpr float kMinSegmentDelta = 1e-4f;
 	// キーどうしの時間の差の下限 [秒]（0 で割らないように）
@@ -28,50 +25,19 @@ namespace {
 	// 複製したキーを元のキーからずらす時間 [秒]
 	constexpr float kDuplicateKeyTimeOffset = 0.5f;
 
-	/// <summary>0〜1 に切る</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 の値</returns>
-	float Clamp01(float t) {
-		return std::clamp(t, 0.0f, 1.0f);
-	}
-
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float t) {
-		t = Clamp01(t);
-		return t * t * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * t);
-	}
-
 	/// <summary>区間の緩急をかける</summary>
 	/// <param name="ease">緩急の種類</param>
 	/// <param name="t">区間の進み 0〜1</param>
 	/// <returns>緩急をかけた進み 0〜1</returns>
 	float ApplyEase(HubCameraTrack::Ease ease, float t) {
 		switch (ease) {
-		case HubCameraTrack::Ease::InOut: return SmoothStep01(t);
+		case HubCameraTrack::Ease::InOut: return Easing::SmoothStep01(t);
 		case HubCameraTrack::Ease::In:    return t * t;
 		case HubCameraTrack::Ease::Out:   return 1.0f - (1.0f - t) * (1.0f - t);
 		default:                          return t;
 		}
 	}
 
-	/// <summary>Catmull-Rom で p1〜p2 の間を補間する。p1 と p2 が同じ（その場に留まる区間）ならそのまま返す（前後のキーから付く接線で、座ったままの間に目がふらつくのを防ぐ）</summary>
-	/// <param name="p0">1 つ前のキーの値</param>
-	/// <param name="p1">区間の始まりの値</param>
-	/// <param name="p2">区間の終わりの値</param>
-	/// <param name="p3">1 つ後のキーの値</param>
-	/// <param name="t">区間の進み 0〜1</param>
-	/// <returns>補間した値</returns>
-	float CatmullRom(float p0, float p1, float p2, float p3, float t) {
-		if (std::fabs(p2 - p1) < kMinSegmentDelta) {
-			return p1;
-		}
-		const float t2 = t * t;
-		const float t3 = t2 * t;
-		return 0.5f * ((2.0f * p1) + (-p0 + p2) * t + (2.0f * p0 - 5.0f * p1 + 4.0f * p2 - p3) * t2
-			+ (-p0 + 3.0f * p1 - 3.0f * p2 + p3) * t3);
-	}
 }
 
 void HubCameraTrack::SetKeys(std::vector<Key> keys) {
@@ -114,14 +80,14 @@ HubCameraTrack::Sample HubCameraTrack::Evaluate(float time) const {
 	const Key& k2 = keys_[seg + 1];
 	const Key& k3 = keys_[(std::min)(seg + 2, n - 1)];
 	const float span = (std::max)(k2.time - k1.time, kMinKeySpanSeconds);
-	const float u = ApplyEase(k2.ease, Clamp01((time - k1.time) / span));
+	const float u = ApplyEase(k2.ease, Easing::Clamp01((time - k1.time) / span));
 	s.eye = {
-		CatmullRom(k0.eye.x, k1.eye.x, k2.eye.x, k3.eye.x, u),
-		CatmullRom(k0.eye.y, k1.eye.y, k2.eye.y, k3.eye.y, u),
-		CatmullRom(k0.eye.z, k1.eye.z, k2.eye.z, k3.eye.z, u),
+		CatmullRomHoldFlat(k0.eye.x, k1.eye.x, k2.eye.x, k3.eye.x, u, kMinSegmentDelta),
+		CatmullRomHoldFlat(k0.eye.y, k1.eye.y, k2.eye.y, k3.eye.y, u, kMinSegmentDelta),
+		CatmullRomHoldFlat(k0.eye.z, k1.eye.z, k2.eye.z, k3.eye.z, u, kMinSegmentDelta),
 	};
-	s.yaw = DegToRad(CatmullRom(k0.yawDegrees, k1.yawDegrees, k2.yawDegrees, k3.yawDegrees, u));
-	s.pitch = DegToRad(CatmullRom(k0.pitchDegrees, k1.pitchDegrees, k2.pitchDegrees, k3.pitchDegrees, u));
+	s.yaw = DegToRad(CatmullRomHoldFlat(k0.yawDegrees, k1.yawDegrees, k2.yawDegrees, k3.yawDegrees, u, kMinSegmentDelta));
+	s.pitch = DegToRad(CatmullRomHoldFlat(k0.pitchDegrees, k1.pitchDegrees, k2.pitchDegrees, k3.pitchDegrees, u, kMinSegmentDelta));
 
 	// 歩く区間は頭が上下する。続けて歩く区間はひとまとまりにして、歩き出しと止まる所だけ弱める
 	if (k2.walk && bobAmplitude_ > 0.0f) {
@@ -132,53 +98,52 @@ HubCameraTrack::Sample HubCameraTrack::Evaluate(float time) const {
 		const float runStart = keys_[first - 1].time;
 		const float runEnd = keys_[last].time;
 		const float fade = kWalkBobFadeSeconds;
-		const float envelope = SmoothStep01((time - runStart) / fade) * SmoothStep01((runEnd - time) / fade);
+		const float envelope = Easing::SmoothStep01((time - runStart) / fade) * Easing::SmoothStep01((runEnd - time) / fade);
 		const float phase = (time - runStart) * stepsPerSecond_ * 2.0f * kPi;
 		s.eye.y -= bobAmplitude_ * 0.5f * (1.0f - std::cos(phase)) * envelope;
 	}
 	return s;
 }
 
+template <class Self, class Visitor>
+void HubCameraTrack::VisitTuning(Self& self, const Visitor& v) {
+	v("bobAmplitude", self.bobAmplitude_);
+	v("stepsPerSecond", self.stepsPerSecond_);
+	auto visitKey = [](auto& key, const auto& k) {
+		k("time", key.time);
+		k("eye", key.eye);
+		k("yaw", key.yawDegrees);
+		k("pitch", key.pitchDegrees);
+		// 補間は番号で書く（読む時は範囲に収める）
+		int ease = static_cast<int>(key.ease);
+		k("ease", ease);
+		if constexpr (Visitor::kIsReader) {
+			key.ease = static_cast<Ease>(std::clamp(ease, 0, static_cast<int>(Ease::kCount) - 1));
+		}
+		k("walk", key.walk);
+	};
+	if constexpr (Visitor::kIsReader) {
+		// 空の配列なら今のキーを残す
+		const JsonValue& keys = v.Json()["keys"];
+		if (!keys.IsArray() || keys.Size() == 0) {
+			return;
+		}
+		v.List("keys", self.keys_, visitKey);
+		self.SortKeys();
+	} else {
+		v.List("keys", self.keys_, visitKey);
+	}
+}
+
 void HubCameraTrack::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	bobAmplitude_ = static_cast<float>(node["bobAmplitude"].AsDouble(bobAmplitude_));
-	stepsPerSecond_ = static_cast<float>(node["stepsPerSecond"].AsDouble(stepsPerSecond_));
-
-	const JsonValue& keys = node["keys"];
-	if (keys.IsArray() && keys.Size() > 0) {
-		keys_.clear();
-		for (size_t i = 0; i < keys.Size(); ++i) {
-			const JsonValue& k = keys[i];
-			Key key;
-			key.time = static_cast<float>(k["time"].AsDouble(0.0));
-			key.eye = ReadVector3(k["eye"], key.eye);
-			key.yawDegrees = static_cast<float>(k["yaw"].AsDouble(0.0));
-			key.pitchDegrees = static_cast<float>(k["pitch"].AsDouble(0.0));
-			key.ease = static_cast<Ease>(std::clamp(static_cast<int>(k["ease"].AsInt(0)), 0, static_cast<int>(Ease::kCount) - 1));
-			key.walk = k["walk"].AsBool(false);
-			keys_.push_back(key);
-		}
-		SortKeys();
-	}
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void HubCameraTrack::SaveTuning(JsonValue& node) const {
-	node["bobAmplitude"] = JsonValue(static_cast<double>(bobAmplitude_));
-	node["stepsPerSecond"] = JsonValue(static_cast<double>(stepsPerSecond_));
-	JsonValue keys = JsonValue::MakeArray();
-	for (const Key& key : keys_) {
-		JsonValue k = JsonValue::MakeObject();
-		k["time"] = JsonValue(static_cast<double>(key.time));
-		k["eye"] = MakeVector3(key.eye);
-		k["yaw"] = JsonValue(static_cast<double>(key.yawDegrees));
-		k["pitch"] = JsonValue(static_cast<double>(key.pitchDegrees));
-		k["ease"] = JsonValue(static_cast<int>(key.ease));
-		k["walk"] = JsonValue(key.walk);
-		keys.Push(std::move(k));
-	}
-	node["keys"] = std::move(keys);
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 bool HubCameraTrack::OnImGui(float& previewTime) {

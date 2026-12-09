@@ -36,6 +36,7 @@
 #include "AttractMode.h"
 #include "Enemy/Boss/Special/BossGravityOrb.h"
 #include <functional>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -44,6 +45,7 @@
 #include <cstdint>
 
 class Camera;
+struct DamageDealer;
 class Skybox;
 class SplineCurveActor;
 class AnimatedObject3DInstance;
@@ -266,7 +268,44 @@ private:
 	/// <summary>レティクルの位置（ボス戦・雲の上は中央固定、それ以外はマウス/スティック）</summary>
 	void UpdateReticle();
 	/// <summary>照準（狙う敵・発射先・自機の向き・ロックオン表示）</summary>
+	// Update の中身
+	/// <summary>雲の上の回り込み・死亡演出・着陸・ボスの登場ムービー・撃破の間は入力を止める</summary>
+	/// <param name="actions">本物の入力</param>
+	/// <returns>操作を受け付ける間は actions、止める間は何も押されていない入力</returns>
+	class InputActionMap* FilterInputForCutscenes(class InputActionMap* actions);
+	/// <summary>闘技場の水（足場の床・海）を World 時間で進める（闘技場が見える間だけ）</summary>
+	void UpdateBossArenaWater();
+	/// <summary>カメラ・盾・移動・環境・空・動的エンティティ・自機の付属物・エフェクトを進める</summary>
+	/// <param name="actions">入力</param>
+	void UpdateWorldAndEntities(class InputActionMap* actions);
+	/// <summary>ジャスト回避・回復・照準・射撃・戦闘と必殺技・自機のアニメ・Wave と敵を進める</summary>
+	/// <param name="actions">入力</param>
+	void UpdatePlayerActionsAndEnemies(class InputActionMap* actions);
 	void UpdateAimTarget();
+	// UpdateAimTarget で敵を調べた結果
+	struct AimScan {
+		bool hitEnemy = false;
+		// 最も近い候補までの距離（aimPlaneDistance_ は target 用なので使わない）
+		float bestT = (std::numeric_limits<float>::max)();
+		float hitEnemyRadius = 0.0f;
+		// 軽ホーミング用：レティクル中心から最近の敵（画面距離）
+		IImGuiEditable* nearestLocal = nullptr;
+		float nearestPx = (std::numeric_limits<float>::max)();
+		float nearestDist = 0.0f;               // nearestLocal までのカメラ距離（非ロック射撃の収束深度）
+		IImGuiEditable* lockedLocal = nullptr;  // ロックオン対象（強ホーミング用）
+		Vector3 desiredTarget{};                // 自機が向く点
+	};
+	/// <summary>1 体の敵（Enemy / Boss、球のコライダーだけ）がレティクルに重なるかを調べ、結果を更新する</summary>
+	/// <param name="e">調べる物（敵でなければ何もしない）</param>
+	/// <param name="pos">その物の位置</param>
+	/// <param name="camPos">カメラの位置</param>
+	/// <param name="scan">更新する結果</param>
+	void ScanAimEnemy(IImGuiEditable* e, const Vector3& pos, const Vector3& camPos, AimScan& scan) const;
+	/// <summary>弾の発射先を決める（非ロック時は近くの敵の深さへ収束、ボス戦はカメラ前方）</summary>
+	/// <param name="scan">敵を調べた結果</param>
+	/// <param name="camPos">カメラの位置</param>
+	/// <param name="rayDir">レティクルの ray の向き（正規化済み）</param>
+	void ResolveFiringTarget(const AimScan& scan, const Vector3& camPos, const Vector3& rayDir);
 	/// <summary>自機の向き：狙う点をなめらかに追い、段階・演出ごとの決まった向きを優先する</summary>
 	/// <param name="desiredTarget">狙う点（ワールド）</param>
 	void UpdatePlayerFacing(const Vector3& desiredTarget);
@@ -1236,6 +1275,29 @@ private:
 	/// <param name="dir">確定した方向</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
 	void TriggerCloneCounterAction(CounterDir dir, const Vector2& moveDelta);
+	/// <summary>派生の準備：分身のコマと位置を覚え、ひし形を閉じ、分身を消して自機を再表示する</summary>
+	/// <param name="dir">確定した方向</param>
+	/// <param name="hasClonePos">選んだ分身の位置が取れたか</param>
+	/// <param name="clonePos">選んだ分身の位置</param>
+	/// <returns>本体が続きから鳴らすアニメの時刻 [秒]</returns>
+	float PrepareCloneCounterAction(CounterDir dir, bool& hasClonePos, Vector3& clonePos);
+	/// <summary>派生の回復（小回復・無制限）：HP を回復し、回復の音とアニメを鳴らす</summary>
+	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
+	void ApplyCounterHeal(float cloneClipTime);
+	/// <summary>ボス戦（地上文脈）の派生を発動する</summary>
+	/// <param name="dir">確定した方向</param>
+	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
+	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
+	/// <param name="hasClonePos">選んだ分身の位置が取れたか</param>
+	/// <param name="clonePos">選んだ分身の位置</param>
+	void BeginBossCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime, bool hasClonePos, const Vector3& clonePos);
+	/// <summary>レール（STG）の派生を発動する（自機を分身の位置へ移し、該当アクションを発動）</summary>
+	/// <param name="dir">確定した方向</param>
+	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
+	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
+	void BeginRailCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime);
+	/// <summary>レールの近接派生：詰め寄りの始点・終点・戻る位置をワールド座標で決める</summary>
+	void SetupRailMeleeApproach();
 
 	/// <summary>通常回避（ダッシュ＋無敵窓）の入力とタイマー（クールダウン・行動ロック・無敵）を進める</summary>
 	/// <param name="actions">アクションの入力</param>
@@ -1302,6 +1364,31 @@ public:
 	/// <summary>ImGuiManager の "StagePlay Tuning" タブから呼ばれる中身（ImGui::Begin/End なし。開いたら後回しの初期化を済ませる）</summary>
 	void OnImGuiTuning();
 private:
+	// OnImGuiTuning の中身（_DEBUG のみ定義）
+	/// <summary>調整の画面：自機・自機のスラスター・近接</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningPlayerSections();
+	/// <summary>調整の画面：段階・環境・レール・ボス戦まわり</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningStageSections();
+	/// <summary>調整の画面：空・カメラの揺れ・射撃・精密射撃</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningSkyAndShootingSections();
+	/// <summary>調整の画面：照準とロックオン</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningAimSection();
+	/// <summary>調整の画面：必殺技（Shatterline）と回復</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningSpecialSection();
+	/// <summary>調整の画面：ボスの HP バー・被弾と無敵</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningDamageSections();
+	/// <summary>調整の画面：HP バー・拾った物・クリアの記録・スコアの UI</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningHudSections();
+	/// <summary>調整の画面：演出・装備・敵の部品・ジャスト回避・自機のアニメなどの部品</summary>
+	/// <returns>保存が要る値を変えたら true</returns>
+	bool DrawTuningPresentationSections();
 
 	// ----- ポーズメニュー -----
 	// ポーズ中は Update を早期 return してゲーム全体（エフェクト含む）を凍結し、メニューだけ動かす
@@ -1333,6 +1420,23 @@ private:
 	void CompleteDeferredInit();
 	/// <summary>後回しの初期化を 1 段進める（終わらない段は次にもう一度呼ぶ。読まれた物は先読みのマニフェストにも足す）</summary>
 	void RunDeferredInitStep();
+	// Initialize の中身（並びは Initialize の順。後の段は前の段の結果を使う）
+	/// <summary>ポストエフェクトと、その回のスコア・アイテム・クリアの記録・演出の状態を戻す</summary>
+	void ResetRunRecords();
+	/// <summary>調整値を読む前に要る部品（レール・環境・スタート演出・自機や敵の部品・ストリーミング）を作る</summary>
+	void CreateStageParts();
+	/// <summary>カメラと空と道中の環境セクションを用意する（調整値を読んだ後）</summary>
+	void InitializeCameraAndSky();
+	/// <summary>レール・雲海のレイマーチ・スタート演出（コクピットの灯りは Hub.json）を初期化する</summary>
+	void InitializeRailCloudsAndStart();
+	/// <summary>降下に要らない部品（必殺技・ボス戦・水面・羽根・UI・レティクルなど）の初期化を後回しの段に積む</summary>
+	void QueueDeferredPartSteps();
+	/// <summary>配置（StagePlay.json）を読む・作る・自機と武器・レール・UI・Wave の敵の先読みを後回しの段に積む</summary>
+	void QueueDeferredSceneSteps();
+	/// <summary>スタート演出を始める（HUB から来たら③IN の降下から、それ以外は雲の上から。ボス戦からのリトライは無し）</summary>
+	/// <param name="fromHub">HUB から来たか</param>
+	/// <param name="handoff">HUB から渡された値</param>
+	void BeginStageStartSequence(bool fromHub, const StageStartHandoff& handoff);
 	bool deferredInitSkipFrame_ = false;  // 差し替えのフレーム（Initialize と同じフレーム）では段を進めない
 	bool deferredSceneLoaded_ = false;    // 後回しの段で配置を読んだか（UI の建て直しの判定）
 	// OnAfterSceneLoad の中身。後回しの段では別々のフレームで呼ぶ
@@ -1393,6 +1497,11 @@ private:
 	/// <param name="visitor">Reader か Writer</param>
 	template <class Self, class Visitor>
 	static void VisitBossHpBarTuning(Self& self, const Visitor& visitor);
+	/// <summary>StagePlay.json のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く。部品の欄は部品の LoadTuning / SaveTuning へ渡す）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="visitor">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& visitor);
 	/// <summary>ボス HP バーのスプライト（下地・遅延ゲージ・現在 HP・発狂ライン目盛り）を作る</summary>
 	void CreateBossHpBarUI();
 	/// <summary>ボスの HP の比率を読み、遅延ゲージを追わせてスプライトの大きさを更新する（ボス戦中だけ見せる）</summary>
@@ -1469,6 +1578,59 @@ private:
 	/// <summary>被弾の判定（ジャスト回避の成立・ノックバック）・無敵と点滅・射撃禁止・カメラの揺れ・HP 0 で死亡演出・HP バーを進める</summary>
 	/// <param name="deltaTime">経過時間 [秒]</param>
 	void UpdatePlayerDamageAndUI(float deltaTime);
+	// UpdatePlayerDamageAndUI の中身
+	// 今の無敵の種類（無敵の発生源で点滅色を出し分ける）
+	struct PlayerInvincibility {
+		bool just = false;     // ジャスト回避中：無敵・点滅なし
+		bool dodge = false;    // 回避無敵：水色点滅
+		bool damage = false;   // 被弾無敵：赤/白点滅
+		bool special = false;  // 必殺技発動中（後隙除く）：完全無敵
+	};
+	// このフレームに自機へ当たった敵の攻撃（最初に見つかった 1 つ）
+	struct IncomingHit {
+		bool found = false;
+		int damage = 0;
+		PrimitiveInstance* bullet = nullptr;   // 当たった敵弾
+		PrimitiveInstance* volume = nullptr;   // 当たった弾以外の判定ボリューム（BossMeleeHit 等）
+		EnemyBeamPart::BeamId beam = EnemyBeamPart::kInvalidBeam;
+		EnemyBallPart::BallId ball = EnemyBallPart::kInvalidBall;
+		IImGuiEditable* attacker = nullptr;    // ジャスト演出のハイライト対象
+		bool heavy = false;                    // 近接系の判定ボリューム（ボス戦のノックバックを大きくする）
+		Vector3 sourcePos{};                   // ノックバックの押し出し元
+		bool guardable = true;                 // 当たった攻撃の性質（DamageDealer）
+		bool dodgeable = true;
+		bool justDodgeable = true;
+	};
+	/// <summary>無敵の種類に合わせて自機を点滅させる（無敵が終わった直後に通常色へ戻す）</summary>
+	/// <param name="inv">今の無敵の種類</param>
+	void ApplyInvincibilityBlink(const PlayerInvincibility& inv);
+	/// <summary>攻撃の性質（ガード可・回避可・ジャスト回避可）を写す</summary>
+	/// <param name="hit">写す先</param>
+	/// <param name="dd">攻撃の性質</param>
+	static void TakeAttackProps(IncomingHit& hit, const DamageDealer& dd);
+	/// <summary>敵弾・敵のビーム・球が自機のカプセルに当たったかを探す</summary>
+	/// <param name="justInv">ジャスト回避中か（回避できる攻撃を見ない）</param>
+	/// <param name="hit">見つけた攻撃を入れる先</param>
+	void FindEnemyProjectileHit(bool justInv, IncomingHit& hit);
+	/// <summary>突進など攻撃接触中の敵が自機に当たったかを形どおりに探す</summary>
+	/// <param name="justInv">ジャスト回避中か（回避できる攻撃を見ない）</param>
+	/// <param name="hit">見つけた攻撃を入れる先</param>
+	void FindEnemyContactHit(bool justInv, IncomingHit& hit);
+	/// <summary>弾以外の敵攻撃の判定ボリューム（ボスの近接など）が自機に当たったかを探す</summary>
+	/// <param name="justInv">ジャスト回避中か（回避できる攻撃を見ない）</param>
+	/// <param name="hit">見つけた攻撃を入れる先</param>
+	void FindEnemyAttackVolumeHit(bool justInv, IncomingHit& hit);
+	/// <summary>処理した攻撃を消す（敵弾・判定ボリューム・敵のビーム・球）</summary>
+	/// <param name="hit">消す攻撃</param>
+	void ConsumeIncomingHit(const IncomingHit& hit);
+	/// <summary>近接の技の前方ガードか盾の構えで、正面から来た攻撃を受け止める</summary>
+	/// <param name="hit">当たった攻撃</param>
+	/// <returns>受け止めたら true（攻撃は消す）</returns>
+	bool TryGuardIncomingHit(const IncomingHit& hit);
+	/// <summary>当たった攻撃を、ジャスト回避・無敵で無効・通常被弾のどれかとして処理する</summary>
+	/// <param name="hit">当たった攻撃</param>
+	/// <param name="inv">今の無敵の種類</param>
+	void ResolveIncomingHit(const IncomingHit& hit, const PlayerInvincibility& inv);
 	/// <summary>被弾した時の処理（HP を減らし、被弾音・無敵・射撃禁止・カメラの揺れを始める）</summary>
 	/// <param name="damageAmount">受けたダメージ</param>
 	/// <param name="ignoreInvincibility">無敵の間でも HP を減らすか（回避できない攻撃＝ボスの必殺技）</param>

@@ -207,6 +207,9 @@
     <ClCompile Include="DirectXGame\Game\Scene\Cockpit\CockpitModel.cpp">
       <Filter>DirectXGame\Game\Scene\Cockpit</Filter>
     </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Scene\Cockpit\CockpitScreenBoard.cpp">
+      <Filter>DirectXGame\Game\Scene\Cockpit</Filter>
+    </ClCompile>
     <ClCompile Include="DirectXGame\Game\Scene\StageStart\CatapultFacility.cpp">
       <Filter>DirectXGame\Game\Scene\StageStart</Filter>
     </ClCompile>
@@ -576,6 +579,9 @@
       <Filter>DirectXGame\Game\Scene\StageStart</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\Cockpit\CockpitModel.h">
+      <Filter>DirectXGame\Game\Scene\Cockpit</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Scene\Cockpit\CockpitScreenBoard.h">
       <Filter>DirectXGame\Game\Scene\Cockpit</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Scene\StageStart\CatapultFacility.h">
@@ -984,6 +990,9 @@
       <Filter>DirectXGame\Game\Score</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Score\ShieldCatalog.h">
+      <Filter>DirectXGame\Game\Score</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Score\CatalogFile.h">
       <Filter>DirectXGame\Game\Score</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Score\LootCatalog.h">

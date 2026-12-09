@@ -80,6 +80,19 @@ protected:
     void OnDraw() override;
 
 private:
+    // OnDraw の中身（Debug だけ定義）
+    /// <summary>前フレームの Inspector で立った削除要求を処理する（index の大きい順に消す）</summary>
+    void ProcessPendingRemovals();
+    /// <summary>複製要求を処理する（末尾に追加）</summary>
+    void ProcessPendingDuplications();
+    /// <summary>上部：定義の選択・新規・マージ・名前・保存・全体の長さとループ</summary>
+    void DrawDefinitionBar();
+    /// <summary>再生の操作：位置・Play/Restart/Stop/Pause・速さ・動かす・歪みとブルームのプレビュー</summary>
+    void DrawPlaybackControls();
+    /// <summary>タイムライン：シークできるスライダー（ドラッグ中は t=0 から早送りで再シミュレート）</summary>
+    void DrawTimelineSlider();
+    /// <summary>プレビューの画像を残りの領域いっぱいに描き、ドロップとマウス操作を受ける</summary>
+    void DrawPreviewViewport();
     /// <summary>サイズが変わった時だけプレビュー用 RT 一式を作り直す。古い RT は GPU 参照中の可能性があるので次の Render 冒頭で解放する</summary>
     /// <param name="width">RT の幅 [px]</param>
     /// <param name="height">RT の高さ [px]</param>

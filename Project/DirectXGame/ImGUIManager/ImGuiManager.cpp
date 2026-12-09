@@ -184,6 +184,31 @@ void ImGuiManager::Initialize(HWND hwnd, DirectXCore* dxCore, SRVManager* srvMan
     dxCore_ = dxCore;
     srvManager_ = srvManager;
 
+    // ImGui 本体・Win32/DX12 バックエンド・フォント
+    InitializeBackend(hwnd);
+
+    // エンジン標準のパネル。ゲーム固有パネルはホスト側が Initialize 後に
+    // AddWindow / AddCallbackWindow / AddInspectorSection / AddAssetBrowserSection で足す。
+    CreateStandardWindows();
+
+    isInitialized_ = true;
+
+#endif // !_DEBUG
+}
+
+#ifdef _DEBUG
+namespace {
+    /// <summary>シーンの全部の時間グループの速さを同じにする</summary>
+    /// <param name="scene">シーン</param>
+    /// <param name="scale">速さ</param>
+    void SetAllTimeScales(Scene* scene, float scale) {
+        for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+            scene->SetTimeScale(static_cast<TimeGroup>(i), scale);
+        }
+    }
+}
+
+void ImGuiManager::InitializeBackend(HWND hwnd) {
     // ImGui用のSRVインデックスを確保
     srvIndex_ = srvManager_->Allocate();
 
@@ -233,7 +258,9 @@ void ImGuiManager::Initialize(HWND hwnd, DirectXCore* dxCore, SRVManager* srvMan
     unsigned char* pixels;
     int width, height;
     io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
+}
 
+void ImGuiManager::CreateStandardWindows() {
     // 各ウィンドウを生成
     // ViewportWindow は EndFrame のギズモ描画で直接参照するのでポインタを控えておく
     {
@@ -249,110 +276,15 @@ void ImGuiManager::Initialize(HWND hwnd, DirectXCore* dxCore, SRVManager* srvMan
 
     // デバッグUI群を CallbackWindow 経由で登録
     windows_.push_back(std::make_unique<CallbackWindow>("Camera",
-        [this]() {
-            // ===== Debug Camera toggle =====
-            Scene* scene = GetActiveScene();
-            if (scene) {
-                bool useDebug = scene->GetUseDebugCamera();
-                if (ImGui::Checkbox("Use Debug Camera", &useDebug)) {
-                    scene->SetUseDebugCamera(useDebug);
-                }
-                if (useDebug) {
-                    if (DebugCamera* dc = scene->GetDebugCamera()) {
-                        ImGui::TextDisabled("L-Drag: Orbit  /  M-Drag: Pan  /  Wheel: Zoom");
-
-                        // ホイール/ドラッグで変わった現在値を毎フレーム反映
-                        Vector3 pivot = dc->GetPivot();
-                        float pivotV[3] = { pivot.x, pivot.y, pivot.z };
-                        if (ImGui::DragFloat3("Pivot", pivotV, 0.1f)) {
-                            dc->SetPivot({ pivotV[0], pivotV[1], pivotV[2] });
-                        }
-
-                        float distance = dc->GetDistance();
-                        if (ImGui::DragFloat("Distance", &distance, 0.1f, 0.1f, 100000.0f)) {
-                            dc->SetDistance(distance);
-                        }
-
-                        float fovYDeg = RadToDeg(dc->GetFovY());
-                        if (ImGui::DragFloat("Fov Y (deg)", &fovYDeg, 0.5f, 10.0f, 120.0f)) {
-                            dc->SetFovY(DegToRad(fovYDeg));
-                        }
-                    }
-                }
-                ImGui::Separator();
-            }
-            // ===== Scene camera info =====
-            if (camera_) {
-                camera_->OnImGui();
-            }
-        }));
+        [this]() { DrawCameraPanel(); }));
     windows_.push_back(std::make_unique<CallbackWindow>("Light",
-        [this]() {
-            LightManager::GetInstance()->OnImGui();
-            // シャドウ（CSM）調整 UI を同じ Light パネルに差し込む
-            if (Framework* fw = GetHostFramework()) {
-                if (ShadowMap* sm = fw->GetShadowMap()) {
-                    sm->OnImGui();
-                }
-            }
-        }));
+        [this]() { DrawLightPanel(); }));
     windows_.push_back(std::make_unique<CallbackWindow>("PostEffect",
-        [this]() { if (auto* p = GetHostPostEffect()) p->ShowImGui(); }));
+        [this]() { if (auto* p = GetHostPostEffect()) { p->ShowImGui(); } }));
     windows_.push_back(std::make_unique<CallbackWindow>("Particle",
-        [this]() {
-            if (gpuParticleManager_) {
-                gpuParticleManager_->OnImGui();
-            } else {
-                ImGui::TextDisabled("GPUParticleManager is not active in the current scene.");
-            }
-        }));
+        [this]() { DrawParticlePanel(); }));
     windows_.push_back(std::make_unique<CallbackWindow>("Highlights",
-        [this]() {
-            Scene* scene = GetActiveScene();
-            if (!scene) {
-                ImGui::TextDisabled("No active scene.");
-                return;
-            }
-            // PostEffect トグル
-            if (auto* pe = GetHostPostEffect(); pe && pe->maskedGrayscale) {
-                bool en = pe->maskedGrayscale->IsEnabled();
-                if (ImGui::Checkbox("Enable MaskedGrayscale", &en)) {
-                    pe->maskedGrayscale->SetEnabled(en);
-                }
-                float intensity = pe->maskedGrayscale->GetIntensity();
-                if (ImGui::SliderFloat("Intensity", &intensity, 0.0f, 1.0f)) {
-                    pe->maskedGrayscale->SetIntensity(intensity);
-                    pe->maskedGrayscale->UpdateConstantBuffer();
-                }
-            }
-            ImGui::Separator();
-
-            IImGuiEditable* selected = GetSelected();
-            ImGui::Text("Selected: %s",
-                selected ? selected->GetName().c_str() : "(none)");
-            if (ImGui::Button("Add Selected") && selected) {
-                scene->AddHighlight(selected);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Remove Selected") && selected) {
-                scene->RemoveHighlight(selected);
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Clear")) {
-                scene->ClearHighlights();
-            }
-
-            ImGui::Separator();
-            ImGui::Text("Highlighted (%d):",
-                static_cast<int>(scene->GetHighlights().size()));
-            for (auto* e : scene->GetHighlights()) {
-                if (e) {
-                    ImGui::BulletText("[%u] %s",
-                        static_cast<unsigned>(e->GetObjectId()),
-                        e->GetName().c_str());
-                }
-            }
-        }));
+        [this]() { DrawHighlightsPanel(); }));
     // Effect Editor（プレビューRT付き）
     auto effectEditor = std::make_unique<EffectEditorWindow>(dxCore_, srvManager_, this);
     effectEditor->Initialize();
@@ -364,126 +296,7 @@ void ImGuiManager::Initialize(HWND hwnd, DirectXCore* dxCore, SRVManager* srvMan
     // Effect Components パレット（コンポーネント追加用の独立した D&D ソースウィンドウ）
     windows_.push_back(std::make_unique<EffectPaletteWindow>());
     windows_.push_back(std::make_unique<CallbackWindow>("TimeControler",
-        [this]() {
-            Scene* scene = GetActiveScene();
-            const char* name = GetActiveSceneName();
-
-            // ===== シーン情報 =====
-            ImGui::Text("Current Scene:");
-            ImGui::SameLine();
-            ImGui::TextColored(kSceneNameColor, "%s",
-                (name && *name) ? name : "(none)");
-
-            ImGui::Separator();
-
-            // ===== シーンの切り替え（中身はホストが描く） =====
-            if (hostHooks_.drawSceneSwitcher &&
-                ImGui::CollapsingHeader("Scene Switch", ImGuiTreeNodeFlags_DefaultOpen)) {
-                hostHooks_.drawSceneSwitcher();
-            }
-
-            // ===== シーンタイムライン（シーク） =====
-            if (ImGui::CollapsingHeader("Scene Timeline", ImGuiTreeNodeFlags_DefaultOpen)) {
-                if (!scene) {
-                    ImGui::TextDisabled("No active scene.");
-                } else {
-                    float elapsed = scene->GetElapsedSeconds();
-                    float camT    = scene->GetCameraProgressT();
-
-                    ImGui::Text("Elapsed: %.2f sec", elapsed);
-
-                    // カメラ進行度。使うかどうかは Scene::GetCameraProgressT の override 次第
-                    if (camT >= 0.0f) {
-                        ImGui::Text("Camera Progress t: %.3f", camT);
-                    }
-
-                    // シークはシーンが総尺を申告している場合だけ有効
-                    const float seekMax = scene->GetSeekMaxSeconds();
-                    if (seekMax > 0.0f) {
-                        float seekValue = elapsed;
-                        if (ImGui::SliderFloat("Seek", &seekValue, 0.0f, seekMax, "%.2f sec")) {
-                            scene->Seek(seekValue);
-                        }
-                    } else {
-                        ImGui::TextDisabled("Seek: Scene::GetSeekMaxSeconds() を override すると有効になります");
-                    }
-
-                    if (ImGui::Button("-1s")) { scene->Seek(elapsed - 1.0f); }
-                    ImGui::SameLine();
-                    if (ImGui::Button("-0.1s")) { scene->Seek(elapsed - kSeekFineStepSeconds); }
-                    ImGui::SameLine();
-                    if (ImGui::Button("Reset")) { scene->Seek(0.0f); }
-                    ImGui::SameLine();
-                    if (ImGui::Button("+0.1s")) { scene->Seek(elapsed + kSeekFineStepSeconds); }
-                    ImGui::SameLine();
-                    if (ImGui::Button("+1s")) { scene->Seek(elapsed + 1.0f); }
-                }
-            }
-
-            ImGui::Spacing();
-
-            // ===== グローバル TimeScale =====
-            if (ImGui::CollapsingHeader("Global TimeScale", ImGuiTreeNodeFlags_DefaultOpen)) {
-                float globalScale = dxCore_ ? dxCore_->GetTimeScale() : 1.0f;
-                if (ImGui::SliderFloat("Global TimeScale", &globalScale, 0.0f, 4.0f, "%.2f")) {
-                    if (dxCore_) {
-                        dxCore_->SetTimeScale(globalScale);
-                    }
-                }
-                if (ImGui::Button("Pause##g"))  { if (dxCore_) dxCore_->SetTimeScale(0.0f); }
-                ImGui::SameLine();
-                if (ImGui::Button("0.25x##g")) { if (dxCore_) dxCore_->SetTimeScale(kTimeScalePresetSlowest); }
-                ImGui::SameLine();
-                if (ImGui::Button("0.5x##g"))  { if (dxCore_) dxCore_->SetTimeScale(kTimeScalePresetSlow); }
-                ImGui::SameLine();
-                if (ImGui::Button("1x##g"))    { if (dxCore_) dxCore_->SetTimeScale(1.0f); }
-                ImGui::SameLine();
-                if (ImGui::Button("2x##g"))    { if (dxCore_) dxCore_->SetTimeScale(kTimeScalePresetFast); }
-            }
-
-            ImGui::Spacing();
-
-            // ===== シーン別グループ TimeScale =====
-            if (ImGui::CollapsingHeader("Scene Time Groups", ImGuiTreeNodeFlags_DefaultOpen)) {
-                if (scene) {
-                    for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
-                        TimeGroup g = static_cast<TimeGroup>(i);
-                        float s = scene->GetTimeScale(g);
-                        char label[kTimeGroupLabelBufferSize];
-                        std::snprintf(label, sizeof(label), "%s##ts", GetTimeGroupName(g));
-                        if (ImGui::SliderFloat(label, &s, 0.0f, 4.0f, "%.2f")) {
-                            scene->SetTimeScale(g, s);
-                        }
-                    }
-                    ImGui::Spacing();
-
-                    if (ImGui::Button("All Pause")) {
-                        for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i)
-                            scene->SetTimeScale(static_cast<TimeGroup>(i), 0.0f);
-                    }
-                    ImGui::SameLine();
-                    if (ImGui::Button("All Play")) {
-                        for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i)
-                            scene->SetTimeScale(static_cast<TimeGroup>(i), 1.0f);
-                    }
-                    ImGui::SameLine();
-                    if (ImGui::Button("UI Only")) {
-                        // World/Player/Effect を止めて UI だけ動かす（ポーズ表現の雛形）
-                        for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i)
-                            scene->SetTimeScale(static_cast<TimeGroup>(i), 0.0f);
-                        scene->SetTimeScale(TimeGroup::UI, 1.0f);
-                    }
-
-                    ImGui::Spacing();
-                    ImGui::Text("dt World=%.4f Player=%.4f UI=%.4f",
-                        scene->GetScaledDeltaTime(TimeGroup::World),
-                        scene->GetScaledDeltaTime(TimeGroup::Player),
-                        scene->GetScaledDeltaTime(TimeGroup::UI));
-                } else {
-                    ImGui::TextDisabled("No active scene.");
-                }
-            }
-        }));
+        [this]() { DrawTimeControlPanel(); }));
     windows_.push_back(std::make_unique<CallbackWindow>("WebCam Devices",
         []() { CameraCapture::GetInstance()->LogDevicesToImGui(); }));
     windows_.push_back(std::make_unique<CallbackWindow>("QR Code",
@@ -491,15 +304,239 @@ void ImGuiManager::Initialize(HWND hwnd, DirectXCore* dxCore, SRVManager* srvMan
 
     // シーンエディタ（アセット一覧の非同期スキャン + 動的オブジェクト追加・削除）
     windows_.push_back(std::make_unique<SceneEditorWindow>(this));
-
-    // ここまでがエンジン標準のパネル。
-    // ゲーム固有パネルはホスト側が Initialize 後に
-    // AddWindow / AddCallbackWindow / AddInspectorSection / AddAssetBrowserSection で足す。
-
-    isInitialized_ = true;
-
-#endif // !_DEBUG
 }
+
+void ImGuiManager::DrawCameraPanel() {
+    // ===== Debug Camera toggle =====
+    Scene* scene = GetActiveScene();
+    if (scene) {
+        bool useDebug = scene->GetUseDebugCamera();
+        if (ImGui::Checkbox("Use Debug Camera", &useDebug)) {
+            scene->SetUseDebugCamera(useDebug);
+        }
+        if (useDebug) {
+            if (DebugCamera* dc = scene->GetDebugCamera()) {
+                ImGui::TextDisabled("L-Drag: Orbit  /  M-Drag: Pan  /  Wheel: Zoom");
+
+                // ホイール/ドラッグで変わった現在値を毎フレーム反映
+                Vector3 pivot = dc->GetPivot();
+                float pivotV[3] = { pivot.x, pivot.y, pivot.z };
+                if (ImGui::DragFloat3("Pivot", pivotV, 0.1f)) {
+                    dc->SetPivot({ pivotV[0], pivotV[1], pivotV[2] });
+                }
+
+                float distance = dc->GetDistance();
+                if (ImGui::DragFloat("Distance", &distance, 0.1f, 0.1f, 100000.0f)) {
+                    dc->SetDistance(distance);
+                }
+
+                float fovYDeg = RadToDeg(dc->GetFovY());
+                if (ImGui::DragFloat("Fov Y (deg)", &fovYDeg, 0.5f, 10.0f, 120.0f)) {
+                    dc->SetFovY(DegToRad(fovYDeg));
+                }
+            }
+        }
+        ImGui::Separator();
+    }
+    // ===== Scene camera info =====
+    if (camera_) {
+        camera_->OnImGui();
+    }
+}
+
+void ImGuiManager::DrawLightPanel() {
+    LightManager::GetInstance()->OnImGui();
+    // シャドウ（CSM）調整 UI を同じ Light パネルに差し込む
+    if (Framework* fw = GetHostFramework()) {
+        if (ShadowMap* sm = fw->GetShadowMap()) {
+            sm->OnImGui();
+        }
+    }
+}
+
+void ImGuiManager::DrawParticlePanel() {
+    if (gpuParticleManager_) {
+        gpuParticleManager_->OnImGui();
+    } else {
+        ImGui::TextDisabled("GPUParticleManager is not active in the current scene.");
+    }
+}
+
+void ImGuiManager::DrawHighlightsPanel() {
+    Scene* scene = GetActiveScene();
+    if (!scene) {
+        ImGui::TextDisabled("No active scene.");
+        return;
+    }
+    // PostEffect トグル
+    if (auto* pe = GetHostPostEffect(); pe && pe->maskedGrayscale) {
+        bool en = pe->maskedGrayscale->IsEnabled();
+        if (ImGui::Checkbox("Enable MaskedGrayscale", &en)) {
+            pe->maskedGrayscale->SetEnabled(en);
+        }
+        float intensity = pe->maskedGrayscale->GetIntensity();
+        if (ImGui::SliderFloat("Intensity", &intensity, 0.0f, 1.0f)) {
+            pe->maskedGrayscale->SetIntensity(intensity);
+            pe->maskedGrayscale->UpdateConstantBuffer();
+        }
+    }
+    ImGui::Separator();
+
+    IImGuiEditable* selected = GetSelected();
+    ImGui::Text("Selected: %s",
+        selected ? selected->GetName().c_str() : "(none)");
+    if (ImGui::Button("Add Selected") && selected) {
+        scene->AddHighlight(selected);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Remove Selected") && selected) {
+        scene->RemoveHighlight(selected);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Clear")) {
+        scene->ClearHighlights();
+    }
+
+    ImGui::Separator();
+    ImGui::Text("Highlighted (%d):",
+        static_cast<int>(scene->GetHighlights().size()));
+    for (auto* e : scene->GetHighlights()) {
+        if (e) {
+            ImGui::BulletText("[%u] %s",
+                static_cast<unsigned>(e->GetObjectId()),
+                e->GetName().c_str());
+        }
+    }
+}
+
+void ImGuiManager::DrawTimeControlPanel() {
+    Scene* scene = GetActiveScene();
+    const char* name = GetActiveSceneName();
+
+    // ===== シーン情報 =====
+    ImGui::Text("Current Scene:");
+    ImGui::SameLine();
+    ImGui::TextColored(kSceneNameColor, "%s",
+        (name && *name) ? name : "(none)");
+
+    ImGui::Separator();
+
+    // ===== シーンの切り替え（中身はホストが描く） =====
+    if (hostHooks_.drawSceneSwitcher &&
+        ImGui::CollapsingHeader("Scene Switch", ImGuiTreeNodeFlags_DefaultOpen)) {
+        hostHooks_.drawSceneSwitcher();
+    }
+
+    DrawSceneTimeline(scene);
+
+    ImGui::Spacing();
+
+    DrawGlobalTimeScale();
+
+    ImGui::Spacing();
+
+    DrawSceneTimeGroups(scene);
+}
+
+void ImGuiManager::DrawSceneTimeline(Scene* scene) {
+    if (ImGui::CollapsingHeader("Scene Timeline", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (!scene) {
+            ImGui::TextDisabled("No active scene.");
+        } else {
+            float elapsed = scene->GetElapsedSeconds();
+            float camT    = scene->GetCameraProgressT();
+
+            ImGui::Text("Elapsed: %.2f sec", elapsed);
+
+            // カメラ進行度。使うかどうかは Scene::GetCameraProgressT の override 次第
+            if (camT >= 0.0f) {
+                ImGui::Text("Camera Progress t: %.3f", camT);
+            }
+
+            // シークはシーンが総尺を申告している場合だけ有効
+            const float seekMax = scene->GetSeekMaxSeconds();
+            if (seekMax > 0.0f) {
+                float seekValue = elapsed;
+                if (ImGui::SliderFloat("Seek", &seekValue, 0.0f, seekMax, "%.2f sec")) {
+                    scene->Seek(seekValue);
+                }
+            } else {
+                ImGui::TextDisabled("Seek: Scene::GetSeekMaxSeconds() を override すると有効になります");
+            }
+
+            if (ImGui::Button("-1s")) { scene->Seek(elapsed - 1.0f); }
+            ImGui::SameLine();
+            if (ImGui::Button("-0.1s")) { scene->Seek(elapsed - kSeekFineStepSeconds); }
+            ImGui::SameLine();
+            if (ImGui::Button("Reset")) { scene->Seek(0.0f); }
+            ImGui::SameLine();
+            if (ImGui::Button("+0.1s")) { scene->Seek(elapsed + kSeekFineStepSeconds); }
+            ImGui::SameLine();
+            if (ImGui::Button("+1s")) { scene->Seek(elapsed + 1.0f); }
+        }
+    }
+}
+
+void ImGuiManager::DrawGlobalTimeScale() {
+    if (ImGui::CollapsingHeader("Global TimeScale", ImGuiTreeNodeFlags_DefaultOpen)) {
+        float globalScale = dxCore_ ? dxCore_->GetTimeScale() : 1.0f;
+        if (ImGui::SliderFloat("Global TimeScale", &globalScale, 0.0f, 4.0f, "%.2f")) {
+            if (dxCore_) {
+                dxCore_->SetTimeScale(globalScale);
+            }
+        }
+        if (ImGui::Button("Pause##g"))  { if (dxCore_) { dxCore_->SetTimeScale(0.0f); } }
+        ImGui::SameLine();
+        if (ImGui::Button("0.25x##g")) { if (dxCore_) { dxCore_->SetTimeScale(kTimeScalePresetSlowest); } }
+        ImGui::SameLine();
+        if (ImGui::Button("0.5x##g"))  { if (dxCore_) { dxCore_->SetTimeScale(kTimeScalePresetSlow); } }
+        ImGui::SameLine();
+        if (ImGui::Button("1x##g"))    { if (dxCore_) { dxCore_->SetTimeScale(1.0f); } }
+        ImGui::SameLine();
+        if (ImGui::Button("2x##g"))    { if (dxCore_) { dxCore_->SetTimeScale(kTimeScalePresetFast); } }
+    }
+}
+
+void ImGuiManager::DrawSceneTimeGroups(Scene* scene) {
+    if (ImGui::CollapsingHeader("Scene Time Groups", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (scene) {
+            for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+                TimeGroup g = static_cast<TimeGroup>(i);
+                float s = scene->GetTimeScale(g);
+                char label[kTimeGroupLabelBufferSize];
+                std::snprintf(label, sizeof(label), "%s##ts", GetTimeGroupName(g));
+                if (ImGui::SliderFloat(label, &s, 0.0f, 4.0f, "%.2f")) {
+                    scene->SetTimeScale(g, s);
+                }
+            }
+            ImGui::Spacing();
+
+            if (ImGui::Button("All Pause")) {
+                SetAllTimeScales(scene, 0.0f);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("All Play")) {
+                SetAllTimeScales(scene, 1.0f);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("UI Only")) {
+                // World/Player/Effect を止めて UI だけ動かす（ポーズ表現の雛形）
+                SetAllTimeScales(scene, 0.0f);
+                scene->SetTimeScale(TimeGroup::UI, 1.0f);
+            }
+
+            ImGui::Spacing();
+            ImGui::Text("dt World=%.4f Player=%.4f UI=%.4f",
+                scene->GetScaledDeltaTime(TimeGroup::World),
+                scene->GetScaledDeltaTime(TimeGroup::Player),
+                scene->GetScaledDeltaTime(TimeGroup::UI));
+        } else {
+            ImGui::TextDisabled("No active scene.");
+        }
+    }
+}
+
+#endif // _DEBUG
 
 void ImGuiManager::Shutdown() {
 #ifdef _DEBUG

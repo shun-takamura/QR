@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include "MathUtility.h"
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -15,10 +17,6 @@
 namespace {
 	// 時間の長さの下限 [秒]（0 で割らないように）
 	constexpr float kMinSeconds = 1e-3f;
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 長さの下限 [m]（0 で割らないように）
 	constexpr float kMinLength = 1e-3f;
 
@@ -28,11 +26,6 @@ namespace {
 	// 縦穴の単位を置く枠の数（8m × 10 = 80m。unitsAboveLift_ の上限はこれで決まる）
 	constexpr int kMaxShaftUnits = 10;
 
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Scale(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
 }
 
 HubLiftDescent::HubLiftDescent() = default;
@@ -117,7 +110,7 @@ float HubLiftDescent::SpeedAt(float time) const {
 		return descentSpeed_;
 	}
 	const float u = t / a;
-	return descentSpeed_ * u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
+	return descentSpeed_ * Easing::SmoothStep01(u);
 }
 
 float HubLiftDescent::GetUiCollapse() const {

@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -36,18 +37,6 @@ namespace {
 	// TextRenderer のフォントの高さ（Framework::Initialize の MPLUS1p 32px）
 	constexpr float kFontPixelHeight = 32.0f;
 	constexpr float kDegToRad = kPi / 180.0f;
-	// なめらかな補間 3u²−2u³ の u² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
-	// よりなめらかな補間 6u⁵−15u⁴+10u³ の u⁵ の係数
-	constexpr float kSmootherStepQuinticCoeff = 6.0f;
-	// よりなめらかな補間 6u⁵−15u⁴+10u³ の u⁴ の係数
-	constexpr float kSmootherStepQuarticCoeff = 15.0f;
-	// よりなめらかな補間 6u⁵−15u⁴+10u³ の u³ の係数
-	constexpr float kSmootherStepCubicCoeff = 10.0f;
-	// JSON の配列を RGB として読むのに要る要素数
-	constexpr size_t kRgbComponentCount = 3;
-	// RGB の成分の数（読むループの回数）
-	constexpr int kRgbChannelCount = 3;
 	// 秒数・幅がこれ以下なら 0 とみなす（0 割りを避ける）
 	constexpr float kNearZero = 1e-3f;
 	// カメラを引く秒数の下限 [秒]（0 割りを避ける）
@@ -75,38 +64,6 @@ namespace {
 	// 純度を 0.1 単位に丸めるための倍率
 	constexpr float kPurityRoundScale = 10.0f;
 
-	/// <summary>0〜1 のなめらかな補間（3u²−2u³）</summary>
-	/// <param name="u">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepCubicCoeff - 2.0f * u);
-	}
-	/// <summary>0〜1 のよりなめらかな補間（6u⁵−15u⁴+10u³）</summary>
-	/// <param name="u">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float SmootherStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * u * (u * (u * kSmootherStepQuinticCoeff - kSmootherStepQuarticCoeff) + kSmootherStepCubicCoeff);
-	}
-
-	using JsonTuning::ReadFloat;
-	using JsonTuning::WriteFloat;
-	/// <summary>要素 3 つ以上の JSON 配列を RGB として読む（配列でなければ今の値のまま）</summary>
-	/// <param name="node">読む配列</param>
-	/// <param name="value">読み書きする色</param>
-	void ReadColor3(const JsonValue& node, float (&value)[3]) {
-		if (!node.IsArray() || node.Size() < kRgbComponentCount) {
-			return;
-		}
-		for (int i = 0; i < kRgbChannelCount; ++i) value[i] = static_cast<float>(node[static_cast<size_t>(i)].AsDouble(value[i]));
-	}
-	/// <summary>RGB を要素 3 つの JSON 配列にする</summary>
-	/// <param name="c">色</param>
-	/// <returns>[r, g, b] の配列</returns>
-	JsonValue MakeColor3(const float (&c)[3]) {
-		return MakeVector3({ c[0], c[1], c[2] });
-	}
 }
 
 GameOverScene::GameOverScene() = default;
@@ -233,7 +190,7 @@ void GameOverScene::UpdateFlow(float deltaTime) {
 		optionsAlpha_ = optionsFadeOutSeconds_ > kNearZero ? (std::max)(optionsAlpha_ - deltaTime / optionsFadeOutSeconds_, 0.0f) : 0.0f;
 		// 球の光が強まる（賭けたエーテルで機体を組み直す）
 		const float t = riseSeconds_ > kNearZero ? std::clamp(stepTime_ / riseSeconds_, 0.0f, 1.0f) : 1.0f;
-		vessel_->SetGlowBoost(1.0f + (riseGlowBoost_ - 1.0f) * SmoothStep01(t));
+		vessel_->SetGlowBoost(1.0f + (riseGlowBoost_ - 1.0f) * Easing::SmoothStep01(t));
 		if (t >= 1.0f) {
 			step_ = Step::Leaving;
 			if (chosen_ == Option::BossRetry) {
@@ -248,7 +205,7 @@ void GameOverScene::UpdateFlow(float deltaTime) {
 		optionsAlpha_ = optionsFadeOutSeconds_ > kNearZero ? (std::max)(optionsAlpha_ - deltaTime / optionsFadeOutSeconds_, 0.0f) : 0.0f;
 		// 残ったエーテルが支柱を伝って泉へ下りる（＝手元に戻る）
 		const float t = returnSeconds_ > kNearZero ? std::clamp(stepTime_ / returnSeconds_, 0.0f, 1.0f) : 1.0f;
-		vessel_->SetFill(returnFillFrom_ * (1.0f - SmoothStep01(t)), true);
+		vessel_->SetFill(returnFillFrom_ * (1.0f - Easing::SmoothStep01(t)), true);
 		if (t >= 1.0f) {
 			vessel_->GetPillarFlow()->StopDescend();
 		}
@@ -273,11 +230,8 @@ void GameOverScene::UpdateCamera(float deltaTime) {
 	} else {
 		pullTimer_ += deltaTime;
 	}
-	const float t = SmootherStep01((pullTimer_ - pullDelay_) / (std::max)(pullSeconds_, kMinPullSeconds));
-	auto lerp = [t](const Vector3& a, const Vector3& b) {
-		return Vector3{ a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t };
-	};
-	room_->SetCameraPose(lerp(cameraNearPos_, cameraFarPos_), lerp(cameraNearRotDeg_, cameraFarRotDeg_));
+	const float t = Easing::SmootherStep01((pullTimer_ - pullDelay_) / (std::max)(pullSeconds_, kMinPullSeconds));
+	room_->SetCameraPose(Lerp(cameraNearPos_, cameraFarPos_, t), Lerp(cameraNearRotDeg_, cameraFarRotDeg_, t));
 }
 
 void GameOverScene::EmitCursorRing() {
@@ -435,7 +389,7 @@ void GameOverScene::DrawOptions() {
 		return;
 	}
 
-	const float a = SmoothStep01(optionsAlpha_);
+	const float a = Easing::SmoothStep01(optionsAlpha_);
 	const float screenW = static_cast<float>(GetDxCore()->GetUIWidth());
 	std::vector<OptionRect> rects;
 	LayoutOptions(rects);
@@ -450,7 +404,7 @@ void GameOverScene::DrawOptions() {
 		const float columnW = screenW / static_cast<float>(kColumns);
 		for (int c = 0; c < kColumns; ++c) {
 			const float u = (static_cast<float>(c) + 0.5f) / static_cast<float>(kColumns);
-			const float edge = SmoothStep01((std::min)(u, 1.0f - u) / (std::max)(bandEdgeFade_, kNearZero));
+			const float edge = Easing::SmoothStep01((std::min)(u, 1.0f - u) / (std::max)(bandEdgeFade_, kNearZero));
 			for (int r = 0; r < kRows; ++r) {
 				const float h = bandHeight_ * (1.0f + static_cast<float>(r) * kBandRowHeightGrowth);
 				const float k = r == 0 ? 1.0f : kBandEdgeRowDensity;
@@ -491,7 +445,7 @@ void GameOverScene::LayoutOptions(std::vector<OptionRect>& rects) const {
 	if (!tr->IsInitialized() || options_.empty()) {
 		return;
 	}
-	const float a = SmoothStep01(optionsAlpha_);
+	const float a = Easing::SmoothStep01(optionsAlpha_);
 	const float screenW = static_cast<float>(GetDxCore()->GetUIWidth());
 	const float screenH = static_cast<float>(GetDxCore()->GetUIHeight());
 	const float y = screenH * optionsYRatio_ + (1.0f - a) * optionsRisePixels_;
@@ -543,7 +497,7 @@ void GameOverScene::DrawPurityTag() {
 	const float lo = (std::min)(death_.difficultyBefore, death_.difficultyAfter);
 	const float hi = (std::max)(death_.difficultyBefore, death_.difficultyAfter);
 	const float purity = std::clamp(minD + (maxD - minD) * u, lo, hi);
-	room_->DrawPurityTag(std::round(purity * kPurityRoundScale) / kPurityRoundScale, SmoothStep01(tagAlpha_), tagScale_, tagOffset_, outlineGold_);
+	room_->DrawPurityTag(std::round(purity * kPurityRoundScale) / kPurityRoundScale, Easing::SmoothStep01(tagAlpha_), tagScale_, tagOffset_, outlineGold_);
 	TextRenderer::GetInstance()->Flush();
 }
 
@@ -562,101 +516,69 @@ void GameOverScene::DrawBloomSources() {
 	}
 }
 
+template <class Self, class Visitor>
+void GameOverScene::VisitTuning(Self& self, const Visitor& v) {
+	if constexpr (!Visitor::kIsReader) {
+		v.Json()["_comment"] = JsonValue(std::string("19_GameOverAndDifficulty.md §4.6 G6。ガラスとエーテルの見た目は EtherVesselGlass.json（G5）、エーテルの状態は EtherState.json"));
+	}
+	v.Section("camera", [&self](const auto& cam) {
+		cam("nearPos", self.cameraNearPos_);
+		cam("nearRotDeg", self.cameraNearRotDeg_);
+		cam("farPos", self.cameraFarPos_);
+		cam("farRotDeg", self.cameraFarRotDeg_);
+		cam("pullDelay", self.pullDelay_);
+		cam("pullSeconds", self.pullSeconds_);
+	});
+	v.Section("flow", [&self](const auto& flow) {
+		flow("drainDelay", self.drainDelay_);
+		flow("drainSeconds", self.drainSeconds_);
+		flow("tickSettleSeconds", self.tickSettleSeconds_);
+		flow("optionsFadeSeconds", self.optionsFadeSeconds_);
+		flow("optionsFadeOutSeconds", self.optionsFadeOutSeconds_);
+		flow("riseSeconds", self.riseSeconds_);
+		flow("riseGlowBoost", self.riseGlowBoost_);
+		flow("particleStopRatio", self.particleStopRatio_);
+		flow("returnSeconds", self.returnSeconds_);
+		flow("returnTailSeconds", self.returnTailSeconds_);
+	});
+	v.Section("text", [&self](const auto& text) {
+		text("yRatio", self.optionsYRatio_);
+		text("gap", self.optionsGap_);
+		text("scale", self.optionsScale_);
+		text("risePixels", self.optionsRisePixels_);
+		text("outlineGold", self.outlineGold_);
+		text("glowIntensity", self.glowIntensity_);
+		text("underlineOffset", self.underlineOffset_);
+		text("underlineThickness", self.underlineThickness_);
+		text("hitPadding", self.hitPadding_);
+		text("tagScale", self.tagScale_);
+		text("tagOffset", self.tagOffset_);
+		text("tagFadeSeconds", self.tagFadeSeconds_);
+		text("bandColor", self.bandColor_);
+		text("bandAlpha", self.bandAlpha_);
+		text("bandHeight", self.bandHeight_);
+		text("bandEdgeFade", self.bandEdgeFade_);
+	});
+	// 器の部屋は自分の欄を読み書きする
+	if constexpr (Visitor::kIsReader) {
+		self.room_->LoadTuning(v.Json());
+	} else {
+		self.room_->SaveTuning(v.Json());
+	}
+}
+
 bool GameOverScene::LoadTuning() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kTuningPath, root)) {
 		return false;
 	}
-	const JsonValue& root = loaded;
-
-	const JsonValue& cam = root["camera"];
-	cameraNearPos_ = ReadVector3(cam["nearPos"], cameraNearPos_);
-	cameraNearRotDeg_ = ReadVector3(cam["nearRotDeg"], cameraNearRotDeg_);
-	cameraFarPos_ = ReadVector3(cam["farPos"], cameraFarPos_);
-	cameraFarRotDeg_ = ReadVector3(cam["farRotDeg"], cameraFarRotDeg_);
-	ReadFloat(cam, "pullDelay", pullDelay_);
-	ReadFloat(cam, "pullSeconds", pullSeconds_);
-
-	const JsonValue& flow = root["flow"];
-	ReadFloat(flow, "drainDelay", drainDelay_);
-	ReadFloat(flow, "drainSeconds", drainSeconds_);
-	ReadFloat(flow, "tickSettleSeconds", tickSettleSeconds_);
-	ReadFloat(flow, "optionsFadeSeconds", optionsFadeSeconds_);
-	ReadFloat(flow, "optionsFadeOutSeconds", optionsFadeOutSeconds_);
-	ReadFloat(flow, "riseSeconds", riseSeconds_);
-	ReadFloat(flow, "riseGlowBoost", riseGlowBoost_);
-	ReadFloat(flow, "particleStopRatio", particleStopRatio_);
-	ReadFloat(flow, "returnSeconds", returnSeconds_);
-	ReadFloat(flow, "returnTailSeconds", returnTailSeconds_);
-
-	const JsonValue& text = root["text"];
-	ReadFloat(text, "yRatio", optionsYRatio_);
-	ReadFloat(text, "gap", optionsGap_);
-	ReadFloat(text, "scale", optionsScale_);
-	ReadFloat(text, "risePixels", optionsRisePixels_);
-	ReadColor3(text["outlineGold"], outlineGold_);
-	ReadFloat(text, "glowIntensity", glowIntensity_);
-	ReadFloat(text, "underlineOffset", underlineOffset_);
-	ReadFloat(text, "underlineThickness", underlineThickness_);
-	ReadFloat(text, "hitPadding", hitPadding_);
-	ReadFloat(text, "tagScale", tagScale_);
-	ReadFloat(text, "tagOffset", tagOffset_);
-	ReadFloat(text, "tagFadeSeconds", tagFadeSeconds_);
-	ReadColor3(text["bandColor"], bandColor_);
-	ReadFloat(text, "bandAlpha", bandAlpha_);
-	ReadFloat(text, "bandHeight", bandHeight_);
-	ReadFloat(text, "bandEdgeFade", bandEdgeFade_);
-
-	room_->LoadTuning(root);
+	VisitTuning(*this, JsonTuning::Reader(root));
 	return true;
 }
 
 void GameOverScene::SaveTuning() const {
 	JsonValue root = JsonValue::MakeObject();
-	root["_comment"] = JsonValue(std::string("19_GameOverAndDifficulty.md §4.6 G6。ガラスとエーテルの見た目は EtherVesselGlass.json（G5）、エーテルの状態は EtherState.json"));
-
-	JsonValue& cam = root["camera"];
-	cam = JsonValue::MakeObject();
-	cam["nearPos"] = MakeVector3(cameraNearPos_);
-	cam["nearRotDeg"] = MakeVector3(cameraNearRotDeg_);
-	cam["farPos"] = MakeVector3(cameraFarPos_);
-	cam["farRotDeg"] = MakeVector3(cameraFarRotDeg_);
-	WriteFloat(cam, "pullDelay", pullDelay_);
-	WriteFloat(cam, "pullSeconds", pullSeconds_);
-
-	JsonValue& flow = root["flow"];
-	flow = JsonValue::MakeObject();
-	WriteFloat(flow, "drainDelay", drainDelay_);
-	WriteFloat(flow, "drainSeconds", drainSeconds_);
-	WriteFloat(flow, "tickSettleSeconds", tickSettleSeconds_);
-	WriteFloat(flow, "optionsFadeSeconds", optionsFadeSeconds_);
-	WriteFloat(flow, "optionsFadeOutSeconds", optionsFadeOutSeconds_);
-	WriteFloat(flow, "riseSeconds", riseSeconds_);
-	WriteFloat(flow, "riseGlowBoost", riseGlowBoost_);
-	WriteFloat(flow, "particleStopRatio", particleStopRatio_);
-	WriteFloat(flow, "returnSeconds", returnSeconds_);
-	WriteFloat(flow, "returnTailSeconds", returnTailSeconds_);
-
-	JsonValue& text = root["text"];
-	text = JsonValue::MakeObject();
-	WriteFloat(text, "yRatio", optionsYRatio_);
-	WriteFloat(text, "gap", optionsGap_);
-	WriteFloat(text, "scale", optionsScale_);
-	WriteFloat(text, "risePixels", optionsRisePixels_);
-	text["outlineGold"] = MakeColor3(outlineGold_);
-	WriteFloat(text, "glowIntensity", glowIntensity_);
-	WriteFloat(text, "underlineOffset", underlineOffset_);
-	WriteFloat(text, "underlineThickness", underlineThickness_);
-	WriteFloat(text, "hitPadding", hitPadding_);
-	WriteFloat(text, "tagScale", tagScale_);
-	WriteFloat(text, "tagOffset", tagOffset_);
-	WriteFloat(text, "tagFadeSeconds", tagFadeSeconds_);
-	text["bandColor"] = MakeColor3(bandColor_);
-	WriteFloat(text, "bandAlpha", bandAlpha_);
-	WriteFloat(text, "bandHeight", bandHeight_);
-	WriteFloat(text, "bandEdgeFade", bandEdgeFade_);
-
-	room_->SaveTuning(root);
+	VisitTuning(*this, JsonTuning::Writer(root));
 	JsonTuning::SaveFile(kTuningPath, root);
 }
 
@@ -711,7 +633,7 @@ void GameOverScene::OnImGui() {
 				// デバッグカメラで探した位置をそのまま写す（シーンのカメラはデバッグカメラに差し替わっている）
 				const Vector3& t = room_->GetCamera()->GetTranslate();
 				const Vector3& o = room_->GetOrigin();
-				cameraNearPos_ = { t.x - o.x, t.y - o.y, t.z - o.z };
+				cameraNearPos_ = Subtract(t, o);
 				const Vector3& r = room_->GetCamera()->GetRotate();
 				cameraNearRotDeg_ = { r.x / kDegToRad, r.y / kDegToRad, r.z / kDegToRad };
 			}
@@ -719,7 +641,7 @@ void GameOverScene::OnImGui() {
 			if (ImGui::Button("Far <- Debug Cam") && GetUseDebugCamera()) {
 				const Vector3& t = room_->GetCamera()->GetTranslate();
 				const Vector3& o = room_->GetOrigin();
-				cameraFarPos_ = { t.x - o.x, t.y - o.y, t.z - o.z };
+				cameraFarPos_ = Subtract(t, o);
 				const Vector3& r = room_->GetCamera()->GetRotate();
 				cameraFarRotDeg_ = { r.x / kDegToRad, r.y / kDegToRad, r.z / kDegToRad };
 			}

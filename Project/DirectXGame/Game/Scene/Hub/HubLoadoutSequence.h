@@ -104,6 +104,11 @@ public:
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
 	void SaveTuning(JsonValue& node) const;
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& v);
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 

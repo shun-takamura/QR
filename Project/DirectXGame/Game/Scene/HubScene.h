@@ -89,6 +89,16 @@ public:
 	void OnImGuiTuning();
 
 private:
+	// OnImGuiTuning の中身（Debug だけ定義）
+	/// <summary>保存・読み直し・今の状態・タイトルへ戻る白フェード・見た目・機体・神殿</summary>
+	void DrawHubTuningHeader();
+	/// <summary>タイトルからの入場・乗り込み・コクピットの起動・降りる演出</summary>
+	void DrawHubArrivalSections();
+	/// <summary>リフトの降下・賭ける画面・機体設定</summary>
+	void DrawHubDepartureSections();
+	/// <summary>コクピットの灯り・ハッチの表示板・ステージ選択のコンソール</summary>
+	void DrawHubCockpitSections();
+
 	enum class State {
 		Entering,    // タイトルから入って、時計の門の扉の前から待機の視点まで歩く
 		Waiting,     // 足場で待機
@@ -107,6 +117,11 @@ private:
 	void LoadTuning();
 	/// <summary>シーンと各部品の調整値を Hub.json へ書き出す</summary>
 	void SaveTuning() const;
+	/// <summary>Hub.json のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& v);
 
 	/// <summary>待機のメニュー（「搭乗」で乗り込み、キャンセル・「タイトルに戻る」でタイトルへ）。デモモードは「搭乗」を自動で選ぶ</summary>
 	void UpdateWaiting();

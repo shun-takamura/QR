@@ -37,7 +37,7 @@ public:
 		timer_ += dt;
 
 		if (phase_ == Phase::Telegraph) {
-			SetBossTelegraphTint(ctx, { 1.0f, kTelegraphGreen, kTelegraphBlue }, timer_, telegraphTime_); // 弾幕系=黄 / 近接系=白
+			SetBossTelegraphTint(ctx, kBossBarrageTelegraphTint, timer_, telegraphTime_);
 			// 予兆（攻撃なし）。将来ここで telegraph エフェクトを鳴らす。
 			if (timer_ >= telegraphTime_) {
 				FireAtPlayer(ctx);
@@ -59,10 +59,6 @@ public:
 	bool IsFinished() const override { return phase_ == Phase::Done; }
 
 private:
-	// 予兆の点滅色（弾幕系＝黄）の緑の成分
-	static constexpr float kTelegraphGreen = 0.9f;
-	// 予兆の点滅色（弾幕系＝黄）の青の成分
-	static constexpr float kTelegraphBlue = 0.2f;
 	// これより自機に近いときは撃たない（向きが決まらない）[m]
 	static constexpr float kNearZeroLength = 1e-4f;
 

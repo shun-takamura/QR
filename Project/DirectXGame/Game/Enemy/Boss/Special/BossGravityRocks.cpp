@@ -5,6 +5,7 @@
 #include "Quaternion.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef USE_IMGUI
 #include "imgui.h"
@@ -39,15 +40,6 @@ namespace {
 	constexpr float kMinRiseTime = 0.1f;
 	// 長さ 0 とみなす距離 [m]
 	constexpr float kNearZero = 1e-4f;
-
-	inline Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	inline Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	inline Vector3 Mul(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
-
-	float EaseOutCubic(float t) {
-		const float u = 1.0f - t;
-		return 1.0f - u * u * u;
-	}
 
 	// 調整値の float と JSON のキー・ImGui の名前の組
 	struct FloatField {
@@ -212,10 +204,10 @@ void BossGravityRocks::BreakRock(Rock& rock, float speed, float spin) {
 	for (size_t f = 0; f < fragments_.size(); ++f) {
 		FragmentState& fs = rock.fragments[f];
 		fs.position = TransformCoordinate(fragments_[f].center, rock.brokenWorld);
-		Vector3 dir = Sub(fs.position, rock.position);
+		Vector3 dir = Subtract(fs.position, rock.position);
 		const float len = Length(dir);
-		dir = len > kNearZero ? Mul(dir, 1.0f / len) : Vector3{ 0.0f, 1.0f, 0.0f };
-		fs.velocity = Mul(dir, speed * (kSpeedJitterMin + (1.0f - kSpeedJitterMin) * unit(rng_)));
+		dir = len > kNearZero ? Scale(dir, 1.0f / len) : Vector3{ 0.0f, 1.0f, 0.0f };
+		fs.velocity = Scale(dir, speed * (kSpeedJitterMin + (1.0f - kSpeedJitterMin) * unit(rng_)));
 		const Vector3 axis{ unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f, unit(rng_) * 2.0f - 1.0f };
 		fs.spinAxis = Length(axis) > kNearZero ? Normalize(axis) : Vector3{ 0.0f, 1.0f, 0.0f };
 		fs.spinSpeed = spin * (kSpeedJitterMin + (1.0f - kSpeedJitterMin) * unit(rng_));
@@ -256,9 +248,9 @@ void BossGravityRocks::Sweep(const Vector3& origin) {
 		for (FragmentState& fs : rock.fragments) {
 			Vector3 away{ fs.position.x - origin.x, 0.0f, fs.position.z - origin.z };
 			const float len = Length(away);
-			away = len > kNearZero ? Mul(away, 1.0f / len) : Vector3{ 1.0f, 0.0f, 0.0f };
+			away = len > kNearZero ? Scale(away, 1.0f / len) : Vector3{ 1.0f, 0.0f, 0.0f };
 			const float speed = tuning_.sweepSpeed * (kSweepJitterMin + (kSweepJitterMax - kSweepJitterMin) * unit(rng_));
-			fs.velocity = Mul(away, speed);
+			fs.velocity = Scale(away, speed);
 			fs.velocity.y = tuning_.sweepUp * (kSweepUpJitterMin + (1.0f - kSweepUpJitterMin) * unit(rng_));
 			fs.resting = false;
 			fs.fadeDelay = 0.0f;
@@ -296,7 +288,7 @@ void BossGravityRocks::UpdateRock(Rock& rock, float dt) {
 		rock.riseTimer += dt;
 		const float span = (std::max)(riseDuration_ - tuning_.riseStagger, kMinRiseTime);
 		const float t = std::clamp((rock.riseTimer - rock.riseDelay) / span, 0.0f, 1.0f);
-		const float e = EaseOutCubic(t);
+		const float e = Easing::EaseOutCubic(t);
 		rock.position.y = rock.buriedY + (rock.hoverY - rock.buriedY) * e;
 		rock.yaw += rock.spinSpeed * dt * e;
 		if (t >= 1.0f) {
@@ -344,9 +336,9 @@ void BossGravityRocks::UpdateFragments(Rock& rock, float dt) {
 		} else {
 			// 重力が戻るまでは反重力でゆっくり浮き、少しずつ止まる
 			fs.velocity.y += tuning_.antiGravity * dt;
-			fs.velocity = Mul(fs.velocity, (std::max)(1.0f - tuning_.drag * dt, 0.0f));
+			fs.velocity = Scale(fs.velocity, (std::max)(1.0f - tuning_.drag * dt, 0.0f));
 		}
-		fs.position = Add(fs.position, Mul(fs.velocity, dt));
+		fs.position = Add(fs.position, Scale(fs.velocity, dt));
 		fs.angle += fs.spinSpeed * dt;
 
 		if (!gravityOn_) {
@@ -375,7 +367,7 @@ void BossGravityRocks::WritePoses(Rock& rock) {
 		const FragmentState& fs = rock.fragments[f];
 		FracturedMeshRenderer::FragmentPose& pose = rock.poses[f];
 		const Vector3 local = TransformCoordinate(fs.position, rock.brokenWorldInverse);
-		pose.offset = Sub(local, fragments_[f].center);
+		pose.offset = Subtract(local, fragments_[f].center);
 		pose.rotation = MakeRotateAxisAngleQuaternion(fs.spinAxis, fs.angle);
 	}
 }

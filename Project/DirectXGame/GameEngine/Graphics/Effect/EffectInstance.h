@@ -287,4 +287,100 @@ private:
         bool visible = false;              // このフレームに描く物があるか
     };
     std::vector<RibbonRuntime> ribbons_;
+
+    // ----- Update の部品（成分の種類ごと） -----
+
+    /// <summary>Ribbon の描く点（先頭→末尾）</summary>
+    struct RibbonDrawPoint {
+        Vector3 pos;
+        float t;          // 0=先頭 / 1=末尾
+        float widthScale; // 幅の倍率
+    };
+    /// <summary>Ribbon の index 番のメッシュを用意する（mode・点の数が変わったら作り直す）</summary>
+    /// <param name="index">Ribbon の番号</param>
+    /// <param name="capacity">メッシュの点の数</param>
+    void EnsureRibbonRenderer(size_t index, uint32_t capacity);
+    /// <summary>Beam の描く点を作る（伸びる → 出し終わりで細くなって消える）</summary>
+    /// <param name="rc">Ribbon の定義</param>
+    /// <param name="rt">Ribbon の実行時の状態</param>
+    /// <param name="dt">この成分の経過時間</param>
+    /// <param name="capacity">メッシュの点の数</param>
+    /// <param name="head">根元の位置</param>
+    /// <param name="forward">伸びる向き</param>
+    /// <param name="out">描く点を足す先</param>
+    /// <returns>消え終わったら false</returns>
+    bool BuildBeamPoints(const EffectRibbonComponent& rc, RibbonRuntime& rt, float dt, uint32_t capacity,
+        const Vector3& head, const Vector3& forward, std::vector<RibbonDrawPoint>& out);
+    /// <summary>Trail の描く点を作る（点を古くして捨て、動いたら足す）</summary>
+    /// <param name="rc">Ribbon の定義</param>
+    /// <param name="rt">Ribbon の実行時の状態</param>
+    /// <param name="dt">この成分の経過時間</param>
+    /// <param name="capacity">メッシュの点の数</param>
+    /// <param name="head">今の先頭の位置</param>
+    /// <param name="out">描く点を足す先</param>
+    /// <returns>消え終わったら false</returns>
+    bool BuildTrailPoints(const EffectRibbonComponent& rc, RibbonRuntime& rt, float dt, uint32_t capacity,
+        const Vector3& head, std::vector<RibbonDrawPoint>& out);
+    /// <summary>描く点からカメラの方を向く帯の頂点を書く（断面は 縁0・中央・縁1。使わない点は透明にする）</summary>
+    /// <param name="rc">Ribbon の定義</param>
+    /// <param name="rt">頂点を書く先</param>
+    /// <param name="points">描く点</param>
+    /// <param name="count">使う点の数（2 以上）</param>
+    /// <param name="cameraPos">カメラの位置</param>
+    /// <param name="forward">点が 1 つしか無い所の向き</param>
+    void WriteRibbonVertices(const EffectRibbonComponent& rc, RibbonRuntime& rt,
+        const std::vector<RibbonDrawPoint>& points, size_t count, const Vector3& cameraPos, const Vector3& forward);
+
+    /// <summary>Primitive を進める（出す・動かす・寿命で消す）</summary>
+    /// <param name="camera">描画に使うカメラ</param>
+    /// <param name="groupDt">時間グループ番号 → その経過時間 を返す関数</param>
+    template <class GroupDt>
+    void UpdatePrimitives(Camera* camera, const GroupDt& groupDt);
+    /// <summary>Primitive の index 番を出す（レンダラを用意し、向きと材質を決める）</summary>
+    /// <param name="index">Primitive の番号</param>
+    void StartPrimitive(size_t index);
+    /// <summary>Primitive の index 番の大きさ・色・向き・位置・歪み・ディゾルブを寿命に沿って決める</summary>
+    /// <param name="index">Primitive の番号</param>
+    /// <param name="local">出てからの経過秒</param>
+    /// <param name="life">寿命 [秒]</param>
+    /// <param name="compDt">この成分の経過時間</param>
+    void AnimatePrimitive(size_t index, float local, float life, float compDt);
+    /// <summary>GPU パーティクルを進める（グループの設定を毎フレーム反映し、時間が来たら 1 回だけ出す）</summary>
+    /// <param name="groupDt">時間グループ番号 → その経過時間 を返す関数</param>
+    template <class GroupDt>
+    void UpdateParticles(const GroupDt& groupDt);
+    /// <summary>時間に依存しないグループの設定（周回・テクスチャ・ブレンド・ディゾルブなど）を毎フレーム反映する</summary>
+    /// <param name="pc">パーティクルの定義</param>
+    /// <param name="groupName">グループ名</param>
+    /// <param name="center">発生の中心</param>
+    /// <param name="ringNormal">今のリングの法線</param>
+    void SyncParticleGroup(const EffectParticleComponent& pc, const std::string& groupName,
+        const Vector3& center, const Vector3& ringNormal);
+    /// <summary>初速のモードに合わせてエミッタの初速を設定する（収束モードは収束の設定）</summary>
+    /// <param name="pc">パーティクルの定義</param>
+    /// <param name="groupName">グループ名</param>
+    /// <param name="pos">発生の中心</param>
+    void SetParticleEmitVelocity(const EffectParticleComponent& pc, const std::string& groupName, const Vector3& pos);
+    /// <summary>粒子をまとめて出す（初速・形・色・寿命を設定して BurstEmit）</summary>
+    /// <param name="pc">パーティクルの定義</param>
+    /// <param name="groupName">グループ名</param>
+    /// <param name="pos">発生の中心</param>
+    /// <param name="ringNormal">今のリングの法線</param>
+    void BurstParticles(const EffectParticleComponent& pc, const std::string& groupName,
+        const Vector3& pos, const Vector3& ringNormal);
+    /// <summary>ライトを進める（スロットを取る・強さを補間する・寿命で返す）</summary>
+    void UpdateLights();
+    /// <summary>サウンドを進める（鳴らす・位置を追う・エフェクトの終わりで止める）</summary>
+    void UpdateSounds();
+    /// <summary>ライトのスロットを返す（取っていなければ何もしない）</summary>
+    /// <param name="rt">ライトの実行時の状態</param>
+    void ReleaseLightSlot(LightRuntime& rt);
+    /// <summary>寿命を totalDuration に収める（Effect の終了後に残らない）</summary>
+    /// <param name="lifetime">定義の寿命 [秒]</param>
+    /// <param name="startTime">出る時刻 [秒]</param>
+    /// <returns>使う寿命 [秒]</returns>
+    float ClampedLifetime(float lifetime, float startTime) const;
+    /// <summary>全部の成分が終わったか（Ribbon・Primitive・ライトが終わり、粒子を出し、音を鳴らした）</summary>
+    /// <returns>終わったら true</returns>
+    bool AreAllComponentsDone() const;
 };

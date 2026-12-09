@@ -189,8 +189,30 @@ public:
 	/// <summary>セクション・雲の流れ・雲海とそれを消す時刻を書く</summary>
 	/// <param name="root">書き込み先のルート</param>
 	void SaveToJson(JsonValue& root) const;
+	/// <summary>StagePlay.json の環境の欄のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& v);
 
 private:
+	// OnImGuiTuning の中身
+	/// <summary>今の状態・セクションの追加と削除・一覧（Jump でその秒へ）</summary>
+	/// <param name="changed">値を書き換えたら true にする</param>
+	/// <param name="seekTo">"Jump" ボタンでその秒へシークするためのコールバック</param>
+	void DrawSectionList(bool& changed, const std::function<void(float)>& seekTo);
+	/// <summary>選んだセクションの名前・始まる秒・切り替えの秒（始まる秒を変えたら並べ直す）</summary>
+	/// <param name="s">選んだセクション</param>
+	/// <param name="changed">値を書き換えたら true にする</param>
+	void DrawSectionTiming(StageSection& s, bool& changed);
+	/// <summary>選んだセクションの空（Cubemap・IBL・着色）</summary>
+	/// <param name="s">選んだセクション</param>
+	/// <param name="changed">値を書き換えたら true にする</param>
+	void DrawSectionSky(StageSection& s, bool& changed);
+	/// <summary>選んだセクションの平行光源とフォグ</summary>
+	/// <param name="s">選んだセクション</param>
+	/// <param name="changed">値を書き換えたら true にする</param>
+	void DrawSectionLightAndFog(StageSection& s, bool& changed);
 	/// <summary>stageSec が属するセクション番号（startSec <= stageSec の最後のもの）</summary>
 	/// <param name="stageSec">ステージ経過秒</param>
 	/// <returns>セクション番号。空なら -1</returns>

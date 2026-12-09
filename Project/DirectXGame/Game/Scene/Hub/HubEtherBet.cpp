@@ -25,16 +25,13 @@
 #include <cstdio>
 #include <string>
 #include <vector>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 桁区切りのカンマを入れる桁数
 	constexpr int kThousandsGroupDigits = 3;
 	// 純度 1 あたりの 0.1 刻みの数
@@ -139,14 +136,6 @@ namespace {
 	// 所持エーテルの表示の上限（今は無限の扱い。2026-10-27 ユーザーのスケッチ）
 	constexpr int kHandDisplayMax = 99999;
 	const Vector4 kEtherUiColor{ 0.55f, 0.85f, 1.0f, 1.0f };
-
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
-	}
 
 	using JsonTuning::ReadFloat;
 	using JsonTuning::WriteFloat;
@@ -388,7 +377,7 @@ HubEtherBet::Result HubEtherBet::Update(float deltaTime, InputManager* input, bo
 	case Step::Confirming: {
 		// 球の光が強まって（賭けたエーテルで機体を強くする）、少し待ってから戻る
 		const float t = confirmSeconds_ > kMinSeconds ? std::clamp(stepTime_ / confirmSeconds_, 0.0f, 1.0f) : 1.0f;
-		room_->GetVessel()->SetGlowBoost(1.0f + (confirmGlowBoost_ - 1.0f) * SmoothStep01(t * 2.0f));
+		room_->GetVessel()->SetGlowBoost(1.0f + (confirmGlowBoost_ - 1.0f) * Easing::SmoothStep01(t * 2.0f));
 		if (t >= 1.0f) {
 			step_ = Step::Finished;
 			result = Result::Confirmed;
@@ -458,7 +447,7 @@ void HubEtherBet::DrawBand(float centerY, float height, float alpha) const {
 	const float columnW = screenW / static_cast<float>(kColumns);
 	for (int c = 0; c < kColumns; ++c) {
 		const float u = (static_cast<float>(c) + 0.5f) / static_cast<float>(kColumns);
-		const float edge = SmoothStep01((std::min)(u, 1.0f - u) / (std::max)(bandEdgeFade_, kMinSeconds));
+		const float edge = Easing::SmoothStep01((std::min)(u, 1.0f - u) / (std::max)(bandEdgeFade_, kMinSeconds));
 		for (int r = 0; r < kRows; ++r) {
 			const float bh = height * (1.0f + static_cast<float>(r) * kBandLayerGrowth);
 			const float k = r == 0 ? 1.0f : kBandOuterLayerAlpha;
@@ -547,7 +536,7 @@ void HubEtherBet::DrawUi() {
 	if (!tr->IsInitialized() || uiAlpha_ <= 0.0f) {
 		return;
 	}
-	const float a = SmoothStep01(uiAlpha_);
+	const float a = Easing::SmoothStep01(uiAlpha_);
 	const float screenW = static_cast<float>(dxCore_->GetUIWidth());
 	const float screenH = static_cast<float>(dxCore_->GetUIHeight());
 	const Vector4 gold{ outlineGold_[0], outlineGold_[1], outlineGold_[2], a };
@@ -562,7 +551,7 @@ void HubEtherBet::DrawUi() {
 
 		// 決定したら所持の下に消費分が出る（所持は無限なので数字は減らない）
 		if (step_ != Step::Adjust) {
-			const float k = SmoothStep01(stepTime_ / kCostAppearSeconds);
+			const float k = Easing::SmoothStep01(stepTime_ / kCostAppearSeconds);
 			const std::string costText = "- " + FormatThousands(static_cast<int>(std::lround(confirmedCost_)));
 			const float costScale = handScale_ * kCostScaleRatio;
 			const float costW = tr->MeasureWidth(costText, costScale);

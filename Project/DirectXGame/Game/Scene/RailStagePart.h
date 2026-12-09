@@ -20,6 +20,7 @@ class RailAimController;
 class IImGuiEditable;
 class EnemyController;
 class JsonValue;
+struct PrefabDef;
 
 /// <summary>
 /// RailStagePart が GameScene / StagePlayScene に対して必要とする操作だけを切り出した
@@ -195,6 +196,11 @@ public:
 	/// <summary>root["camera"] へ速さ・水面クランプ・見下ろし角・向きキーを書く</summary>
 	/// <param name="root">書き込み先のルート</param>
 	void SaveToJson(JsonValue& root) const;
+	/// <summary>カメラの欄（速さ・向きキー・水面の下限・低い仰角）のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitCameraTuning(Self& self, const Visitor& v);
 
 	/// <summary>
 	/// 自機のコライダーの下端が下回ってはいけない Y。水しぶきは「自機の Y − 水面の Y」で判定する（L7）。
@@ -212,6 +218,18 @@ public:
 	/// <param name="off">カメラのローカルのオフセット</param>
 	/// <returns>ワールド座標（カメラが無ければ off のまま）</returns>
 	Vector3 CameraOffsetToWorld(const Vector3& off) const;
+	/// <summary>Wave の positions[] の各座標に敵を 1 体ずつ置く（位置はコントローラが固定する）</summary>
+	/// <param name="we">Wave のエントリ</param>
+	/// <param name="entryIndex">エントリの番号</param>
+	/// <param name="out">置いた敵を足す先</param>
+	void SpawnWaveAtPositions(const WaveEntry& we, int entryIndex, std::vector<IImGuiEditable*>& out);
+	/// <summary>湧いた敵ごとに EnemyController を作ってコマンドを設定し、ホストに紐付ける</summary>
+	/// <param name="spawnedList">湧いた敵</param>
+	/// <param name="entryIndex">エントリの番号</param>
+	/// <param name="we">Wave のエントリ</param>
+	/// <param name="pdef">敵のプレハブ（無ければ null）</param>
+	void AttachWaveControllers(const std::vector<IImGuiEditable*>& spawnedList, int entryIndex, const WaveEntry& we,
+		const PrefabDef* pdef);
 	/// <summary>ワールド座標をカメラ相対のオフセットにする（CameraOffsetToWorld の逆）</summary>
 	/// <param name="world">ワールド座標</param>
 	/// <returns>カメラのローカルのオフセット（カメラが無ければ world のまま）</returns>
@@ -316,5 +334,29 @@ private:
 	/// <summary>Wave Editor の UI（編集モード・エントリの一覧と編集・保存・読み直し）</summary>
 	/// <param name="changed">値を書き換えたら true にする</param>
 	void DrawWaveEditorUI(bool& changed);
+	// Wave Editor の一覧で押されたボタン（一覧を回り終えてからまとめて反映する）
+	struct WaveListOps {
+		int deleteIdx = -1;
+		int moveUpIdx = -1;
+		int moveDownIdx = -1;
+	};
+	/// <summary>Wave Editor の設定（編集モード・自動読み直し・置く深さ）</summary>
+	void DrawWaveEditorSettings();
+	/// <summary>レールの時刻のスクラブと、今の時刻で中央にエントリを足すボタン</summary>
+	/// <param name="nowSec">今のレールの時刻 [s]</param>
+	/// <param name="totalSec">レールの全体の尺 [s]</param>
+	void DrawWaveTimeScrub(float nowSec, float totalSec);
+	/// <summary>エントリの一覧（選ぶとその時刻へ Seek、並べ替え・消すボタン）</summary>
+	/// <returns>押されたボタン</returns>
+	WaveListOps DrawWaveEntryList();
+	/// <summary>選んだエントリの編集（プレハブ・敵の種類・出現/退避・配置方式）</summary>
+	/// <param name="nowSec">今のレールの時刻 [s]</param>
+	/// <param name="totalSec">レールの全体の尺 [s]</param>
+	/// <param name="changed">値を書き換えたら true にする</param>
+	void DrawSelectedWaveEntry(float nowSec, float totalSec, bool& changed);
+	/// <summary>一覧で押された削除・並べ替えを反映して組み直す</summary>
+	/// <param name="ops">押されたボタン</param>
+	/// <param name="changed">組み直したら true にする</param>
+	void ApplyWaveListOps(const WaveListOps& ops, bool& changed);
 #endif
 };

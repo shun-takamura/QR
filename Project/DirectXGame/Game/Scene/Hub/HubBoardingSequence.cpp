@@ -4,16 +4,13 @@
 #include "Json/JsonValue.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3t² − 2t³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3t² − 2t³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 待機の目の位置：足場の上から機体の胸を見る（機体の原点から）[m]
 	constexpr Vector3 kHomeEye = { 0.0f, 12.2f, 6.6f };
 	// 機体の方（−Z）を向く yaw [度]
@@ -93,20 +90,6 @@ namespace {
 	// ハッチの閉まり方の指数の下限
 	constexpr float kMinHatchCloseExponent = 0.01f;
 
-	/// <summary>0〜1 に切る</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 の値</returns>
-	float Clamp01(float t) {
-		return std::clamp(t, 0.0f, 1.0f);
-	}
-
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float t) {
-		t = Clamp01(t);
-		return t * t * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * t);
-	}
 }
 
 HubBoardingSequence::HubBoardingSequence() {
@@ -211,18 +194,18 @@ HubBoardingSequence::Pose HubBoardingSequence::Evaluate(float time) const {
 
 	// ハッチ：ゆっくり降り始めて、最後に勢いよく閉まる
 	const float hatchSpan = (std::max)(hatchCloseTime_ - hatchStartTime_, kMinSpanSeconds);
-	const float closeProgress = Clamp01((time - hatchStartTime_) / hatchSpan);
+	const float closeProgress = Easing::Clamp01((time - hatchStartTime_) / hatchSpan);
 	pose.hatchOpenRatio = 1.0f - std::pow(closeProgress, (std::max)(hatchCloseExponent_, kMinHatchCloseExponent));
 
 	// 外の光：隙間が狭まると弱まる
 	const float dimStart = (std::max)(lightDimStartRatio_, kMinSpanSeconds);
-	pose.lightScale = minLightScale_ + (1.0f - minLightScale_) * SmoothStep01(pose.hatchOpenRatio / dimStart);
+	pose.lightScale = minLightScale_ + (1.0f - minLightScale_) * Easing::SmoothStep01(pose.hatchOpenRatio / dimStart);
 
 	// 機体：手を差し出し（最後のコマで止まる）、胸の装甲が開いて、座った後に閉じる
 	pose.mech.arm = HubMechModel::ArmClip::Offer;
 	pose.mech.armTime = time - offerStartTime_;
-	const float open = SmoothStep01((time - chestOpenStartTime_) / (std::max)(chestOpenEndTime_ - chestOpenStartTime_, kMinSpanSeconds));
-	const float close = SmoothStep01((time - chestCloseStartTime_) / (std::max)(chestCloseEndTime_ - chestCloseStartTime_, kMinSpanSeconds));
+	const float open = Easing::SmoothStep01((time - chestOpenStartTime_) / (std::max)(chestOpenEndTime_ - chestOpenStartTime_, kMinSpanSeconds));
+	const float close = Easing::SmoothStep01((time - chestCloseStartTime_) / (std::max)(chestCloseEndTime_ - chestCloseStartTime_, kMinSpanSeconds));
 	pose.mech.chestOpen = open * (1.0f - close);
 	return pose;
 }

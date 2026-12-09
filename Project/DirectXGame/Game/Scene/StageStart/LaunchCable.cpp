@@ -1,13 +1,15 @@
 #include "LaunchCable.h"
+#include "DefaultTextures.h"
 
 #include "Camera.h"
 #include "Primitive/PrimitiveMesh.h"
 #include "Primitive/MeshData.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -16,10 +18,6 @@
 namespace {
 	// 長さがこれ以下のベクトルは向きを決めない
 	constexpr float kMinNormalizeLength = 1e-6f;
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// Vector3・Vector4 の JSON 配列に要る要素の最小の数
 	constexpr int kVector3ComponentCount = 3;
 	// Vector4 の JSON 配列で w まで読むのに要る要素の数
@@ -39,56 +37,6 @@ namespace {
 	// ケーブルの長さの下限 [m]（0 で割らないように）
 	constexpr float kMinLength = 1e-3f;
 
-	constexpr const char* kWhiteTexture = "Resources/Textures/white1x1.dds";
-
-	/// <summary>2 つのベクトルを足す</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルを引く</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a − b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Mul(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
-	/// <summary>外積を求める</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a × b</returns>
-	Vector3 Cross(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	/// <summary>ベクトルの長さを求める</summary>
-	/// <param name="v">ベクトル</param>
-	/// <returns>長さ</returns>
-	float Len(const Vector3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <param name="fallback">長さがほぼ 0 のときに返す値</param>
-	/// <returns>長さ 1 のベクトル。長さがほぼ 0 なら fallback</returns>
-	Vector3 SafeNormalize(const Vector3& v, const Vector3& fallback) {
-		const float l = Len(v);
-		return l > kMinNormalizeLength ? Mul(v, 1.0f / l) : fallback;
-	}
-	/// <summary>a から b へ t で線形補間する</summary>
-	/// <param name="a">t = 0 の値</param>
-	/// <param name="b">t = 1 の値</param>
-	/// <param name="t">補間の割合</param>
-	/// <returns>補間した値</returns>
-	Vector3 LerpV(const Vector3& a, const Vector3& b, float t) { return Add(a, Mul(Sub(b, a), t)); }
-
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
-	}
 
 	/// <summary>要素 3〜4 つの JSON 配列を Vector4 として読む（4 つ目が無ければ w は今の値のまま。配列でない・要素が足りないときは全部今の値のまま）</summary>
 	/// <param name="node">読み込み元の配列</param>
@@ -133,7 +81,7 @@ void LaunchCable::Initialize() {
 	}
 	mesh_ = std::make_unique<PrimitiveMesh>();
 	mesh_->Initialize(data);
-	mesh_->SetTexture(kWhiteTexture);
+	mesh_->SetTexture(DefaultTextures::kWhite);
 	mesh_->SetBlendMode(PrimitivePipeline::kBlendModeNone);
 	mesh_->SetDepthWrite(true);
 	mesh_->SetCullBackface(false);
@@ -145,14 +93,14 @@ void LaunchCable::Reset(const Vector3& anchor, const Vector3& attach, const Vect
 	attached_ = true;
 	purgeTime_ = 0.0f;
 	// 長さは機体が前へ出ていないときの距離で決める（前へ出たままつなぎ直すと、戻ったときに長すぎて床に垂れた）
-	baseLength_ = Len(Sub(restAttach, anchor)) * (std::max)(slack_, 1.0f);
-	const float d = Len(Sub(attach, anchor));
+	baseLength_ = Length(Subtract(restAttach, anchor)) * (std::max)(slack_, 1.0f);
+	const float d = Length(Subtract(attach, anchor));
 	length_ = (std::max)(baseLength_, d * stretchSlack_);
 	// 長さ L・距離 d の放物線のたるみ s ≈ sqrt(3·d·(L − d) / 8)
 	const float sag = std::sqrt((std::max)(kSagLengthCoef * d * (length_ - d) / kSagLengthDivisor, 0.0f));
 	for (int i = 0; i < kPointCount; ++i) {
 		const float u = static_cast<float>(i) / static_cast<float>(kPointCount - 1);
-		Vector3 p = LerpV(anchor, attach, u);
+		Vector3 p = Lerp(anchor, attach, u);
 		p.y -= sag * kParabolaPeakScale * u * (1.0f - u);
 		points_[i] = p;
 		previous_[i] = p;
@@ -175,19 +123,19 @@ void LaunchCable::Purge() {
 		const float u = static_cast<float>(i) / static_cast<float>(last);
 		const float angle = kPi * waveKickHalfWaves_ * u;
 		const Vector3 swirl = SwirlDirection(i, angle);
-		const Vector3 v = Add(Mul(swirl, waveKick_ * u), Mul(purgeKick_, u * u));
-		previous_[i] = Sub(points_[i], Mul(v, h));
+		const Vector3 v = Add(Scale(swirl, waveKick_ * u), Scale(purgeKick_, u * u));
+		previous_[i] = Subtract(points_[i], Scale(v, h));
 	}
 }
 
 Vector3 LaunchCable::SwirlDirection(int i, float angle) const {
 	const int last = kPointCount - 1;
-	const Vector3 tangent = SafeNormalize(Sub(points_[(std::min)(i + 1, last)], points_[(std::max)(i - 1, 0)]), { 0.0f, 0.0f, 1.0f });
+	const Vector3 tangent = SafeNormalize(Subtract(points_[(std::min)(i + 1, last)], points_[(std::max)(i - 1, 0)]), { 0.0f, 0.0f, 1.0f });
 	const Vector3 ref = std::fabs(tangent.y) < kNearVerticalCos ? Vector3{ 0.0f, 1.0f, 0.0f } : Vector3{ 1.0f, 0.0f, 0.0f };
 	const Vector3 side = SafeNormalize(Cross(ref, tangent), { 1.0f, 0.0f, 0.0f });
 	const Vector3 up = Cross(tangent, side);
 	// waveUpRatio が 1 で円（螺旋）、小さいほど横につぶれた楕円
-	return Add(Mul(side, std::cos(angle)), Mul(up, std::sin(angle) * waveUpRatio_));
+	return Add(Scale(side, std::cos(angle)), Scale(up, std::sin(angle) * waveUpRatio_));
 }
 
 void LaunchCable::Update(float deltaTime, const Vector3& anchor, const Vector3& attach, const Vector3& restAttach, float floorY) {
@@ -199,12 +147,12 @@ void LaunchCable::Update(float deltaTime, const Vector3& anchor, const Vector3& 
 	}
 	if (attached_) {
 		// 機体が離れるとゴムのように伸びる（ほぼ張った長さ）
-		length_ = (std::max)(baseLength_, Len(Sub(attach, anchor)) * stretchSlack_);
+		length_ = (std::max)(baseLength_, Length(Subtract(attach, anchor)) * stretchSlack_);
 	} else {
 		purgeTime_ += deltaTime;
 		// 外れてしばらくは長さを保ってうねらせ、それから縮める
 		const float u = retractSeconds_ > kMinSeconds ? (purgeTime_ - retractDelay_) / retractSeconds_ : 1.0f;
-		length_ = purgeLength_ + (retractLength_ - purgeLength_) * SmoothStep01(u);
+		length_ = purgeLength_ + (retractLength_ - purgeLength_) * Easing::SmoothStep01(u);
 	}
 	Simulate(deltaTime, anchor, attach, floorY);
 }
@@ -220,7 +168,7 @@ void LaunchCable::Simulate(float dt, const Vector3& anchor, const Vector3& attac
 	const float damping = attached_ ? damping_ : purgeDamping_;
 	// 外れた後のうねり：ケーブルの軸の周りを回りながら先端から付け根へ伝わる螺旋の波。時間とともに弱める
 	const float waveFade = attached_ ? 0.0f
-		: 1.0f - SmoothStep01(waveFadeSeconds_ > kMinSeconds ? purgeTime_ / waveFadeSeconds_ : 1.0f);
+		: 1.0f - Easing::SmoothStep01(waveFadeSeconds_ > kMinSeconds ? purgeTime_ / waveFadeSeconds_ : 1.0f);
 	const float bendRest = 2.0f * segment * bendRest_;
 	// カメラの側へ引き寄せる強さ（時間の山）
 	float sweepEnvelope = 0.0f;
@@ -233,37 +181,37 @@ void LaunchCable::Simulate(float dt, const Vector3& anchor, const Vector3& attac
 	for (int step = 0; step < steps; ++step) {
 		// 付け根と（つないでいる間は）機体側の端は決まった位置
 		const float t = static_cast<float>(step + 1) / static_cast<float>(steps);
-		const Vector3 end = attached_ ? LerpV(points_[last], attach, t) : points_[last];
+		const Vector3 end = attached_ ? Lerp(points_[last], attach, t) : points_[last];
 		for (int i = 0; i < kPointCount; ++i) {
 			if (i == 0 || (attached_ && i == last)) {
 				continue;
 			}
-			Vector3 v = Mul(Sub(points_[i], previous_[i]), damping);
-			const float speed = Len(v);
+			Vector3 v = Scale(Subtract(points_[i], previous_[i]), damping);
+			const float speed = Length(v);
 			if (speed > maxMove && speed > kMinNormalizeLength) {
-				v = Mul(v, maxMove / speed);
+				v = Scale(v, maxMove / speed);
 			}
 			Vector3 force = { 0.0f, -gravity_, 0.0f };
 			if (waveFade > 0.0f) {
 				const float u = static_cast<float>(i) / static_cast<float>(last);
 				const float phase = 2.0f * kPi * (waveFrequency_ * purgeTime_ + waveCount_ * u);
-				force = Add(force, Mul(SwirlDirection(i, phase), waveForce_ * waveFade * std::sqrt(u)));
+				force = Add(force, Scale(SwirlDirection(i, phase), waveForce_ * waveFade * std::sqrt(u)));
 			}
 			if (sweepEnvelope > 0.0f) {
 				const float u = static_cast<float>(i) / static_cast<float>(last);
 				const float w = sweepWidth_ > kMinSeconds ? (u - sweepCenter_) / sweepWidth_ : 0.0f;
 				const float shape = std::exp(-w * w);
 				// カメラへの向きから、ケーブルの向きの成分を除く（ケーブルを横へ振る）
-				const Vector3 toTarget = Sub(sweepTarget_, points_[i]);
-				const float dist = Len(toTarget);
-				const Vector3 tangent = SafeNormalize(Sub(points_[(std::min)(i + 1, last)], points_[i - 1]), { 0.0f, 0.0f, 1.0f });
-				const float k = toTarget.x * tangent.x + toTarget.y * tangent.y + toTarget.z * tangent.z;
-				const Vector3 dir = SafeNormalize(Sub(toTarget, Mul(tangent, k)), { 0.0f, 0.0f, 0.0f });
+				const Vector3 toTarget = Subtract(sweepTarget_, points_[i]);
+				const float dist = Length(toTarget);
+				const Vector3 tangent = SafeNormalize(Subtract(points_[(std::min)(i + 1, last)], points_[i - 1]), { 0.0f, 0.0f, 1.0f });
+				const float k = Dot(toTarget, tangent);
+				const Vector3 dir = SafeNormalize(Subtract(toTarget, Scale(tangent, k)), { 0.0f, 0.0f, 0.0f });
 				const float keepOut = sweepKeepOut_ > kMinSeconds ? std::clamp((dist - sweepKeepOut_) / sweepKeepOut_, 0.0f, 1.0f) : 1.0f;
-				force = Add(force, Mul(dir, sweepForce_ * sweepEnvelope * shape * keepOut));
+				force = Add(force, Scale(dir, sweepForce_ * sweepEnvelope * shape * keepOut));
 			}
 			previous_[i] = points_[i];
-			points_[i] = Add(Add(points_[i], v), Mul(force, h * h));
+			points_[i] = Add(Add(points_[i], v), Scale(force, h * h));
 		}
 		previous_[0] = points_[0];
 		points_[0] = anchor;
@@ -278,19 +226,19 @@ void LaunchCable::Simulate(float dt, const Vector3& anchor, const Vector3& attac
 				if (fixedA && fixedB) {
 					continue;
 				}
-				const Vector3 d = Sub(points_[i + 1], points_[i]);
-				const float l = Len(d);
+				const Vector3 d = Subtract(points_[i + 1], points_[i]);
+				const float l = Length(d);
 				if (l < kMinNormalizeLength) {
 					continue;
 				}
-				const Vector3 corr = Mul(d, (l - segment) / l * stiffness_);
+				const Vector3 corr = Scale(d, (l - segment) / l * stiffness_);
 				if (fixedA) {
-					points_[i + 1] = Sub(points_[i + 1], corr);
+					points_[i + 1] = Subtract(points_[i + 1], corr);
 				} else if (fixedB) {
 					points_[i] = Add(points_[i], corr);
 				} else {
-					points_[i] = Add(points_[i], Mul(corr, 0.5f));
-					points_[i + 1] = Sub(points_[i + 1], Mul(corr, 0.5f));
+					points_[i] = Add(points_[i], Scale(corr, 0.5f));
+					points_[i + 1] = Subtract(points_[i + 1], Scale(corr, 0.5f));
 				}
 			}
 			// 曲げの硬さ：1 つ飛ばしの点が近づきすぎない（折れずに丸い弧を保つ太いホース）
@@ -301,19 +249,19 @@ void LaunchCable::Simulate(float dt, const Vector3& anchor, const Vector3& attac
 					if (fixedA && fixedB) {
 						continue;
 					}
-					const Vector3 d = Sub(points_[i + 2], points_[i]);
-					const float l = Len(d);
+					const Vector3 d = Subtract(points_[i + 2], points_[i]);
+					const float l = Length(d);
 					if (l >= bendRest || l < kMinNormalizeLength) {
 						continue;
 					}
-					const Vector3 corr = Mul(d, (l - bendRest) / l * bendStiffness_);
+					const Vector3 corr = Scale(d, (l - bendRest) / l * bendStiffness_);
 					if (fixedA) {
-						points_[i + 2] = Sub(points_[i + 2], corr);
+						points_[i + 2] = Subtract(points_[i + 2], corr);
 					} else if (fixedB) {
 						points_[i] = Add(points_[i], corr);
 					} else {
-						points_[i] = Add(points_[i], Mul(corr, 0.5f));
-						points_[i + 2] = Sub(points_[i + 2], Mul(corr, 0.5f));
+						points_[i] = Add(points_[i], Scale(corr, 0.5f));
+						points_[i + 2] = Subtract(points_[i + 2], Scale(corr, 0.5f));
 					}
 				}
 			}
@@ -336,11 +284,11 @@ void LaunchCable::BuildVertices(const Vector3& cameraPos) {
 	const float thin = std::clamp(std::sqrt(baseLength_ / (std::max)(length_, kMinLength)), thinMin_, 1.0f);
 	auto shade = [&](const Vector3& n, const Vector3& p, const Vector4& albedo) {
 		const float up = n.y * 0.5f + 0.5f;
-		const Vector3 hemi = LerpV(groundLight_, skyLight_, up);
-		const float diffuse = (std::max)(n.x * keyDir.x + n.y * keyDir.y + n.z * keyDir.z, 0.0f) * keyIntensity_;
-		const Vector3 view = SafeNormalize(Sub(cameraPos, p), { 0.0f, 0.0f, 1.0f });
+		const Vector3 hemi = Lerp(groundLight_, skyLight_, up);
+		const float diffuse = (std::max)(Dot(n, keyDir), 0.0f) * keyIntensity_;
+		const Vector3 view = SafeNormalize(Subtract(cameraPos, p), { 0.0f, 0.0f, 1.0f });
 		const Vector3 half = SafeNormalize(Add(keyDir, view), keyDir);
-		const float nh = (std::max)(n.x * half.x + n.y * half.y + n.z * half.z, 0.0f);
+		const float nh = (std::max)(Dot(n, half), 0.0f);
 		const float spec = std::pow(nh, specularPower_) * specularIntensity_;
 		return Vector4{ albedo.x * (hemi.x + diffuse) + spec, albedo.y * (hemi.y + diffuse) + spec,
 			albedo.z * (hemi.z + diffuse) + spec, 1.0f };
@@ -351,7 +299,7 @@ void LaunchCable::BuildVertices(const Vector3& cameraPos) {
 	Vector3 lastTangent = { 0.0f, 0.0f, 1.0f };
 	for (int i = 0; i < kPointCount; ++i) {
 		const Vector3& p = points_[i];
-		const Vector3 tangent = SafeNormalize(Sub(points_[(std::min)(i + 1, kPointCount - 1)], points_[(std::max)(i - 1, 0)]),
+		const Vector3 tangent = SafeNormalize(Subtract(points_[(std::min)(i + 1, kPointCount - 1)], points_[(std::max)(i - 1, 0)]),
 			i == 0 ? firstTangent : lastTangent);
 		if (i == 0) {
 			firstTangent = tangent;
@@ -359,8 +307,8 @@ void LaunchCable::BuildVertices(const Vector3& cameraPos) {
 			normal = SafeNormalize(Cross(up, tangent), { 1.0f, 0.0f, 0.0f });
 		} else {
 			// 前の点の法線を今の接線に直交させて運ぶ（ねじれないように）
-			const float k = normal.x * tangent.x + normal.y * tangent.y + normal.z * tangent.z;
-			normal = SafeNormalize(Sub(normal, Mul(tangent, k)), normal);
+			const float k = Dot(normal, tangent);
+			normal = SafeNormalize(Subtract(normal, Scale(tangent, k)), normal);
 		}
 		lastTangent = tangent;
 		const Vector3 binormal = Cross(tangent, normal);
@@ -369,9 +317,9 @@ void LaunchCable::BuildVertices(const Vector3& cameraPos) {
 		const Vector4& albedo = plug ? plugColor_ : color_;
 		for (int s = 0; s < kSides; ++s) {
 			const float a = 2.0f * kPi * static_cast<float>(s) / static_cast<float>(kSides);
-			const Vector3 n = Add(Mul(normal, std::cos(a)), Mul(binormal, std::sin(a)));
+			const Vector3 n = Add(Scale(normal, std::cos(a)), Scale(binormal, std::sin(a)));
 			MeshVertex& v = vertices_[i * kSides + s];
-			v.position = Add(p, Mul(n, r));
+			v.position = Add(p, Scale(n, r));
 			v.normal = n;
 			v.texcoord = { static_cast<float>(s) / static_cast<float>(kSides), static_cast<float>(i) / static_cast<float>(kPointCount - 1) };
 			v.color = shade(n, v.position, albedo);
@@ -379,7 +327,7 @@ void LaunchCable::BuildVertices(const Vector3& cameraPos) {
 	}
 	MeshVertex& startCap = vertices_[kRingVertexCount];
 	startCap.position = points_[0];
-	startCap.normal = Mul(firstTangent, -1.0f);
+	startCap.normal = Scale(firstTangent, -1.0f);
 	startCap.color = shade(startCap.normal, startCap.position, color_);
 	MeshVertex& endCap = vertices_[kRingVertexCount + 1];
 	endCap.position = points_[kPointCount - 1];
@@ -397,112 +345,75 @@ void LaunchCable::Draw(Camera* camera) {
 	mesh_->Draw();
 }
 
+template <class Self, class Visitor>
+void LaunchCable::VisitTuning(Self& self, const Visitor& v) {
+	v("anchorIndex", self.anchorIndex_);
+	if constexpr (Visitor::kIsReader) {
+		self.anchorIndex_ = std::clamp(self.anchorIndex_, 0, 1);
+	}
+	v("attachBone", self.attachBone_);
+	v("attachOffset", self.attachOffset_);
+	v("radius", self.radius_);
+	v("slack", self.slack_);
+	v("stretchSlack", self.stretchSlack_);
+	v("thinMin", self.thinMin_);
+	v("gravity", self.gravity_);
+	v("damping", self.damping_);
+	v("stiffness", self.stiffness_);
+	v("iterations", self.iterations_);
+	v("substeps", self.substeps_);
+	v("maxSpeed", self.maxSpeed_);
+	v("retractLength", self.retractLength_);
+	v("retractSeconds", self.retractSeconds_);
+	v("retractDelay", self.retractDelay_);
+	v("purgeDamping", self.purgeDamping_);
+	v("bendStiffness", self.bendStiffness_);
+	v("bendRest", self.bendRest_);
+	v("waveKick", self.waveKick_);
+	v("waveKickHalfWaves", self.waveKickHalfWaves_);
+	v("waveForce", self.waveForce_);
+	v("waveFrequency", self.waveFrequency_);
+	v("waveCount", self.waveCount_);
+	v("waveUpRatio", self.waveUpRatio_);
+	v("waveFadeSeconds", self.waveFadeSeconds_);
+	v("sweepForce", self.sweepForce_);
+	v("sweepDelay", self.sweepDelay_);
+	v("sweepSeconds", self.sweepSeconds_);
+	v("sweepCenter", self.sweepCenter_);
+	v("sweepWidth", self.sweepWidth_);
+	v("sweepKeepOut", self.sweepKeepOut_);
+	v("purgeKick", self.purgeKick_);
+	v("floorFriction", self.floorFriction_);
+	v("plugPoints", self.plugPoints_);
+	v("plugScale", self.plugScale_);
+	// 色は RGB だけでも読める
+	auto color = [&v](const char* key, auto& value) {
+		if constexpr (Visitor::kIsReader) {
+			ReadColorRgbOrRgba(v.Json()[key], value);
+		} else {
+			v(key, value);
+		}
+	};
+	color("color", self.color_);
+	color("plugColor", self.plugColor_);
+	v("skyLight", self.skyLight_);
+	v("groundLight", self.groundLight_);
+	v("keyDirection", self.keyDirection_);
+	v("keyIntensity", self.keyIntensity_);
+	v("specularIntensity", self.specularIntensity_);
+	v("specularPower", self.specularPower_);
+}
+
 void LaunchCable::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	auto read = [&node](const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	};
-	auto readInt = [&node](const char* key, int& value) {
-		value = static_cast<int>(node[key].AsDouble(value));
-	};
-	readInt("anchorIndex", anchorIndex_);
-	anchorIndex_ = std::clamp(anchorIndex_, 0, 1);
-	attachBone_ = node["attachBone"].AsString(attachBone_);
-	attachOffset_ = ReadVector3(node["attachOffset"], attachOffset_);
-	read("radius", radius_);
-	read("slack", slack_);
-	read("stretchSlack", stretchSlack_);
-	read("thinMin", thinMin_);
-	read("gravity", gravity_);
-	read("damping", damping_);
-	read("stiffness", stiffness_);
-	readInt("iterations", iterations_);
-	readInt("substeps", substeps_);
-	read("maxSpeed", maxSpeed_);
-	read("retractLength", retractLength_);
-	read("retractSeconds", retractSeconds_);
-	read("retractDelay", retractDelay_);
-	read("purgeDamping", purgeDamping_);
-	read("bendStiffness", bendStiffness_);
-	read("bendRest", bendRest_);
-	read("waveKick", waveKick_);
-	read("waveKickHalfWaves", waveKickHalfWaves_);
-	read("waveForce", waveForce_);
-	read("waveFrequency", waveFrequency_);
-	read("waveCount", waveCount_);
-	read("waveUpRatio", waveUpRatio_);
-	read("waveFadeSeconds", waveFadeSeconds_);
-	read("sweepForce", sweepForce_);
-	read("sweepDelay", sweepDelay_);
-	read("sweepSeconds", sweepSeconds_);
-	read("sweepCenter", sweepCenter_);
-	read("sweepWidth", sweepWidth_);
-	read("sweepKeepOut", sweepKeepOut_);
-	purgeKick_ = ReadVector3(node["purgeKick"], purgeKick_);
-	read("floorFriction", floorFriction_);
-	readInt("plugPoints", plugPoints_);
-	read("plugScale", plugScale_);
-	ReadColorRgbOrRgba(node["color"], color_);
-	ReadColorRgbOrRgba(node["plugColor"], plugColor_);
-	skyLight_ = ReadVector3(node["skyLight"], skyLight_);
-	groundLight_ = ReadVector3(node["groundLight"], groundLight_);
-	keyDirection_ = ReadVector3(node["keyDirection"], keyDirection_);
-	read("keyIntensity", keyIntensity_);
-	read("specularIntensity", specularIntensity_);
-	read("specularPower", specularPower_);
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void LaunchCable::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	auto write = [&node](const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	};
-	node["anchorIndex"] = JsonValue(static_cast<double>(anchorIndex_));
-	node["attachBone"] = JsonValue(attachBone_);
-	node["attachOffset"] = MakeVector3(attachOffset_);
-	write("radius", radius_);
-	write("slack", slack_);
-	write("stretchSlack", stretchSlack_);
-	write("thinMin", thinMin_);
-	write("gravity", gravity_);
-	write("damping", damping_);
-	write("stiffness", stiffness_);
-	node["iterations"] = JsonValue(static_cast<double>(iterations_));
-	node["substeps"] = JsonValue(static_cast<double>(substeps_));
-	write("maxSpeed", maxSpeed_);
-	write("retractLength", retractLength_);
-	write("retractSeconds", retractSeconds_);
-	write("retractDelay", retractDelay_);
-	write("purgeDamping", purgeDamping_);
-	write("bendStiffness", bendStiffness_);
-	write("bendRest", bendRest_);
-	write("waveKick", waveKick_);
-	write("waveKickHalfWaves", waveKickHalfWaves_);
-	write("waveForce", waveForce_);
-	write("waveFrequency", waveFrequency_);
-	write("waveCount", waveCount_);
-	write("waveUpRatio", waveUpRatio_);
-	write("waveFadeSeconds", waveFadeSeconds_);
-	write("sweepForce", sweepForce_);
-	write("sweepDelay", sweepDelay_);
-	write("sweepSeconds", sweepSeconds_);
-	write("sweepCenter", sweepCenter_);
-	write("sweepWidth", sweepWidth_);
-	write("sweepKeepOut", sweepKeepOut_);
-	node["purgeKick"] = MakeVector3(purgeKick_);
-	write("floorFriction", floorFriction_);
-	node["plugPoints"] = JsonValue(static_cast<double>(plugPoints_));
-	write("plugScale", plugScale_);
-	node["color"] = MakeVector4(color_);
-	node["plugColor"] = MakeVector4(plugColor_);
-	node["skyLight"] = MakeVector3(skyLight_);
-	node["groundLight"] = MakeVector3(groundLight_);
-	node["keyDirection"] = MakeVector3(keyDirection_);
-	write("keyIntensity", keyIntensity_);
-	write("specularIntensity", specularIntensity_);
-	write("specularPower", specularPower_);
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void LaunchCable::OnImGui() {

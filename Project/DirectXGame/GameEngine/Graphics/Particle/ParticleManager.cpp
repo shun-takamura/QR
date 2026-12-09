@@ -1,4 +1,6 @@
 ﻿#include "ParticleManager.h"
+#include "BlendModeDesc.h"
+#include "DirectXCore.h"
 #include "TextureManager.h"
 #include "Camera.h"
 #include "MathUtility.h"
@@ -482,7 +484,6 @@ bool ParticleManager::IsCollision(const AABB& aabb, const Vector3& point)
 
 void ParticleManager::CreateRootSignature()
 {
-    HRESULT hr;
 
     // DescriptorRange: SRV(t0) - インスタンシング用StructuredBuffer（VS）
     D3D12_DESCRIPTOR_RANGE descriptorRangeInstancing[1] = {};
@@ -535,23 +536,7 @@ void ParticleManager::CreateRootSignature()
     rootSignatureDesc.pStaticSamplers = staticSamplers;
     rootSignatureDesc.NumStaticSamplers = _countof(staticSamplers);
 
-    // シリアライズ
-    Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-    Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-    hr = D3D12SerializeRootSignature(&rootSignatureDesc,
-        D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-        assert(false);
-    }
-
-    // 生成
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0,
-        signatureBlob->GetBufferPointer(),
-        signatureBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rootSignatureDesc);
 }
 
 void ParticleManager::CreateGraphicsPipelineState(BlendMode blendMode)
@@ -594,53 +579,8 @@ void ParticleManager::CreateGraphicsPipelineState(BlendMode blendMode)
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID;
 
     // BlendState
-    D3D12_BLEND_DESC blend{};
-    blend.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-    blend.RenderTarget[0].BlendEnable = TRUE;
-    blend.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-    blend.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-    // 透過部分(src.a=0)で destAlpha を保持し、ImGui Viewport 表示時に下のImGui背景が透けないようにする
-    blend.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
-
-    switch (blendMode)
-    {
-    case kBlendModeNone:
-        blend.RenderTarget[0].BlendEnable = FALSE;
-        break;
-
-    case kBlendModeNormal:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
-        break;
-
-    case kBlendModeAdd:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-
-    case kBlendModeSubtract:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-
-    case kBlendModeMultiply:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_ZERO;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_SRC_COLOR;
-        break;
-
-    case kBlendModeScreen:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-
-    default:
-        break;
-    }
+    static_assert(ParticleManager::kBlendModeScreen == BlendModeDesc::kScreen && ParticleManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode);
 
     // DepthStencil（パーティクルは深度書き込みしない）
     D3D12_DEPTH_STENCIL_DESC depthStencil{};

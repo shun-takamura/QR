@@ -1,4 +1,7 @@
 #pragma once
+#include <cstddef>
+#include <cstring>
+#include <string>
 
 // ============================================
 // エディタのドラッグ&ドロップで運ぶペイロード定義（エンジン所有）。
@@ -73,3 +76,14 @@ struct EffectComponentDropPayload {
     int kind;
     int meshType;
 };
+
+/// <summary>文字配列のペイロードへ、はみ出さないよう切り詰めてコピーする（必ず終端する）</summary>
+/// <param name="dst">コピー先（ペイロードの固定長の文字配列）</param>
+/// <param name="src">コピー元</param>
+template <std::size_t N>
+inline void CopyToPayload(char (&dst)[N], const std::string& src) {
+    static_assert(N > 0, "payload buffer must not be empty");
+    const std::size_t n = src.size() < N - 1 ? src.size() : N - 1;
+    std::memcpy(dst, src.data(), n);
+    dst[n] = '\0';
+}

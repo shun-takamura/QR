@@ -1,5 +1,8 @@
 ﻿#include "GPUParticleManager.h"
+#include "BlendModeDesc.h"
+#include "DirectXCore.h"
 #include "Camera.h"
+#include "DefaultTextures.h"
 #include "TextureManager.h"
 #include "MathUtility.h"
 #include "Material.h"
@@ -594,8 +597,8 @@ void GPUParticleManager::UpdateGroupSim(GPUParticleGroup& g, float dt)
         o.centerDelta = { 0.0f, 0.0f, 0.0f };
         if (o.enabled > 0.5f) {
             if (g.hasLastOrbitCenter) {
-                const Vector3 d{ o.center.x - g.lastOrbitCenter.x, o.center.y - g.lastOrbitCenter.y, o.center.z - g.lastOrbitCenter.z };
-                if (d.x * d.x + d.y * d.y + d.z * d.z < kMaxOrbitCenterJump * kMaxOrbitCenterJump) {
+                const Vector3 d = Subtract(o.center, g.lastOrbitCenter);
+                if (LengthSquared(d) < kMaxOrbitCenterJump * kMaxOrbitCenterJump) {
                     o.centerDelta = d;
                 }
             }
@@ -1112,16 +1115,7 @@ void GPUParticleManager::CreateInitializePipeline()
     desc.pParameters = rootParameters;
     desc.NumParameters = _countof(rootParameters);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errBlob;
-    hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errBlob->GetBufferPointer()));
-        assert(false);
-    }
-    hr = dxCore_->GetDevice()->CreateRootSignature(0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&initRootSig_));
-    assert(SUCCEEDED(hr));
+    initRootSig_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 
     IDxcBlob* cs = dxCore_->LoadShaderBlob(
         L"Resources/Shaders/Particle/InitializeParticle.CS.hlsl",
@@ -1182,16 +1176,7 @@ void GPUParticleManager::CreateEmitPipeline()
     desc.pParameters = rootParameters;
     desc.NumParameters = _countof(rootParameters);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errBlob;
-    hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errBlob->GetBufferPointer()));
-        assert(false);
-    }
-    hr = dxCore_->GetDevice()->CreateRootSignature(0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&emitRootSig_));
-    assert(SUCCEEDED(hr));
+    emitRootSig_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 
     IDxcBlob* cs = dxCore_->LoadShaderBlob(
         L"Resources/Shaders/Particle/EmitParticle.CS.hlsl",
@@ -1255,16 +1240,7 @@ void GPUParticleManager::CreateUpdatePipeline()
     desc.pParameters = rootParameters;
     desc.NumParameters = _countof(rootParameters);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errBlob;
-    hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errBlob->GetBufferPointer()));
-        assert(false);
-    }
-    hr = dxCore_->GetDevice()->CreateRootSignature(0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&updateRootSig_));
-    assert(SUCCEEDED(hr));
+    updateRootSig_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 
     IDxcBlob* cs = dxCore_->LoadShaderBlob(
         L"Resources/Shaders/Particle/UpdateParticle.CS.hlsl",
@@ -1343,16 +1319,7 @@ void GPUParticleManager::CreateDrawPipeline()
     desc.pStaticSamplers = sampler;
     desc.NumStaticSamplers = _countof(sampler);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errBlob;
-    hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errBlob->GetBufferPointer()));
-        assert(false);
-    }
-    hr = dxCore_->GetDevice()->CreateRootSignature(0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&drawRootSig_));
-    assert(SUCCEEDED(hr));
+    drawRootSig_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 
     IDxcBlob* vs = dxCore_->LoadShaderBlob(L"Resources/Shaders/Particle/GPUParticle.VS.hlsl", L"vs_6_0");
     IDxcBlob* ps = dxCore_->LoadShaderBlob(L"Resources/Shaders/Particle/GPUParticle.PS.hlsl", L"ps_6_0");
@@ -1401,46 +1368,9 @@ void GPUParticleManager::CreateDrawPipeline()
     psoDesc.SampleDesc.Count = 1;
 
     // ブレンドモード別に PSO を生成（グループ単位で切替）。アルファ系の式は CPU 版 ParticleManager と揃える。
+    static_assert(GPUParticleManager::kBlendModeScreen == BlendModeDesc::kScreen && GPUParticleManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     for (int mode = 0; mode < kCountOfBlendMode; ++mode) {
-        D3D12_BLEND_DESC blend{};
-        blend.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-        blend.RenderTarget[0].BlendEnable = TRUE;
-        blend.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-        blend.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
-
-        switch (static_cast<BlendMode>(mode)) {
-        case kBlendModeNone:
-            blend.RenderTarget[0].BlendEnable = FALSE;
-            break;
-        case kBlendModeNormal:
-            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-            blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-            blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
-            break;
-        case kBlendModeAdd:
-            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-            blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-            blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-            break;
-        case kBlendModeSubtract:
-            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-            blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
-            blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-            break;
-        case kBlendModeMultiply:
-            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_ZERO;
-            blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-            blend.RenderTarget[0].DestBlend = D3D12_BLEND_SRC_COLOR;
-            break;
-        case kBlendModeScreen:
-            blend.RenderTarget[0].SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
-            blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-            blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-            break;
-        default:
-            break;
-        }
+        D3D12_BLEND_DESC blend = BlendModeDesc::Make(mode);
 
         psoDesc.BlendState = blend;
         hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&drawPSOs_[mode]));
@@ -1518,6 +1448,6 @@ void GPUParticleManager::CreateMaterial()
     materialResource_->Unmap(0, nullptr);
 
     // ディゾルブマスク未設定時に t1 へバインドする既定 white1x1 を確保
-    TextureManager::GetInstance()->LoadTexture("Resources/Textures/white1x1.dds");
-    whiteSrvIndex_ = TextureManager::GetInstance()->GetSrvIndex("Resources/Textures/white1x1.dds");
+    TextureManager::GetInstance()->LoadTexture(DefaultTextures::kWhite);
+    whiteSrvIndex_ = TextureManager::GetInstance()->GetSrvIndex(DefaultTextures::kWhite);
 }

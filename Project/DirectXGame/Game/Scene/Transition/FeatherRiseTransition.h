@@ -189,6 +189,9 @@ private:
 	/// <summary>面をこちらへ向けた向きと回り方をランダムに決める（画面を覆えるように）</summary>
 	/// <param name="f">決める羽根</param>
 	void RandomizeFacing(FlyingFeather& f);
+	/// <summary>向き・揺れの位相・反り・見た目（テクスチャ等）を乱数で決める（舞う羽根・一緒に舞い上がる羽根で共通）</summary>
+	/// <param name="f">決める羽根</param>
+	void RandomizeFlutterAndLook(FlyingFeather& f);
 	/// <summary>飛び立つ瞬間に、よみがえった一枚のまわりから羽根を一緒に舞い上がらせる</summary>
 	void SpawnBurst();
 	/// <summary>飛ぶ羽根を風に乗せて揺らしながら進め、風下（左上）の外へ抜けたものを捨てる</summary>

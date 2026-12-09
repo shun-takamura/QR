@@ -6,9 +6,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include "Easing.h"
+#include "MathUtility.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #endif
 
 namespace {
@@ -21,9 +24,6 @@ namespace {
 	constexpr float kMinSeconds = 1e-4f;
 	// 文字列の入力欄の長さ
 	constexpr size_t kNameBufferSize = 128;
-	// smoothstep（3t² − 2t³）の係数
-	constexpr float kSmoothstepSquareCoef = 3.0f;
-	constexpr float kSmoothstepCubeCoef = 2.0f;
 
 	// ----- 既定値（JSON が無いとき）-----
 	// チャージ 1 段目：今のチャージ弾 1（倍率 8）と同じくらいの合計
@@ -46,22 +46,6 @@ namespace {
 	constexpr float kMeleeB4DamageScale = 0.5f;
 	constexpr float kMeleeB4TickInterval = 0.1f;
 
-	/// <summary>向きをオイラー角（ピッチ→ヨー。Object3D / EffectInstance のビームの向きと同じ）にする</summary>
-	/// <param name="dir">向き（正規化済み）</param>
-	/// <returns>オイラー角 [ラジアン]</returns>
-	Vector3 DirectionToEuler(const Vector3& dir) {
-		const float yaw = std::atan2(dir.x, dir.z);
-		const float horizLen = std::sqrt(dir.x * dir.x + dir.z * dir.z);
-		const float pitch = std::atan2(-dir.y, horizLen);
-		return { pitch, yaw, 0.0f };
-	}
-	/// <summary>smoothstep（3t² − 2t³）</summary>
-	/// <param name="t">0〜1</param>
-	/// <returns>なめらかにした値</returns>
-	float Smooth01(float t) {
-		t = std::clamp(t, 0.0f, 1.0f);
-		return t * t * (kSmoothstepSquareCoef - kSmoothstepCubeCoef * t);
-	}
 	using JsonTuning::ReadFloat;
 }
 
@@ -177,7 +161,7 @@ void PlayerBeamPart::Update(float dt) {
 		}
 
 		// 判定もエフェクトと同じ速さで先まで伸びる
-		const float extend = p.extendTime > kMinSeconds ? Smooth01(b.timer / p.extendTime) : 1.0f;
+		const float extend = p.extendTime > kMinSeconds ? Easing::SmoothStep01(b.timer / p.extendTime) : 1.0f;
 		const float length = p.length * extend;
 		// エフェクトの長さは伸び切った長さを渡す（伸びる動きはエフェクトの Extend Time が付ける）
 		ApplyEffectPose(b, p.length);
@@ -261,15 +245,8 @@ void PlayerBeamPart::OnImGui() {
 		PlayerBeamProfile& p = profiles_[i];
 		ImGui::PushID(static_cast<int>(i));
 		if (ImGui::TreeNode(kKindLabels[i])) {
-			char buf[kNameBufferSize];
-			std::snprintf(buf, sizeof(buf), "%s", p.effect.c_str());
-			if (ImGui::InputText("Effect", buf, sizeof(buf))) {
-				p.effect = buf;
-			}
-			std::snprintf(buf, sizeof(buf), "%s", p.hitEffect.c_str());
-			if (ImGui::InputText("Hit Effect", buf, sizeof(buf))) {
-				p.hitEffect = buf;
-			}
+			ImGuiInput::InputString<kNameBufferSize>("Effect", p.effect);
+			ImGuiInput::InputString<kNameBufferSize>("Hit Effect", p.hitEffect);
 			ImGui::DragFloat("Duration", &p.duration, 0.01f, 0.0f, 10.0f, "%.2f s");
 			ImGui::DragFloat("Length", &p.length, 1.0f, 0.0f, 2000.0f, "%.0f m");
 			ImGui::DragFloat("Radius", &p.radius, 0.02f, 0.0f, 20.0f, "%.2f m");

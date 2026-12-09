@@ -12,36 +12,10 @@ namespace {
 	constexpr int kMinSegments = 4;
 	// 箱の頂点番号のうち Z の符号を決めるビット（1=X、2=Y、4=Z）
 	constexpr int kCornerBitZ = 4;
-	// Catmull-Rom の t² の項の p1・p2 の係数（2p0 − 5p1 + 4p2 − p3）
-	constexpr float kCatmullRomT2CoefP1 = 5.0f;
-	constexpr float kCatmullRomT2CoefP2 = 4.0f;
-	// Catmull-Rom の t³ の項の p1・p2 の係数（−p0 + 3p1 − 3p2 + p3）
-	constexpr float kCatmullRomT3CoefInner = 3.0f;
 	// 箱の頂点の数と辺の数
 	constexpr int kBoxCornerCount = 8;
 	constexpr int kBoxEdgeCount = 12;
 
-	/// <summary>ベクトルの和</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	inline Vector3 Add(const Vector3& a, const Vector3& b) {
-		return { a.x + b.x, a.y + b.y, a.z + b.z };
-	}
-	/// <summary>ベクトルの差</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a - b</returns>
-	inline Vector3 Sub(const Vector3& a, const Vector3& b) {
-		return { a.x - b.x, a.y - b.y, a.z - b.z };
-	}
-	/// <summary>ベクトルのスカラー倍</summary>
-	/// <param name="a">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>a × s</returns>
-	inline Vector3 Scale(const Vector3& a, float s) {
-		return { a.x * s, a.y * s, a.z * s };
-	}
 }
 
 namespace DebugDraw {
@@ -197,22 +171,7 @@ namespace DebugDraw {
 			Vector3 prev = p1;
 			for (int i = 1; i <= samplesPerSegment; ++i) {
 				float t = static_cast<float>(i) / static_cast<float>(samplesPerSegment);
-				float t2 = t * t;
-				float t3 = t2 * t;
-				// Catmull-Rom (tension = 0.5)
-				Vector3 cur;
-				cur.x = 0.5f * ((2.0f * p1.x) +
-					(-p0.x + p2.x) * t +
-					(2.0f * p0.x - kCatmullRomT2CoefP1 * p1.x + kCatmullRomT2CoefP2 * p2.x - p3.x) * t2 +
-					(-p0.x + kCatmullRomT3CoefInner * p1.x - kCatmullRomT3CoefInner * p2.x + p3.x) * t3);
-				cur.y = 0.5f * ((2.0f * p1.y) +
-					(-p0.y + p2.y) * t +
-					(2.0f * p0.y - kCatmullRomT2CoefP1 * p1.y + kCatmullRomT2CoefP2 * p2.y - p3.y) * t2 +
-					(-p0.y + kCatmullRomT3CoefInner * p1.y - kCatmullRomT3CoefInner * p2.y + p3.y) * t3);
-				cur.z = 0.5f * ((2.0f * p1.z) +
-					(-p0.z + p2.z) * t +
-					(2.0f * p0.z - kCatmullRomT2CoefP1 * p1.z + kCatmullRomT2CoefP2 * p2.z - p3.z) * t2 +
-					(-p0.z + kCatmullRomT3CoefInner * p1.z - kCatmullRomT3CoefInner * p2.z + p3.z) * t3);
+				const Vector3 cur = CatmullRom(p0, p1, p2, p3, t);
 				lr->AddLine(prev, cur, color);
 				prev = cur;
 			}

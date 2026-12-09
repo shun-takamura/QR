@@ -78,6 +78,27 @@ private:
 	/// <summary>DirectStorage の転送が終わった後の仕上げ。COMMON → GENERIC_READ のバリアを積んで GPUReady にする</summary>
 	/// <param name="data">転送が終わったテクスチャの情報</param>
 	void FinishDirectStorageTexture(TextureData& data);
+	/// <summary>まだ登録が無ければプレースホルダを置いて読み込み担当になる（多重ロードを防ぐ）</summary>
+	/// <param name="filePath">テクスチャのパス（登録キー）</param>
+	/// <param name="linear">true なら sRGB 変換せず線形値として読む</param>
+	/// <returns>担当になれたら true（既に登録があれば false）</returns>
+	bool ClaimTextureSlot(const std::string& filePath, bool linear);
+	/// <summary>pack 内の .dds なら DirectStorage 経路として登録する（ヘッダーだけ読んで CPUReady にする）</summary>
+	/// <param name="filePath">テクスチャのパス（登録キー）</param>
+	/// <returns>DirectStorage 経路で登録できたら true（使えなければ false でフォールバック）</returns>
+	bool TryRegisterDirectStorageTexture(const std::string& filePath);
+	/// <summary>AssetLocator でバイト列を読み、DDS / WIC としてデコードする</summary>
+	/// <param name="filePath">テクスチャのパス</param>
+	/// <param name="linear">true なら sRGB 変換せず線形値として読む</param>
+	/// <param name="image">デコード結果</param>
+	/// <returns>成功したら true</returns>
+	bool DecodeTextureBytes(const std::string& filePath, bool linear, DirectX::ScratchImage& image);
+	/// <summary>ミップを用意する（圧縮フォーマットは既存のミップをそのまま使い、それ以外は生成する）</summary>
+	/// <param name="image">デコード結果（圧縮フォーマットなら中身を移す）</param>
+	/// <param name="linear">true なら線形のフィルタで縮める</param>
+	/// <param name="mipImages">ミップ付きの結果</param>
+	/// <returns>成功したら true</returns>
+	bool BuildMipChain(DirectX::ScratchImage& image, bool linear, DirectX::ScratchImage& mipImages);
 
 public:
 
@@ -171,6 +192,23 @@ public:
 	/// <param name="b">青 (0-255)</param>
 	/// <param name="a">アルファ (0-255)</param>
 	void CreateSolidColorTexture(const std::string& name, uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255);
+
+	/// <summary>
+	/// テクスチャ無しマテリアル（色のみ PBR 等）用の白テクスチャ。無ければ手続き生成して確保し、パスを返す
+	/// （pack / ファイルのどちらでも確実に存在させる）
+	/// </summary>
+	/// <returns>白テクスチャのパス</returns>
+	const std::string& EnsureWhiteTexture();
+	/// <summary>
+	/// 色のテクスチャ（sRGB）を読む。パスが空・読めなかった時は白テクスチャに差し替える
+	/// （material.color で色付けする。未登録 SRV を結んで落ちるのを防ぐ）
+	/// </summary>
+	/// <param name="filePath">テクスチャのパス（差し替えたらここも書き換える）</param>
+	void LoadTextureOrWhite(std::string& filePath);
+	/// <summary>線形データのテクスチャ（法線マップ・ハイトマップ）を読む。読めなかったらパスを空にする（不正 SRV 回避）</summary>
+	/// <param name="filePath">テクスチャのパス（空なら何もしない。読めなければ空にする）</param>
+	/// <returns>読めて使えるなら true</returns>
+	bool LoadLinearTextureOrClear(std::string& filePath);
 
 	/// <summary>
 	/// よそが作った SRV（RenderTexture など）を名前で引けるように登録する。モデルのテクスチャとして貼るとき用。

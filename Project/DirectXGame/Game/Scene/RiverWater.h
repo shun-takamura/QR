@@ -174,6 +174,12 @@ private:
 	void LoadTuning();
 	/// <summary>今の調整値を RiverWater.json へ書き出す</summary>
 	void SaveTuning() const;
+	/// <summary>RiverWater.json のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="p">水面の設定（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Params, class Visitor>
+	static void VisitTuning(Self& self, Params& p, const Visitor& v);
 
 	std::unique_ptr<WaterSurface> water_;
 	std::unique_ptr<WaterReflection> reflection_;

@@ -142,6 +142,25 @@ protected:
 	AbstractSceneFactory* GetSceneFactory() const { return sceneFactory_.get(); }
 
 private:
+	// ----- Initialize の部品 -----
+
+	/// <summary>中央乱数とリプレイを初期化する（--replay で再生、--seed でシード指定。どちらも無ければ記録する）</summary>
+	void InitializeRandomAndReplay();
+	/// <summary>アセットの読み込み口を決める（CLI 引数 > 環境変数 > Release の既定 pack > 個別ファイル）</summary>
+	void InitializeAssetLocator();
+	/// <summary>DirectStorage を初期化して pack を開く（デバイス作成の後に呼ぶ）</summary>
+	void InitializeDirectStorage();
+	/// <summary>D3D12 のエラー・警告で止まるようにする（Debug のみ）</summary>
+	void SetupDebugInfoQueue();
+	/// <summary>dxc のユーティリティ・コンパイラ・include の扱いを作る</summary>
+	void InitializeShaderCompiler();
+	/// <summary>描画まわりのマネージャーを初期化する（テクスチャの計測もここ。シーンがテクスチャを読む前）</summary>
+	void InitializeRenderingManagers();
+	/// <summary>--bench-textures の時だけ、全テクスチャの読み込みを計測する</summary>
+	void RunTextureBenchmarkIfRequested();
+	/// <summary>描画解像度に合わせてビューポートとシザー矩形を決める</summary>
+	void InitializeViewport();
+
 	// 終了リクエストフラグ
 	bool endRequest_ = false;
 

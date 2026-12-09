@@ -13,16 +13,13 @@
 #include <algorithm>
 #include <iterator>
 #include <string>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 焼け落ちる長さの下限 [秒]
 	constexpr float kMinBurnSeconds = 0.01f;
 	// クリップの最後のコマに止めるための十分先の時刻 [秒]
@@ -45,14 +42,6 @@ namespace {
 	constexpr float kSocketRotateX = 0.22521f;
 	constexpr float kSocketOffsetY = -1.17778f;
 	constexpr float kSocketOffsetZ = -0.29778f;
-
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
-	}
 
 	/// <summary>状態の名前を返す（ImGui の表示用）</summary>
 	/// <param name="state">状態</param>
@@ -216,14 +205,14 @@ void PlayerWingUnit::Update(AnimatedObject3DInstance* body, float deltaTime) {
 			wings_->Play();
 		}
 		stateTime_ += deltaTime;
-		radiusRatio = dissolveInSeconds_ > kMinDissolveSeconds ? SmoothStep01(stateTime_ / dissolveInSeconds_) : 1.0f;
+		radiusRatio = dissolveInSeconds_ > kMinDissolveSeconds ? Easing::SmoothStep01(stateTime_ / dissolveInSeconds_) : 1.0f;
 		if (radiusRatio >= 1.0f && !wings_->IsPlaying()) {
 			state_ = State::Deployed;
 		}
 		break;
 	case State::Stowing:
 		stateTime_ += deltaTime;
-		radiusRatio = dissolveOutSeconds_ > kMinDissolveSeconds ? 1.0f - SmoothStep01(stateTime_ / dissolveOutSeconds_) : 0.0f;
+		radiusRatio = dissolveOutSeconds_ > kMinDissolveSeconds ? 1.0f - Easing::SmoothStep01(stateTime_ / dissolveOutSeconds_) : 0.0f;
 		if (radiusRatio <= 0.0f) {
 			Hide();
 			return;
@@ -231,7 +220,7 @@ void PlayerWingUnit::Update(AnimatedObject3DInstance* body, float deltaTime) {
 		break;
 	case State::Burning:
 		stateTime_ += deltaTime;
-		burnProgress = 1.0f - SmoothStep01(stateTime_ / burnSeconds_);
+		burnProgress = 1.0f - Easing::SmoothStep01(stateTime_ / burnSeconds_);
 		if (burnProgress <= 0.0f) {
 			Hide();
 			return;

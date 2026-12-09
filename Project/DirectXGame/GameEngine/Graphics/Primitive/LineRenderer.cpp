@@ -1,4 +1,5 @@
 ﻿#include "LineRenderer.h"
+#include "DirectXCore.h"
 #include "Camera.h"
 #include "Log.h"
 #include "PepperMacros.h"
@@ -84,18 +85,7 @@ void LineRenderer::CreateRootSignature() {
     desc.pParameters = rootParameters;
     desc.NumParameters = _countof(rootParameters);
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob;
-    Microsoft::WRL::ComPtr<ID3DBlob> errBlob;
-    HRESULT hr = D3D12SerializeRootSignature(
-        &desc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errBlob->GetBufferPointer()));
-        assert(false);
-    }
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 void LineRenderer::CreatePipelineState() {

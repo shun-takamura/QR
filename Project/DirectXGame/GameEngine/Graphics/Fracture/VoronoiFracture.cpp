@@ -31,14 +31,6 @@ namespace {
 	// 中か外かを調べるレイの向き（辺や頂点にちょうど当たりにくい半端な向き）
 	const Vector3 kInsideRayDir = { 0.99987f, 0.01370f, 0.00710f };
 
-	inline Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	inline Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	inline Vector3 Mul(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
-	inline Vector3 Cross(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	inline float LengthSq(const Vector3& a) { return Dot(a, a); }
-
 	struct ClipVertex {
 		Vector3 p;
 		Vector3 n;
@@ -80,16 +72,12 @@ namespace {
 		float t = sa / (sa - sb);
 		t = std::clamp(t, 0.0f, 1.0f);
 		ClipVertex r;
-		r.p = Add(a->p, Mul(Sub(b->p, a->p), t));
-		const Vector3 n = Add(Mul(a->n, 1.0f - t), Mul(b->n, t));
+		r.p = Add(a->p, Scale(Subtract(b->p, a->p), t));
+		const Vector3 n = Add(Scale(a->n, 1.0f - t), Scale(b->n, t));
 		const float len = Length(n);
-		r.n = len > 1e-8f ? Mul(n, 1.0f / len) : a->n;
+		r.n = len > 1e-8f ? Scale(n, 1.0f / len) : a->n;
 		r.interior = a->interior + (b->interior - a->interior) * t;
 		return r;
-	}
-
-	bool IsDegenerate(const Vector3& a, const Vector3& b, const Vector3& c, float areaEpsSq) {
-		return LengthSq(Cross(Sub(b, a), Sub(c, a))) <= areaEpsSq;
 	}
 
 	/// <summary>三角形の集まりを平面で切り、内側（dot(n,p) - d <= eps）だけ残す。切り口の線分も集める</summary>
@@ -135,7 +123,7 @@ namespace {
 				}
 			}
 			for (int k = 1; k + 1 < count; ++k) {
-				if (IsDegenerate(poly[0].p, poly[k].p, poly[k + 1].p, areaEpsSq)) {
+				if (IsDegenerateTriangle(poly[0].p, poly[k].p, poly[k + 1].p, areaEpsSq)) {
 					continue;
 				}
 				out.push_back({ { poly[0], poly[k], poly[k + 1] } });
@@ -196,7 +184,7 @@ namespace {
 				if (used[id]) {
 					return;
 				}
-				const float dSq = LengthSq(Sub(segments[id].a, p));
+				const float dSq = LengthSquared(Subtract(segments[id].a, p));
 				if (dSq <= bestSq) {
 					bestSq = dSq;
 					best = static_cast<int>(id);
@@ -216,7 +204,7 @@ namespace {
 			Vector3 cur = segments[i].b;
 			bool closed = false;
 			for (size_t guard = 0; guard <= segments.size(); ++guard) {
-				if (loop.size() >= 3 && LengthSq(Sub(cur, loop.front())) <= weldSq) {
+				if (loop.size() >= 3 && LengthSquared(Subtract(cur, loop.front())) <= weldSq) {
 					closed = true;
 					break;
 				}
@@ -244,11 +232,11 @@ namespace {
 			bool closed = false;
 			for (size_t guard = 0; guard <= open.size() + 1; ++guard) {
 				const Vector3& tail = chain.back();
-				const float selfSq = LengthSq(Sub(tail, chain.front()));
+				const float selfSq = LengthSquared(Subtract(tail, chain.front()));
 				int best = -1;
 				float bestSq = joinSq;
 				for (size_t k = 0; k < open.size(); ++k) {
-					const float dSq = LengthSq(Sub(open[k].front(), tail));
+					const float dSq = LengthSquared(Subtract(open[k].front(), tail));
 					if (dSq < bestSq) {
 						bestSq = dSq;
 						best = static_cast<int>(k);
@@ -294,12 +282,12 @@ namespace {
 		std::vector<Vector3> pts;
 		pts.reserve(loop.size());
 		for (const Vector3& p : loop) {
-			if (!pts.empty() && LengthSq(Sub(p, pts.back())) <= weld * weld) {
+			if (!pts.empty() && LengthSquared(Subtract(p, pts.back())) <= weld * weld) {
 				continue;
 			}
 			pts.push_back(p);
 		}
-		while (pts.size() >= 2 && LengthSq(Sub(pts.front(), pts.back())) <= weld * weld) pts.pop_back();
+		while (pts.size() >= 2 && LengthSquared(Subtract(pts.front(), pts.back())) <= weld * weld) pts.pop_back();
 		if (pts.size() < 3) {
 			return;
 		}
@@ -342,7 +330,7 @@ namespace {
 			ClipVertex b{ pts[ib], n, 1.0f };
 			ClipVertex c{ pts[ic], n, 1.0f };
 			// 元のメッシュと同じ巻き方（表の向き）にそろえる
-			if (Dot(Cross(Sub(b.p, a.p), Sub(c.p, a.p)), n) * windingSign < 0.0f) {
+			if (Dot(Cross(Subtract(b.p, a.p), Subtract(c.p, a.p)), n) * windingSign < 0.0f) {
 				std::swap(b, c);
 			}
 			out.push_back({ { a, b, c } });
@@ -394,15 +382,15 @@ namespace {
 		const Vector3 dir = Normalize(kInsideRayDir);
 		int hits = 0;
 		for (const Triangle& t : tris) {
-			const Vector3 e1 = Sub(t.v[1].p, t.v[0].p);
-			const Vector3 e2 = Sub(t.v[2].p, t.v[0].p);
+			const Vector3 e1 = Subtract(t.v[1].p, t.v[0].p);
+			const Vector3 e2 = Subtract(t.v[2].p, t.v[0].p);
 			const Vector3 pv = Cross(dir, e2);
 			const float det = Dot(e1, pv);
 			if (std::fabs(det) < 1e-12f) {
 				continue;
 			}
 			const float invDet = 1.0f / det;
-			const Vector3 tv = Sub(origin, t.v[0].p);
+			const Vector3 tv = Subtract(origin, t.v[0].p);
 			const float bu = Dot(tv, pv) * invDet;
 			if (bu < 0.0f || bu > 1.0f) {
 				continue;
@@ -428,7 +416,7 @@ namespace {
 		std::uniform_real_distribution<float> ry(bmin.y, bmax.y);
 		std::uniform_real_distribution<float> rz(bmin.z, bmax.z);
 
-		const Vector3 size = Sub(bmax, bmin);
+		const Vector3 size = Subtract(bmax, bmin);
 		const float approxVolume = size.x * size.y * size.z * kApproxFillRatio;
 		float spacing = settings.minSeedSpacing * std::cbrt(approxVolume / static_cast<float>(count));
 		uint32_t failStreak = 0;
@@ -439,7 +427,7 @@ namespace {
 			}
 			const float spacingSq = spacing * spacing;
 			const bool tooClose = std::any_of(seeds.begin(), seeds.end(),
-				[&](const Vector3& s) { return LengthSq(Sub(s, p)) < spacingSq; });
+				[&](const Vector3& s) { return LengthSquared(Subtract(s, p)) < spacingSq; });
 			if (tooClose) {
 				if (++failStreak >= kSeedRelaxInterval) {
 					spacing *= kSeedRelaxRate;
@@ -521,13 +509,13 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 			bmax = { (std::max)(bmax.x, t.v[k].p.x), (std::max)(bmax.y, t.v[k].p.y), (std::max)(bmax.z, t.v[k].p.z) };
 		}
 		if (!hasNormals) {
-			const Vector3 fn = Normalize(Cross(Sub(t.v[1].p, t.v[0].p), Sub(t.v[2].p, t.v[0].p)));
+			const Vector3 fn = Normalize(Cross(Subtract(t.v[1].p, t.v[0].p), Subtract(t.v[2].p, t.v[0].p)));
 			for (ClipVertex& v : t.v) v.n = fn;
 		}
 		source.push_back(t);
 	}
 
-	const float extent = (std::max)(Length(Sub(bmax, bmin)), 1e-6f);
+	const float extent = (std::max)(Length(Subtract(bmax, bmin)), 1e-6f);
 	const float planeEps = extent * kPlaneEpsilonRatio;
 	const float weld = extent * kWeldDistanceRatio;
 	const float joinDistance = extent * kJoinDistanceRatio;
@@ -536,7 +524,7 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 	// 元のメッシュの巻き方（外向きの法線に対して表がどちら回りか）。断面もこれにそろえる
 	float windingSum = 0.0f;
 	for (const Triangle& t : source) {
-		const Vector3 fn = Cross(Sub(t.v[1].p, t.v[0].p), Sub(t.v[2].p, t.v[0].p));
+		const Vector3 fn = Cross(Subtract(t.v[1].p, t.v[0].p), Subtract(t.v[2].p, t.v[0].p));
 		windingSum += Dot(fn, Add(Add(t.v[0].n, t.v[1].n), t.v[2].n));
 	}
 	const float windingSign = windingSum >= 0.0f ? 1.0f : -1.0f;
@@ -564,13 +552,13 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 			}
 		}
 		std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
-			return LengthSq(Sub(seeds[a], si)) < LengthSq(Sub(seeds[b], si));
+			return LengthSquared(Subtract(seeds[a], si)) < LengthSquared(Subtract(seeds[b], si));
 		});
 
 		auto pieceRadiusSq = [&]() {
 			float r = 0.0f;
 			for (const Triangle& t : piece) {
-				for (const ClipVertex& v : t.v) r = (std::max)(r, LengthSq(Sub(v.p, si)));
+				for (const ClipVertex& v : t.v) r = (std::max)(r, LengthSquared(Subtract(v.p, si)));
 			}
 			return r;
 		};
@@ -578,7 +566,7 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 
 		for (uint32_t j : order) {
 			const Vector3& sj = seeds[j];
-			const Vector3 diff = Sub(sj, si);
+			const Vector3 diff = Subtract(sj, si);
 			const float len = Length(diff);
 			if (len <= planeEps) {
 				continue;
@@ -589,8 +577,8 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 			}
 
 			// 隣の破片と同じ面（符号だけ逆）になるよう、どちらの種点から見ても同じ計算で平面を作る
-			const Vector3 n = Mul(diff, 1.0f / len);
-			const float d = Dot(n, Mul(Add(si, sj), 0.5f));
+			const Vector3 n = Scale(diff, 1.0f / len);
+			const float d = Dot(n, Scale(Add(si, sj), 0.5f));
 
 			float maxS = -std::numeric_limits<float>::max();
 			for (const Triangle& t : piece) {
@@ -621,19 +609,19 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 		for (const Triangle& t : piece) {
 			const float v6 = Dot(t.v[0].p, Cross(t.v[1].p, t.v[2].p)) * windingSign;
 			sixVolume += v6;
-			weighted = Add(weighted, Mul(Add(Add(t.v[0].p, t.v[1].p), t.v[2].p), v6));
+			weighted = Add(weighted, Scale(Add(Add(t.v[0].p, t.v[1].p), t.v[2].p), v6));
 			mean = Add(mean, Add(Add(t.v[0].p, t.v[1].p), t.v[2].p));
 		}
 		Fragment fragment;
 		if (std::fabs(sixVolume) > 1e-12f) {
-			fragment.center = Mul(weighted, 1.0f / (4.0f * sixVolume));
+			fragment.center = Scale(weighted, 1.0f / (4.0f * sixVolume));
 			fragment.volume = std::fabs(sixVolume) / 6.0f;
 		} else {
-			fragment.center = Mul(mean, 1.0f / (3.0f * static_cast<float>(piece.size())));
+			fragment.center = Scale(mean, 1.0f / (3.0f * static_cast<float>(piece.size())));
 		}
 		for (const Triangle& t : piece) {
 			for (const ClipVertex& v : t.v) {
-				fragment.radius = (std::max)(fragment.radius, Length(Sub(v.p, fragment.center)));
+				fragment.radius = (std::max)(fragment.radius, Length(Subtract(v.p, fragment.center)));
 			}
 		}
 		fragment.firstIndex = static_cast<uint32_t>(result.indices.size());

@@ -1,4 +1,6 @@
 ﻿#include "Object3DManager.h"
+#include "BlendModeDesc.h"
+#include "DirectXCore.h"
 #include "BloomEffect.h"
 #include "Cloud/CloudLayer.h"
 #include "Material.h"
@@ -225,7 +227,6 @@ Object3DManager::~Object3DManager()
 
 void Object3DManager::CreateRootSignature()
 {
-    HRESULT hr;
 
     // DescriptorRange 
     // PS: SRV(t0)
@@ -454,23 +455,7 @@ void Object3DManager::CreateRootSignature()
     rootSignaturDesc.pStaticSamplers = staticSamplers;
     rootSignaturDesc.NumStaticSamplers = _countof(staticSamplers);
 
-    // シリアライズしてバイナリにする
-    Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-    Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-    hr = D3D12SerializeRootSignature(&rootSignaturDesc,
-        D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-        assert(false);
-    }
-
-    // バイナリをもとに生成
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0,
-        signatureBlob->GetBufferPointer(),
-        signatureBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rootSignaturDesc);
 }
 
 void Object3DManager::CreateGraphicsPipelineState(ShaderType shaderType, BlendMode blendMode, bool forReflection)
@@ -553,54 +538,8 @@ void Object3DManager::CreateGraphicsPipelineState(ShaderType shaderType, BlendMo
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID; // 三角形の中を塗りつぶす
 
     // BlendStateの設定
-    D3D12_BLEND_DESC blend{};
-    blend.RenderTarget[0].RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
-    blend.RenderTarget[0].BlendEnable = TRUE;
-    blend.RenderTarget[0].SrcBlendAlpha = D3D12_BLEND_ONE;
-    blend.RenderTarget[0].BlendOpAlpha = D3D12_BLEND_OP_ADD;
-    // 透過部分(src.a=0)で destAlpha を保持し、ImGui Viewport 表示時に下のImGui背景が透けないようにする
-    blend.RenderTarget[0].DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA;
-
-    switch (blendMode_)
-    {
-    case kBlendModeNone:
-        blend.RenderTarget[0].BlendEnable = FALSE;
-        break;
-
-    case kBlendModeNormal:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_INV_SRC_ALPHA;
-        break;
-
-    case kBlendModeAdd:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-
-    case kBlendModeSubtract:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_SRC_ALPHA;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_REV_SUBTRACT;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-
-    case kBlendModeMultily:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_ZERO;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_SRC_COLOR;
-        break;
-
-    case kBlendModeScreen:
-        blend.RenderTarget[0].SrcBlend = D3D12_BLEND_INV_DEST_COLOR;
-        blend.RenderTarget[0].BlendOp = D3D12_BLEND_OP_ADD;
-        blend.RenderTarget[0].DestBlend = D3D12_BLEND_ONE;
-        break;
-
-    case kCountOfBlendMode:
-    default:
-        break;
-    }
+    static_assert(Object3DManager::kBlendModeScreen == BlendModeDesc::kScreen && Object3DManager::kBlendModeMultily == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode_);
 
     // DepthStencilStateの設定
     D3D12_DEPTH_STENCIL_DESC depthStencilDesc{};
@@ -665,16 +604,7 @@ void Object3DManager::CreateIdPassObjects()
     rsDesc.pParameters = rootParams;
     rsDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob, errBlob;
-    hr = D3D12SerializeRootSignature(&rsDesc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr) && errBlob) {
-        Log(static_cast<char*>(errBlob->GetBufferPointer()));
-    }
-    assert(SUCCEEDED(hr));
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&idRootSignature_));
-    assert(SUCCEEDED(hr));
+    idRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rsDesc);
 
     // ----- PSO -----
     IDxcBlob* vs = dxCore_->LoadShaderBlob(L"Resources/Shaders/Object3D/Object3d.VS.hlsl", L"vs_6_0");
@@ -801,16 +731,7 @@ void Object3DManager::CreateBloomPassObjects()
     rsDesc.pStaticSamplers = &sampler;
     rsDesc.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;
 
-    Microsoft::WRL::ComPtr<ID3DBlob> sigBlob, errBlob;
-    hr = D3D12SerializeRootSignature(&rsDesc, D3D_ROOT_SIGNATURE_VERSION_1, &sigBlob, &errBlob);
-    if (FAILED(hr) && errBlob) {
-        Log(static_cast<char*>(errBlob->GetBufferPointer()));
-    }
-    assert(SUCCEEDED(hr));
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0, sigBlob->GetBufferPointer(), sigBlob->GetBufferSize(),
-        IID_PPV_ARGS(&bloomRootSignature_));
-    assert(SUCCEEDED(hr));
+    bloomRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rsDesc);
 
     // ----- PSO -----
     IDxcBlob* vs = dxCore_->LoadShaderBlob(L"Resources/Shaders/Object3D/Object3d.VS.hlsl", L"vs_6_0");

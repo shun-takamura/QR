@@ -1,4 +1,5 @@
 ﻿#include "SkyboxManager.h"
+#include "DirectXCore.h"
 namespace {
     // シェーダーのレジスタ番号
     constexpr UINT kCubemapRegister = 0;          // t0：今のスロットの Cubemap
@@ -38,7 +39,6 @@ SkyboxManager::~SkyboxManager()
 
 void SkyboxManager::CreateRootSignature()
 {
-    HRESULT hr;
 
     // DescriptorRange
     // PS: SRV(t0) - 現在スロットのTextureCube用
@@ -141,23 +141,7 @@ void SkyboxManager::CreateRootSignature()
     rootSignaturDesc.pStaticSamplers = staticSamplers;
     rootSignaturDesc.NumStaticSamplers = _countof(staticSamplers);
 
-    // シリアライズしてバイナリにする
-    Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob = nullptr;
-    Microsoft::WRL::ComPtr<ID3DBlob> errorBlob = nullptr;
-    hr = D3D12SerializeRootSignature(&rootSignaturDesc,
-        D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-    if (FAILED(hr)) {
-        Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-        assert(false);
-    }
-
-    // バイナリをもとに生成
-    hr = dxCore_->GetDevice()->CreateRootSignature(
-        0,
-        signatureBlob->GetBufferPointer(),
-        signatureBlob->GetBufferSize(),
-        IID_PPV_ARGS(&rootSignature_));
-    assert(SUCCEEDED(hr));
+    rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rootSignaturDesc);
 }
 
 void SkyboxManager::CreateGraphicsPipelineState()

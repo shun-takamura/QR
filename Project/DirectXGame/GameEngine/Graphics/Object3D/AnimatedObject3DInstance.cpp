@@ -1,5 +1,6 @@
 ﻿#include "AnimatedObject3DInstance.h"
 #include "imgui.h"
+#include "DefaultTextures.h"
 #include <cmath>
 #include <algorithm>
 #include "PrimitiveMesh.h"
@@ -108,7 +109,7 @@ void AnimatedObject3DInstance::EnsureDebugSpheres()
         debugSpheres_[i]->Initialize(sphereMesh);
         debugSpheres_[i]->SetBlendMode(PrimitivePipeline::kBlendModeNone);
         debugSpheres_[i]->SetDepthWrite(true);
-        debugSpheres_[i]->SetTexture("Resources/Textures/white1x1.dds");
+        debugSpheres_[i]->SetTexture(DefaultTextures::kWhite);
     }
 }
 #endif
@@ -748,6 +749,21 @@ void AnimatedObject3DInstance::OnImGuiInspector()
 {
 #ifdef USE_IMGUI
 
+    DrawTransformInspector();
+
+    DrawAnimationInspector();
+
+    DrawSkeletonDebugInspector();
+
+    DrawMaterialInspector();
+
+    DrawTextureInspector();
+
+#endif
+}
+
+#ifdef USE_IMGUI
+void AnimatedObject3DInstance::DrawTransformInspector() {
     // Transform
     if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::DragFloat3("Position", &transform_.translate.x, 0.1f);
@@ -760,7 +776,9 @@ void AnimatedObject3DInstance::OnImGuiInspector()
 
         ImGui::DragFloat3("Scale", &transform_.scale.x, 0.01f);
     }
+}
 
+void AnimatedObject3DInstance::DrawAnimationInspector() {
     // Animation制御
     if (ImGui::CollapsingHeader("Animation", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (animatedModelInstance_) {
@@ -812,7 +830,9 @@ void AnimatedObject3DInstance::OnImGuiInspector()
             ImGui::Text("No animated model loaded");
         }
     }
+}
 
+void AnimatedObject3DInstance::DrawSkeletonDebugInspector() {
     // Skeleton Debug
     if (ImGui::CollapsingHeader("Skeleton Debug")) {
         ImGui::Checkbox("Show Skeleton", &showSkeleton_);
@@ -858,7 +878,9 @@ void AnimatedObject3DInstance::OnImGuiInspector()
             }
         }
     }
+}
 
+void AnimatedObject3DInstance::DrawMaterialInspector() {
     // Material
     if (ImGui::CollapsingHeader("Material")) {
         if (animatedModelInstance_) {
@@ -921,7 +943,9 @@ void AnimatedObject3DInstance::OnImGuiInspector()
             }
         }
     }
+}
 
+void AnimatedObject3DInstance::DrawTextureInspector() {
     // Texture
     if (ImGui::CollapsingHeader("Texture")) {
         const std::string& cur = animatedModelInstance_
@@ -941,6 +965,5 @@ void AnimatedObject3DInstance::OnImGuiInspector()
             ImGui::EndDragDropTarget();
         }
     }
-
-#endif
 }
+#endif

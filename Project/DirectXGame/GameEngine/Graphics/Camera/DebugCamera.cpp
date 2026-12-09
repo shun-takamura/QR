@@ -62,7 +62,7 @@ void DebugCamera::Update() {
     // ピボットから -Z 方向に distance_ 離れた位置をカメラとする
     Vector3 localOffset = { 0.0f, 0.0f, -distance_ };
     Vector3 rotated = TransformCoordinate(localOffset, matRot_);
-    translate_ = { rotated.x + pivot_.x, rotated.y + pivot_.y, rotated.z + pivot_.z };
+    translate_ = Add(rotated, pivot_);
 
     // ワールド行列 = 回転 * translate
     Transform tf{};

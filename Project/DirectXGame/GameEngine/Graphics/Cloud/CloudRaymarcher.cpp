@@ -3,7 +3,7 @@
 #include "Camera.h"
 #include "DirectXCore.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "Log.h"
 #include "MathUtility.h"
 #include "RenderTexture.h"
@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -41,7 +42,6 @@ namespace {
 	// 時間方向の積み重ねを捨てる、1 フレームのカメラの移動量 [m]（ワープ・シーンの切り替え）
 	constexpr float kHistoryResetDistance = 60.0f;
 	constexpr DXGI_FORMAT kSceneFormat = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
-	constexpr size_t kVec4ComponentCount = 4;
 	// 定数バッファを 256 バイト境界へ切り上げるためのマスク
 	constexpr int kConstantBufferAlignMask = 255;
 	// 静的サンプラーの数（s0〜s2）と、s0 の異方性の最大値
@@ -59,9 +59,6 @@ namespace {
 	constexpr float kVolumeOffsetWrap = 1.0e5f;
 	// 経過時間を巻き戻す周期 [秒]（1 時間）
 	constexpr float kTimeWrapSeconds = 3600.0f;
-	// smoothstep（3t² − 2t³）の係数
-	constexpr float kSmoothstepSquareCoef = 3.0f;
-	constexpr float kSmoothstepCubeCoef = 2.0f;
 	// 最も近い距離を探す時の最初の値 [m]（十分に遠い）
 	constexpr float kFarDistance = 1e9f;
 	// 縦穴の区間の長さの 2 乗の下限（0 割りを防ぐ）
@@ -103,23 +100,6 @@ namespace {
 		kRootDetail3D,      // PS t7 3D の細部
 		kRootCount
 	};
-
-	/// <summary>小数部だけを取り 0〜1 に折り返す</summary>
-	/// <param name="v">値</param>
-	/// <returns>0 以上 1 未満の値</returns>
-	float Wrap01(float v) { return v - std::floor(v); }
-
-	/// <summary>ベクトルの差</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a - b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-
-	/// <summary>2 点の距離</summary>
-	/// <param name="a">点</param>
-	/// <param name="b">点</param>
-	/// <returns>距離</returns>
-	float Distance(const Vector3& a, const Vector3& b) { return Length(Sub(a, b)); }
 
 	/// <summary>折れ線が高さ y を最初に横切る点を求める</summary>
 	/// <param name="points">折れ線の点</param>
@@ -294,18 +274,7 @@ void CloudRaymarcher::CreateRootSignature()
 	desc.pStaticSamplers = samplers;
 	desc.NumStaticSamplers = _countof(samplers);
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-	Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-		signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 Microsoft::WRL::ComPtr<ID3D12PipelineState> CloudRaymarcher::CreatePipelineState(
@@ -410,17 +379,13 @@ void CloudRaymarcher::SetSunDirection(const Vector3& towardSun)
 void CloudRaymarcher::Update(float deltaTime)
 {
 	time_ += deltaTime;
-	const auto scroll = [deltaTime](Vector2& offset, const Vector2& wind, float scale) {
-		offset.x = Wrap01(offset.x - wind.x / scale * deltaTime);
-		offset.y = Wrap01(offset.y - wind.y / scale * deltaTime);
-	};
 	// 足す風（SetExtraWind）は大きい形・もこもこ・マスクを同じだけ流す＝雲の場全体が形を保ったまま動く
 	const Vector2 shapeWind = { params_.shapeWind.x + extraWind_.x, params_.shapeWind.y + extraWind_.y };
 	const Vector2 maskWind = { params_.maskWind.x + extraWind_.x, params_.maskWind.y + extraWind_.y };
-	scroll(shapeOffset_, shapeWind, (std::max)(params_.shapeScale, 1.0f));
+	shapeOffset_ = ScrollUv(shapeOffset_, shapeWind, (std::max)(params_.shapeScale, 1.0f), deltaTime);
 	// もこもこは大きい形と同じ風で流す（こぶだけが雲の上を滑って見えないように）
-	scroll(mokoOffset_, shapeWind, (std::max)(params_.mokoScale, 1.0f));
-	scroll(maskOffset_, maskWind, (std::max)(params_.maskScale, 1.0f));
+	mokoOffset_ = ScrollUv(mokoOffset_, shapeWind, (std::max)(params_.mokoScale, 1.0f), deltaTime);
+	maskOffset_ = ScrollUv(maskOffset_, maskWind, (std::max)(params_.maskScale, 1.0f), deltaTime);
 	// 3D ノイズは m 単位でずらす（周期がそろわないので UV で折り返さない。1e5m で戻す＝6m/s で 4 時間以上）
 	volOffset_.x -= shapeWind.x * deltaTime;
 	volOffset_.z -= shapeWind.y * deltaTime;
@@ -440,8 +405,7 @@ float CloudRaymarcher::ComputeVolumeWeight(const Vector3& eye) const
 {
 	const auto weightAt = [&](const Vector3& center, float inner, float outer) {
 		outer = (std::max)(outer, inner + 1.0f);
-		const float t = std::clamp((Distance(eye, center) - inner) / (outer - inner), 0.0f, 1.0f);
-		return 1.0f - t * t * (kSmoothstepSquareCoef - kSmoothstepCubeCoef * t);
+		return 1.0f - Easing::SmoothStep01((Distance(eye, center) - inner) / (outer - inner));
 	};
 	float w = 0.0f;
 	if (hasEntry_) {
@@ -456,13 +420,13 @@ float CloudRaymarcher::ComputeVolumeWeight(const Vector3& eye) const
 		float best = kFarDistance;
 		for (size_t i = 0; i + 1 < shaftPoints_.size(); ++i) {
 			const Vector3 a = shaftPoints_[i];
-			const Vector3 ab = Sub(shaftPoints_[i + 1], a);
+			const Vector3 ab = Subtract(shaftPoints_[i + 1], a);
 			const float len2 = (std::max)(Dot(ab, ab), kMinSegmentLengthSq);
-			const float t = std::clamp(Dot(Sub(eye, a), ab) / len2, 0.0f, 1.0f);
+			const float t = std::clamp(Dot(Subtract(eye, a), ab) / len2, 0.0f, 1.0f);
 			best = (std::min)(best, Distance(eye, { a.x + ab.x * t, a.y + ab.y * t, a.z + ab.z * t }));
 		}
-		const float x = std::clamp((best - params_.shaftRadius) / (std::max)(params_.volumeShaftBlend, 1.0f), 0.0f, 1.0f);
-		w = (std::max)(w, (1.0f - x * x * (kSmoothstepSquareCoef - kSmoothstepCubeCoef * x)) * params_.volumeShaftWeight);
+		const float x = (best - params_.shaftRadius) / (std::max)(params_.volumeShaftBlend, 1.0f);
+		w = (std::max)(w, (1.0f - Easing::SmoothStep01(x)) * params_.volumeShaftWeight);
 	}
 	return w;
 }
@@ -470,13 +434,36 @@ float CloudRaymarcher::ComputeVolumeWeight(const Vector3& eye) const
 void CloudRaymarcher::WriteConstants(const Camera& camera)
 {
 	const Params& p = params_;
-	const float shapeScale = (std::max)(p.shapeScale, 1.0f);
 	const Vector3& eye = camera.GetTranslate();
 	lastVolumeWeight_ = ComputeVolumeWeight(eye);
 
 	ConstantsForGPU c{};
 	c.invViewProj = Inverse(camera.GetViewProjectionMatrix());
 	c.eye = eye;
+	WriteSeaConstants(c);
+	WriteVolumeConstants(c);
+	WriteHeightVolumeConstants(c);
+	WriteMarchConstants(c, camera);
+	WriteShaftConstants(c);
+
+	c.volumeWeight = lastVolumeWeight_;
+	c.volumeSteps = std::clamp(p.volumeSteps, kMinMarchSteps, kMaxMarchSteps);
+	c.volumeRange = (std::max)(p.volumeRange, 1.0f);
+	c.extinction = (std::max)(p.extinction, 0.0f);
+	c.erosion = p.erosion;
+	c.erosionScale = 1.0f / (std::max)(p.erosionScale, kMinCoarseParam);
+	c.powder = p.powder;
+	c.ambientStrength = p.ambientStrength;
+	c.volumeLightStep = (std::max)(p.volumeLightStep, kMinCoarseParam);
+	c.erosionWind = { p.erosionWind.x * c.erosionScale, p.erosionWind.y * c.erosionScale, p.erosionWind.z * c.erosionScale };
+	c.invTargetSize = { 1.0f / static_cast<float>(target_->GetWidth()), 1.0f / static_cast<float>(target_->GetHeight()) };
+	*constantsData_ = c;
+}
+
+void CloudRaymarcher::WriteSeaConstants(ConstantsForGPU& c) const
+{
+	const Params& p = params_;
+	const float shapeScale = (std::max)(p.shapeScale, 1.0f);
 	c.enabled = p.enabled ? 1 : 0;
 	c.sunDirection = sunDirection_;
 	c.opacity = std::clamp(p.opacity, 0.0f, 1.0f);
@@ -522,6 +509,11 @@ void CloudRaymarcher::WriteConstants(const Camera& camera)
 	c.frameIndex = static_cast<int>(frameIndex_);
 	c.historyValid = historyValid_ ? 1 : 0;
 	c.temporalBlend = std::clamp(p.temporalBlend, kMinFineParam, 1.0f);
+}
+
+void CloudRaymarcher::WriteVolumeConstants(ConstantsForGPU& c) const
+{
+	const Params& p = params_;
 	c.volumeSea = p.volumeSea ? 1 : 0;
 	c.volShapeTiling = 1.0f / (std::max)(p.volShapeScale, 1.0f);
 	c.volDetailTiling = 1.0f / (std::max)(p.volDetailScale, 1.0f);
@@ -543,7 +535,11 @@ void CloudRaymarcher::WriteConstants(const Camera& camera)
 	c.volMultiScatter = std::clamp(p.volMultiScatter, 0.0f, 1.0f);
 	c.volVerticalStretch = (std::max)(p.volVerticalStretch, kMinCoarseParam);
 	c.occlusionSoft = (std::max)(p.occlusionSoft, kMinCoarseParam);
+}
 
+void CloudRaymarcher::WriteHeightVolumeConstants(ConstantsForGPU& c) const
+{
+	const Params& p = params_;
 	c.hvEnabled = p.hvEnabled ? 1 : 0;
 	// ハイトマップの UV のずれ（shapeOffset_ = −風/大きさ×時間）と同じだけ、3D ノイズも流す [m]
 	c.hvWind = { p.shapeWind.x * time_, p.shapeWind.y * time_ };
@@ -582,6 +578,11 @@ void CloudRaymarcher::WriteConstants(const Camera& camera)
 	c.hvSkyAmbient = p.hvSkyAmbient;
 	c.hvSunScale = (std::max)(p.hvSunScale, 0.0f);
 	c.hvAmbientScale = (std::max)(p.hvAmbientScale, 0.0f);
+}
+
+void CloudRaymarcher::WriteMarchConstants(ConstantsForGPU& c, const Camera& camera) const
+{
+	const Params& p = params_;
 	c.normalEps = (std::max)(p.normalEps, kMinCoarseParam);
 	c.maskStrength = p.maskStrength;
 	c.coverage = p.coverage;
@@ -608,7 +609,11 @@ void CloudRaymarcher::WriteConstants(const Camera& camera)
 	c.ambient = std::clamp(p.ambient, 0.0f, 1.0f);
 	c.rimColor = p.rimColor;
 	c.sunGlow = p.sunGlow;
+}
 
+void CloudRaymarcher::WriteShaftConstants(ConstantsForGPU& c) const
+{
+	const Params& p = params_;
 	// 縦穴：折れ線の外接箱（半径＋揺れ＋ぼかしだけ広げる）の外では距離計算を省く
 	c.shaftCount = static_cast<int>(shaftPoints_.size());
 	c.shaftRadius = p.shaftRadius;
@@ -630,19 +635,6 @@ void CloudRaymarcher::WriteConstants(const Camera& camera)
 		c.shaftMin = { mn.x - pad, mn.y - pad, mn.z - pad };
 		c.shaftMax = { mx.x + pad, mx.y + pad, mx.z + pad };
 	}
-
-	c.volumeWeight = lastVolumeWeight_;
-	c.volumeSteps = std::clamp(p.volumeSteps, kMinMarchSteps, kMaxMarchSteps);
-	c.volumeRange = (std::max)(p.volumeRange, 1.0f);
-	c.extinction = (std::max)(p.extinction, 0.0f);
-	c.erosion = p.erosion;
-	c.erosionScale = 1.0f / (std::max)(p.erosionScale, kMinCoarseParam);
-	c.powder = p.powder;
-	c.ambientStrength = p.ambientStrength;
-	c.volumeLightStep = (std::max)(p.volumeLightStep, kMinCoarseParam);
-	c.erosionWind = { p.erosionWind.x * c.erosionScale, p.erosionWind.y * c.erosionScale, p.erosionWind.z * c.erosionScale };
-	c.invTargetSize = { 1.0f / static_cast<float>(target_->GetWidth()), 1.0f / static_cast<float>(target_->GetHeight()) };
-	*constantsData_ = c;
 }
 
 void CloudRaymarcher::Draw(const Camera& camera, RenderTexture* sceneTarget, const std::string& skyCubemapPath)
@@ -744,173 +736,96 @@ void CloudRaymarcher::Draw(const Camera& camera, RenderTexture* sceneTarget, con
 	cmd->OMSetRenderTargets(1, &sceneRtv, FALSE, &dsv);
 }
 
+namespace {
+	/// <summary>雲の調整値のキーと変数の一覧（JsonTuning::Reader / Writer に通す）</summary>
+	/// <param name="p">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class P, class Visitor>
+	void VisitCloudParams(P& p, const Visitor& v) {
+		v("enabled", p.enabled);
+		v("opacity", p.opacity);
+		v("top", p.top); v("bottom", p.bottom); v("seaDepth", p.seaDepth); v("bottomFade", p.bottomFade);
+		v("noiseFloor", p.noiseFloor);
+		v("shapeScale", p.shapeScale); v("shapeWind", p.shapeWind);
+		v("mokoScale", p.mokoScale); v("mokoWeight", p.mokoWeight);
+		v("mokoLodBias", p.mokoLodBias); v("grazingMin", p.grazingMin); v("grazingPower", p.grazingPower);
+		v("detailFadeStart", p.detailFadeStart); v("detailFadeEnd", p.detailFadeEnd); v("detailFadeLod", p.detailFadeLod);
+		v("anisoEnabled", p.anisoEnabled); v("occlusionSoft", p.occlusionSoft); v("slopeClampNoise", p.slopeClampNoise); v("shapeGradLodBias", p.shapeGradLodBias);
+		v("shapeLodBias", p.shapeLodBias); v("mokoInHeight", p.mokoInHeight);
+		v("maskScale", p.maskScale); v("maskWind", p.maskWind);
+		v("maskStrength", p.maskStrength);
+		v("coverage", p.coverage); v("sharpness", p.sharpness);
+		v("steps", p.steps); v("firstStep", p.firstStep); v("maxDistance", p.maxDistance); v("jitter", p.jitter);
+		v("traceSlope", p.traceSlope); v("traceEpsilon", p.traceEpsilon);
+		v("normalEps", p.normalEps); v("wrap", p.wrap);
+		v("lightStep", p.lightStep); v("density", p.density);
+		v("valley", p.valley); v("valleyPow", p.valleyPow); v("ambient", p.ambient);
+		v("litColor", p.litColor);
+		v("shadowColor", p.shadowColor);
+		v("rimColor", p.rimColor);
+		v("rimIntensity", p.rimIntensity); v("rimG", p.rimG); v("sunGlow", p.sunGlow);
+		v("hazeStart", p.hazeStart); v("hazeEnd", p.hazeEnd); v("hazeMax", p.hazeMax);
+		v("fadeStart", p.fadeStart); v("fadeEnd", p.fadeEnd);
+		v("shaftRadius", p.shaftRadius); v("shaftWallDepth", p.shaftWallDepth);
+		v("capDepth", p.capDepth); v("shaftNoiseScale", p.shaftNoiseScale);
+		v("shaftWallBlend", p.shaftWallBlend); v("shaftDarkness", p.shaftDarkness); v("undersideBright", p.undersideBright);
+		v("capTop", p.capTop); v("capBottom", p.capBottom); v("floorDepth", p.floorDepth);
+		v("volumeZoneInner", p.volumeZoneInner); v("volumeZoneOuter", p.volumeZoneOuter); v("volumeShaftBlend", p.volumeShaftBlend); v("volumeShaftWeight", p.volumeShaftWeight);
+		v("exitZoneInner", p.exitZoneInner); v("exitZoneOuter", p.exitZoneOuter);
+		v("volumeSteps", p.volumeSteps); v("volumeRange", p.volumeRange);
+		v("extinction", p.extinction); v("erosion", p.erosion); v("erosionScale", p.erosionScale);
+		v("erosionSharp", p.erosionSharp); v("lightExtinction", p.lightExtinction);
+		v("erosionWind", p.erosionWind);
+		v("powder", p.powder); v("ambientStrength", p.ambientStrength); v("volumeLightStep", p.volumeLightStep);
+		v("resolutionScale", p.resolutionScale);
+
+		v.Section("volumeSea", [&p](const auto& vs) {
+			vs("enabled", p.volumeSea);
+			vs("temporal", p.temporal);
+			vs("temporalBlend", p.temporalBlend);
+			vs("shapeScale", p.volShapeScale); vs("detailScale", p.volDetailScale); vs("fluff", p.volFluff);
+			vs("erosion", p.volErosion); vs("extinction", p.volExtinction);
+			vs("steps", p.volSteps);
+			vs("stepMin", p.volStepMin); vs("stepGrowth", p.volStepGrowth);
+			vs("lightSigma", p.volLightSigma); vs("sunScale", p.volSunScale); vs("ambientScale", p.volAmbientScale);
+			vs("phaseG", p.volPhaseG); vs("powder", p.volPowder); vs("macroShadow", p.volMacroShadow);
+			vs("densityGain", p.volDensityGain); vs("multiScatter", p.volMultiScatter); vs("verticalStretch", p.volVerticalStretch);
+			vs("skyAmbient", p.volSkyAmbient);
+		});
+
+		v.Section("heightVolume", [&p](const auto& hv) {
+			hv("enabled", p.hvEnabled);
+			hv("shapeScale", p.hvShapeScale); hv("detailScale", p.hvDetailScale); hv("detailWeight", p.hvDetailWeight);
+			hv("relief", p.hvRelief); hv("floorSpread", p.hvFloorSpread); hv("bumpPower", p.hvBumpPower);
+			hv("fluff", p.hvFluff); hv("marchDepth", p.hvMarchDepth); hv("maxMarch", p.hvMaxMarch);
+			hv("steps", p.hvSteps); hv("segments", p.hvSegments);
+			hv("extinction", p.hvExtinction); hv("erosion", p.hvErosion); hv("erosionScale", p.hvErosionScale);
+			hv("warp", p.hvWarp); hv("warpScale", p.hvWarpScale); hv("warpRamp", p.hvWarpRamp);
+			hv("lightSteps", p.hvLightSteps);
+			hv("lightSigma", p.hvLightSigma); hv("powderMix", p.hvPowderMix);
+			hv("aoBias", p.hvAoBias); hv("aoRange", p.hvAoRange); hv("aoDepth", p.hvAoDepth);
+			hv("litColor", p.hvLitColor);
+			hv("shadowColor", p.hvShadowColor);
+			hv("skyAmbient", p.hvSkyAmbient);
+			hv("sunScale", p.hvSunScale); hv("ambientScale", p.hvAmbientScale);
+		});
+	}
+}
+
 void CloudRaymarcher::LoadFromJson(const JsonValue& j)
 {
 	if (!j.IsObject()) {
 		return;
 	}
-	Params& p = params_;
-	const auto f = [&j](const char* key, float& v) { v = static_cast<float>(j[key].AsDouble(v)); };
-	const auto i = [&j](const char* key, int& v) { v = static_cast<int>(j[key].AsInt(v)); };
-	p.enabled = j["enabled"].AsBool(p.enabled);
-	f("opacity", p.opacity);
-	f("top", p.top); f("bottom", p.bottom); f("seaDepth", p.seaDepth); f("bottomFade", p.bottomFade);
-	f("noiseFloor", p.noiseFloor);
-	f("shapeScale", p.shapeScale); p.shapeWind = ReadVector2(j["shapeWind"], p.shapeWind);
-	f("mokoScale", p.mokoScale); f("mokoWeight", p.mokoWeight);
-	f("mokoLodBias", p.mokoLodBias); f("grazingMin", p.grazingMin); f("grazingPower", p.grazingPower);
-	f("detailFadeStart", p.detailFadeStart); f("detailFadeEnd", p.detailFadeEnd); f("detailFadeLod", p.detailFadeLod);
-	p.anisoEnabled = j["anisoEnabled"].AsBool(p.anisoEnabled); f("occlusionSoft", p.occlusionSoft); f("slopeClampNoise", p.slopeClampNoise); f("shapeGradLodBias", p.shapeGradLodBias);
-	f("shapeLodBias", p.shapeLodBias); f("mokoInHeight", p.mokoInHeight);
-	f("maskScale", p.maskScale); p.maskWind = ReadVector2(j["maskWind"], p.maskWind);
-	f("maskStrength", p.maskStrength);
-	f("coverage", p.coverage); f("sharpness", p.sharpness);
-	i("steps", p.steps); f("firstStep", p.firstStep); f("maxDistance", p.maxDistance); f("jitter", p.jitter);
-	f("traceSlope", p.traceSlope); f("traceEpsilon", p.traceEpsilon);
-	f("normalEps", p.normalEps); f("wrap", p.wrap);
-	f("lightStep", p.lightStep); f("density", p.density);
-	f("valley", p.valley); f("valleyPow", p.valleyPow); f("ambient", p.ambient);
-	p.litColor = ReadVector3(j["litColor"], p.litColor);
-	p.shadowColor = ReadVector3(j["shadowColor"], p.shadowColor);
-	p.rimColor = ReadVector3(j["rimColor"], p.rimColor);
-	f("rimIntensity", p.rimIntensity); f("rimG", p.rimG); f("sunGlow", p.sunGlow);
-	f("hazeStart", p.hazeStart); f("hazeEnd", p.hazeEnd); f("hazeMax", p.hazeMax);
-	f("fadeStart", p.fadeStart); f("fadeEnd", p.fadeEnd);
-	f("shaftRadius", p.shaftRadius); f("shaftWallDepth", p.shaftWallDepth);
-	f("capDepth", p.capDepth); f("shaftNoiseScale", p.shaftNoiseScale);
-	f("shaftWallBlend", p.shaftWallBlend); f("shaftDarkness", p.shaftDarkness); f("undersideBright", p.undersideBright);
-	f("capTop", p.capTop); f("capBottom", p.capBottom); f("floorDepth", p.floorDepth);
-	f("volumeZoneInner", p.volumeZoneInner); f("volumeZoneOuter", p.volumeZoneOuter); f("volumeShaftBlend", p.volumeShaftBlend); f("volumeShaftWeight", p.volumeShaftWeight);
-	f("exitZoneInner", p.exitZoneInner); f("exitZoneOuter", p.exitZoneOuter);
-	i("volumeSteps", p.volumeSteps); f("volumeRange", p.volumeRange);
-	f("extinction", p.extinction); f("erosion", p.erosion); f("erosionScale", p.erosionScale);
-	f("erosionSharp", p.erosionSharp); f("lightExtinction", p.lightExtinction);
-	p.erosionWind = ReadVector3(j["erosionWind"], p.erosionWind);
-	f("powder", p.powder); f("ambientStrength", p.ambientStrength); f("volumeLightStep", p.volumeLightStep);
-	f("resolutionScale", p.resolutionScale);
-	const JsonValue& vs = j["volumeSea"];
-	if (vs.IsObject()) {
-		const auto g = [&vs](const char* key, float& v) { v = static_cast<float>(vs[key].AsDouble(v)); };
-		p.volumeSea = vs["enabled"].AsBool(p.volumeSea);
-		p.temporal = vs["temporal"].AsBool(p.temporal);
-		g("temporalBlend", p.temporalBlend);
-		g("shapeScale", p.volShapeScale); g("detailScale", p.volDetailScale); g("fluff", p.volFluff);
-		g("erosion", p.volErosion); g("extinction", p.volExtinction);
-		p.volSteps = static_cast<int>(vs["steps"].AsInt(p.volSteps));
-		g("stepMin", p.volStepMin); g("stepGrowth", p.volStepGrowth);
-		g("lightSigma", p.volLightSigma); g("sunScale", p.volSunScale); g("ambientScale", p.volAmbientScale);
-		g("phaseG", p.volPhaseG); g("powder", p.volPowder); g("macroShadow", p.volMacroShadow);
-		g("densityGain", p.volDensityGain); g("multiScatter", p.volMultiScatter); g("verticalStretch", p.volVerticalStretch);
-		p.volSkyAmbient = ReadVector3(vs["skyAmbient"], p.volSkyAmbient);
-	}
-	const JsonValue& hv = j["heightVolume"];
-	if (hv.IsObject()) {
-		const auto g = [&hv](const char* key, float& v) { v = static_cast<float>(hv[key].AsDouble(v)); };
-		const auto gi = [&hv](const char* key, int& v) { v = static_cast<int>(hv[key].AsInt(v)); };
-		p.hvEnabled = hv["enabled"].AsBool(p.hvEnabled);
-		g("shapeScale", p.hvShapeScale); g("detailScale", p.hvDetailScale); g("detailWeight", p.hvDetailWeight);
-		g("relief", p.hvRelief); g("floorSpread", p.hvFloorSpread); g("bumpPower", p.hvBumpPower);
-		g("fluff", p.hvFluff); g("marchDepth", p.hvMarchDepth); g("maxMarch", p.hvMaxMarch);
-		gi("steps", p.hvSteps); gi("segments", p.hvSegments);
-		g("extinction", p.hvExtinction); g("erosion", p.hvErosion); g("erosionScale", p.hvErosionScale);
-		g("warp", p.hvWarp); g("warpScale", p.hvWarpScale); g("warpRamp", p.hvWarpRamp);
-		const JsonValue& ls = hv["lightSteps"];
-		if (ls.IsArray() && ls.Size() >= kVec4ComponentCount) {
-			p.hvLightSteps = { static_cast<float>(ls[0].AsDouble(p.hvLightSteps.x)), static_cast<float>(ls[1].AsDouble(p.hvLightSteps.y)),
-				static_cast<float>(ls[2].AsDouble(p.hvLightSteps.z)), static_cast<float>(ls[3].AsDouble(p.hvLightSteps.w)) };
-		}
-		g("lightSigma", p.hvLightSigma); g("powderMix", p.hvPowderMix);
-		g("aoBias", p.hvAoBias); g("aoRange", p.hvAoRange); g("aoDepth", p.hvAoDepth);
-		p.hvLitColor = ReadVector3(hv["litColor"], p.hvLitColor);
-		p.hvShadowColor = ReadVector3(hv["shadowColor"], p.hvShadowColor);
-		p.hvSkyAmbient = ReadVector3(hv["skyAmbient"], p.hvSkyAmbient);
-		g("sunScale", p.hvSunScale); g("ambientScale", p.hvAmbientScale);
-	}
+	VisitCloudParams(params_, JsonTuning::Reader(j));
 	// 上面・下面が変わったら入口・出口も取り直す
 	SetShaftPath(std::vector<Vector3>(shaftPoints_));
 }
 
 void CloudRaymarcher::SaveToJson(JsonValue& j) const
 {
-	const Params& p = params_;
 	j = JsonValue::MakeObject();
-	const auto f = [&j](const char* key, float v) { j[key] = JsonValue(static_cast<double>(v)); };
-	const auto i = [&j](const char* key, int v) { j[key] = JsonValue(v); };
-	j["enabled"] = JsonValue(p.enabled);
-	f("opacity", p.opacity);
-	f("top", p.top); f("bottom", p.bottom); f("seaDepth", p.seaDepth); f("bottomFade", p.bottomFade);
-	f("noiseFloor", p.noiseFloor);
-	f("shapeScale", p.shapeScale); j["shapeWind"] = MakeVector2(p.shapeWind);
-	f("mokoScale", p.mokoScale); f("mokoWeight", p.mokoWeight);
-	f("mokoLodBias", p.mokoLodBias); f("grazingMin", p.grazingMin); f("grazingPower", p.grazingPower);
-	f("detailFadeStart", p.detailFadeStart); f("detailFadeEnd", p.detailFadeEnd); f("detailFadeLod", p.detailFadeLod);
-	j["anisoEnabled"] = JsonValue(p.anisoEnabled); f("occlusionSoft", p.occlusionSoft); f("slopeClampNoise", p.slopeClampNoise); f("shapeGradLodBias", p.shapeGradLodBias);
-	f("shapeLodBias", p.shapeLodBias); f("mokoInHeight", p.mokoInHeight);
-	f("maskScale", p.maskScale); j["maskWind"] = MakeVector2(p.maskWind);
-	f("maskStrength", p.maskStrength);
-	f("coverage", p.coverage); f("sharpness", p.sharpness);
-	i("steps", p.steps); f("firstStep", p.firstStep); f("maxDistance", p.maxDistance); f("jitter", p.jitter);
-	f("traceSlope", p.traceSlope); f("traceEpsilon", p.traceEpsilon);
-	f("normalEps", p.normalEps); f("wrap", p.wrap);
-	f("lightStep", p.lightStep); f("density", p.density);
-	f("valley", p.valley); f("valleyPow", p.valleyPow); f("ambient", p.ambient);
-	j["litColor"] = MakeVector3(p.litColor);
-	j["shadowColor"] = MakeVector3(p.shadowColor);
-	j["rimColor"] = MakeVector3(p.rimColor);
-	f("rimIntensity", p.rimIntensity); f("rimG", p.rimG); f("sunGlow", p.sunGlow);
-	f("hazeStart", p.hazeStart); f("hazeEnd", p.hazeEnd); f("hazeMax", p.hazeMax);
-	f("fadeStart", p.fadeStart); f("fadeEnd", p.fadeEnd);
-	f("shaftRadius", p.shaftRadius); f("shaftWallDepth", p.shaftWallDepth);
-	f("capDepth", p.capDepth); f("shaftNoiseScale", p.shaftNoiseScale);
-	f("shaftWallBlend", p.shaftWallBlend); f("shaftDarkness", p.shaftDarkness); f("undersideBright", p.undersideBright);
-	f("capTop", p.capTop); f("capBottom", p.capBottom); f("floorDepth", p.floorDepth);
-	f("volumeZoneInner", p.volumeZoneInner); f("volumeZoneOuter", p.volumeZoneOuter); f("volumeShaftBlend", p.volumeShaftBlend); f("volumeShaftWeight", p.volumeShaftWeight);
-	f("exitZoneInner", p.exitZoneInner); f("exitZoneOuter", p.exitZoneOuter);
-	i("volumeSteps", p.volumeSteps); f("volumeRange", p.volumeRange);
-	f("extinction", p.extinction); f("erosion", p.erosion); f("erosionScale", p.erosionScale);
-	f("erosionSharp", p.erosionSharp); f("lightExtinction", p.lightExtinction);
-	j["erosionWind"] = MakeVector3(p.erosionWind);
-	f("powder", p.powder); f("ambientStrength", p.ambientStrength); f("volumeLightStep", p.volumeLightStep);
-	f("resolutionScale", p.resolutionScale);
-
-	JsonValue vs = JsonValue::MakeObject();
-	const auto g = [&vs](const char* key, float v) { vs[key] = JsonValue(static_cast<double>(v)); };
-	vs["enabled"] = JsonValue(p.volumeSea);
-	vs["temporal"] = JsonValue(p.temporal);
-	g("temporalBlend", p.temporalBlend);
-	g("shapeScale", p.volShapeScale); g("detailScale", p.volDetailScale); g("fluff", p.volFluff);
-	g("erosion", p.volErosion); g("extinction", p.volExtinction);
-	vs["steps"] = JsonValue(p.volSteps);
-	g("stepMin", p.volStepMin); g("stepGrowth", p.volStepGrowth);
-	g("lightSigma", p.volLightSigma); g("sunScale", p.volSunScale); g("ambientScale", p.volAmbientScale);
-	g("phaseG", p.volPhaseG); g("powder", p.volPowder); g("macroShadow", p.volMacroShadow);
-	g("densityGain", p.volDensityGain); g("multiScatter", p.volMultiScatter); g("verticalStretch", p.volVerticalStretch);
-	vs["skyAmbient"] = MakeVector3(p.volSkyAmbient);
-	j["volumeSea"] = std::move(vs);
-
-	JsonValue hv = JsonValue::MakeObject();
-	const auto h = [&hv](const char* key, float v) { hv[key] = JsonValue(static_cast<double>(v)); };
-	const auto hi = [&hv](const char* key, int v) { hv[key] = JsonValue(v); };
-	hv["enabled"] = JsonValue(p.hvEnabled);
-	h("shapeScale", p.hvShapeScale); h("detailScale", p.hvDetailScale); h("detailWeight", p.hvDetailWeight);
-	h("relief", p.hvRelief); h("floorSpread", p.hvFloorSpread); h("bumpPower", p.hvBumpPower);
-	h("fluff", p.hvFluff); h("marchDepth", p.hvMarchDepth); h("maxMarch", p.hvMaxMarch);
-	hi("steps", p.hvSteps); hi("segments", p.hvSegments);
-	h("extinction", p.hvExtinction); h("erosion", p.hvErosion); h("erosionScale", p.hvErosionScale);
-	h("warp", p.hvWarp); h("warpScale", p.hvWarpScale); h("warpRamp", p.hvWarpRamp);
-	JsonValue ls = JsonValue::MakeArray();
-	ls.Push(JsonValue(static_cast<double>(p.hvLightSteps.x)));
-	ls.Push(JsonValue(static_cast<double>(p.hvLightSteps.y)));
-	ls.Push(JsonValue(static_cast<double>(p.hvLightSteps.z)));
-	ls.Push(JsonValue(static_cast<double>(p.hvLightSteps.w)));
-	hv["lightSteps"] = std::move(ls);
-	h("lightSigma", p.hvLightSigma); h("powderMix", p.hvPowderMix);
-	h("aoBias", p.hvAoBias); h("aoRange", p.hvAoRange); h("aoDepth", p.hvAoDepth);
-	hv["litColor"] = MakeVector3(p.hvLitColor);
-	hv["shadowColor"] = MakeVector3(p.hvShadowColor);
-	hv["skyAmbient"] = MakeVector3(p.hvSkyAmbient);
-	h("sunScale", p.hvSunScale); h("ambientScale", p.hvAmbientScale);
-	j["heightVolume"] = std::move(hv);
+	VisitCloudParams(params_, JsonTuning::Writer(j));
 }
 
 void CloudRaymarcher::OnImGuiDebugView()
@@ -931,6 +846,17 @@ void CloudRaymarcher::OnImGui()
 	Params& p = params_;
 	ImGui::Checkbox("Enabled", &p.enabled);
 	ImGui::SliderFloat("Opacity", &p.opacity, 0.0f, 1.0f);
+	DrawVolumeSeaTuning();
+	DrawHeightVolumeTuning();
+	DrawLayerAndShapeTuning();
+	DrawMarchAndLightTuning();
+	DrawShaftAndVolumeTuning();
+#endif
+}
+
+#ifdef _DEBUG
+void CloudRaymarcher::DrawVolumeSeaTuning() {
+	Params& p = params_;
 	if (ImGui::TreeNodeEx("Volume Sea (sea of clouds from above)", ImGuiTreeNodeFlags_DefaultOpen)) {
 		ImGui::Checkbox("Volume Sea", &p.volumeSea);
 		ImGui::SameLine();
@@ -956,6 +882,10 @@ void CloudRaymarcher::OnImGui()
 		ImGui::ColorEdit3("Sky Ambient", &p.volSkyAmbient.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
 		ImGui::TreePop();
 	}
+}
+
+void CloudRaymarcher::DrawHeightVolumeTuning() {
+	Params& p = params_;
 	if (ImGui::TreeNodeEx("Height Volume (sea of clouds from above)")) {
 		ImGui::Checkbox("HV Enabled", &p.hvEnabled);
 		ImGui::SeparatorText("Shape");
@@ -991,6 +921,10 @@ void CloudRaymarcher::OnImGui()
 		ImGui::ColorEdit3("HV Sky Ambient", &p.hvSkyAmbient.x, ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR);
 		ImGui::TreePop();
 	}
+}
+
+void CloudRaymarcher::DrawLayerAndShapeTuning() {
+	Params& p = params_;
 	ImGui::Text("B' weight: %.2f  (entry %s / exit %s)", lastVolumeWeight_, hasEntry_ ? "ok" : "-", hasExit_ ? "ok" : "-");
 	ImGui::SeparatorText("Layer");
 	bool layerChanged = false;
@@ -1024,6 +958,10 @@ void CloudRaymarcher::OnImGui()
 	ImGui::SliderFloat("Mask Strength", &p.maskStrength, 0.0f, 1.0f);
 	ImGui::SliderFloat("Coverage", &p.coverage, 0.0f, 1.0f);
 	ImGui::DragFloat("Sharpness", &p.sharpness, 0.05f, 0.1f, 50.0f);
+}
+
+void CloudRaymarcher::DrawMarchAndLightTuning() {
+	Params& p = params_;
 	ImGui::SeparatorText("March (Xenoblade)");
 	ImGui::SliderInt("Steps", &p.steps, 4, 128);
 	ImGui::DragFloat("Trace Slope", &p.traceSlope, 0.01f, 0.01f, 4.0f);
@@ -1051,6 +989,10 @@ void CloudRaymarcher::OnImGui()
 	ImGui::SliderFloat("Haze Max", &p.hazeMax, 0.0f, 1.0f);
 	ImGui::DragFloat("Fade Start [m]", &p.fadeStart, 50.0f, 0.0f, 100000.0f);
 	ImGui::DragFloat("Fade End [m]", &p.fadeEnd, 50.0f, 0.0f, 100000.0f);
+}
+
+void CloudRaymarcher::DrawShaftAndVolumeTuning() {
+	Params& p = params_;
 	ImGui::SeparatorText("Shaft (descent hole)");
 	ImGui::Text("points %d", static_cast<int>(shaftPoints_.size()));
 	ImGui::DragFloat("Shaft Radius [m]", &p.shaftRadius, 1.0f, 0.0f, 1000.0f);
@@ -1081,5 +1023,5 @@ void CloudRaymarcher::OnImGui()
 	ImGui::DragFloat("Powder", &p.powder, 0.05f, 0.0f, 50.0f);
 	ImGui::DragFloat("Ambient Strength", &p.ambientStrength, 0.01f, 0.0f, 4.0f);
 	ImGui::DragFloat("Volume Light Step [m]", &p.volumeLightStep, 0.5f, 0.1f, 500.0f);
-#endif
 }
+#endif

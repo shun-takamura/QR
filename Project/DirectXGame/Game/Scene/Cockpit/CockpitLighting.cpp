@@ -6,7 +6,7 @@
 #include "Material.h"
 #include "LightManager.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 
 #ifdef _DEBUG
@@ -14,6 +14,8 @@
 #endif
 
 namespace {
+	// 光らせる部位の色が JSON に無い時の色（白）
+	constexpr Vector3 kMissingGlowColor = { 1.0f, 1.0f, 1.0f };
 	// 操縦桿の緑の輪・操作盤のボタン（CP_Glow）の発光色の初期値
 	constexpr Vector3 kDefaultGlowColor = { 0.25f, 1.0f, 0.45f };
 	// CP_Glow の発光の強さの初期値
@@ -194,80 +196,45 @@ void CockpitLighting::Apply(CockpitModel& cockpit, float level, float reveal, co
 	}
 }
 
+template <class Self, class Visitor>
+void CockpitLighting::VisitTuning(Self& self, const Visitor& v) {
+	v.List("glowParts", self.glowParts_, [](auto& part, const auto& g) {
+		// 読む時、色が無ければ白
+		if constexpr (Visitor::kIsReader) {
+			part.color = kMissingGlowColor;
+		}
+		g("material", part.material);
+		g("color", part.color);
+		g("strength", part.strength);
+		g("followSign", part.followSign);
+	});
+	v("monitorParts", self.monitorParts_);
+	v.Elements("lamps", self.lamps_.size(), [&self](size_t i, const auto& l) {
+		auto& lamp = self.lamps_[i];
+		l("offset", lamp.offset);
+		l("intensity", lamp.intensity);
+		l("radius", lamp.radius);
+		l("decay", lamp.decay);
+	});
+	v("lampColor", self.lampColor_);
+	v("lampFollowSign", self.lampFollowSign_);
+	v("hexCellPixels", self.hexCellPixels_);
+	v("hexBand", self.hexBand_);
+	v("hexJitter", self.hexJitter_);
+	v("hexColor", self.hexColor_);
+	v("bloomScale", self.bloomScale_);
+}
+
 void CockpitLighting::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	const JsonValue& glows = node["glowParts"];
-	if (glows.IsArray()) {
-		glowParts_.clear();
-		for (size_t i = 0; i < glows.Size(); ++i) {
-			const JsonValue& g = glows[i];
-			GlowPart part;
-			part.material = g["material"].AsString(std::string());
-			part.color = ReadVector3(g["color"], { 1.0f, 1.0f, 1.0f });
-			part.strength = static_cast<float>(g["strength"].AsDouble(1.0));
-			part.followSign = g["followSign"].AsBool(true);
-			glowParts_.push_back(part);
-		}
-	}
-	const JsonValue& monitors = node["monitorParts"];
-	if (monitors.IsArray()) {
-		monitorParts_.clear();
-		for (size_t i = 0; i < monitors.Size(); ++i) monitorParts_.push_back(monitors[i].AsString(std::string()));
-	}
-	const JsonValue& lamps = node["lamps"];
-	if (lamps.IsArray()) {
-		for (size_t i = 0; i < lamps.Size() && i < kLampCount; ++i) {
-			const JsonValue& l = lamps[i];
-			Lamp& lamp = lamps_[i];
-			lamp.offset = ReadVector3(l["offset"], lamp.offset);
-			lamp.intensity = static_cast<float>(l["intensity"].AsDouble(lamp.intensity));
-			lamp.radius = static_cast<float>(l["radius"].AsDouble(lamp.radius));
-			lamp.decay = static_cast<float>(l["decay"].AsDouble(lamp.decay));
-		}
-	}
-	lampColor_ = ReadVector3(node["lampColor"], lampColor_);
-	lampFollowSign_ = node["lampFollowSign"].AsBool(lampFollowSign_);
-	hexCellPixels_ = static_cast<float>(node["hexCellPixels"].AsDouble(hexCellPixels_));
-	hexBand_ = static_cast<float>(node["hexBand"].AsDouble(hexBand_));
-	hexJitter_ = static_cast<float>(node["hexJitter"].AsDouble(hexJitter_));
-	hexColor_ = ReadVector3(node["hexColor"], hexColor_);
-	bloomScale_ = static_cast<float>(node["bloomScale"].AsDouble(bloomScale_));
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void CockpitLighting::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	JsonValue glows = JsonValue::MakeArray();
-	for (const GlowPart& part : glowParts_) {
-		JsonValue g = JsonValue::MakeObject();
-		g["material"] = JsonValue(part.material);
-		g["color"] = MakeVector3(part.color);
-		g["strength"] = JsonValue(static_cast<double>(part.strength));
-		g["followSign"] = JsonValue(part.followSign);
-		glows.Push(std::move(g));
-	}
-	node["glowParts"] = std::move(glows);
-	JsonValue monitors = JsonValue::MakeArray();
-	for (const std::string& name : monitorParts_) monitors.Push(JsonValue(name));
-	node["monitorParts"] = std::move(monitors);
-	JsonValue lamps = JsonValue::MakeArray();
-	for (const Lamp& lamp : lamps_) {
-		JsonValue l = JsonValue::MakeObject();
-		l["offset"] = MakeVector3(lamp.offset);
-		l["intensity"] = JsonValue(static_cast<double>(lamp.intensity));
-		l["radius"] = JsonValue(static_cast<double>(lamp.radius));
-		l["decay"] = JsonValue(static_cast<double>(lamp.decay));
-		lamps.Push(std::move(l));
-	}
-	node["lamps"] = std::move(lamps);
-	node["lampColor"] = MakeVector3(lampColor_);
-	node["lampFollowSign"] = JsonValue(lampFollowSign_);
-	node["hexCellPixels"] = JsonValue(static_cast<double>(hexCellPixels_));
-	node["hexBand"] = JsonValue(static_cast<double>(hexBand_));
-	node["hexJitter"] = JsonValue(static_cast<double>(hexJitter_));
-	node["hexColor"] = MakeVector3(hexColor_);
-	node["bloomScale"] = JsonValue(static_cast<double>(bloomScale_));
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void CockpitLighting::OnImGui() {

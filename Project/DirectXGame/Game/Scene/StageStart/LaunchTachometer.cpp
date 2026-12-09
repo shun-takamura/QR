@@ -1,19 +1,12 @@
 #include "LaunchTachometer.h"
 
-#include "LaunchControlBoard.h"
-#include "Cockpit/CockpitModel.h"
 #include "Hub/CockpitReveal.h"
-#include "Object3DInstance.h"
-#include "ModelInstance.h"
-#include "Material.h"
-#include "RenderTexture.h"
-#include "TextureManager.h"
 #include "TextRenderer.h"
 #include "InputAction.h"
 #include "Config/GameActions.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -41,26 +34,10 @@ namespace {
 	constexpr Vector3 kDefaultPanelAngleOffsetDegrees = { 0.0f, 10.0f, 0.0f };
 	// 三人称でのタコメーターの幅（画面に対する割合）の初期値
 	constexpr float kDefaultPanelScreenWidth = 0.2f;
-	// タコメーターの発光の初期値
-	constexpr float kDefaultEmissive = 0.06f;
-	// タコメーターのブルームの倍率の初期値
-	constexpr float kDefaultBloomScale = 1.2f;
-	// タコメーターがチカチカして出る長さの初期値 [秒]
-	constexpr float kDefaultAppearSeconds = 0.35f;
-	// 地の不透明度の初期値
-	constexpr float kDefaultBackgroundAlpha = 0.85f;
 	// LED のセグメントの数の初期値
 	constexpr int kDefaultSegmentCount = 36;
 	// 弧の広がりの初期値 [度]
 	constexpr float kDefaultSweepDegrees = 270.0f;
-	// 緑の初期値
-	constexpr Vector4 kDefaultGreen = { 0.35f, 1.0f, 0.6f, 1.0f };
-	// 暗い緑の初期値
-	constexpr Vector4 kDefaultDimGreen = { 0.12f, 0.45f, 0.25f, 1.0f };
-	// 黄色の初期値
-	constexpr Vector4 kDefaultYellow = { 1.0f, 0.82f, 0.2f, 1.0f };
-	// 赤の初期値
-	constexpr Vector4 kDefaultRed = { 1.0f, 0.25f, 0.38f, 1.0f };
 	// 黄色になる出力の初期値
 	constexpr float kDefaultYellowFrom = 0.65f;
 	// 地の赤
@@ -158,10 +135,10 @@ namespace {
 	// キーの札を下の段の上下からどれだけ内側に置くか [px]
 	constexpr float kKeyBadgeInsetY = 8.0f;
 
-	// 板ポリ（幅 2 × 高さ 1、表が -Z）。確認パネル・タイトルのロゴ・HatchSign と共有
-	constexpr const char* kBoardModelDir = "Resources/Models/TitleLogo";
-	constexpr const char* kBoardMesh = "logo_plane.mesh";
+	// RenderTexture をモデルのテクスチャとして引く名前
 	constexpr const char* kTextureName = "LaunchTachometer_RenderTexture";
+	// ImGui に出す中身の絵の大きさ [px]
+	constexpr Vector2 kImGuiPreviewSize = { 200.0f, 200.0f };
 
 	constexpr float kGlyphHeight = 32.0f;   // 大きさ 1 の文字の高さ [px]
 	constexpr float kPad = 28.0f;
@@ -174,73 +151,25 @@ namespace {
 
 	const Vector4 kInk = { 0.02f, 0.07f, 0.04f, 1.0f };
 
-	/// <summary>色の α に倍率を掛ける</summary>
-	/// <param name="c">元の色</param>
-	/// <param name="alpha">α に掛ける倍率</param>
-	/// <returns>α だけ変えた色</returns>
-	Vector4 WithAlpha(const Vector4& c, float alpha) {
-		return { c.x, c.y, c.z, c.w * alpha };
-	}
-	/// <summary>点滅の明るさを求める（0.5〜1 を cos で行き来する）</summary>
-	/// <param name="time">経過 [秒]</param>
-	/// <param name="hz">点滅の速さ [回/秒]</param>
-	/// <returns>明るさ 0.5〜1</returns>
-	float Blink(float time, float hz) {
-		return kBlinkMid + kBlinkAmplitude * std::cos(time * hz * 2.0f * kPi);
-	}
 }
 
-LaunchTachometer::LaunchTachometer() {
+LaunchTachometer::LaunchTachometer()
+	: CockpitScreenBoard(kSize, kSize, kTextureName, "LaunchTachometerBoard", "LaunchTachometerPanel", false) {
 	ResetToDefaults();
 }
 
 LaunchTachometer::~LaunchTachometer() = default;
 
 void LaunchTachometer::ResetToDefaults() {
-	offsetFromEye_ = kDefaultOffsetFromEye;
-	rotationDegrees_ = kDefaultRotationDegrees;
-	width_ = kDefaultWidth;
-	panelScreenAnchor_ = kDefaultPanelScreenAnchor;
-	panelDistance_ = kDefaultPanelDistance;
-	panelFaceEye_ = true;
-	panelAngleOffsetDegrees_ = kDefaultPanelAngleOffsetDegrees;
-	panelScreenWidth_ = kDefaultPanelScreenWidth;
-	emissive_ = kDefaultEmissive;
-	bloomScale_ = kDefaultBloomScale;
-	appearSeconds_ = kDefaultAppearSeconds;
-	backgroundAlpha_ = kDefaultBackgroundAlpha;
+	ResetCommonTuning(kDefaultOffsetFromEye, kDefaultRotationDegrees, kDefaultWidth, kDefaultPanelScreenAnchor,
+		kDefaultPanelDistance, kDefaultPanelAngleOffsetDegrees, kDefaultPanelScreenWidth);
 	segmentCount_ = kDefaultSegmentCount;
 	sweepDegrees_ = kDefaultSweepDegrees;
-	green_ = kDefaultGreen;
-	dimGreen_ = kDefaultDimGreen;
-	yellow_ = kDefaultYellow;
-	red_ = kDefaultRed;
 	yellowFrom_ = kDefaultYellowFrom;
 }
 
 void LaunchTachometer::Initialize(Object3DManager* object3DManager, DirectXCore* dxCore, SRVManager* srvManager) {
-	texture_ = std::make_unique<RenderTexture>();
-	const float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-	texture_->Initialize(dxCore, srvManager, static_cast<uint32_t>(kSize), static_cast<uint32_t>(kSize),
-		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, clear);
-	TextureManager::GetInstance()->RegisterExternalTexture(kTextureName, texture_->GetResource(), texture_->GetSRVIndex());
-
-	board_ = std::make_unique<Object3DInstance>();
-	board_->Initialize(object3DManager, dxCore, kBoardModelDir, kBoardMesh, "LaunchTachometerBoard");
-	panel_ = std::make_unique<Object3DInstance>();
-	panel_->Initialize(object3DManager, dxCore, kBoardModelDir, kBoardMesh, "LaunchTachometerPanel");
-	appearTime_ = -1.0f;
-}
-
-void LaunchTachometer::Finalize() {
-	// 板のモデルの発光・テクスチャは確認パネル（LaunchControlBoard::Finalize）が戻す
-	TextureManager::GetInstance()->UnregisterExternalTexture(kTextureName);
-	if (texture_) {
-		texture_->Finalize();
-		texture_.reset();
-	}
-	board_.reset();
-	panel_.reset();
+	InitializeBoards(object3DManager, dxCore, srvManager);
 }
 
 void LaunchTachometer::SetState(float thrust, float rpm, float maxRpm, float redZone, Mode mode, float modeTime, float appearTime) {
@@ -253,100 +182,7 @@ void LaunchTachometer::SetState(float thrust, float rpm, float maxRpm, float red
 	appearTime_ = appearTime;
 }
 
-void LaunchTachometer::Update(float deltaTime, const Vector3& mechOrigin, const Vector3& thirdPersonEye,
-	const Vector3& thirdPersonTarget, float fovY, float aspect) {
-	time_ += deltaTime;
-	if (!board_ || !panel_) {
-		return;
-	}
-	// 板ポリは 2 × 1。中身は正方形なので高さ＝幅
-	const Vector3 eye = CockpitModel::GetSeatedEye();
-	board_->SetTranslate({ mechOrigin.x + eye.x + offsetFromEye_.x, mechOrigin.y + eye.y + offsetFromEye_.y,
-		mechOrigin.z + eye.z + offsetFromEye_.z });
-	board_->SetRotate({ DegToRad(rotationDegrees_.x), DegToRad(rotationDegrees_.y), DegToRad(rotationDegrees_.z) });
-	board_->SetScale({ width_ * 0.5f, width_ * 0.5f, 1.0f });
-	board_->Update();
-
-	LaunchControlBoard::PlaceOnScreen(*panel_, panelScreenAnchor_, panelDistance_, panelFaceEye_, panelAngleOffsetDegrees_,
-		panelScreenWidth_, 1.0f, thirdPersonEye, thirdPersonTarget, fovY, aspect);
-	panel_->Update();
-	ApplyMaterial();
-}
-
-void LaunchTachometer::ApplyMaterial() {
-	ModelInstance* model = board_ ? board_->GetModelInstance() : nullptr;
-	if (!model || !model->IsGPUReady()) {
-		return;
-	}
-	// 確認パネルと同じ設定（共有のモデル）。テクスチャは描く直前に貼る
-	for (const RenderSubmesh& sm : model->GetSubmeshes()) {
-		if (!sm.material) {
-			continue;
-		}
-		sm.material->enableLighting = 0;
-		sm.material->color = { 1.0f, 1.0f, 1.0f, 1.0f };
-		sm.material->dissolveEnable = kDissolveOff;
-	}
-	model->SetEmissiveByMaterialName("", { emissive_, emissive_, emissive_ }, 1.0f);
-}
-
-void LaunchTachometer::BindTexture(Object3DInstance& target) {
-	if (ModelInstance* model = target.GetModelInstance(); model && model->IsGPUReady()) {
-		model->SetTextureFilePath(kTextureName);
-	}
-}
-
-void LaunchTachometer::RenderMeterTexture(ID3D12GraphicsCommandList* commandList) {
-	TextRenderer* tr = TextRenderer::GetInstance();
-	if (!texture_ || !tr->IsInitialized() || !IsShown()) {
-		return;
-	}
-	texture_->BeginRender(commandList);
-	tr->BeginOffscreen(kSize, kSize);
-	DrawContents();
-	tr->FlushOffscreen();
-	texture_->EndRender(commandList);
-}
-
-void LaunchTachometer::Draw(DirectXCore* dxCore, bool firstPerson) {
-	Object3DInstance* target = firstPerson ? board_.get() : panel_.get();
-	if (!target || !IsShown()) {
-		return;
-	}
-	BindTexture(*target);
-	target->Draw(dxCore);
-}
-
-void LaunchTachometer::DrawBloom(DirectXCore* dxCore, bool firstPerson) {
-	Object3DInstance* target = firstPerson ? board_.get() : panel_.get();
-	if (!target || !IsShown()) {
-		return;
-	}
-	BindTexture(*target);
-	target->DrawBloomPass(dxCore, bloomScale_);
-}
-
 // ---------------------------------------------------------------- 積む（RenderTexture のピクセル）
-
-void LaunchTachometer::Text(std::string_view text, float x, float y, float size, const Vector4& color) {
-	TextRenderer::GetInstance()->DrawText(text, { x, y }, size, WithAlpha(color, alpha_));
-}
-
-void LaunchTachometer::TextCentered(std::string_view text, float cx, float y, float size, const Vector4& color) {
-	const float width = TextRenderer::GetInstance()->MeasureWidth(text, size);
-	Text(text, cx - width * 0.5f, y, size, color);
-}
-
-void LaunchTachometer::Rect(float x, float y, float w, float h, const Vector4& color) {
-	TextRenderer::GetInstance()->DrawRect({ x, y }, { w, h }, WithAlpha(color, alpha_));
-}
-
-void LaunchTachometer::Frame(float x, float y, float w, float h, float thickness, const Vector4& color) {
-	Rect(x, y, w, thickness, color);
-	Rect(x, y + h - thickness, w, thickness, color);
-	Rect(x, y, thickness, h, color);
-	Rect(x + w - thickness, y, thickness, h, color);
-}
 
 void LaunchTachometer::DrawContents() {
 	alpha_ = CockpitReveal::Flicker(appearTime_, appearSeconds_);
@@ -448,7 +284,7 @@ void LaunchTachometer::DrawContents() {
 	case Mode::Ready: {
 		// 充電が済んだらチラついて出る。押している間は点滅を止める
 		const float on = CockpitReveal::Flicker(modeTime_, kReadyFlickerSeconds);
-		const float blink = thrust_ > 0.0f ? 1.0f : Blink(time_, kReadyBlinkHz);
+		const float blink = thrust_ > 0.0f ? 1.0f : CosineWave(time_, kReadyBlinkHz, kBlinkMid, kBlinkAmplitude);
 		Rect(kPad, boxY, boxW, boxH, WithAlpha(yellow_, on * blink));
 		// Launch に割り当てたキー（最後に使った機器）。パッドの A/B/X/Y はボタンの色、それ以外は黄
 		const InputPromptLabel key = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::Launch)) : InputPromptLabel{};
@@ -480,61 +316,25 @@ void LaunchTachometer::DrawContents() {
 
 // ---------------------------------------------------------------- 調整値
 
+template <class Self, class Visitor>
+void LaunchTachometer::VisitTuning(Self& self, const Visitor& v) {
+	VisitPlacementTuning(self, v);
+	v("segmentCount", self.segmentCount_);
+	v("sweepDegrees", self.sweepDegrees_);
+	v("yellowFrom", self.yellowFrom_);
+	VisitColorTuning(self, v);
+}
+
 void LaunchTachometer::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	auto read = [&node](const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	};
-	offsetFromEye_ = ReadVector3(node["offsetFromEye"], offsetFromEye_);
-	rotationDegrees_ = ReadVector3(node["rotationDegrees"], rotationDegrees_);
-	read("width", width_);
-	{
-		const Vector3 anchor = ReadVector3(node["panelScreenAnchor"], { panelScreenAnchor_.x, panelScreenAnchor_.y, 0.0f });
-		panelScreenAnchor_ = { anchor.x, anchor.y };
-	}
-	read("panelDistance", panelDistance_);
-	panelFaceEye_ = node["panelFaceEye"].AsBool(panelFaceEye_);
-	read("panelScreenWidth", panelScreenWidth_);
-	panelAngleOffsetDegrees_ = ReadVector3(node["panelAngleOffsetDegrees"], panelAngleOffsetDegrees_);
-	read("emissive", emissive_);
-	read("bloomScale", bloomScale_);
-	read("appearSeconds", appearSeconds_);
-	read("backgroundAlpha", backgroundAlpha_);
-	segmentCount_ = static_cast<int>(node["segmentCount"].AsDouble(segmentCount_));
-	read("sweepDegrees", sweepDegrees_);
-	read("yellowFrom", yellowFrom_);
-	green_ = ReadVector4(node["green"], green_);
-	dimGreen_ = ReadVector4(node["dimGreen"], dimGreen_);
-	yellow_ = ReadVector4(node["yellow"], yellow_);
-	red_ = ReadVector4(node["red"], red_);
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void LaunchTachometer::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	auto write = [&node](const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	};
-	node["offsetFromEye"] = MakeVector3(offsetFromEye_);
-	node["rotationDegrees"] = MakeVector3(rotationDegrees_);
-	write("width", width_);
-	node["panelScreenAnchor"] = MakeVector3({ panelScreenAnchor_.x, panelScreenAnchor_.y, 0.0f });
-	write("panelDistance", panelDistance_);
-	node["panelFaceEye"] = JsonValue(panelFaceEye_);
-	write("panelScreenWidth", panelScreenWidth_);
-	node["panelAngleOffsetDegrees"] = MakeVector3(panelAngleOffsetDegrees_);
-	write("emissive", emissive_);
-	write("bloomScale", bloomScale_);
-	write("appearSeconds", appearSeconds_);
-	write("backgroundAlpha", backgroundAlpha_);
-	node["segmentCount"] = JsonValue(static_cast<double>(segmentCount_));
-	write("sweepDegrees", sweepDegrees_);
-	write("yellowFrom", yellowFrom_);
-	node["green"] = MakeVector4(green_);
-	node["dimGreen"] = MakeVector4(dimGreen_);
-	node["yellow"] = MakeVector4(yellow_);
-	node["red"] = MakeVector4(red_);
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void LaunchTachometer::OnImGui() {
@@ -542,30 +342,10 @@ void LaunchTachometer::OnImGui() {
 	if (ImGui::Button("Reset To Defaults##tacho")) {
 		ResetToDefaults();
 	}
-	ImGui::TextDisabled("1st person (floating board, right of the check panel)");
-	ImGui::DragFloat3("Offset From Eye##tacho", &offsetFromEye_.x, 0.005f);
-	ImGui::DragFloat3("Rotation (deg)##tacho", &rotationDegrees_.x, 0.5f);
-	ImGui::DragFloat("Width (m)##tacho", &width_, 0.005f, 0.05f, 3.0f);
-	ImGui::TextDisabled("3rd person (screen bottom right)");
-	ImGui::DragFloat2("Panel Screen Anchor (-1..1)##tacho", &panelScreenAnchor_.x, 0.005f, -1.5f, 1.5f);
-	ImGui::DragFloat("Panel Distance (m)##tacho", &panelDistance_, 0.1f, 1.0f, 200.0f);
-	ImGui::Checkbox("Panel Face Eye##tacho", &panelFaceEye_);
-	ImGui::DragFloat3("Panel Angle Offset (deg)##tacho", &panelAngleOffsetDegrees_.x, 0.5f);
-	ImGui::DragFloat("Panel Screen Width (ratio)##tacho", &panelScreenWidth_, 0.005f, 0.05f, 1.0f);
-	ImGui::TextDisabled("Common");
-	ImGui::DragFloat("Emissive##tacho", &emissive_, 0.005f, 0.0f, 2.0f);
-	ImGui::DragFloat("Bloom Scale##tacho", &bloomScale_, 0.05f, 0.0f, 50.0f);
-	ImGui::DragFloat("Appear (s)##tacho", &appearSeconds_, 0.01f, 0.0f, 2.0f);
-	ImGui::DragFloat("Background Alpha##tacho", &backgroundAlpha_, 0.01f, 0.0f, 1.0f);
+	OnImGuiPlacement("##tacho", "1st person (floating board, right of the check panel)", "3rd person (screen bottom right)");
 	ImGui::SliderInt("Segments##tacho", &segmentCount_, 4, 80);
 	ImGui::DragFloat("Sweep (deg)##tacho", &sweepDegrees_, 1.0f, 60.0f, 340.0f);
 	ImGui::SliderFloat("Yellow From##tacho", &yellowFrom_, 0.0f, 1.0f);
-	ImGui::ColorEdit4("Green##tacho", &green_.x);
-	ImGui::ColorEdit4("Dim Green##tacho", &dimGreen_.x);
-	ImGui::ColorEdit4("Yellow##tacho", &yellow_.x);
-	ImGui::ColorEdit4("Red##tacho", &red_.x);
-	if (texture_) {
-		ImGui::Image((ImTextureID)TextureManager::GetInstance()->GetSrvHandleGPU(kTextureName).ptr, ImVec2(200.0f, 200.0f));
-	}
+	OnImGuiColorsAndPreview("##tacho", kImGuiPreviewSize);
 #endif // _DEBUG
 }

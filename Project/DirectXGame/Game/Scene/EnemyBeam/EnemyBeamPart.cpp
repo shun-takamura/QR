@@ -11,9 +11,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include "MathUtility.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #endif
 
 namespace {
@@ -30,40 +32,6 @@ namespace {
 	constexpr const char* kTelegraphSound = "se_boss_telegraph";
 	constexpr const char* kFireSound = "se_enemy_beam";
 
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	Vector3 Mul(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
-	float Dot3(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-	Vector3 Normalized(const Vector3& v, const Vector3& fallback) {
-		const float l = std::sqrt(Dot3(v, v));
-		return l > kNearZeroLength ? Mul(v, 1.0f / l) : fallback;
-	}
-
-	/// <summary>向きをピッチ・ヨーにする（GameScene のビルボード・EffectInstance のビームの向きと同じ）</summary>
-	/// <param name="dir">向き（正規化済み）</param>
-	/// <returns>オイラー角 [ラジアン]</returns>
-	Vector3 DirectionToEuler(const Vector3& dir) {
-		const float yaw = std::atan2(dir.x, dir.z);
-		const float horizLen = std::sqrt(dir.x * dir.x + dir.z * dir.z);
-		const float pitch = std::atan2(-dir.y, horizLen);
-		return { pitch, yaw, 0.0f };
-	}
-
-	/// <summary>今の向きを目標の向きへ、1 フレームに最大 maxAngle だけ回す</summary>
-	/// <param name="from">今の向き（単位ベクトル）</param>
-	/// <param name="to">目標の向き（単位ベクトル）</param>
-	/// <param name="maxAngle">回してよい角度 [ラジアン]</param>
-	/// <returns>回した向き</returns>
-	Vector3 TurnToward(const Vector3& from, const Vector3& to, float maxAngle) {
-		const float angle = std::acos(std::clamp(Dot3(from, to), -1.0f, 1.0f));
-		if (angle <= maxAngle || angle < kNearZeroLength) {
-			return to;
-		}
-		const float t = maxAngle / angle;
-		return Normalized(Add(Mul(from, 1.0f - t), Mul(to, t)), to);
-	}
-
-	using JsonTuning::ReadFloat;
 }
 
 void EnemyBeamPart::Initialize(IEnemyRigHost* host) {
@@ -85,7 +53,7 @@ EnemyBeamPart::BeamId EnemyBeamPart::Start(IImGuiEditable* owner) {
 	// 最初の向きは自機へ（ビルボードで向いていたのと同じ）
 	const Vector3 pos = *owner->GetEditableTranslate();
 	const Vector3 target = host_ ? host_->GetRigPlayerAimPoint() : Add(pos, { 0.0f, 0.0f, 1.0f });
-	b.dir = Normalized(Sub(target, pos), { 0.0f, 0.0f, 1.0f });
+	b.dir = SafeNormalize(Subtract(target, pos), { 0.0f, 0.0f, 1.0f }, kNearZeroLength);
 	UpdateMuzzle(b);
 	if (!telegraphEffect_.empty()) {
 		b.telegraphHandle = EffectManager::GetInstance()->Play(telegraphEffect_, b.from);
@@ -107,7 +75,7 @@ bool EnemyBeamPart::IsActive(BeamId id) const {
 
 void EnemyBeamPart::UpdateMuzzle(Beam& b) const {
 	if (const Vector3* p = b.owner ? b.owner->GetEditableTranslate() : nullptr) {
-		b.from = Add(*p, Mul(b.dir, muzzle_));
+		b.from = Add(*p, Scale(b.dir, muzzle_));
 	}
 }
 
@@ -148,7 +116,7 @@ void EnemyBeamPart::Update(float dt) {
 		case Phase::Aim: {
 			// 自機を遅れて追う（瞬間で合わせないので、動いていれば少しずれる）
 			const Vector3* p = b.owner->GetEditableTranslate();
-			const Vector3 want = Normalized(Sub(host_->GetRigPlayerAimPoint(), *p), b.dir);
+			const Vector3 want = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), *p), b.dir, kNearZeroLength);
 			b.dir = TurnToward(b.dir, want, aimTurnRate_ * dt);
 			if (b.timer >= aimTime_) {
 				b.phase = Phase::Lock;
@@ -233,7 +201,7 @@ bool EnemyBeamPart::FindPlayerHit(const Vector3& capsuleCenter, const Vector3* c
 		beamAxes[1] = b.dir;
 		beamAxes[0] = { 1.0f, 0.0f, 0.0f };
 		beamAxes[2] = { 0.0f, 0.0f, 1.0f };
-		const Vector3 center = Add(b.from, Mul(b.dir, length_ * kHalf));
+		const Vector3 center = Add(b.from, Scale(b.dir, length_ * kHalf));
 		if (!CollisionGeometry::TestCapsuleCapsule(center, beamAxes, length_, radius_,
 			capsuleCenter, capsuleAxes, capsuleHeight, capsuleRadius)) {
 			continue;
@@ -258,55 +226,44 @@ void EnemyBeamPart::ConsumeHit(BeamId id) {
 	}
 }
 
+template <class Self, class Visitor>
+void EnemyBeamPart::VisitTuning(Self& self, const Visitor& v) {
+	if constexpr (!Visitor::kIsReader) {
+		v.Json()["_comment"] = JsonValue(std::string("Turret の赤黒のビーム（27_EnemyModels.md §4.2）。予兆 aimTime で自機を追い、lockTime 固定して点滅、fireTime 撃つ"));
+	}
+	v("telegraphEffect", self.telegraphEffect_);
+	v("beamEffect", self.beamEffect_);
+	v("aimTime", self.aimTime_);
+	v("lockTime", self.lockTime_);
+	v("fireTime", self.fireTime_);
+	v("length", self.length_);
+	v("radius", self.radius_);
+	v("muzzle", self.muzzle_);
+	v("aimTurnRate", self.aimTurnRate_);
+	v("lockBlinkRate", self.lockBlinkRate_);
+	v("damage", self.damage_);
+}
+
 bool EnemyBeamPart::LoadTuning() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kTuningPath, root)) {
 		return false;
 	}
-	const JsonValue& n = loaded;
-	telegraphEffect_ = n["telegraphEffect"].AsString(telegraphEffect_);
-	beamEffect_ = n["beamEffect"].AsString(beamEffect_);
-	ReadFloat(n, "aimTime", aimTime_);
-	ReadFloat(n, "lockTime", lockTime_);
-	ReadFloat(n, "fireTime", fireTime_);
-	ReadFloat(n, "length", length_);
-	ReadFloat(n, "radius", radius_);
-	ReadFloat(n, "muzzle", muzzle_);
-	ReadFloat(n, "aimTurnRate", aimTurnRate_);
-	ReadFloat(n, "lockBlinkRate", lockBlinkRate_);
-	damage_ = static_cast<int>(n["damage"].AsDouble(static_cast<double>(damage_)));
+	VisitTuning(*this, JsonTuning::Reader(root));
 	return true;
 }
 
 void EnemyBeamPart::SaveTuning() const {
-	JsonValue n = JsonValue::MakeObject();
-	n["_comment"] = JsonValue(std::string("Turret の赤黒のビーム（27_EnemyModels.md §4.2）。予兆 aimTime で自機を追い、lockTime 固定して点滅、fireTime 撃つ"));
-	n["telegraphEffect"] = JsonValue(telegraphEffect_);
-	n["beamEffect"] = JsonValue(beamEffect_);
-	n["aimTime"] = JsonValue(static_cast<double>(aimTime_));
-	n["lockTime"] = JsonValue(static_cast<double>(lockTime_));
-	n["fireTime"] = JsonValue(static_cast<double>(fireTime_));
-	n["length"] = JsonValue(static_cast<double>(length_));
-	n["radius"] = JsonValue(static_cast<double>(radius_));
-	n["muzzle"] = JsonValue(static_cast<double>(muzzle_));
-	n["aimTurnRate"] = JsonValue(static_cast<double>(aimTurnRate_));
-	n["lockBlinkRate"] = JsonValue(static_cast<double>(lockBlinkRate_));
-	n["damage"] = JsonValue(static_cast<double>(damage_));
-	JsonTuning::SaveFile(kTuningPath, n);
+	JsonValue root = JsonValue::MakeObject();
+	VisitTuning(*this, JsonTuning::Writer(root));
+	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void EnemyBeamPart::OnImGui() {
 #ifdef _DEBUG
 	ImGui::Text("Active beams: %d", static_cast<int>(beams_.size()));
-	char buf[kNameBufferSize];
-	std::snprintf(buf, sizeof(buf), "%s", telegraphEffect_.c_str());
-	if (ImGui::InputText("Telegraph Effect", buf, sizeof(buf))) {
-		telegraphEffect_ = buf;
-	}
-	std::snprintf(buf, sizeof(buf), "%s", beamEffect_.c_str());
-	if (ImGui::InputText("Beam Effect", buf, sizeof(buf))) {
-		beamEffect_ = buf;
-	}
+	ImGuiInput::InputString<kNameBufferSize>("Telegraph Effect", telegraphEffect_);
+	ImGuiInput::InputString<kNameBufferSize>("Beam Effect", beamEffect_);
 	ImGui::DragFloat("Aim Time", &aimTime_, 0.01f, 0.0f, 5.0f, "%.2f s");
 	ImGui::DragFloat("Lock Time", &lockTime_, 0.01f, 0.0f, 3.0f, "%.2f s");
 	ImGui::DragFloat("Fire Time", &fireTime_, 0.01f, 0.0f, 5.0f, "%.2f s");

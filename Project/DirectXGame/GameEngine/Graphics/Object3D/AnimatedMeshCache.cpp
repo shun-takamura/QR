@@ -5,6 +5,7 @@
 #include "SkinCluster.h"
 #include "MathUtility.h"
 #include "Quaternion.h"
+#include "MeshAssetReader.h"
 #include <cassert>
 #include <cstring>
 #include <filesystem>
@@ -18,72 +19,10 @@ namespace {
     constexpr size_t kMagicSize = 4;
     // ヘッダの uint32 / float 1 個の大きさ [バイト]
     constexpr size_t kFieldSize = 4;
-    // ファイルに書かれたパスの固定長 [バイト]
-    constexpr size_t kAssetPathLength = 256;
-    // .mat の対応する最大のバージョン
-    constexpr uint32_t kMatMaxVersion = 5;
-    // .mat に normal_map_path が入ったバージョンと、その位置 [バイト]
-    constexpr uint32_t kMatNormalMapMinVersion = 3;
-    constexpr size_t kMatNormalMapPathOffset = 308;
-    // .mesh の v3（tangent 付き）と v4（ヘッダ末尾に包む球）
-    constexpr uint32_t kMeshVersionTangent = 3;
-    constexpr uint32_t kMeshVersionBounds = 4;
     // .skel / .anim のジョイント名の固定長 [バイト]
     constexpr size_t kJointNameLength = 64;
-    // .mesh のフラグの「スキニングあり」
-    constexpr uint32_t kMeshFlagHasSkinning = 0x1;
     // 1 頂点あたりのスキニングの影響の数
     constexpr int kSkinInfluenceCount = 4;
-
-/// <summary>.mat（v1〜v5）から base_color テクスチャパスを取り出す</summary>
-/// <param name="matPath">.mat のパス</param>
-/// <returns>テクスチャのパス。開けない・形式が違えば空文字</returns>
-std::string ReadMatBaseColorPath_V2(const std::string& matPath)
-{
-    auto h = AssetLocator::GetInstance()->Open(matPath);
-    if (!h.IsValid()) {
-        return {};
-    }
-    char magic[kMagicSize]{};
-    h.Read(magic, kMagicSize);
-    if (std::memcmp(magic, "MATL", kMagicSize) != 0) {
-        return {};
-    }
-    uint32_t version = 0;
-    h.Read(&version, kFieldSize);
-    // base_color_path は version 直後で全バージョン共通オフセット。v1〜v5 を許容
-    if (version < 1 || version > kMatMaxVersion) {
-        return {};
-    }
-    char path[kAssetPathLength]{};
-    h.Read(path, kAssetPathLength);
-    return std::string(path);
-}
-
-/// <summary>.mat v3 以降から normal_map_path を取り出す（固定オフセット 308）</summary>
-/// <param name="matPath">.mat のパス</param>
-/// <returns>法線マップのパス。開けない・v3 未満なら空文字</returns>
-std::string ReadMatNormalMapPath_V2(const std::string& matPath)
-{
-    auto h = AssetLocator::GetInstance()->Open(matPath);
-    if (!h.IsValid()) {
-        return {};
-    }
-    char magic[kMagicSize]{};
-    h.Read(magic, kMagicSize);
-    if (std::memcmp(magic, "MATL", kMagicSize) != 0) {
-        return {};
-    }
-    uint32_t version = 0;
-    h.Read(&version, kFieldSize);
-    if (version < kMatNormalMapMinVersion) { // v3 から normal_map_path
-        return {};
-    }
-    h.Seek(kMatNormalMapPathOffset);
-    char path[kAssetPathLength]{};
-    h.Read(path, kAssetPathLength);
-    return std::string(path);
-}
 
 // .skel の Joint 1 個ぶん（172 バイト）
 struct SkelJoint {
@@ -245,28 +184,6 @@ Animation ReadAnimFile(const std::string& animPath)
     return anim;
 }
 
-/// <summary>DEFAULT heap・COMMON のバッファ（DirectStorage の書き込み先）を作る</summary>
-/// <param name="dxCore">デバイスの取得元</param>
-/// <param name="sizeInBytes">バイト数</param>
-/// <returns>作ったバッファ</returns>
-Microsoft::WRL::ComPtr<ID3D12Resource> CreateDefaultBuffer(DirectXCore* dxCore, size_t sizeInBytes)
-{
-    D3D12_HEAP_PROPERTIES heap{}; heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-    D3D12_RESOURCE_DESC desc{};
-    desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    desc.Width = sizeInBytes;
-    desc.Height = 1; desc.DepthOrArraySize = 1; desc.MipLevels = 1;
-    desc.SampleDesc.Count = 1;
-    desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-    Microsoft::WRL::ComPtr<ID3D12Resource> resource;
-    HRESULT hr = dxCore->GetDevice()->CreateCommittedResource(
-        &heap, D3D12_HEAP_FLAG_NONE, &desc,
-        D3D12_RESOURCE_STATE_COMMON, nullptr,
-        IID_PPV_ARGS(&resource));
-    assert(SUCCEEDED(hr));
-    return resource;
-}
-
 } // anonymous namespace
 
 // =====================================================================
@@ -354,68 +271,41 @@ std::shared_ptr<AnimatedMeshData> AnimatedMeshCache::LoadCPU(const std::string& 
         return nullptr;
     }
 
-    char magic[kMagicSize]{};
-    h.Read(magic, kMagicSize);
-    if (std::memcmp(magic, "MESH", kMagicSize) != 0) {
+    MeshAssetReader::MeshHeader header;
+    if (!MeshAssetReader::ReadHeader(h, header)) {
         return nullptr;
     }
-
-    uint32_t version = 0, flags = 0;
-    uint32_t vertexCount = 0, indexCount = 0, submeshCount = 0;
-    uint32_t vertexOffset = 0, indexOffset = 0, skinOffset = 0, submeshOffset = 0;
-    h.Read(&version, kFieldSize);
-    h.Read(&flags, kFieldSize);
-    h.Read(&vertexCount, kFieldSize);
-    h.Read(&indexCount, kFieldSize);
-    h.Read(&submeshCount, kFieldSize);
-    h.Read(&vertexOffset, kFieldSize);
-    h.Read(&indexOffset, kFieldSize);
-    h.Read(&skinOffset, kFieldSize);
-    h.Read(&submeshOffset, kFieldSize);
-    assert((version == kMeshVersionTangent || version == kMeshVersionBounds) && "expected .mesh v3 / v4");
+    assert(MeshAssetReader::IsSupportedVersion(header.version) && "expected .mesh v3 / v4");
+    const uint32_t vertexCount = header.vertexCount;
 
     auto data = std::make_shared<AnimatedMeshData>();
     data->key = meshPath;
 
-    char skeletonPathBuf[kAssetPathLength]{};
-    h.Read(skeletonPathBuf, kAssetPathLength);
-    std::string skeletonPath(skeletonPathBuf);
+    const std::string& skeletonPath = header.skeletonPath;
 
-    // v4 はヘッダ末尾に包む球（バインドポーズ）。データの位置は各 offset で引くので v3 と同じ読み方で済む
-    if (version >= kMeshVersionBounds) {
-        float sphere[4]{};
-        h.Read(sphere, sizeof(sphere));
-        data->bounds.center = { sphere[0], sphere[1], sphere[2] };
-        data->bounds.radius = sphere[3];
+    // v4 はヘッダ末尾に包む球（バインドポーズ）
+    if (header.hasBounds) {
+        data->bounds.center = header.boundsCenter;
+        data->bounds.radius = header.boundsRadius;
     }
 
-    const bool hasSkinning = (flags & kMeshFlagHasSkinning) != 0;
+    const bool hasSkinning = (header.flags & MeshAssetReader::kMeshFlagHasSkinning) != 0;
 
     // GPU フェーズ / SkinCluster で使うメタ情報を保持
     data->meshFilePath     = meshPath;
-    data->vertexFileOffset = vertexOffset;
+    data->vertexFileOffset = header.vertexOffset;
     data->vertexCount      = vertexCount;
-    data->indexFileOffset  = indexOffset;
-    data->indexCount       = indexCount;
-    data->skinFileOffset   = skinOffset;
+    data->indexFileOffset  = header.indexOffset;
+    data->indexCount       = header.indexCount;
+    data->skinFileOffset   = header.skinOffset;
     data->hasSkinning      = hasSkinning;
 
     // pack モード + DStorage 利用可能なら CPU 経由をスキップして VRAM 直行
-    auto* loc = AssetLocator::GetInstance();
-    auto* ds  = DStorageManager::GetInstance();
-    data->useDirectStorage = loc->IsPackMode() && ds->IsInitialized() && ds->GetPackFile();
+    data->useDirectStorage = MeshAssetReader::CanUseDirectStorage();
 
     ModelData& modelData = data->modelData;
     if (!data->useDirectStorage) {
-        // --- 頂点 ---
-        modelData.vertices.resize(vertexCount);
-        h.ReadAt(vertexOffset, modelData.vertices.data(),
-                 static_cast<size_t>(vertexCount) * sizeof(VertexData));
-
-        // --- インデックス ---
-        modelData.indices.resize(indexCount);
-        h.ReadAt(indexOffset, modelData.indices.data(),
-                 static_cast<size_t>(indexCount) * sizeof(uint32_t));
+        MeshAssetReader::ReadGeometry(h, header, modelData);
     }
 
     // --- .skel を読んで rootNode を構築 ---
@@ -447,7 +337,7 @@ std::shared_ptr<AnimatedMeshData> AnimatedMeshCache::LoadCPU(const std::string& 
             float    weights[kSkinInfluenceCount];
         };
         std::vector<SkinVertex> skinData(vertexCount);
-        h.ReadAt(skinOffset, skinData.data(),
+        h.ReadAt(header.skinOffset, skinData.data(),
                  static_cast<size_t>(vertexCount) * sizeof(SkinVertex));
 
         for (uint32_t v = 0; v < vertexCount; ++v) {
@@ -469,24 +359,8 @@ std::shared_ptr<AnimatedMeshData> AnimatedMeshCache::LoadCPU(const std::string& 
     }
 
     // --- 全 submesh を読み、部位別マテリアルとして保持する ---
-    if (submeshCount > 0) {
-        h.Seek(submeshOffset);
-        data->submeshes.reserve(submeshCount);
-        for (uint32_t i = 0; i < submeshCount; ++i) {
-            uint32_t idxStart = 0, idxCount = 0;
-            h.Read(&idxStart, kFieldSize);
-            h.Read(&idxCount, kFieldSize);
-            char matPath[kAssetPathLength]{};
-            h.Read(matPath, kAssetPathLength);
-
-            RenderSubmesh sm;
-            sm.indexStart = idxStart;
-            sm.indexCount = idxCount;
-            sm.matFilePath = std::string(matPath);
-            sm.textureFilePath = ReadMatBaseColorPath_V2(sm.matFilePath);
-            sm.normalMapFilePath = ReadMatNormalMapPath_V2(sm.matFilePath);
-            data->submeshes.push_back(std::move(sm));
-        }
+    if (header.submeshCount > 0) {
+        data->submeshes = MeshAssetReader::ReadSubmeshes(h, header, false);
 
         // 後方互換: submesh[0] を既存メンバへ反映
         data->matFilePath = data->submeshes[0].matFilePath;
@@ -510,7 +384,7 @@ std::shared_ptr<AnimatedMeshData> AnimatedMeshCache::LoadCPU(const std::string& 
         data->bounds = ComputeBoundingSphere(modelData.vertices);
     }
 
-    assert(indexCount > 0 && "indexCount is 0!");
+    assert(header.indexCount > 0 && "indexCount is 0!");
     return data;
 }
 
@@ -522,24 +396,17 @@ bool AnimatedMeshCache::CreateGPU(AnimatedMeshData& data, DirectXCore* dxCore, b
     if (data.useDirectStorage) {
         // DEFAULT heap に COMMON state でバッファ作成。SkinCluster の CS が SRV として
         // 読み、bind-pose Draw 経路では VBV としても使える（暗黙プロモーションで対応）。
-        uint64_t packOffset = 0, packSize = 0;
-        AssetLocator::GetInstance()->GetPackEntryInfo(data.meshFilePath, packOffset, packSize);
-        auto* ds = DStorageManager::GetInstance();
+        data.vertexResource = MeshAssetReader::CreateDirectStorageBuffer(dxCore, vertexBytes);
+        MeshAssetReader::EnqueueMeshSection(data.meshFilePath, data.vertexFileOffset, vertexBytes, data.vertexResource.Get());
 
-        data.vertexResource = CreateDefaultBuffer(dxCore, vertexBytes);
-        ds->EnqueueBufferRead(ds->GetPackFile(), packOffset + data.vertexFileOffset,
-            static_cast<uint32_t>(vertexBytes), data.vertexResource.Get(), 0);
-
-        data.indexResource = CreateDefaultBuffer(dxCore, indexBytes);
-        ds->EnqueueBufferRead(ds->GetPackFile(), packOffset + data.indexFileOffset,
-            static_cast<uint32_t>(indexBytes), data.indexResource.Get(), 0);
+        data.indexResource = MeshAssetReader::CreateDirectStorageBuffer(dxCore, indexBytes);
+        MeshAssetReader::EnqueueMeshSection(data.meshFilePath, data.indexFileOffset, indexBytes, data.indexResource.Get());
 
         // スキンの影響度（.mesh の skin セクション = VertexInfluence と同じ並び）。骨の並びに依らないので共有できる
         const size_t infBytes = sizeof(VertexInfluence) * data.vertexCount;
-        data.influenceResource = CreateDefaultBuffer(dxCore, infBytes);
+        data.influenceResource = MeshAssetReader::CreateDirectStorageBuffer(dxCore, infBytes);
         if (data.hasSkinning) {
-            ds->EnqueueBufferRead(ds->GetPackFile(), packOffset + data.skinFileOffset,
-                static_cast<uint32_t>(infBytes), data.influenceResource.Get(), 0);
+            MeshAssetReader::EnqueueMeshSection(data.meshFilePath, data.skinFileOffset, infBytes, data.influenceResource.Get());
         }
     } else {
         // 既存パス: UPLOAD heap + Map + memcpy（CPU から書き込む）

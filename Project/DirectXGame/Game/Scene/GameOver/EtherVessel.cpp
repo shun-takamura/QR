@@ -14,16 +14,13 @@
 #include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// I の傾きがこれ以下なら針の位置を傾きから逆算しない [度]
 	constexpr float kMinTiltDegrees = 1e-4f;
 	// これより短い時間はすぐ終わったものとして扱う [秒]
@@ -37,22 +34,6 @@ namespace {
 	constexpr const char* kEtherPrefix = "Ether";
 	constexpr float kDegToRad = kPi / 180.0f;
 
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
-	}
-
-	/// <summary>色の RGB に tint を掛ける（α はそのまま）</summary>
-	/// <param name="color">掛ける色（書き換える）</param>
-	/// <param name="tint">RGB ごとの倍率</param>
-	void Tint(Vector4& color, const Vector3& tint) {
-		color.x *= tint.x;
-		color.y *= tint.y;
-		color.z *= tint.z;
-	}
 }
 
 EtherVessel::EtherVessel() = default;
@@ -119,7 +100,7 @@ void EtherVessel::SetOrigin(const Vector3& origin) {
 		pillarFlow_->SetOrigin(origin);
 	}
 	for (Part& p : parts_) {
-		p.object->SetTranslate({ origin.x + p.position.x, origin.y + p.position.y, origin.z + p.position.z });
+		p.object->SetTranslate(Add(origin, p.position));
 	}
 }
 
@@ -213,9 +194,9 @@ void EtherVessel::BeginRelease(float rateScale) {
 		if (p.displayName.rfind(kEtherPrefix, 0) != 0) {
 			continue;
 		}
-		Tint(p.startColor, etherColor_);
-		Tint(p.endColor, etherColor_);
-		for (EffectColorKey& key : p.colorKeys) Tint(key.color, etherColor_);
+		TintRgb(p.startColor, etherColor_);
+		TintRgb(p.endColor, etherColor_);
+		for (EffectColorKey& key : p.colorKeys) TintRgb(key.color, etherColor_);
 	}
 	ascendHandle_ = em->PlayWithDef(def, GetSphereCenter());
 }
@@ -280,7 +261,7 @@ void EtherVessel::Update(float deltaTime) {
 	if (glowTimer_ >= 0.0f) {
 		glowTimer_ += deltaTime;
 		const float t = glowFadeSeconds_ > kMinFadeSeconds ? std::clamp(glowTimer_ / glowFadeSeconds_, 0.0f, 1.0f) : 1.0f;
-		glass_->SetDifficulty(glowFrom01_ + (glowTo01_ - glowFrom01_) * SmoothStep01(t));
+		glass_->SetDifficulty(glowFrom01_ + (glowTo01_ - glowFrom01_) * Easing::SmoothStep01(t));
 		if (t >= 1.0f) {
 			glowTimer_ = -1.0f;
 		}

@@ -81,11 +81,32 @@ public:
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
 	void SaveTuning(JsonValue& node) const;
+	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& v);
 	/// <summary>調整値の ImGui を表示する</summary>
 	/// <param name="changed">値を変えたら true にする（シーンが JSON へ保存する）</param>
 	void OnImGui(bool& changed);
 
 private:
+	// OnImGui の中身（Debug だけ定義）
+	/// <summary>段取りの長さ・スロー・判定の幅・ボスへのダメージ・照準と支点の色</summary>
+	/// <param name="changed">値を変えたら true にする</param>
+	void DrawPhaseTuning(bool& changed);
+	/// <summary>カメラ（Charge の後方引き・Slash の発射ショット・Collapse の後方復帰）</summary>
+	/// <param name="changed">値を変えたら true にする</param>
+	void DrawCameraTuning(bool& changed);
+	/// <summary>発射ビーム・断裂線・崩壊リビール・殻と破片の見た目</summary>
+	/// <param name="changed">値を変えたら true にする</param>
+	void DrawVisualTuning(bool& changed);
+	/// <summary>割り方（Voronoi セル・シード）と飛散</summary>
+	/// <param name="changed">値を変えたら true にする</param>
+	void DrawFractureTuning(bool& changed);
+	/// <summary>切断演出（溶接線の見た目・割った後の動き・手で当てるテスト）</summary>
+	/// <param name="changed">値を変えたら true にする</param>
+	void DrawSliceTuning(bool& changed);
 	enum class Phase {
 		Idle,
 		Charge,    // チャージ(収束)：World スロー＋無敵＋プレイヤー中央＋カメラ引き
@@ -126,6 +147,20 @@ private:
 	void  DrawAimLine();
 	/// <summary>一閃：線上の敵・敵弾を集め、切断線をワールドへ焼き付ける（キルは遅延）</summary>
 	void  ExecuteSlash();
+	/// <summary>
+	/// 中心を画面へ投影し「中央支点を通る切断線への距離 <= 判定半幅 + 投影半径(かすり)」か調べる。
+	/// 深度は見ない（物陰の敵もヒット）
+	/// </summary>
+	/// <param name="centerWorld">コライダーの中心（ワールド）</param>
+	/// <param name="worldRadius">コライダーの半径 [m]</param>
+	/// <returns>線上なら true</returns>
+	bool  IsOnSlashLine(const Vector3& centerWorld, float worldRadius) const;
+	/// <summary>線上の敵弾と敵本体を集める（キルはしない）</summary>
+	/// <returns>焼き付ける奥行き [m]（ヒットした敵のカメラ前方距離の平均。無ければ既定）</returns>
+	float CollectSlashTargets();
+	/// <summary>画面端まで延ばした切断線を、指定の奥行きでワールドへ焼き付ける</summary>
+	/// <param name="depth">焼き付ける奥行き [m]</param>
+	void  BakeCutLine(float depth);
 	/// <summary>集めた対象を一括でキルする（断裂線が引き切った瞬間に呼ぶ）</summary>
 	void  ExecuteKills();
 	/// <summary>Slash に入ったときに発射ビームと衝撃波のエフェクトを出す</summary>
@@ -147,6 +182,20 @@ private:
 	void  BuildCells();
 	/// <summary>cells_ をワールドの三角形にして破片レンダラへ渡す（崩壊中に 1 回）</summary>
 	void  BuildCellMeshesAndUpload();
+	/// <summary>割れ順を測る物差し（縦横比をかけたスクリーン空間での、切断線からの垂直距離）</summary>
+	struct BreakOrder {
+		float aspect = 1.0f;    // スクリーンの縦横比（横 / 縦）
+		Vector2 origin{};       // 切断線の始点（縦横比をかけた空間）
+		Vector2 perp{};         // 切断線に垂直な単位ベクトル
+		float maxDist = 1.0f;   // 全画面を覆う最大の垂直距離（余白込み）
+		/// <summary>スクリーン UV の点の、切断線からの垂直距離</summary>
+		/// <param name="uv">スクリーン UV</param>
+		/// <returns>距離（縦横比をかけた空間）</returns>
+		float DistanceOf(const Vector2& uv) const;
+	};
+	/// <summary>今の切断線（無効なら水平線 y=0.5）から割れ順の物差しを作る</summary>
+	/// <returns>物差し</returns>
+	BreakOrder MakeBreakOrder() const;
 	/// <summary>割れの境界の進みに合わせてセルを順に割り、飛散・回転・フェードを進める</summary>
 	/// <param name="realDt">実時間の経過 [秒]</param>
 	void  UpdateCells(float realDt);

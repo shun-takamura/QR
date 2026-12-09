@@ -51,6 +51,44 @@ private:
     /// <returns>距離 [px]</returns>
     float DistancePointToLineSegment(ImVec2 p, ImVec2 a, ImVec2 b);
 
+    // 原点と 3 軸の先端のスクリーン座標
+    struct ScreenAxes {
+        ImVec2 origin{};
+        ImVec2 axisEnd[3]{};
+        bool visible[3] = { false, false, false };  // 軸の先端がカメラの前にあるか
+    };
+    /// <summary>マウスが乗っているハンドルを探す（中央の白円が最優先）</summary>
+    /// <param name="mousePos">マウスの位置</param>
+    /// <param name="axes">原点と 3 軸の先端のスクリーン座標</param>
+    /// <returns>0=X, 1=Y, 2=Z, 3=中央、無ければ -1</returns>
+    int FindHoverAxis(ImVec2 mousePos, const ScreenAxes& axes);
+    /// <summary>3 軸と中央の白円を最前面に描く（乗っている・ドラッグ中の物は黄色）</summary>
+    /// <param name="axes">原点と 3 軸の先端のスクリーン座標</param>
+    /// <param name="hoverAxis">マウスが乗っているハンドル（無ければ -1）</param>
+    void DrawHandles(const ScreenAxes& axes, int hoverAxis) const;
+    /// <summary>ドラッグを始める（自由移動ならカメラの右・上を覚える）</summary>
+    /// <param name="axis">掴んだハンドル</param>
+    /// <param name="mousePos">マウスの位置</param>
+    /// <param name="origin">オブジェクトの位置</param>
+    /// <param name="camera">アクティブなカメラ</param>
+    void BeginDrag(int axis, ImVec2 mousePos, const Vector3& origin, const Camera* camera);
+    /// <summary>自由移動：マウスの移動をカメラの右・上の面へ写して新しい位置を求める</summary>
+    /// <param name="mouseDelta">ドラッグを始めてからのマウスの移動 [px]</param>
+    /// <param name="viewProj">ビュー × プロジェクション行列</param>
+    /// <param name="imagePos">ゲーム画像のスクリーン上の左上位置</param>
+    /// <param name="imageSize">ゲーム画像のスクリーン上のサイズ</param>
+    /// <param name="outPos">新しい位置</param>
+    /// <returns>求まったら true</returns>
+    bool DragFree(ImVec2 mouseDelta, const Matrix4x4& viewProj, ImVec2 imagePos, ImVec2 imageSize, Vector3& outPos);
+    /// <summary>軸拘束移動：マウスの移動を掴んだ軸へ写して新しい位置を求める</summary>
+    /// <param name="mouseDelta">ドラッグを始めてからのマウスの移動 [px]</param>
+    /// <param name="viewProj">ビュー × プロジェクション行列</param>
+    /// <param name="imagePos">ゲーム画像のスクリーン上の左上位置</param>
+    /// <param name="imageSize">ゲーム画像のスクリーン上のサイズ</param>
+    /// <param name="outPos">新しい位置</param>
+    /// <returns>求まったら true</returns>
+    bool DragAlongAxis(ImVec2 mouseDelta, const Matrix4x4& viewProj, ImVec2 imagePos, ImVec2 imageSize, Vector3& outPos);
+
     // ドラッグ状態
     int activeAxis_ = -1;          // 0=X, 1=Y, 2=Z, 3=Center(自由移動), -1=なし
     ImVec2 dragStartMousePos_{};   // ドラッグ開始時のマウス位置

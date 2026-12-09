@@ -1,6 +1,7 @@
 #include "FlightUnitMobility.h"
 
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include "MathUtility.h"
 #include "Object3DInstance.h"
 #include <algorithm>
@@ -171,55 +172,30 @@ void FlightUnitMobility::Update(float dt, bool canAct) {
 	host_->SetTimeScale(TimeGroup::World, 1.0f + (slowWorld_ - 1.0f) * k);
 }
 
+template <class Self, class Visitor>
+void FlightUnitMobility::VisitTuning(Self& self, const Visitor& v) {
+	v("moveSpeedScale", self.moveSpeedScale_);
+	v("justDodgeGaugeBonus", self.justDodgeGaugeBonus_);
+	v("justDodgeWindowBonus", self.justDodgeWindowBonus_);
+	v("slowDuration", self.slowDuration_);
+	v("cooldown", self.cooldown_);
+	v("slowWorld", self.slowWorld_);
+	v("easeIn", self.easeIn_);
+	v("easeOut", self.easeOut_);
+	v("color", self.color_);
+	v.Elements("wingMounts", static_cast<size_t>(kGroupCount), [&self](size_t i, const auto& t) { VisitTransform(self.groupMounts_[i], t); });
+	v.Elements("wingClosed", static_cast<size_t>(kPlateCount), [&self](size_t i, const auto& t) { VisitTransform(self.closedPlates_[i], t); });
+	v.Elements("wingOpen", static_cast<size_t>(kPlateCount), [&self](size_t i, const auto& t) { VisitTransform(self.openPlates_[i], t); });
+	v("wingOpenTime", self.openTime_);
+	v("wingCloseTime", self.closeTime_);
+}
+
 void FlightUnitMobility::LoadTuning(const JsonValue& node) {
-	ReadLevels(node, "moveSpeedScale", moveSpeedScale_);
-	ReadLevels(node, "justDodgeGaugeBonus", justDodgeGaugeBonus_);
-	ReadLevels(node, "justDodgeWindowBonus", justDodgeWindowBonus_);
-	ReadLevels(node, "slowDuration", slowDuration_);
-	ReadLevels(node, "cooldown", cooldown_);
-	slowWorld_ = static_cast<float>(node["slowWorld"].AsDouble(slowWorld_));
-	easeIn_ = static_cast<float>(node["easeIn"].AsDouble(easeIn_));
-	easeOut_ = static_cast<float>(node["easeOut"].AsDouble(easeOut_));
-	ReadVec4(node, "color", color_);
-	const JsonValue& mounts = node["wingMounts"];
-	if (mounts.IsArray()) {
-		for (size_t i = 0; i < static_cast<size_t>(kGroupCount) && i < mounts.Size(); ++i) ReadTransform(mounts[i], groupMounts_[i]);
-	}
-	const JsonValue& closed = node["wingClosed"];
-	if (closed.IsArray()) {
-		for (size_t i = 0; i < static_cast<size_t>(kPlateCount) && i < closed.Size(); ++i) ReadTransform(closed[i], closedPlates_[i]);
-	}
-	const JsonValue& open = node["wingOpen"];
-	if (open.IsArray()) {
-		for (size_t i = 0; i < static_cast<size_t>(kPlateCount) && i < open.Size(); ++i) ReadTransform(open[i], openPlates_[i]);
-	}
-	openTime_ = static_cast<float>(node["wingOpenTime"].AsDouble(openTime_));
-	closeTime_ = static_cast<float>(node["wingCloseTime"].AsDouble(closeTime_));
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void FlightUnitMobility::SaveTuning(JsonValue& node) const {
-	WriteLevels(node, "moveSpeedScale", moveSpeedScale_);
-	WriteLevels(node, "justDodgeGaugeBonus", justDodgeGaugeBonus_);
-	WriteLevels(node, "justDodgeWindowBonus", justDodgeWindowBonus_);
-	WriteLevels(node, "slowDuration", slowDuration_);
-	WriteLevels(node, "cooldown", cooldown_);
-	node["slowWorld"] = JsonValue(static_cast<double>(slowWorld_));
-	node["easeIn"] = JsonValue(static_cast<double>(easeIn_));
-	node["easeOut"] = JsonValue(static_cast<double>(easeOut_));
-	WriteVec4(node, "color", color_);
-	JsonValue mounts = JsonValue::MakeArray();
-	for (const Transform& t : groupMounts_) mounts.Push(WriteTransform(t));
-	node["wingMounts"] = std::move(mounts);
-	JsonValue closed = JsonValue::MakeArray();
-	JsonValue open = JsonValue::MakeArray();
-	for (int i = 0; i < kPlateCount; ++i) {
-		closed.Push(WriteTransform(closedPlates_[i]));
-		open.Push(WriteTransform(openPlates_[i]));
-	}
-	node["wingClosed"] = std::move(closed);
-	node["wingOpen"] = std::move(open);
-	node["wingOpenTime"] = JsonValue(static_cast<double>(openTime_));
-	node["wingCloseTime"] = JsonValue(static_cast<double>(closeTime_));
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void FlightUnitMobility::OnImGui() {

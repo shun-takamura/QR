@@ -5,6 +5,7 @@
 #include "Score/LootLedger.h"
 #include <algorithm>
 #include <cstdio>
+#include "Easing.h"
 
 namespace {
 	// 数が増えたときの膨らみが 1 秒に減る量
@@ -36,13 +37,6 @@ namespace {
 	// 文字の縁取りの太さ
 	constexpr float kTextOutlineWidth = 1.5f;
 
-	/// <summary>ease-out の 3 次の緩急をかける</summary>
-	/// <param name="t">進み 0〜1</param>
-	/// <returns>緩急をかけた進み</returns>
-	float EaseOutCubic(float t) {
-		const float u = 1.0f - t;
-		return 1.0f - u * u * u;
-	}
 }
 
 void LootPickupLog::Update(float dt, LootLedger& ledger) {
@@ -100,7 +94,7 @@ void LootPickupLog::Draw(float screenWidth, float screenHeight) const {
 	// 新しい行がいちばん下
 	for (auto it = lines_.rbegin(); it != lines_.rend(); ++it) {
 		const Line& l = *it;
-		const float in = EaseOutCubic(std::clamp(l.age / kFadeIn, 0.0f, 1.0f));
+		const float in = Easing::EaseOutCubic(std::clamp(l.age / kFadeIn, 0.0f, 1.0f));
 		const float out = std::clamp((l.age - kHoldTime) / kFadeOut, 0.0f, 1.0f);
 		const float alpha = in * (1.0f - out);
 		const float slide = (1.0f - in) * kSlideInPixels + out * kSlideOutPixels;

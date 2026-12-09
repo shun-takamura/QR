@@ -1,4 +1,5 @@
 #include "StormLockPart.h"
+#include "DefaultTextures.h"
 #include "ISpecialMoveHost.h"
 
 #include "Camera.h"
@@ -11,6 +12,7 @@
 #include "Game.h"
 #include "IImGuiEditable.h"
 #include "Json/JsonValue.h"
+#include "Json/JsonTuningIO.h"
 #include "MathUtility.h"
 #include "Particle/GPUParticleManager.h"
 #include "Primitive/LineRenderer.h"
@@ -27,12 +29,6 @@ namespace {
 	constexpr const char* kChargeSound = "se_player_thunder_charge";
 	// ロックオンの線の数
 	constexpr int kLockonLineCount = 3;
-	// Vector3 の JSON 配列に要る要素の数
-	constexpr int kVector3ComponentCount = 3;
-	// Vector4（色）の JSON 配列に要る要素の数
-	constexpr int kVector4ComponentCount = 4;
-	// Vector2 の JSON 配列に要る要素の数
-	constexpr int kVector2ComponentCount = 2;
 	// バリアのパーティクルを出す間隔がこれ以下なら既定の間隔を使う [秒]
 	constexpr float kMinEmitInterval = 1e-4f;
 	// バリアのパーティクルを出す既定の間隔 [秒]
@@ -304,263 +300,88 @@ void StormLockPart::TrashLockonVisuals() {
 	lockonTargets_.clear();
 }
 
-void StormLockPart::LoadTuning(const JsonValue& sg) {
+template <class Self, class Visitor>
+void StormLockPart::VisitTuning(Self& self, const Visitor& v) {
 	// Phase 1
-	barrierRadius_   = static_cast<float>(sg["stormLockBarrierRadius"].AsDouble(barrierRadius_));
-	barrierDuration_ = static_cast<float>(sg["stormLockBarrierDuration"].AsDouble(barrierDuration_));
-	barrierFillOn_   = sg["stormLockBarrierFill"].AsBool(barrierFillOn_);
-	if (sg["stormLockBarrierEffect"].IsString()) {
-		barrierEffectName_ = sg["stormLockBarrierEffect"].AsString();
-	}
+	v("stormLockBarrierRadius", self.barrierRadius_);
+	v("stormLockBarrierDuration", self.barrierDuration_);
+	v("stormLockBarrierFill", self.barrierFillOn_);
+	v("stormLockBarrierEffect", self.barrierEffectName_);
 	// バリアのワイヤーフレーム球
-	const JsonValue& wf = sg["stormLockBarrierWire"];
-	if (wf.IsObject()) {
-		barrierWireframeOn_   = wf["on"].AsBool(barrierWireframeOn_);
-		const JsonValue& ss = wf["spinSpeed"];
-		if (ss.IsArray() && ss.Size() >= kVector3ComponentCount) {
-			barrierWireSpinSpeed_.x = static_cast<float>(ss[0].AsDouble(barrierWireSpinSpeed_.x));
-			barrierWireSpinSpeed_.y = static_cast<float>(ss[1].AsDouble(barrierWireSpinSpeed_.y));
-			barrierWireSpinSpeed_.z = static_cast<float>(ss[2].AsDouble(barrierWireSpinSpeed_.z));
-		} else if (ss.IsNumber()) {
-			// 旧フォーマット（単一値=Y軸のみ）との互換
-			barrierWireSpinSpeed_.y = static_cast<float>(ss.AsDouble(barrierWireSpinSpeed_.y));
+	v.Section("stormLockBarrierWire", [&self](const auto& wf) {
+		wf("on", self.barrierWireframeOn_);
+		wf("spinSpeed", self.barrierWireSpinSpeed_);
+		// 旧フォーマット（単一値=Y軸のみ）も読める
+		if constexpr (Visitor::kIsReader) {
+			const JsonValue& spin = wf.Json()["spinSpeed"];
+			if (spin.IsNumber()) {
+				self.barrierWireSpinSpeed_.y = static_cast<float>(spin.AsDouble(self.barrierWireSpinSpeed_.y));
+			}
 		}
-		barrierWireMeridians_ = static_cast<int>(wf["meridians"].AsInt(static_cast<int64_t>(barrierWireMeridians_)));
-		barrierWireParallels_ = static_cast<int>(wf["parallels"].AsInt(static_cast<int64_t>(barrierWireParallels_)));
-		barrierWireSegments_  = static_cast<int>(wf["segments"].AsInt(static_cast<int64_t>(barrierWireSegments_)));
-		auto readV4w = [](const JsonValue& a, Vector4& v) {
-			if (a.IsArray() && a.Size() >= kVector4ComponentCount) {
-				v.x = static_cast<float>(a[0].AsDouble(v.x));
-				v.y = static_cast<float>(a[1].AsDouble(v.y));
-				v.z = static_cast<float>(a[2].AsDouble(v.z));
-				v.w = static_cast<float>(a[3].AsDouble(v.w));
-			}
-		};
-		readV4w(wf["gold"], barrierWireColorGold_);
-		readV4w(wf["pink"], barrierWireColorPink_);
-	}
+		wf("meridians", self.barrierWireMeridians_);
+		wf("parallels", self.barrierWireParallels_);
+		wf("segments", self.barrierWireSegments_);
+		wf("gold", self.barrierWireColorGold_);
+		wf("pink", self.barrierWireColorPink_);
+	});
 	// バリアパーティクル
-	const JsonValue& bp = sg["stormLockBarrierParticle"];
-	if (bp.IsObject()) {
-		barrierParticleOn_   = bp["on"].AsBool(barrierParticleOn_);
-		barrierEmitInterval_ = static_cast<float>(bp["interval"].AsDouble(barrierEmitInterval_));
-		barrierEmitCount_    = static_cast<int>(bp["count"].AsInt(static_cast<int64_t>(barrierEmitCount_)));
-		barrierParticleLife_ = static_cast<float>(bp["life"].AsDouble(barrierParticleLife_));
-		barrierParticleRadiusScale_ = static_cast<float>(bp["radiusScale"].AsDouble(barrierParticleRadiusScale_));
-		auto readV2 = [](const JsonValue& a, Vector2& v) {
-			if (a.IsArray() && a.Size() >= kVector2ComponentCount) {
-				v.x = static_cast<float>(a[0].AsDouble(v.x));
-				v.y = static_cast<float>(a[1].AsDouble(v.y));
-			}
-		};
-		auto readV4 = [](const JsonValue& a, Vector4& v) {
-			if (a.IsArray() && a.Size() >= kVector4ComponentCount) {
-				v.x = static_cast<float>(a[0].AsDouble(v.x));
-				v.y = static_cast<float>(a[1].AsDouble(v.y));
-				v.z = static_cast<float>(a[2].AsDouble(v.z));
-				v.w = static_cast<float>(a[3].AsDouble(v.w));
-			}
-		};
-		readV2(bp["scaleMin"], barrierParticleScaleMin_);
-		readV2(bp["scaleMax"], barrierParticleScaleMax_);
-		readV4(bp["color0"], barrierParticleColor0_);
-		readV4(bp["color1"], barrierParticleColor1_);
-	}
+	v.Section("stormLockBarrierParticle", [&self](const auto& bp) {
+		bp("on", self.barrierParticleOn_);
+		bp("interval", self.barrierEmitInterval_);
+		bp("count", self.barrierEmitCount_);
+		bp("life", self.barrierParticleLife_);
+		bp("radiusScale", self.barrierParticleRadiusScale_);
+		bp("scaleMin", self.barrierParticleScaleMin_);
+		bp("scaleMax", self.barrierParticleScaleMax_);
+		bp("color0", self.barrierParticleColor0_);
+		bp("color1", self.barrierParticleColor1_);
+	});
 	// 光の翼（X字パーティクル）
-	const JsonValue& wg = sg["stormLockWing"];
-	if (wg.IsObject()) {
-		wingOn_          = wg["on"].AsBool(wingOn_);
-		wingArmCount_    = static_cast<int>(wg["armCount"].AsInt(static_cast<int64_t>(wingArmCount_)));
-		wingAngleOffset_ = static_cast<float>(wg["angleOffset"].AsDouble(wingAngleOffset_));
-		wingSpeed_       = static_cast<float>(wg["speed"].AsDouble(wingSpeed_));
-		wingLife_        = static_cast<float>(wg["life"].AsDouble(wingLife_));
-		wingBurstCount_  = static_cast<int>(wg["burstCount"].AsInt(static_cast<int64_t>(wingBurstCount_)));
-		wingJitter_      = static_cast<float>(wg["jitter"].AsDouble(wingJitter_));
-		wingEmitRadius_  = static_cast<float>(wg["emitRadius"].AsDouble(wingEmitRadius_));
-		auto readV2w = [](const JsonValue& a, Vector2& v) {
-			if (a.IsArray() && a.Size() >= kVector2ComponentCount) {
-				v.x = static_cast<float>(a[0].AsDouble(v.x));
-				v.y = static_cast<float>(a[1].AsDouble(v.y));
-			}
-		};
-		auto readV4w2 = [](const JsonValue& a, Vector4& v) {
-			if (a.IsArray() && a.Size() >= kVector4ComponentCount) {
-				v.x = static_cast<float>(a[0].AsDouble(v.x));
-				v.y = static_cast<float>(a[1].AsDouble(v.y));
-				v.z = static_cast<float>(a[2].AsDouble(v.z));
-				v.w = static_cast<float>(a[3].AsDouble(v.w));
-			}
-		};
-		readV2w(wg["scaleMin"], wingScaleMin_);
-		readV2w(wg["scaleMax"], wingScaleMax_);
-		readV4w2(wg["colorInner"], wingColorInner_);
-		readV4w2(wg["colorOuter"], wingColorOuter_);
-	}
-	const JsonValue& bc = sg["stormLockBarrierColor"];
-	if (bc.IsArray() && bc.Size() >= kVector4ComponentCount) {
-		barrierColor_ = {
-			static_cast<float>(bc[0].AsDouble(barrierColor_.x)),
-			static_cast<float>(bc[1].AsDouble(barrierColor_.y)),
-			static_cast<float>(bc[2].AsDouble(barrierColor_.z)),
-			static_cast<float>(bc[3].AsDouble(barrierColor_.w))
-		};
-	}
-	camPullback_ = static_cast<float>(sg["stormLockCamPullback"].AsDouble(camPullback_));
-	camFovAdd_   = static_cast<float>(sg["stormLockCamFovAdd"].AsDouble(camFovAdd_));
-	camUpAdd_    = static_cast<float>(sg["stormLockCamUpAdd"].AsDouble(camUpAdd_));
+	v.Section("stormLockWing", [&self](const auto& wg) {
+		wg("on", self.wingOn_);
+		wg("armCount", self.wingArmCount_);
+		wg("angleOffset", self.wingAngleOffset_);
+		wg("speed", self.wingSpeed_);
+		wg("life", self.wingLife_);
+		wg("burstCount", self.wingBurstCount_);
+		wg("jitter", self.wingJitter_);
+		wg("emitRadius", self.wingEmitRadius_);
+		wg("scaleMin", self.wingScaleMin_);
+		wg("scaleMax", self.wingScaleMax_);
+		wg("colorInner", self.wingColorInner_);
+		wg("colorOuter", self.wingColorOuter_);
+	});
+	v("stormLockBarrierColor", self.barrierColor_);
+	v("stormLockCamPullback", self.camPullback_);
+	v("stormLockCamFovAdd", self.camFovAdd_);
+	v("stormLockCamUpAdd", self.camUpAdd_);
 	// Phase 2 チャージ
-	chargeBoltCount_     = static_cast<int>(sg["stormLockChargeBoltCount"].AsInt(static_cast<int64_t>(chargeBoltCount_)));
-	chargeRegenInterval_ = static_cast<float>(sg["stormLockChargeRegenInterval"].AsDouble(chargeRegenInterval_));
-	chargeMinLength_     = static_cast<float>(sg["stormLockChargeMinLength"].AsDouble(chargeMinLength_));
+	v("stormLockChargeBoltCount", self.chargeBoltCount_);
+	v("stormLockChargeRegenInterval", self.chargeRegenInterval_);
+	v("stormLockChargeMinLength", self.chargeMinLength_);
 	// Phase 3 Fire
-	fireSimultaneous_   = static_cast<int>(sg["stormLockFireSimultaneous"].AsInt(static_cast<int64_t>(fireSimultaneous_)));
-	fireMinHold_        = static_cast<float>(sg["stormLockFireMinHold"].AsDouble(fireMinHold_));
-	fireMaxHold_        = static_cast<float>(sg["stormLockFireMaxHold"].AsDouble(fireMaxHold_));
-	fireTickInterval_   = static_cast<float>(sg["stormLockFireTickInterval"].AsDouble(fireTickInterval_));
-	fireTickDamage_     = static_cast<int>(sg["stormLockFireTickDamage"].AsInt(static_cast<int64_t>(fireTickDamage_)));
-	fireLaunchInterval_ = static_cast<float>(sg["stormLockFireLaunchInterval"].AsDouble(fireLaunchInterval_));
-	fireGrowTime_       = static_cast<float>(sg["stormLockFireGrowTime"].AsDouble(fireGrowTime_));
-	fireMaxOffsetRatio_ = static_cast<float>(sg["stormLockFireMaxOffsetRatio"].AsDouble(fireMaxOffsetRatio_));
-	fireBranchProb_     = static_cast<float>(sg["stormLockFireBranchProb"].AsDouble(fireBranchProb_));
-	fireStartWidth_     = static_cast<float>(sg["stormLockFireStartWidth"].AsDouble(fireStartWidth_));
-	fireEndWidth_       = static_cast<float>(sg["stormLockFireEndWidth"].AsDouble(fireEndWidth_));
-	fireBoltLifetime_   = static_cast<float>(sg["stormLockFireBoltLifetime"].AsDouble(fireBoltLifetime_));
-	endDuration_        = static_cast<float>(sg["stormLockEndDuration"].AsDouble(endDuration_));
-	const JsonValue& fc = sg["stormLockFireColor"];
-	if (fc.IsArray() && fc.Size() >= kVector4ComponentCount) {
-		fireColor_ = {
-			static_cast<float>(fc[0].AsDouble(fireColor_.x)),
-			static_cast<float>(fc[1].AsDouble(fireColor_.y)),
-			static_cast<float>(fc[2].AsDouble(fireColor_.z)),
-			static_cast<float>(fc[3].AsDouble(fireColor_.w))
-		};
-	}
+	v("stormLockFireSimultaneous", self.fireSimultaneous_);
+	v("stormLockFireMinHold", self.fireMinHold_);
+	v("stormLockFireMaxHold", self.fireMaxHold_);
+	v("stormLockFireTickInterval", self.fireTickInterval_);
+	v("stormLockFireTickDamage", self.fireTickDamage_);
+	v("stormLockFireLaunchInterval", self.fireLaunchInterval_);
+	v("stormLockFireGrowTime", self.fireGrowTime_);
+	v("stormLockFireMaxOffsetRatio", self.fireMaxOffsetRatio_);
+	v("stormLockFireBranchProb", self.fireBranchProb_);
+	v("stormLockFireStartWidth", self.fireStartWidth_);
+	v("stormLockFireEndWidth", self.fireEndWidth_);
+	v("stormLockFireBoltLifetime", self.fireBoltLifetime_);
+	v("stormLockEndDuration", self.endDuration_);
+	v("stormLockFireColor", self.fireColor_);
+}
+
+void StormLockPart::LoadTuning(const JsonValue& sg) {
+	VisitTuning(*this, JsonTuning::Reader(sg));
 }
 
 void StormLockPart::SaveTuning(JsonValue& sgObj) const {
-	sgObj["stormLockBarrierRadius"]   = static_cast<double>(barrierRadius_);
-	sgObj["stormLockBarrierDuration"] = static_cast<double>(barrierDuration_);
-	sgObj["stormLockBarrierFill"]     = JsonValue(barrierFillOn_);
-	sgObj["stormLockBarrierEffect"]   = barrierEffectName_;
-	{
-		JsonValue wfObj = JsonValue::MakeObject();
-		wfObj["on"]        = JsonValue(barrierWireframeOn_);
-		{
-			JsonValue ss = JsonValue::MakeArray();
-			ss.Push(JsonValue(static_cast<double>(barrierWireSpinSpeed_.x)));
-			ss.Push(JsonValue(static_cast<double>(barrierWireSpinSpeed_.y)));
-			ss.Push(JsonValue(static_cast<double>(barrierWireSpinSpeed_.z)));
-			wfObj["spinSpeed"] = std::move(ss);
-		}
-		wfObj["meridians"] = static_cast<int64_t>(barrierWireMeridians_);
-		wfObj["parallels"] = static_cast<int64_t>(barrierWireParallels_);
-		wfObj["segments"]  = static_cast<int64_t>(barrierWireSegments_);
-		auto pushV4w = [](const Vector4& v) {
-			JsonValue arr = JsonValue::MakeArray();
-			arr.Push(JsonValue(static_cast<double>(v.x)));
-			arr.Push(JsonValue(static_cast<double>(v.y)));
-			arr.Push(JsonValue(static_cast<double>(v.z)));
-			arr.Push(JsonValue(static_cast<double>(v.w)));
-			return arr;
-		};
-		wfObj["gold"] = pushV4w(barrierWireColorGold_);
-		wfObj["pink"] = pushV4w(barrierWireColorPink_);
-		sgObj["stormLockBarrierWire"] = std::move(wfObj);
-	}
-	{
-		JsonValue bpObj = JsonValue::MakeObject();
-		bpObj["on"]          = JsonValue(barrierParticleOn_);
-		bpObj["interval"]    = static_cast<double>(barrierEmitInterval_);
-		bpObj["count"]       = static_cast<int64_t>(barrierEmitCount_);
-		bpObj["life"]        = static_cast<double>(barrierParticleLife_);
-		bpObj["radiusScale"] = static_cast<double>(barrierParticleRadiusScale_);
-		auto pushV2 = [](const Vector2& v) {
-			JsonValue arr = JsonValue::MakeArray();
-			arr.Push(JsonValue(static_cast<double>(v.x)));
-			arr.Push(JsonValue(static_cast<double>(v.y)));
-			return arr;
-		};
-		auto pushV4b = [](const Vector4& v) {
-			JsonValue arr = JsonValue::MakeArray();
-			arr.Push(JsonValue(static_cast<double>(v.x)));
-			arr.Push(JsonValue(static_cast<double>(v.y)));
-			arr.Push(JsonValue(static_cast<double>(v.z)));
-			arr.Push(JsonValue(static_cast<double>(v.w)));
-			return arr;
-		};
-		bpObj["scaleMin"] = pushV2(barrierParticleScaleMin_);
-		bpObj["scaleMax"] = pushV2(barrierParticleScaleMax_);
-		bpObj["color0"]   = pushV4b(barrierParticleColor0_);
-		bpObj["color1"]   = pushV4b(barrierParticleColor1_);
-		sgObj["stormLockBarrierParticle"] = std::move(bpObj);
-	}
-	{
-		JsonValue wgObj = JsonValue::MakeObject();
-		wgObj["on"]          = JsonValue(wingOn_);
-		wgObj["armCount"]    = static_cast<int64_t>(wingArmCount_);
-		wgObj["angleOffset"] = static_cast<double>(wingAngleOffset_);
-		wgObj["speed"]       = static_cast<double>(wingSpeed_);
-		wgObj["life"]        = static_cast<double>(wingLife_);
-		wgObj["burstCount"]  = static_cast<int64_t>(wingBurstCount_);
-		wgObj["jitter"]      = static_cast<double>(wingJitter_);
-		wgObj["emitRadius"]  = static_cast<double>(wingEmitRadius_);
-		auto pushV2w = [](const Vector2& v) {
-			JsonValue arr = JsonValue::MakeArray();
-			arr.Push(JsonValue(static_cast<double>(v.x)));
-			arr.Push(JsonValue(static_cast<double>(v.y)));
-			return arr;
-		};
-		auto pushV4w2 = [](const Vector4& v) {
-			JsonValue arr = JsonValue::MakeArray();
-			arr.Push(JsonValue(static_cast<double>(v.x)));
-			arr.Push(JsonValue(static_cast<double>(v.y)));
-			arr.Push(JsonValue(static_cast<double>(v.z)));
-			arr.Push(JsonValue(static_cast<double>(v.w)));
-			return arr;
-		};
-		wgObj["scaleMin"]   = pushV2w(wingScaleMin_);
-		wgObj["scaleMax"]   = pushV2w(wingScaleMax_);
-		wgObj["colorInner"] = pushV4w2(wingColorInner_);
-		wgObj["colorOuter"] = pushV4w2(wingColorOuter_);
-		sgObj["stormLockWing"] = std::move(wgObj);
-	}
-	{
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(barrierColor_.x)));
-		arr.Push(JsonValue(static_cast<double>(barrierColor_.y)));
-		arr.Push(JsonValue(static_cast<double>(barrierColor_.z)));
-		arr.Push(JsonValue(static_cast<double>(barrierColor_.w)));
-		sgObj["stormLockBarrierColor"] = std::move(arr);
-	}
-	sgObj["stormLockCamPullback"] = static_cast<double>(camPullback_);
-	sgObj["stormLockCamFovAdd"]   = static_cast<double>(camFovAdd_);
-	sgObj["stormLockCamUpAdd"]    = static_cast<double>(camUpAdd_);
-	// Phase 2 チャージ
-	sgObj["stormLockChargeBoltCount"]     = static_cast<int64_t>(chargeBoltCount_);
-	sgObj["stormLockChargeRegenInterval"] = static_cast<double>(chargeRegenInterval_);
-	sgObj["stormLockChargeMinLength"]     = static_cast<double>(chargeMinLength_);
-	// Phase 3 Fire
-	sgObj["stormLockFireSimultaneous"]   = static_cast<int64_t>(fireSimultaneous_);
-	sgObj["stormLockFireMinHold"]        = static_cast<double>(fireMinHold_);
-	sgObj["stormLockFireMaxHold"]        = static_cast<double>(fireMaxHold_);
-	sgObj["stormLockFireTickInterval"]   = static_cast<double>(fireTickInterval_);
-	sgObj["stormLockFireTickDamage"]     = static_cast<int64_t>(fireTickDamage_);
-	sgObj["stormLockFireLaunchInterval"] = static_cast<double>(fireLaunchInterval_);
-	sgObj["stormLockFireGrowTime"]       = static_cast<double>(fireGrowTime_);
-	sgObj["stormLockFireMaxOffsetRatio"] = static_cast<double>(fireMaxOffsetRatio_);
-	sgObj["stormLockFireBranchProb"]     = static_cast<double>(fireBranchProb_);
-	sgObj["stormLockFireStartWidth"]     = static_cast<double>(fireStartWidth_);
-	sgObj["stormLockFireEndWidth"]       = static_cast<double>(fireEndWidth_);
-	sgObj["stormLockFireBoltLifetime"]   = static_cast<double>(fireBoltLifetime_);
-	sgObj["stormLockEndDuration"]        = static_cast<double>(endDuration_);
-	{
-		JsonValue arr = JsonValue::MakeArray();
-		arr.Push(JsonValue(static_cast<double>(fireColor_.x)));
-		arr.Push(JsonValue(static_cast<double>(fireColor_.y)));
-		arr.Push(JsonValue(static_cast<double>(fireColor_.z)));
-		arr.Push(JsonValue(static_cast<double>(fireColor_.w)));
-		sgObj["stormLockFireColor"] = std::move(arr);
-	}
+	VisitTuning(*this, JsonTuning::Writer(sgObj));
 }
 
 // ===== 段取り（Barrier → Lockon → Fire → End） =====================================
@@ -571,7 +392,7 @@ void StormLockPart::EnterBarrierPhase() {
 
 	// バリア可視化プリミティブ（半透明青の球、Blend=Normal、両面、深度書き込みなし）
 	barrierVis_ = std::make_unique<EffectPrimitiveRenderer>();
-	barrierVis_->Initialize(EffectMeshType::Sphere, "Resources/Textures/white1x1.dds");
+	barrierVis_->Initialize(EffectMeshType::Sphere, DefaultTextures::kWhite);
 	barrierVis_->SetBlendMode(PrimitivePipeline::kBlendModeNormal);
 	barrierVis_->SetDepthWrite(false);
 	barrierVis_->SetCullBackface(false);
@@ -823,7 +644,7 @@ void StormLockPart::SpawnLockonVisuals(LockonTarget& t) {
 	// 3本の線（薄い Plane、Full Billboard、Blend=Add で発光感）
 	for (int i = 0; i < kLockonLineCount; ++i) {
 		t.lines[i] = std::make_unique<EffectPrimitiveRenderer>();
-		t.lines[i]->Initialize(EffectMeshType::Plane, "Resources/Textures/white1x1.dds");
+		t.lines[i]->Initialize(EffectMeshType::Plane, DefaultTextures::kWhite);
 		t.lines[i]->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
 		t.lines[i]->SetBillboardMode(BillboardMode::Full);
 		t.lines[i]->SetDepthWrite(false);
@@ -841,7 +662,7 @@ void StormLockPart::SpawnLockonVisuals(LockonTarget& t) {
 		rp.innerColor = lockonColor_;
 		rp.outerColor = lockonColor_;
 		t.ring = std::make_unique<EffectPrimitiveRenderer>();
-		t.ring->Initialize(EffectMeshType::Ring, "Resources/Textures/white1x1.dds", rp);
+		t.ring->Initialize(EffectMeshType::Ring, DefaultTextures::kWhite, rp);
 		t.ring->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
 		t.ring->SetBillboardMode(BillboardMode::Full);
 		t.ring->SetDepthWrite(false);
@@ -853,7 +674,7 @@ void StormLockPart::SpawnLockonVisuals(LockonTarget& t) {
 	// キューブ（半透明オレンジ、Blend=Normal、両面）
 	{
 		t.cube = std::make_unique<EffectPrimitiveRenderer>();
-		t.cube->Initialize(EffectMeshType::Box, "Resources/Textures/white1x1.dds");
+		t.cube->Initialize(EffectMeshType::Box, DefaultTextures::kWhite);
 		t.cube->SetBlendMode(PrimitivePipeline::kBlendModeNormal);
 		t.cube->SetDepthWrite(false);
 		t.cube->SetCullBackface(false);
@@ -1039,7 +860,7 @@ void StormLockPart::UpdateLockonPhase(float realDt) {
 				lp.maxOffsetRatio = kChargeBoltMaxOffsetRatio;
 				lp.branchProbability = kChargeBoltBranchProbability;
 				lp.branchLengthScale = kChargeBoltBranchLengthScale;
-				b.rt->Initialize(lp, "Resources/Textures/white1x1.dds", PrimitivePipeline::kBlendModeAdd);
+				b.rt->Initialize(lp, DefaultTextures::kWhite, PrimitivePipeline::kBlendModeAdd);
 				b.rt->SetBoltLifetime(chargeRegenInterval_);
 				b.rt->SetOverlapOffset(chargeRegenInterval_ * 0.5f);
 				// 各本に再生成タイミングをずらして配置（同時に全部点滅しないように）
@@ -1209,7 +1030,7 @@ void StormLockPart::UpdateFirePhase(float dt) {
 			lp.maxOffsetRatio = fireMaxOffsetRatio_;
 			lp.branchProbability = fireBranchProb_;
 			lp.branchLengthScale = kFireBoltBranchLengthScale;
-			fb.rt->Initialize(lp, "Resources/Textures/white1x1.dds", PrimitivePipeline::kBlendModeAdd);
+			fb.rt->Initialize(lp, DefaultTextures::kWhite, PrimitivePipeline::kBlendModeAdd);
 			fb.rt->SetBoltLifetime(fireBoltLifetime_);
 			fb.rt->SetOverlapOffset(fireBoltLifetime_ * 0.5f);
 			fireBolts_.push_back(std::move(fb));
@@ -1235,8 +1056,8 @@ void StormLockPart::UpdateFirePhase(float dt) {
 
 		// サンダーの始点（プレイヤーカプセル表面）と終点（ターゲット現在位置）。
 		// 発射直後は始点→ターゲットへ伸ばす（敵へ飛んでいく感）。grow 完了後は終点を追従。
-		Vector3 dir = { fb.lastTargetPos.x - ppos.x, fb.lastTargetPos.y - ppos.y, fb.lastTargetPos.z - ppos.z };
-		const float dlen = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+		Vector3 dir = Subtract(fb.lastTargetPos, ppos);
+		const float dlen = Length(dir);
 		if (dlen > kMinDirectionLength) { dir.x /= dlen; dir.y /= dlen; dir.z /= dlen; }
 		else { dir = { 0.0f, 1.0f, 0.0f }; }
 		const Vector3 s = host_->GetSpecialMuzzle(ppos, dir);
@@ -1246,11 +1067,7 @@ void StormLockPart::UpdateFirePhase(float dt) {
 		if (gu < kMinGrowRatio) { // 0 長（空メッシュ）回避＆最低限の見える長さ確保
 			gu = kMinGrowRatio;
 		}
-		const Vector3 renderEnd = {
-			s.x + (fb.lastTargetPos.x - s.x) * gu,
-			s.y + (fb.lastTargetPos.y - s.y) * gu,
-			s.z + (fb.lastTargetPos.z - s.z) * gu,
-		};
+		const Vector3 renderEnd = Lerp(s, fb.lastTargetPos, gu);
 		fb.rt->SetEndpoints(s, renderEnd);
 		fb.rt->Update(camera_, dt);
 

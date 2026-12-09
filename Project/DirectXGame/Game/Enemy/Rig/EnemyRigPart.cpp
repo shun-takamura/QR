@@ -16,6 +16,7 @@
 
 #ifdef _DEBUG
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #endif
 
 namespace {
@@ -28,22 +29,6 @@ namespace {
 	constexpr float kMinSmoothTime = 1e-4f;
 	// 抱えた球を抱え直し終えた割合
 	constexpr float kHeldFull = 1.0f;
-
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	Vector3 Mul(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
-	float Dot3(const Vector3& a, const Vector3& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-	Vector3 Cross3(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	/// <summary>正規化する（長さがほぼ 0 なら fallback）</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="fallback">長さ 0 のときに返す向き</param>
-	/// <returns>単位ベクトル</returns>
-	Vector3 Normalized(const Vector3& v, const Vector3& fallback) {
-		const float l = std::sqrt(Dot3(v, v));
-		return l > kNearZeroLength ? Mul(v, 1.0f / l) : fallback;
-	}
 
 	/// <summary>右・上・前の 3 軸（左手系：右 = 上 × 前）</summary>
 	struct Basis {
@@ -58,13 +43,13 @@ namespace {
 	/// <returns>3 軸</returns>
 	Basis MakeBasis(const Vector3& forward, const Vector3& upHint) {
 		Basis b;
-		b.forward = Normalized(forward, { 0.0f, 0.0f, 1.0f });
-		Vector3 r = Cross3(upHint, b.forward);
-		if (Dot3(r, r) < kNearZeroLength) {
-			r = Cross3({ 1.0f, 0.0f, 0.0f }, b.forward);
+		b.forward = SafeNormalize(forward, { 0.0f, 0.0f, 1.0f }, kNearZeroLength);
+		Vector3 r = Cross(upHint, b.forward);
+		if (Dot(r, r) < kNearZeroLength) {
+			r = Cross({ 1.0f, 0.0f, 0.0f }, b.forward);
 		}
-		b.right = Normalized(r, { 1.0f, 0.0f, 0.0f });
-		b.up = Cross3(b.forward, b.right);
+		b.right = SafeNormalize(r, { 1.0f, 0.0f, 0.0f }, kNearZeroLength);
+		b.up = Cross(b.forward, b.right);
 		return b;
 	}
 
@@ -88,8 +73,8 @@ namespace {
 		const float c = std::cos(angle), s = std::sin(angle);
 		Basis o;
 		o.right = b.right;
-		o.up = Add(Mul(b.up, c), Mul(b.forward, s));
-		o.forward = Sub(Mul(b.forward, c), Mul(b.up, s));
+		o.up = Add(Scale(b.up, c), Scale(b.forward, s));
+		o.forward = Subtract(Scale(b.forward, c), Scale(b.up, s));
 		return o;
 	}
 
@@ -101,8 +86,8 @@ namespace {
 		const float c = std::cos(angle), s = std::sin(angle);
 		Basis o;
 		o.up = b.up;
-		o.forward = Add(Mul(b.forward, c), Mul(b.right, s));
-		o.right = Sub(Mul(b.right, c), Mul(b.forward, s));
+		o.forward = Add(Scale(b.forward, c), Scale(b.right, s));
+		o.right = Subtract(Scale(b.right, c), Scale(b.forward, s));
 		return o;
 	}
 
@@ -112,7 +97,7 @@ namespace {
 	/// <param name="local">右・上・前の成分</param>
 	/// <returns>ワールドの点</returns>
 	Vector3 ToWorld(const Vector3& origin, const Basis& b, const Vector3& local) {
-		return Add(origin, Add(Mul(b.right, local.x), Add(Mul(b.up, local.y), Mul(b.forward, local.z))));
+		return Add(origin, Add(Scale(b.right, local.x), Add(Scale(b.up, local.y), Scale(b.forward, local.z))));
 	}
 
 	/// <summary>部品の位置・向き・大きさを行列で当てる（描画）。位置は当たり判定にも使うので Translate にも書く</summary>
@@ -133,7 +118,7 @@ namespace {
 		}
 		// 行ベクトル規約：0〜2 行目が拡大込みの右・上・前、3 行目が位置
 		Matrix4x4 m = MakeIdentity4x4();
-		const Vector3 axes[] = { Mul(b.right, scale), Mul(b.up, scale), Mul(b.forward, scale) };
+		const Vector3 axes[] = { Scale(b.right, scale), Scale(b.up, scale), Scale(b.forward, scale) };
 		for (int i = 0; i < 3; ++i) {
 			m.m[i][0] = axes[i].x;
 			m.m[i][1] = axes[i].y;
@@ -147,14 +132,6 @@ namespace {
 		obj->SetWorldMatrixOverride(m);
 	}
 
-	/// <summary>指数で目標へ寄せる時の、このフレームの補間率</summary>
-	/// <param name="dt">経過時間 [秒]</param>
-	/// <param name="smoothTime">寄る時間の目安 [秒]</param>
-	/// <returns>補間率（0〜1）</returns>
-	float ExpBlend(float dt, float smoothTime) {
-		return smoothTime > kMinSmoothTime ? 1.0f - std::exp(-dt / smoothTime) : 1.0f;
-	}
-
 	using JsonTuning::ReadFloat;
 	/// <summary>JSON の 3 要素の配列を読む</summary>
 	/// <param name="node">読む欄</param>
@@ -163,18 +140,6 @@ namespace {
 	void ReadVec(const JsonValue& node, const char* key, Vector3& v) {
 		v = ReadVector3(node[key], v);
 	}
-#ifdef _DEBUG
-	/// <summary>文字列の入力欄</summary>
-	/// <param name="label">見出し</param>
-	/// <param name="s">編集する文字列</param>
-	void InputString(const char* label, std::string& s) {
-		char buf[kNameBufferSize];
-		std::snprintf(buf, sizeof(buf), "%s", s.c_str());
-		if (ImGui::InputText(label, buf, sizeof(buf))) {
-			s = buf;
-		}
-	}
-#endif
 }
 
 void EnemyRigPart::Initialize(IEnemyRigHost* host) {
@@ -269,12 +234,12 @@ void EnemyRigPart::Attach(IImGuiEditable* owner, Kind kind, const std::string& p
 			rig.mountNormal = { 0.0f, 1.0f, 0.0f };
 		}
 		// 三脚の前は、面に沿ってカメラ（自機の来る方）へ向ける
-		const Vector3 toCam = Sub(host_->GetRigCameraPos(), rig.mountPoint);
-		Vector3 along = Sub(toCam, Mul(rig.mountNormal, Dot3(toCam, rig.mountNormal)));
-		rig.mountForward = MakeBasis(Normalized(along, { 0.0f, 0.0f, 1.0f }), rig.mountNormal).forward;
+		const Vector3 toCam = Subtract(host_->GetRigCameraPos(), rig.mountPoint);
+		Vector3 along = Subtract(toCam, Scale(rig.mountNormal, Dot(toCam, rig.mountNormal)));
+		rig.mountForward = MakeBasis(SafeNormalize(along, { 0.0f, 0.0f, 1.0f }, kNearZeroLength), rig.mountNormal).forward;
 		// コアは三脚の上（面から coreHeight）。固定砲台なのでこの後は動かない
 		Vector3* t = owner->GetEditableTranslate();
-		*t = Add(rig.mountPoint, Mul(rig.mountNormal, turret_.coreHeight));
+		*t = Add(rig.mountPoint, Scale(rig.mountNormal, turret_.coreHeight));
 		break;
 	}
 	case Kind::Rusher:
@@ -320,7 +285,7 @@ void EnemyRigPart::Pose(Rig& rig, float dt) {
 		Basis body;
 		body.up = rig.mountNormal;
 		body.forward = mount.forward;
-		body.right = Cross3(body.up, body.forward);
+		body.right = Cross(body.up, body.forward);
 		ApplyPose(rig.pieceA, rig.mountPoint, body, turret_.bodyScale);
 		break;
 	}
@@ -395,7 +360,7 @@ bool EnemyRigPart::GetMuzzle(IImGuiEditable* owner, float muzzle, Vector3& outPo
 		return false;
 	}
 	outForward = BasisOf(owner).forward;
-	outPos = Add(*op, Mul(outForward, muzzle));
+	outPos = Add(*op, Scale(outForward, muzzle));
 	return true;
 }
 
@@ -488,8 +453,8 @@ void EnemyRigPart::OnImGui() {
 #ifdef _DEBUG
 	ImGui::Text("Rigs: %d  Pieces: %d", static_cast<int>(rigs_.size()), static_cast<int>(pieces_.size()));
 	if (ImGui::TreeNode("Turret##EnemyRig")) {
-		InputString("Prefab", turretPrefab_);
-		InputString("Body Prefab", turret_.bodyPrefab);
+		ImGuiInput::InputString<kNameBufferSize>("Prefab", turretPrefab_);
+		ImGuiInput::InputString<kNameBufferSize>("Body Prefab", turret_.bodyPrefab);
 		ImGui::DragFloat("Body Scale", &turret_.bodyScale, 0.02f, 0.1f, 20.0f, "%.2f");
 		ImGui::DragFloat("Core Height", &turret_.coreHeight, 0.02f, 0.0f, 20.0f, "%.2f m");
 		ImGui::DragFloat("Snap Distance", &turret_.snapDistance, 0.5f, 0.0f, 200.0f, "%.1f m");
@@ -497,7 +462,7 @@ void EnemyRigPart::OnImGui() {
 		ImGui::TreePop();
 	}
 	if (ImGui::TreeNode("Rusher##EnemyRig")) {
-		InputString("Prefab", rusherPrefab_);
+		ImGuiInput::InputString<kNameBufferSize>("Prefab", rusherPrefab_);
 		ImGui::DragFloat("Skull Scale", &rusher_.skullScale, 0.02f, 0.1f, 20.0f, "%.2f");
 		ImGui::DragFloat("Jaw Scale", &rusher_.jawScale, 0.02f, 0.1f, 20.0f, "%.2f");
 		ImGui::DragFloat3("Skull Hinge", &rusher_.skullHinge.x, 0.01f, -10.0f, 10.0f, "%.2f");
@@ -534,7 +499,7 @@ void EnemyRigPart::OnImGui() {
 		ImGui::TreePop();
 	}
 	if (ImGui::TreeNode("CreateBall##EnemyRig")) {
-		InputString("Prefab", createBallPrefab_);
+		ImGuiInput::InputString<kNameBufferSize>("Prefab", createBallPrefab_);
 		ImGui::DragFloat3("Ball Offset", &createBall_.ballOffset.x, 0.01f, -10.0f, 10.0f, "%.2f");
 		ImGui::DragFloat("Ball Scale", &createBall_.ballScale, 0.02f, 0.1f, 10.0f, "%.2f");
 		ImGui::DragFloat("Regrow Time", &createBall_.regrowTime, 0.05f, 0.0f, 10.0f, "%.2f s");

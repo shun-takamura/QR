@@ -68,6 +68,37 @@ private:
     std::vector<MaterialEntry> discoveredMaterials_;
     std::vector<AnimEntry> discoveredAnims_;
     std::vector<EffectEntry> discoveredEffects_;
+
+    // OnDraw の中身（Debug だけ定義）
+    /// <summary>スキャン状況（終わるまでは進み具合、終わったら件数）</summary>
+    void DrawScanStatus();
+    /// <summary>シーン JSON の保存・読込</summary>
+    void DrawSceneFileButtons();
+    /// <summary>Models 欄（Object3D 用 .mesh。シーンへドラッグして追加）</summary>
+    /// <param name="models">Models の一覧（読み込み中に変わらないよう写したもの）</param>
+    /// <param name="searching">検索中か（フォルダを全部開く）</param>
+    void DrawModelAssets(const std::vector<ModelEntry>& models, bool searching);
+    /// <summary>Sprites 欄（.dds。シーンへドラッグしてカーソル位置に置く）</summary>
+    /// <param name="textures">Sprites の一覧</param>
+    /// <param name="searching">検索中か（フォルダを全部開く）</param>
+    void DrawSpriteAssets(const std::vector<TextureEntry>& textures, bool searching);
+    /// <summary>Materials 欄（.mat）</summary>
+    /// <param name="materials">Materials の一覧</param>
+    /// <param name="searching">検索中か（フォルダを全部開く）</param>
+    void DrawMaterialAssets(const std::vector<MaterialEntry>& materials, bool searching);
+    /// <summary>Primitives 欄（Plane / Box / Sphere / Ring / Cylinder）</summary>
+    void DrawPrimitiveAssets();
+    /// <summary>Animations 欄（.anim。AnimatedObject3D の Inspector へドラッグして適用）</summary>
+    /// <param name="anims">Animations の一覧</param>
+    /// <param name="searching">検索中か（フォルダを全部開く）</param>
+    void DrawAnimationAssets(const std::vector<AnimEntry>& anims, bool searching);
+    /// <summary>Animated 欄（スキン付きの .mesh）</summary>
+    /// <param name="animated">Animated の一覧</param>
+    /// <param name="searching">検索中か（フォルダを全部開く）</param>
+    void DrawAnimatedAssets(const std::vector<AnimatedEntry>& animated, bool searching);
+    /// <summary>Effects 欄（Effect Editor で保存したエフェクト。プレハブのスロットへドラッグ）</summary>
+    /// <param name="searching">検索中か（フォルダを全部開く）</param>
+    void DrawEffectAssets(bool searching);
     // Effects ディレクトリの最終変更時刻（ホットリロード判定用）
     std::filesystem::file_time_type effectsLastWriteTime_{};
     bool effectsInitialized_ = false;

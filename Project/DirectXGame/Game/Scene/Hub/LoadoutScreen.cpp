@@ -24,6 +24,7 @@
 #include "Json/JsonTuningIO.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -357,20 +358,6 @@ namespace {
 	// 基準の値が読めないときの値（player.json の既定と同じ）
 	constexpr int kFallbackAttack = 10;
 	constexpr int kFallbackMaxHp = 100;
-
-	/// <summary>0〜1 に切る</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 の値</returns>
-	float Clamp01(float t) {
-		return std::clamp(t, 0.0f, 1.0f);
-	}
-	/// <summary>色の α に倍率を掛ける</summary>
-	/// <param name="c">元の色</param>
-	/// <param name="alpha">α に掛ける倍率</param>
-	/// <returns>α だけ変えた色</returns>
-	Vector4 WithAlpha(const Vector4& c, float alpha) {
-		return { c.x, c.y, c.z, c.w * alpha };
-	}
 
 	/// <summary>ワールドの点を UI の画面の座標へ投影する</summary>
 	/// <param name="camera">投影に使うカメラ</param>
@@ -790,8 +777,8 @@ void LoadoutScreen::Draw(const Vector2& screen, float uiTime, float collapse, co
 	// 戻るときはコクピットの UI と同じく、ブラウン管が切れるように縦に潰れて点になる
 	const Vector2 center = { screen.x * 0.5f, screen.y * 0.5f };
 	if (collapse > 0.0f) {
-		const float squash = Clamp01(collapse / loadoutLayout.collapseSquashEnd);
-		const float shrink = Clamp01((collapse - loadoutLayout.collapseSquashEnd) / loadoutLayout.collapseShrinkSpan);
+		const float squash = Easing::Clamp01(collapse / loadoutLayout.collapseSquashEnd);
+		const float shrink = Easing::Clamp01((collapse - loadoutLayout.collapseSquashEnd) / loadoutLayout.collapseShrinkSpan);
 		tr->SetTransform(center, { (std::max)(1.0f - shrink * shrink, loadoutLayout.minCollapseScaleX), 1.0f + (loadoutLayout.collapsedScaleY - 1.0f) * squash * squash });
 	}
 

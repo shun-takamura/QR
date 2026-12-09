@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -209,20 +210,6 @@ namespace {
 		kItemBackToHub,
 	};
 
-	/// <summary>0〜1 に切る</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 の値</returns>
-	float Clamp01(float t) {
-		return std::clamp(t, 0.0f, 1.0f);
-	}
-
-	/// <summary>色の α に倍率を掛ける</summary>
-	/// <param name="c">元の色</param>
-	/// <param name="alpha">α に掛ける倍率</param>
-	/// <returns>α だけ変えた色</returns>
-	Vector4 WithAlpha(const Vector4& c, float alpha) {
-		return { c.x, c.y, c.z, c.w * alpha };
-	}
 }
 
 CockpitConsole::CockpitConsole() {
@@ -317,8 +304,8 @@ void CockpitConsole::Draw(const Vector2& screenSize, float backgroundAlpha, floa
 
 	const Vector2 center = { screenSize.x * 0.5f, screenSize.y * 0.5f };
 	// ブラウン管が切れるように：前半で縦に潰れて横線になり、後半で横線が縮んで点になる
-	const float squash = Clamp01(collapse / consoleLayout.collapseSquashEnd);
-	const float shrink = Clamp01((collapse - consoleLayout.collapseSquashEnd) / consoleLayout.collapseShrinkSpan);
+	const float squash = Easing::Clamp01(collapse / consoleLayout.collapseSquashEnd);
+	const float shrink = Easing::Clamp01((collapse - consoleLayout.collapseSquashEnd) / consoleLayout.collapseShrinkSpan);
 	const float scaleY = 1.0f + (consoleLayout.collapsedScaleY - 1.0f) * squash * squash;
 	const float scaleX = (std::max)(1.0f - shrink * shrink, consoleLayout.minCollapseScaleX);
 	brightness_ = 1.0f + consoleLayout.collapseBrightnessBoost * squash;

@@ -1,4 +1,5 @@
 #include "EtherVesselRoom.h"
+#include "DefaultTextures.h"
 
 #include "EtherVessel.h"
 #include "EtherPillarFlow.h"
@@ -27,8 +28,6 @@
 #endif
 
 namespace {
-	// Vector3・色の JSON 配列に要る要素の数
-	constexpr int kVector3ComponentCount = 3;
 	// カメラの位置の既定（後ろへ下げる距離）[m]
 	constexpr float kDefaultCameraZ = 10.0f;
 	// 水面に出す輪の束の長さ（波長の数）
@@ -78,23 +77,6 @@ namespace {
 	// TextRenderer のフォントの高さ（Framework::Initialize の MPLUS1p 32px）
 	constexpr float kFontPixelHeight = 32.0f;
 
-	using JsonTuning::ReadFloat;
-	using JsonTuning::WriteFloat;
-	/// <summary>要素 3 つの JSON 配列を RGB の配列として読む（配列でない・要素が足りないときは今の値のまま）</summary>
-	/// <param name="node">読み込み元の配列</param>
-	/// <param name="value">読み込み先</param>
-	void ReadColor3(const JsonValue& node, float (&value)[3]) {
-		if (!node.IsArray() || node.Size() < kVector3ComponentCount) {
-			return;
-		}
-		for (int i = 0; i < kVector3ComponentCount; ++i) value[i] = static_cast<float>(node[static_cast<size_t>(i)].AsDouble(value[i]));
-	}
-	/// <summary>RGB の配列を要素 3 つの JSON 配列にする</summary>
-	/// <param name="c">書き出す色</param>
-	/// <returns>[r, g, b] の配列</returns>
-	JsonValue MakeColor3(const float (&c)[3]) {
-		return MakeVector3({ c[0], c[1], c[2] });
-	}
 }
 
 EtherVesselRoom::EtherVesselRoom() = default;
@@ -114,7 +96,7 @@ void EtherVesselRoom::Initialize(DirectXCore* dxCore, SRVManager* srvManager, Ob
 	TextureManager::GetInstance()->LoadTexture(iblPath_);
 
 	backgroundSprite_ = std::make_unique<SpriteInstance>();
-	backgroundSprite_->Initialize(spriteManager_, "Resources/Textures/white1x1.dds", "EtherVesselRoomBackground");
+	backgroundSprite_->Initialize(spriteManager_, DefaultTextures::kWhite, "EtherVesselRoomBackground");
 	backgroundSprite_->SetPosition({ 0.0f, 0.0f });
 	backgroundSprite_->SetSize({ static_cast<float>(dxCore_->GetUIWidth()), static_cast<float>(dxCore_->GetUIHeight()) });
 
@@ -155,7 +137,7 @@ void EtherVesselRoom::Activate() {
 }
 
 void EtherVesselRoom::SetCameraPose(const Vector3& offset, const Vector3& rotateDegrees) {
-	camera_->SetTranslate({ origin_.x + offset.x, origin_.y + offset.y, origin_.z + offset.z });
+	camera_->SetTranslate(Add(origin_, offset));
 	camera_->SetRotate({ rotateDegrees.x * kDegToRad, rotateDegrees.y * kDegToRad, rotateDegrees.z * kDegToRad });
 	camera_->Update();
 }
@@ -279,40 +261,37 @@ void EtherVesselRoom::ApplyWaterTuning() {
 	water_->SetWaterHeight(origin_.y + waterHeight_);
 }
 
+template <class Self, class Visitor>
+void EtherVesselRoom::VisitTuning(Self& self, const Visitor& v) {
+	v("background", self.background_);
+	v.Section("water", [&self](const auto& water) {
+		water("height", self.waterHeight_);
+		water("depth", self.waterDepth_);
+		water("color", self.waterColor_);
+		water("skyIntensity", self.waterSkyIntensity_);
+		water("ringAmplitude", self.waterRingAmplitude_);
+		water("ringInterval", self.waterRingInterval_);
+		water("cursorRingAmplitude", self.cursorRingAmplitude_);
+		water("cursorRingWavelength", self.cursorRingWavelength_);
+		water("cursorRingRadius", self.cursorRingRadius_);
+		water("arrivalRingAmplitude", self.arrivalRingAmplitude_);
+		water("topArrivalSplash", self.topArrivalSplash_);
+	});
+	// 器は自分の欄を読み書きする
+	if constexpr (Visitor::kIsReader) {
+		self.vessel_->LoadTuning(v.Json()["vessel"]);
+	} else {
+		self.vessel_->SaveTuning(v.Json()["vessel"]);
+	}
+}
+
 void EtherVesselRoom::LoadTuning(const JsonValue& root) {
-	ReadColor3(root["background"], background_);
-	const JsonValue& water = root["water"];
-	ReadFloat(water, "height", waterHeight_);
-	ReadFloat(water, "depth", waterDepth_);
-	waterColor_ = ReadVector3(water["color"], waterColor_);
-	ReadFloat(water, "skyIntensity", waterSkyIntensity_);
-	ReadFloat(water, "ringAmplitude", waterRingAmplitude_);
-	ReadFloat(water, "ringInterval", waterRingInterval_);
-	ReadFloat(water, "cursorRingAmplitude", cursorRingAmplitude_);
-	ReadFloat(water, "cursorRingWavelength", cursorRingWavelength_);
-	ReadFloat(water, "cursorRingRadius", cursorRingRadius_);
-	ReadFloat(water, "arrivalRingAmplitude", arrivalRingAmplitude_);
-	ReadFloat(water, "topArrivalSplash", topArrivalSplash_);
-	vessel_->LoadTuning(root["vessel"]);
+	VisitTuning(*this, JsonTuning::Reader(root));
 	ApplyWaterTuning();
 }
 
 void EtherVesselRoom::SaveTuning(JsonValue& root) const {
-	root["background"] = MakeColor3(background_);
-	JsonValue& water = root["water"];
-	water = JsonValue::MakeObject();
-	WriteFloat(water, "height", waterHeight_);
-	WriteFloat(water, "depth", waterDepth_);
-	water["color"] = MakeVector3(waterColor_);
-	WriteFloat(water, "skyIntensity", waterSkyIntensity_);
-	WriteFloat(water, "ringAmplitude", waterRingAmplitude_);
-	WriteFloat(water, "ringInterval", waterRingInterval_);
-	WriteFloat(water, "cursorRingAmplitude", cursorRingAmplitude_);
-	WriteFloat(water, "cursorRingWavelength", cursorRingWavelength_);
-	WriteFloat(water, "cursorRingRadius", cursorRingRadius_);
-	WriteFloat(water, "arrivalRingAmplitude", arrivalRingAmplitude_);
-	WriteFloat(water, "topArrivalSplash", topArrivalSplash_);
-	vessel_->SaveTuning(root["vessel"]);
+	VisitTuning(*this, JsonTuning::Writer(root));
 }
 
 void EtherVesselRoom::OnImGuiWater() {

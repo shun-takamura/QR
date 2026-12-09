@@ -38,11 +38,6 @@ namespace {
 
 	constexpr float kGlyphHeight = 32.0f;   // 大きさ 1 の文字の高さ [px]（TextRenderer の pixelHeight）
 
-	/// <summary>色の α に倍率を掛ける</summary>
-	/// <param name="c">元の色</param>
-	/// <param name="alpha">α に掛ける倍率</param>
-	/// <returns>α だけ変えた色</returns>
-	Vector4 WithAlpha(const Vector4& c, float alpha) { return { c.x, c.y, c.z, c.w * alpha }; }
 }
 
 StageStartSkip::StageStartSkip() {

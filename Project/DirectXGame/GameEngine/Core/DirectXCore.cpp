@@ -360,6 +360,24 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCore::CreateUavBufferResource(size
     return uavResource;
 }
 
+ComPtr<ID3D12RootSignature> DirectXCore::CreateRootSignature(ID3D12Device* device, const D3D12_ROOT_SIGNATURE_DESC& desc)
+{
+    ComPtr<ID3DBlob> signatureBlob;
+    ComPtr<ID3DBlob> errorBlob;
+    HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
+    if (FAILED(hr)) {
+        if (errorBlob) {
+            Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
+        }
+        assert(false);
+    }
+    ComPtr<ID3D12RootSignature> rootSignature;
+    hr = device->CreateRootSignature(0, signatureBlob->GetBufferPointer(), signatureBlob->GetBufferSize(),
+        IID_PPV_ARGS(&rootSignature));
+    assert(SUCCEEDED(hr));
+    return rootSignature;
+}
+
 ComPtr<ID3D12Resource> DirectXCore::CreateDefaultBuffer(
     size_t sizeInBytes,
     const void* initialData,

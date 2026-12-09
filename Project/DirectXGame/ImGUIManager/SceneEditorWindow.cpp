@@ -5,6 +5,7 @@
 #include "AssetLocator.h"
 #include "Scene.h"
 #include "Effect/EffectManager.h"
+#include "EditorDropPayload.h"
 
 #include <filesystem>
 #include <algorithm>
@@ -35,16 +36,6 @@ namespace {
     constexpr int kMaterialIdOffset = 500000;
     constexpr int kEffectIdOffset = 600000;
     constexpr int kAnimationIdOffset = 700000;
-
-    /// <summary>文字配列のペイロードへ、はみ出さないよう切り詰めてコピーする（必ず終端する）</summary>
-    /// <param name="dst">コピー先</param>
-    /// <param name="cap">コピー先の大きさ [byte]（1 以上）</param>
-    /// <param name="src">コピー元</param>
-    inline void SafeCopy(char* dst, size_t cap, const std::string& src) {
-        size_t n = src.size() < cap - 1 ? src.size() : cap - 1;
-        std::memcpy(dst, src.data(), n);
-        dst[n] = '\0';
-    }
 
     /// <summary>大文字小文字を無視した比較（フォルダ/ファイルのアルファベット順用）</summary>
     struct CiLess {
@@ -492,6 +483,24 @@ void SceneEditorWindow::AutoSaveSceneIfDirty(float dt) {
     }
 }
 
+namespace {
+    /// <summary>検索で絞り込みつつ (displayName, index) を集めてツリーにする</summary>
+    /// <param name="entries">一覧（displayName を持つ要素の配列）</param>
+    /// <param name="search">検索の文字列（空なら全部）</param>
+    /// <returns>ツリーの根</returns>
+    template <class Entries>
+    AssetTreeNode BuildFilteredAssetTree(const Entries& entries, const char* search) {
+        std::vector<std::pair<std::string, int>> items;
+        for (int i = 0; i < static_cast<int>(entries.size()); ++i) {
+            if (search[0] != '\0' && entries[i].displayName.find(search) == std::string::npos) {
+                continue;
+            }
+            items.emplace_back(entries[i].displayName, i);
+        }
+        return BuildAssetTree(items);
+    }
+}
+
 void SceneEditorWindow::OnDraw() {
 #ifdef _DEBUG
 
@@ -504,6 +513,67 @@ void SceneEditorWindow::OnDraw() {
     // エディタで動かしたら自動で JSON へ書き戻す（Blender 側自動同期と対で双方向）
     AutoSaveSceneIfDirty(ImGui::GetIO().DeltaTime);
 
+    DrawScanStatus();
+
+    ImGui::Separator();
+
+    DrawSceneFileButtons();
+    ImGui::Separator();
+
+    // ============================================
+    // ホストが登録したセクション（プレハブ一覧・ゲーム固有の配置ボタン等）
+    // ============================================
+    for (const auto& section : manager_->GetAssetBrowserSections()) {
+        if (section.draw) {
+            section.draw();
+            ImGui::Separator();
+        }
+    }
+
+
+    // 検索フィルタ
+    ImGui::InputText("Search", searchBuf_, sizeof(searchBuf_));
+    ImGui::Separator();
+
+    // スナップショットを取ってロック解除
+    std::vector<ModelEntry> models;
+    std::vector<TextureEntry> textures;
+    std::vector<AnimatedEntry> animated;
+    std::vector<MaterialEntry> materials;
+    std::vector<AnimEntry> anims;
+    {
+        std::lock_guard<std::mutex> lock(discoveredMutex_);
+        models = discoveredModels_;
+        textures = discoveredTextures_;
+        animated = discoveredAnimated_;
+        materials = discoveredMaterials_;
+        anims = discoveredAnims_;
+    }
+
+    const bool searching = (searchBuf_[0] != '\0');
+
+
+    DrawModelAssets(models, searching);
+
+    DrawSpriteAssets(textures, searching);
+
+    DrawMaterialAssets(materials, searching);
+
+    DrawPrimitiveAssets();
+
+    // Effect Components パレットは EffectHierarchyWindow（エンジン側）へ移設済み。
+
+    DrawAnimationAssets(anims, searching);
+
+    DrawAnimatedAssets(animated, searching);
+
+    DrawEffectAssets(searching);
+
+#endif // _DEBUG
+}
+
+#ifdef _DEBUG
+void SceneEditorWindow::DrawScanStatus() {
     // ============================================
     // ヘッダー: スキャン状況
     // ============================================
@@ -524,9 +594,9 @@ void SceneEditorWindow::OnDraw() {
             ScanModelsAndTextures();
         }
     }
+}
 
-    ImGui::Separator();
-
+void SceneEditorWindow::DrawSceneFileButtons() {
     // ============================================
     // シーン保存 / 読込
     // ============================================
@@ -561,61 +631,15 @@ void SceneEditorWindow::OnDraw() {
                               "（Blender 側と対で双方向リアルタイム編集になる）");
         }
     }
-    ImGui::Separator();
+}
 
-    // ============================================
-    // ホストが登録したセクション（プレハブ一覧・ゲーム固有の配置ボタン等）
-    // ============================================
-    for (const auto& section : manager_->GetAssetBrowserSections()) {
-        if (section.draw) {
-            section.draw();
-            ImGui::Separator();
-        }
-    }
-
-
-    // 検索フィルタ
-    ImGui::InputText("Search", searchBuf_, sizeof(searchBuf_));
-    ImGui::Separator();
-
-    // スナップショットを取ってロック解除
-    std::vector<ModelEntry> models;
-    std::vector<TextureEntry> textures;
-    std::vector<AnimatedEntry> animated;
-    std::vector<MaterialEntry> materials;
-    std::vector<AnimEntry> anims;
-    {
-        std::lock_guard<std::mutex> lock(discoveredMutex_);
-        models = discoveredModels_;
-        textures = discoveredTextures_;
-        animated = discoveredAnimated_;
-        materials = discoveredMaterials_;
-        anims = discoveredAnims_;
-    }
-
-    auto matchesSearch = [&](const std::string& s) {
-        return searchBuf_[0] == '\0' || s.find(searchBuf_) != std::string::npos;
-    };
-    const bool searching = (searchBuf_[0] != '\0');
-
-    // 検索フィルタを適用しつつ (displayName, index) を集めてツリー化するヘルパ
-    auto buildTreeFrom = [&](const auto& entries) {
-        std::vector<std::pair<std::string, int>> items;
-        for (int i = 0; i < static_cast<int>(entries.size()); ++i) {
-            if (!matchesSearch(entries[i].displayName)) {
-                continue;
-            }
-            items.emplace_back(entries[i].displayName, i);
-        }
-        return BuildAssetTree(items);
-    };
-
+void SceneEditorWindow::DrawModelAssets(const std::vector<ModelEntry>& models, bool searching) {
     // ============================================
     // Models セクション（Object3D 用 .mesh）
     // ============================================
     if (ImGui::CollapsingHeader("Models  (.mesh)", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::TextDisabled("drag onto Scene to add");
-        AssetTreeNode tree = buildTreeFrom(models);
+        AssetTreeNode tree = BuildFilteredAssetTree(models, searchBuf_);
         RenderAssetTree(tree, [&](const std::string& leafName, int i) {
             const auto& entry = models[i];
             ImGui::PushID(i + kModelIdOffset);
@@ -629,8 +653,8 @@ void SceneEditorWindow::OnDraw() {
 
             if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
                 ModelDropPayload payload{};
-                SafeCopy(payload.dirPath, sizeof(payload.dirPath), entry.dirPath);
-                SafeCopy(payload.filename, sizeof(payload.filename), entry.filename);
+                CopyToPayload(payload.dirPath, entry.dirPath);
+                CopyToPayload(payload.filename, entry.filename);
                 ImGui::SetDragDropPayload(MODEL_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
                 ImGui::TextUnformatted(entry.displayName.c_str());
                 ImGui::EndDragDropSource();
@@ -639,13 +663,15 @@ void SceneEditorWindow::OnDraw() {
             ImGui::PopID();
         }, searching);
     }
+}
 
+void SceneEditorWindow::DrawSpriteAssets(const std::vector<TextureEntry>& textures, bool searching) {
     // ============================================
     // Sprites セクション（.dds）
     // ============================================
     if (ImGui::CollapsingHeader("Sprites  (.dds)", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::TextDisabled("drag onto Scene to place at cursor");
-        AssetTreeNode tree = buildTreeFrom(textures);
+        AssetTreeNode tree = BuildFilteredAssetTree(textures, searchBuf_);
         RenderAssetTree(tree, [&](const std::string& leafName, int i) {
             const auto& entry = textures[i];
             ImGui::PushID(i + kSpriteIdOffset);
@@ -654,7 +680,7 @@ void SceneEditorWindow::OnDraw() {
 
             if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
                 SpriteDropPayload payload{};
-                SafeCopy(payload.texturePath, sizeof(payload.texturePath), entry.filePath);
+                CopyToPayload(payload.texturePath, entry.filePath);
                 ImGui::SetDragDropPayload(SPRITE_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
                 ImGui::TextUnformatted(entry.displayName.c_str());
                 ImGui::EndDragDropSource();
@@ -663,13 +689,15 @@ void SceneEditorWindow::OnDraw() {
             ImGui::PopID();
         }, searching);
     }
+}
 
+void SceneEditorWindow::DrawMaterialAssets(const std::vector<MaterialEntry>& materials, bool searching) {
     // ============================================
     // Materials セクション（.mat）
     // ============================================
     if (ImGui::CollapsingHeader("Materials  (.mat)", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::TextDisabled("drag onto Object3D/Animated Inspector to apply");
-        AssetTreeNode tree = buildTreeFrom(materials);
+        AssetTreeNode tree = BuildFilteredAssetTree(materials, searchBuf_);
         RenderAssetTree(tree, [&](const std::string& leafName, int i) {
             const auto& entry = materials[i];
             ImGui::PushID(i + kMaterialIdOffset);
@@ -678,7 +706,7 @@ void SceneEditorWindow::OnDraw() {
 
             if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
                 MaterialDropPayload payload{};
-                SafeCopy(payload.materialPath, sizeof(payload.materialPath), entry.filePath);
+                CopyToPayload(payload.materialPath, entry.filePath);
                 ImGui::SetDragDropPayload(MATERIAL_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
                 ImGui::TextUnformatted(entry.displayName.c_str());
                 ImGui::EndDragDropSource();
@@ -687,7 +715,9 @@ void SceneEditorWindow::OnDraw() {
             ImGui::PopID();
         }, searching);
     }
+}
 
+void SceneEditorWindow::DrawPrimitiveAssets() {
     // ============================================
     // Primitives セクション（Plane / Box / Sphere / Ring / Cylinder）
     // ============================================
@@ -714,9 +744,9 @@ void SceneEditorWindow::OnDraw() {
             ImGui::PopID();
         }
     }
+}
 
-    // Effect Components パレットは EffectHierarchyWindow（エンジン側）へ移設済み。
-
+void SceneEditorWindow::DrawAnimationAssets(const std::vector<AnimEntry>& anims, bool searching) {
     // ============================================
     // Animated セクション（.gltf / .glb / .fbx）
     // ============================================
@@ -728,14 +758,14 @@ void SceneEditorWindow::OnDraw() {
         if (anims.empty()) {
             ImGui::TextDisabled("(none found)");
         }
-        AssetTreeNode tree = buildTreeFrom(anims);
+        AssetTreeNode tree = BuildFilteredAssetTree(anims, searchBuf_);
         RenderAssetTree(tree, [&](const std::string& leafName, int i) {
             const auto& entry = anims[i];
             ImGui::PushID(i + kAnimationIdOffset);
             ImGui::Selectable(leafName.c_str(), false);
             if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
                 AnimDropPayload payload{};
-                SafeCopy(payload.animPath, sizeof(payload.animPath), entry.filePath);
+                CopyToPayload(payload.animPath, entry.filePath);
                 ImGui::SetDragDropPayload(ANIM_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
                 ImGui::TextUnformatted(entry.displayName.c_str());
                 ImGui::EndDragDropSource();
@@ -743,13 +773,15 @@ void SceneEditorWindow::OnDraw() {
             ImGui::PopID();
         }, searching);
     }
+}
 
+void SceneEditorWindow::DrawAnimatedAssets(const std::vector<AnimatedEntry>& animated, bool searching) {
     if (ImGui::CollapsingHeader("Animated  (.mesh w/ skin)", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::TextDisabled("scanned across all Resources/Models/ subfolders");
         if (animated.empty()) {
             ImGui::TextDisabled("(none found)");
         }
-        AssetTreeNode tree = buildTreeFrom(animated);
+        AssetTreeNode tree = BuildFilteredAssetTree(animated, searchBuf_);
         RenderAssetTree(tree, [&](const std::string& leafName, int i) {
             const auto& entry = animated[i];
             ImGui::PushID(i + kAnimatedIdOffset);
@@ -758,8 +790,8 @@ void SceneEditorWindow::OnDraw() {
 
             if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
                 AnimatedDropPayload payload{};
-                SafeCopy(payload.dirPath, sizeof(payload.dirPath), entry.dirPath);
-                SafeCopy(payload.filename, sizeof(payload.filename), entry.filename);
+                CopyToPayload(payload.dirPath, entry.dirPath);
+                CopyToPayload(payload.filename, entry.filename);
                 ImGui::SetDragDropPayload(ANIMATED_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
                 ImGui::TextUnformatted(entry.displayName.c_str());
                 ImGui::EndDragDropSource();
@@ -768,7 +800,9 @@ void SceneEditorWindow::OnDraw() {
             ImGui::PopID();
         }, searching);
     }
+}
 
+void SceneEditorWindow::DrawEffectAssets(bool searching) {
     // ============================================
     // Effects（Effect Editor で保存したエフェクトの一覧。DnD でプレハブスロットへ）
     // ============================================
@@ -777,7 +811,7 @@ void SceneEditorWindow::OnDraw() {
         if (discoveredEffects_.empty()) {
             ImGui::TextDisabled("(none found)");
         }
-        AssetTreeNode tree = buildTreeFrom(discoveredEffects_);
+        AssetTreeNode tree = BuildFilteredAssetTree(discoveredEffects_, searchBuf_);
         RenderAssetTree(tree, [&](const std::string& leafName, int i) {
             const auto& entry = discoveredEffects_[i];
             ImGui::PushID(i + kEffectIdOffset);
@@ -786,7 +820,7 @@ void SceneEditorWindow::OnDraw() {
 
             if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
                 EffectResDropPayload payload{};
-                SafeCopy(payload.effectName, sizeof(payload.effectName), entry.displayName);
+                CopyToPayload(payload.effectName, entry.displayName);
                 ImGui::SetDragDropPayload(EFFECT_RES_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
                 ImGui::TextUnformatted(entry.displayName.c_str());
                 ImGui::EndDragDropSource();
@@ -795,6 +829,5 @@ void SceneEditorWindow::OnDraw() {
             ImGui::PopID();
         }, searching);
     }
-
-#endif // _DEBUG
 }
+#endif // _DEBUG

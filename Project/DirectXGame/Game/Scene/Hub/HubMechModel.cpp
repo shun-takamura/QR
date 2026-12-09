@@ -10,6 +10,7 @@
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
 #include <algorithm>
+#include "MathUtility.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -77,7 +78,7 @@ void HubMechModel::ApplyChest() {
 	}
 	DissolveSphere d{};
 	d.mode = kDissolveHexHole;
-	d.center = { position_.x + chestCenter_.x, position_.y + chestCenter_.y, position_.z + chestCenter_.z };
+	d.center = Add(position_, chestCenter_);
 	// 開き切りで chestRadius_ の内側が消える（帯はその外側に残る）
 	d.radius = (chestRadius_ + chestEdgeWidth_) * std::clamp(pose_.chestOpen, 0.0f, 1.0f);
 	d.stretchY = chestStretchY_;

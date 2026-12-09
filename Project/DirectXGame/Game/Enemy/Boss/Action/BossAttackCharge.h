@@ -33,7 +33,7 @@ public:
 		timer_ += dt;
 
 		if (phase_ == Phase::Telegraph) {
-			SetBossTelegraphTint(ctx, { 1.0f, 1.0f, 1.0f }, timer_, telegraphTime_); // 弾幕系=黄 / 近接系=白
+			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, telegraphTime_);
 			ctx.billboardToPlayer = true;
 			SetArms(ctx, kWindRaise, kWindSwing, kWindSmoothTime); // 両腕を後ろへ引いて溜める
 			if (timer_ >= telegraphTime_) {

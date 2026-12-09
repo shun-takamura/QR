@@ -703,18 +703,12 @@ void HubScene::Draw() {
 	}
 
 	// シーンの RT とビューポートを戻す（シーン RT は描画解像度）
-	const Vector2 renderSize = { static_cast<float>(GetDxCore()->GetRenderWidth()), static_cast<float>(GetDxCore()->GetRenderHeight()) };
-	D3D12_VIEWPORT viewport{ 0.0f, 0.0f, renderSize.x, renderSize.y, 0.0f, 1.0f };
-	D3D12_RECT scissor{ 0, 0, static_cast<LONG>(renderSize.x), static_cast<LONG>(renderSize.y) };
+	SetSceneViewport();
 	// メニュー・コンソールの配置は UI の仮想解像度
 	const Vector2 screen = GetScreenSize();
-	commandList->RSSetViewports(1, &viewport);
-	commandList->RSSetScissorRects(1, &scissor);
 
 	// 空を最初に描く（深度書き込みなしの ReadOnly DSV）
-	auto rtvHandle = Game::GetPostEffect()->GetSceneRenderTarget()->GetRTVHandle();
-	auto readOnlyDsv = GetDxCore()->GetReadOnlyDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &readOnlyDsv);
+	BindSceneTarget(true);
 	TextRenderer* tr = TextRenderer::GetInstance();
 	if (loadoutBackdrop) {
 		// 背景は文字の仕組みの四角で、3D より先に描き切る（深度は書かないので機体が上に乗る）
@@ -723,16 +717,10 @@ void HubScene::Draw() {
 			tr->Flush();
 		}
 	} else {
-		GetSkyboxManager()->DrawSetting();
-		if (skybox_) {
-			skybox_->Draw(GetDxCore());
-		}
+		DrawSkybox(skybox_.get());
 	}
 
-	auto normalDsv = GetDxCore()->GetDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &normalDsv);
-	GetObject3DManager()->DrawSetting();
-	LightManager::GetInstance()->BindLights(commandList);
+	BeginSceneObjects();
 	if (temple_ && !loadoutBackdrop) {
 		temple_->Draw(GetDxCore());
 	}
@@ -873,7 +861,7 @@ void HubScene::ApplyPose() {
 	mech_->SetPosition({ 0.0f, liftDescent_->GetMechY(), 0.0f });
 	const Vector3& origin = mech_->GetPosition();
 	camera_->SetFovY(DegToRad(fovYDegrees_));
-	camera_->SetTranslate({ origin.x + pose.eye.x, origin.y + pose.eye.y, origin.z + pose.eye.z });
+	camera_->SetTranslate(Add(origin, pose.eye));
 	camera_->SetRotate({ pose.pitch, pose.yaw, 0.0f });
 	if (loadoutExterior) {
 		Vector3 eye, rotate;
@@ -924,91 +912,70 @@ void HubScene::ChangeToTitle() {
 	SceneManager::GetInstance()->ChangeScene("TITLE");
 }
 
+template <class Self, class Visitor>
+void HubScene::VisitTuning(Self& self, const Visitor& v) {
+	v("whiteFadeSeconds", self.whiteFadeSeconds_);
+	v("whiteHoldSeconds", self.whiteHoldSeconds_);
+	v("fovYDegrees", self.fovYDegrees_);
+	v("sunIntensity", self.sunIntensity_);
+	v("betFadeSeconds", self.betFadeSeconds_);
+	v("betHoldSeconds", self.betHoldSeconds_);
+	if (self.etherBet_) {
+		v.Part("etherBet", *self.etherBet_);
+	}
+	if (self.mech_) {
+		v.Part("mech", *self.mech_);
+	}
+	if (self.temple_) {
+		v.Part("temple", *self.temple_);
+	}
+	if (self.liftDescent_) {
+		v.Part("liftDescent", *self.liftDescent_);
+	}
+	v.Part("boarding", self.boarding_);
+	v.Part("disembark", self.disembark_);
+	v.Part("entry", self.entrySequence_);
+	v.Part("cockpitReveal", self.reveal_);
+	if (self.cockpitLighting_) {
+		v.Part("cockpitLighting", *self.cockpitLighting_);
+	}
+	if (self.hatchSign_) {
+		v.Part("hatchSign", *self.hatchSign_);
+	}
+	if (self.console_) {
+		v.Part("cockpitConsole", *self.console_);
+	}
+	v.Part("loadout", self.loadoutSequence_);
+	if (self.loadoutScreen_) {
+		v.Part("loadoutScreen", *self.loadoutScreen_);
+	}
+}
+
 void HubScene::LoadTuning() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kTuningPath, root)) {
 		return;
 	}
-	const JsonValue& root = loaded;
-	whiteFadeSeconds_ = static_cast<float>(root["whiteFadeSeconds"].AsDouble(whiteFadeSeconds_));
-	whiteHoldSeconds_ = static_cast<float>(root["whiteHoldSeconds"].AsDouble(whiteHoldSeconds_));
-	fovYDegrees_ = static_cast<float>(root["fovYDegrees"].AsDouble(fovYDegrees_));
-	sunIntensity_ = static_cast<float>(root["sunIntensity"].AsDouble(sunIntensity_));
-	betFadeSeconds_ = static_cast<float>(root["betFadeSeconds"].AsDouble(betFadeSeconds_));
-	betHoldSeconds_ = static_cast<float>(root["betHoldSeconds"].AsDouble(betHoldSeconds_));
-	if (etherBet_) {
-		etherBet_->LoadTuning(root["etherBet"]);
-	}
-	if (mech_) {
-		mech_->LoadTuning(root["mech"]);
-	}
-	if (temple_) {
-		temple_->LoadTuning(root["temple"]);
-	}
-	if (liftDescent_) {
-		liftDescent_->LoadTuning(root["liftDescent"]);
-	}
-	boarding_.LoadTuning(root["boarding"]);
-	disembark_.LoadTuning(root["disembark"]);
-	entrySequence_.LoadTuning(root["entry"]);
-	reveal_.LoadTuning(root["cockpitReveal"]);
-	if (cockpitLighting_) {
-		cockpitLighting_->LoadTuning(root["cockpitLighting"]);
-	}
-	if (hatchSign_) {
-		hatchSign_->LoadTuning(root["hatchSign"]);
-	}
-	if (console_) {
-		console_->LoadTuning(root["cockpitConsole"]);
-	}
-	loadoutSequence_.LoadTuning(root["loadout"]);
-	if (loadoutScreen_) {
-		loadoutScreen_->LoadTuning(root["loadoutScreen"]);
-	}
+	VisitTuning(*this, JsonTuning::Reader(root));
 }
 
 void HubScene::SaveTuning() const {
 	JsonValue root = JsonValue::MakeObject();
-	root["whiteFadeSeconds"] = JsonValue(static_cast<double>(whiteFadeSeconds_));
-	root["whiteHoldSeconds"] = JsonValue(static_cast<double>(whiteHoldSeconds_));
-	root["fovYDegrees"] = JsonValue(static_cast<double>(fovYDegrees_));
-	root["sunIntensity"] = JsonValue(static_cast<double>(sunIntensity_));
-	root["betFadeSeconds"] = JsonValue(static_cast<double>(betFadeSeconds_));
-	root["betHoldSeconds"] = JsonValue(static_cast<double>(betHoldSeconds_));
-	if (etherBet_) {
-		etherBet_->SaveTuning(root["etherBet"]);
-	}
-	if (mech_) {
-		mech_->SaveTuning(root["mech"]);
-	}
-	if (temple_) {
-		temple_->SaveTuning(root["temple"]);
-	}
-	if (liftDescent_) {
-		liftDescent_->SaveTuning(root["liftDescent"]);
-	}
-	boarding_.SaveTuning(root["boarding"]);
-	disembark_.SaveTuning(root["disembark"]);
-	entrySequence_.SaveTuning(root["entry"]);
-	reveal_.SaveTuning(root["cockpitReveal"]);
-	if (cockpitLighting_) {
-		cockpitLighting_->SaveTuning(root["cockpitLighting"]);
-	}
-	if (hatchSign_) {
-		hatchSign_->SaveTuning(root["hatchSign"]);
-	}
-	if (console_) {
-		console_->SaveTuning(root["cockpitConsole"]);
-	}
-	loadoutSequence_.SaveTuning(root["loadout"]);
-	if (loadoutScreen_) {
-		loadoutScreen_->SaveTuning(root["loadoutScreen"]);
-	}
+	VisitTuning(*this, JsonTuning::Writer(root));
 	JsonTuning::SaveFile(kTuningPath, root);
 }
 
 void HubScene::OnImGuiTuning() {
 #ifdef _DEBUG
+	DrawHubTuningHeader();
+	DrawHubArrivalSections();
+	DrawHubDepartureSections();
+	DrawHubCockpitSections();
+#endif // _DEBUG
+}
+
+#ifdef _DEBUG
+void HubScene::DrawHubTuningHeader() {
 	if (ImGui::Button("Save Tuning")) {
 		SaveTuning();
 	}
@@ -1037,6 +1004,9 @@ void HubScene::OnImGuiTuning() {
 	if (temple_ && ImGui::CollapsingHeader("Temple (17 H1/H2)")) {
 		temple_->OnImGui();
 	}
+}
+
+void HubScene::DrawHubArrivalSections() {
 	if (ImGui::CollapsingHeader("Entry from Title (18-8)")) {
 		// 最後まで再生すると待機へ（本番と同じ）
 		if (ImGui::Button("Play##Entry")) {
@@ -1099,6 +1069,9 @@ void HubScene::OnImGuiTuning() {
 		}
 		disembark_.OnImGui(boarding_.GetHomeKey(), boarding_.GetMinLightScale());
 	}
+}
+
+void HubScene::DrawHubDepartureSections() {
 	if (liftDescent_ && ImGui::CollapsingHeader("Lift Descent (16 F2 / 18-3 OUT)")) {
 		// 本番と同じくコクピットの中から降りる。Reset で床の高さのコクピットへ戻す
 		if (ImGui::Button("Play##Lift")) {
@@ -1156,6 +1129,9 @@ void HubScene::OnImGuiTuning() {
 			ImGui::TreePop();
 		}
 	}
+}
+
+void HubScene::DrawHubCockpitSections() {
 	if (cockpitLighting_ && ImGui::CollapsingHeader("Cockpit Lighting / Hex")) {
 		cockpitLighting_->OnImGui();
 	}
@@ -1165,5 +1141,5 @@ void HubScene::OnImGuiTuning() {
 	if (console_ && ImGui::CollapsingHeader("Cockpit Console (stage select UI)")) {
 		console_->OnImGui();
 	}
-#endif // _DEBUG
 }
+#endif

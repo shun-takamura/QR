@@ -2,6 +2,7 @@
 
 #include "Camera.h"
 #include "Primitive/PrimitiveMesh.h"
+#include "Primitive/GlowRibbon.h"
 #include "Primitive/MeshData.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
@@ -14,10 +15,6 @@
 #endif
 
 namespace {
-	// 長さがこれ以下のベクトルは向きを決めない
-	constexpr float kMinNormalizeLength = 1e-6f;
-	// 雷の 1 点あたりの頂点の数（左の縁・芯・右の縁）
-	constexpr int kVertsPerPoint = 3;
 	// 時間の長さの下限 [秒]（0 で割らないように）
 	constexpr float kMinFadeSeconds = 1e-3f;
 	// 雷を溝の底からわずかに浮かせる高さ [m]
@@ -111,44 +108,9 @@ namespace {
 	// 向きの Y がこれ以上なら上の向きの代わりに X 軸を使う
 	constexpr float kNearVerticalCos = 0.9f;
 
-	constexpr const char* kWhiteTexture = "Resources/Textures/white1x1.dds";
 	constexpr int kPointsPerBolt = CatapultLightning::kSegments + 1;
-	constexpr int kVertsPerBolt = kPointsPerBolt * 3;   // 帯の左の縁・芯・右の縁
+	constexpr int kVertsPerBolt = kPointsPerBolt * GlowRibbon::kVertsPerPoint;   // 帯の左の縁・芯・右の縁
 
-	/// <summary>2 つのベクトルを足す</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルを引く</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a − b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Mul(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
-	/// <summary>外積を求める</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a × b</returns>
-	Vector3 Cross(const Vector3& a, const Vector3& b) {
-		return { a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-	}
-	/// <summary>ベクトルの長さを求める</summary>
-	/// <param name="v">ベクトル</param>
-	/// <returns>長さ</returns>
-	float Len(const Vector3& v) { return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); }
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <param name="fallback">長さがほぼ 0 のときに返す値</param>
-	/// <returns>長さ 1 のベクトル。長さがほぼ 0 なら fallback</returns>
-	Vector3 SafeNormalize(const Vector3& v, const Vector3& fallback) {
-		const float l = Len(v);
-		return l > kMinNormalizeLength ? Mul(v, 1.0f / l) : fallback;
-	}
 }
 
 CatapultLightning::CatapultLightning() = default;
@@ -158,26 +120,7 @@ void CatapultLightning::Initialize(const StageStartGeometry& geometry) {
 	geometry_ = geometry;
 	bolts_.assign(kMaxBolts, Bolt{});
 
-	MeshData data;
-	data.vertices.resize(static_cast<size_t>(kMaxBolts) * kVertsPerBolt);
-	for (auto& v : data.vertices) v.color = { 0.0f, 0.0f, 0.0f, 0.0f };
-	for (uint32_t b = 0; b < static_cast<uint32_t>(kMaxBolts); ++b) {
-		const uint32_t base = b * kVertsPerBolt;
-		for (uint32_t i = 0; i + 1 < static_cast<uint32_t>(kPointsPerBolt); ++i) {
-			const uint32_t p = base + i * kVertsPerPoint;
-			const uint32_t q = p + kVertsPerPoint;
-			// 左の縁〜芯、芯〜右の縁の 2 枚
-			data.indices.insert(data.indices.end(), { p, q, p + 1, p + 1, q, q + 1 });
-			data.indices.insert(data.indices.end(), { p + 1, q + 1, p + 2, p + 2, q + 1, q + 2 });
-		}
-	}
-	mesh_ = std::make_unique<PrimitiveMesh>();
-	mesh_->Initialize(data);
-	mesh_->SetTexture(kWhiteTexture);
-	mesh_->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
-	mesh_->SetDepthWrite(false);
-	mesh_->SetCullBackface(false);
-	vertices_ = data.vertices;
+	mesh_ = GlowRibbon::CreateMesh(kMaxBolts, kPointsPerBolt, vertices_);
 	Reset();
 }
 
@@ -194,7 +137,7 @@ float CatapultLightning::Rand(float lo, float hi) {
 }
 
 void CatapultLightning::Jitter(Bolt& bolt) {
-	const float amp = (std::min)(Len(Sub(bolt.b, bolt.a)) * jag_, jagMax_);
+	const float amp = (std::min)(Length(Subtract(bolt.b, bolt.a)) * jag_, jagMax_);
 	for (int i = 0; i < kPointsPerBolt; ++i) {
 		// 両端は動かさない（真ん中ほど大きくずらす）
 		const float u = static_cast<float>(i) / static_cast<float>(kSegments);
@@ -415,7 +358,7 @@ void CatapultLightning::BuildVertices(const Vector3& cameraPos) {
 		const float follow = bolt.followClamp ? clampTravel_ - bolt.spawnTravel : 0.0f;
 		const Vector3 a = Add(Add(origin_, bolt.a), { 0.0f, 0.0f, follow });
 		const Vector3 bEnd = Add(Add(origin_, bolt.b), { 0.0f, 0.0f, follow });
-		const Vector3 dir = SafeNormalize(Sub(bEnd, a), { 0.0f, 0.0f, 1.0f });
+		const Vector3 dir = SafeNormalize(Subtract(bEnd, a), { 0.0f, 0.0f, 1.0f });
 		const Vector3 ref = std::fabs(dir.y) < kNearVerticalCos ? Vector3{ 0.0f, 1.0f, 0.0f } : Vector3{ 1.0f, 0.0f, 0.0f };
 		const Vector3 p1 = SafeNormalize(Cross(ref, dir), { 1.0f, 0.0f, 0.0f });
 		const Vector3 p2 = Cross(dir, p1);
@@ -425,26 +368,15 @@ void CatapultLightning::BuildVertices(const Vector3& cameraPos) {
 		Vector3 points[kPointsPerBolt];
 		for (int i = 0; i < kPointsPerBolt; ++i) {
 			const float u = static_cast<float>(i) / static_cast<float>(kSegments);
-			points[i] = Add(Add(Add(a, Mul(Sub(bEnd, a), u)), Mul(p1, bolt.offsets[i][0])), Mul(p2, bolt.offsets[i][1]));
+			points[i] = Add(Add(Add(a, Scale(Subtract(bEnd, a), u)), Scale(p1, bolt.offsets[i][0])), Scale(p2, bolt.offsets[i][1]));
 		}
 		for (int i = 0; i < kPointsPerBolt; ++i) {
-			const Vector3 tangent = SafeNormalize(Sub(points[(std::min)(i + 1, kSegments)], points[(std::max)(i - 1, 0)]), dir);
-			const Vector3 view = SafeNormalize(Sub(cameraPos, points[i]), { 0.0f, 1.0f, 0.0f });
-			const Vector3 side = Mul(SafeNormalize(Cross(tangent, view), p1), bolt.width * 0.5f);
+			const Vector3 tangent = SafeNormalize(Subtract(points[(std::min)(i + 1, kSegments)], points[(std::max)(i - 1, 0)]), dir);
+			const Vector3 view = SafeNormalize(Subtract(cameraPos, points[i]), { 0.0f, 1.0f, 0.0f });
+			const Vector3 side = Scale(SafeNormalize(Cross(tangent, view), p1), bolt.width * 0.5f);
 			const float k = bolt.brightness * fade;
-			MeshVertex& left = v[i * kVertsPerPoint];
-			MeshVertex& core = v[i * kVertsPerPoint + 1];
-			MeshVertex& right = v[i * kVertsPerPoint + 2];
-			left.position = Sub(points[i], side);
-			core.position = points[i];
-			right.position = Add(points[i], side);
-			left.color = { glowColor_.x * k, glowColor_.y * k, glowColor_.z * k, 0.0f };
-			right.color = left.color;
-			core.color = { coreColor_.x * k, coreColor_.y * k, coreColor_.z * k, (std::min)(fade * coreColor_.w, 1.0f) };
-			left.texcoord = { 0.0f, 0.0f };
-			core.texcoord = { 0.5f, 0.0f };
-			right.texcoord = { 1.0f, 0.0f };
-			left.normal = core.normal = right.normal = view;
+			GlowRibbon::WritePoint(&v[i * GlowRibbon::kVertsPerPoint], points[i], side, view,
+				{ glowColor_.x * k, glowColor_.y * k, glowColor_.z * k }, { coreColor_.x * k, coreColor_.y * k, coreColor_.z * k, (std::min)(fade * coreColor_.w, 1.0f) });
 		}
 	}
 }

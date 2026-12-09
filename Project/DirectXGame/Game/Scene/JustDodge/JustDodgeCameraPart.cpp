@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -14,41 +15,6 @@
 namespace {
 	// これより短い時間・距離は 0 とみなす
 	constexpr float kNearZero = 1e-4f;
-	// smoothstep の 3 − 2t の 3
-	constexpr float kSmoothStepCubic = 3.0f;
-
-	/// <summary>0〜1 を smoothstep にかける</summary>
-	/// <param name="u">入力（0〜1 に切る）</param>
-	/// <returns>なめらかな 0〜1</returns>
-	float SmoothStep(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepCubic - 2.0f * u);
-	}
-
-	/// <summary>角度を短い方へ補間する</summary>
-	/// <param name="a">始めの角度 [rad]</param>
-	/// <param name="b">終わりの角度 [rad]</param>
-	/// <param name="t">割合</param>
-	/// <returns>補間した角度 [rad]</returns>
-	float LerpAngle(float a, float b, float t) {
-		float d = b - a;
-		while (d > kPi) {
-			d -= kTwoPi;
-		}
-		while (d < -kPi) {
-			d += kTwoPi;
-		}
-		return a + d * t;
-	}
-
-	/// <summary>長さ 1 にする（短すぎる時は fallback）</summary>
-	Vector3 NormalizeOr(const Vector3& v, const Vector3& fallback) {
-		const float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-		if (len < kNearZero) {
-			return fallback;
-		}
-		return { v.x / len, v.y / len, v.z / len };
-	}
 
 	using JsonTuning::ReadFloat;
 }
@@ -77,13 +43,13 @@ void JustDodgeCameraPart::Reset() {
 float JustDodgeCameraPart::Weight() const {
 	switch (state_) {
 		case State::In: {
-			return (fadeIn_ > kNearZero) ? SmoothStep(timer_ / fadeIn_) : 1.0f;
+			return (fadeIn_ > kNearZero) ? Easing::SmoothStep01(timer_ / fadeIn_) : 1.0f;
 		}
 		case State::Hold: {
 			return 1.0f;
 		}
 		case State::Out: {
-			return outFrom_ * (1.0f - ((fadeOut_ > kNearZero) ? SmoothStep(timer_ / fadeOut_) : 1.0f));
+			return outFrom_ * (1.0f - ((fadeOut_ > kNearZero) ? Easing::SmoothStep01(timer_ / fadeOut_) : 1.0f));
 		}
 		default: {
 			return 0.0f;
@@ -125,14 +91,14 @@ void JustDodgeCameraPart::Apply(Camera* camera, const Vector3& playerPos, const 
 				playerPos.z + rot.m[2][2] * fallbackDistance_,
 			};
 		}
-		Vector3 toTarget{ target.x - playerPos.x, target.y - playerPos.y, target.z - playerPos.z };
+		Vector3 toTarget = Subtract(target, playerPos);
 		if (horizontal) {
 			toTarget.y = 0.0f;
 		}
-		const float dist = std::sqrt(toTarget.x * toTarget.x + toTarget.y * toTarget.y + toTarget.z * toTarget.z);
-		const Vector3 fwd = NormalizeOr(toTarget, { 0.0f, 0.0f, 1.0f });
+		const float dist = Length(toTarget);
+		const Vector3 fwd = SafeNormalize(toTarget, { 0.0f, 0.0f, 1.0f }, kNearZero);
 		// 右＝上×前（左手系）。前がほぼ真上・真下の時は x 軸
-		const Vector3 rgt = NormalizeOr({ fwd.z, 0.0f, -fwd.x }, { 1.0f, 0.0f, 0.0f });
+		const Vector3 rgt = SafeNormalize({ fwd.z, 0.0f, -fwd.x }, { 1.0f, 0.0f, 0.0f }, kNearZero);
 
 		const Vector3 eye{
 			playerPos.x - fwd.x * back_ + rgt.x * side_,
@@ -146,7 +112,7 @@ void JustDodgeCameraPart::Apply(Camera* camera, const Vector3& playerPos, const 
 			playerPos.y + fwd.y * lookDist + lookHeight_,
 			playerPos.z + fwd.z * lookDist,
 		};
-		const Vector3 dir = NormalizeOr({ look.x - eye.x, look.y - eye.y, look.z - eye.z }, fwd);
+		const Vector3 dir = SafeNormalize(Subtract(look, eye), fwd, kNearZero);
 		lastEye_ = eye;
 		lastYaw_ = std::atan2(dir.x, dir.z);
 		lastPitch_ = -std::asin(std::clamp(dir.y, -1.0f, 1.0f));
@@ -157,11 +123,7 @@ void JustDodgeCameraPart::Apply(Camera* camera, const Vector3& playerPos, const 
 	}
 
 	const float w = Weight();
-	camera->SetTranslate({
-		curEye.x + (lastEye_.x - curEye.x) * w,
-		curEye.y + (lastEye_.y - curEye.y) * w,
-		curEye.z + (lastEye_.z - curEye.z) * w,
-	});
+	camera->SetTranslate(Lerp(curEye, lastEye_, w));
 	camera->SetRotate({
 		LerpAngle(curRot.x, lastPitch_, w),
 		LerpAngle(curRot.y, lastYaw_, w),

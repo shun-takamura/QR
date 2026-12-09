@@ -208,20 +208,7 @@ Microsoft::WRL::ComPtr<ID3D12RootSignature> ScreenWaterSurface::CreateRootSignat
 	desc.pStaticSamplers = samplers;
 	desc.NumStaticSamplers = _countof(samplers);
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-	Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature;
-	hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-		signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature));
-	assert(SUCCEEDED(hr));
-	return rootSignature;
+	return DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 Microsoft::WRL::ComPtr<ID3D12PipelineState> ScreenWaterSurface::CreatePipelineState(

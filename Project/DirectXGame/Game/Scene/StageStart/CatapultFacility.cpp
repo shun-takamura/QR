@@ -6,7 +6,7 @@
 #include "LightManager.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 #include "Hub/CockpitReveal.h"
 #include <algorithm>
 #include <cmath>
@@ -48,12 +48,6 @@ namespace {
 	constexpr const char* kLightMaterial = "Light";
 	// 縦穴の単位を置く枠の数（8m × 10 = 80m）
 	constexpr int kMaxShaftUnits = 10;
-
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Scale(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
 
 	/// <summary>.mat のパスに name を含む submesh の色（ベースカラーに掛ける）を灰色にする。消えたネオンの板を暗くする</summary>
 	/// <param name="object">対象の 3D オブジェクト（nullptr なら何もしない）</param>
@@ -214,7 +208,7 @@ void CatapultFacility::SetLcdTexture(const std::string& path) {
 }
 
 Vector3 CatapultFacility::ToWorld(const Vector3& local) const {
-	return { origin_.x + local.x, origin_.y + local.y, origin_.z + local.z };
+	return Add(origin_, local);
 }
 
 void CatapultFacility::Update(float lampLevel, float lcdScroll) {
@@ -336,75 +330,49 @@ void CatapultFacility::DrawBloom(DirectXCore* dxCore, float bloomScale) {
 	for (int i = 0; i < shaftUnitCount_; ++i) shaftUnits_[i]->DrawBloomPass(dxCore, bloomScale);
 }
 
+template <class Self, class Visitor>
+void CatapultFacility::VisitTuning(Self& self, const Visitor& v) {
+	v.Elements("lamps", self.lamps_.size(), [&self](size_t i, const auto& l) {
+		auto& lamp = self.lamps_[i];
+		l("position", lamp.position);
+		l("intensity", lamp.intensity);
+		l("radius", lamp.radius);
+		l("decay", lamp.decay);
+	});
+	// ランプの色は RGB で書く（α は 1）
+	Vector3 lampColor = { self.lampColor_.x, self.lampColor_.y, self.lampColor_.z };
+	v("lampColor", lampColor);
+	if constexpr (Visitor::kIsReader) {
+		self.lampColor_ = { lampColor.x, lampColor.y, lampColor.z, 1.0f };
+	}
+	v("unitsAboveLift", self.unitsAboveLift_);
+	v("lightEmissive", self.lightEmissive_);
+	v("lightEmissiveScale", self.lightEmissiveScale_);
+	v("exitLightScale", self.exitLightScale_);
+	v("exitOpenToSky", self.exitOpenToSky_);
+	v("exitSkyBloom", self.exitSkyBloom_);
+	v("neonColor", self.neonColor_);
+	v("neonScale", self.neonScale_);
+	v("lcdEmissiveScale", self.lcdEmissiveScale_);
+	v("readyNeonColor", self.readyNeonColor_);
+	v("readyNeonScale", self.readyNeonScale_);
+	v("neonOffColor", self.neonOffColor_);
+	v("neonOffSeconds", self.neonOffSeconds_);
+	v("neonSweepOriginZ", self.neonSweepOriginZ_);
+	v("neonSweepSpeed", self.neonSweepSpeed_);
+	v("neonFlickerSeconds", self.neonFlickerSeconds_);
+}
+
 void CatapultFacility::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	auto read = [&node](const char* key, float& value) {
-		value = static_cast<float>(node[key].AsDouble(value));
-	};
-	const JsonValue& lamps = node["lamps"];
-	for (size_t i = 0; lamps.IsArray() && i < lamps.Size() && i < kLampCount; ++i) {
-		const JsonValue& l = lamps[i];
-		Lamp& lamp = lamps_[i];
-		lamp.position = ReadVector3(l["position"], lamp.position);
-		lamp.intensity = static_cast<float>(l["intensity"].AsDouble(lamp.intensity));
-		lamp.radius = static_cast<float>(l["radius"].AsDouble(lamp.radius));
-		lamp.decay = static_cast<float>(l["decay"].AsDouble(lamp.decay));
-	}
-	Vector3 lampColor = { lampColor_.x, lampColor_.y, lampColor_.z };
-	lampColor = ReadVector3(node["lampColor"], lampColor);
-	lampColor_ = { lampColor.x, lampColor.y, lampColor.z, 1.0f };
-	read("unitsAboveLift", unitsAboveLift_);
-	lightEmissive_ = ReadVector3(node["lightEmissive"], lightEmissive_);
-	read("lightEmissiveScale", lightEmissiveScale_);
-	read("exitLightScale", exitLightScale_);
-	exitOpenToSky_ = node["exitOpenToSky"].AsBool(exitOpenToSky_);
-	read("exitSkyBloom", exitSkyBloom_);
-	neonColor_ = ReadVector3(node["neonColor"], neonColor_);
-	read("neonScale", neonScale_);
-	read("lcdEmissiveScale", lcdEmissiveScale_);
-	readyNeonColor_ = ReadVector3(node["readyNeonColor"], readyNeonColor_);
-	read("readyNeonScale", readyNeonScale_);
-	read("neonOffColor", neonOffColor_);
-	read("neonOffSeconds", neonOffSeconds_);
-	read("neonSweepOriginZ", neonSweepOriginZ_);
-	read("neonSweepSpeed", neonSweepSpeed_);
-	read("neonFlickerSeconds", neonFlickerSeconds_);
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void CatapultFacility::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	auto write = [&node](const char* key, float value) {
-		node[key] = JsonValue(static_cast<double>(value));
-	};
-	JsonValue lamps = JsonValue::MakeArray();
-	for (const Lamp& lamp : lamps_) {
-		JsonValue l = JsonValue::MakeObject();
-		l["position"] = MakeVector3(lamp.position);
-		l["intensity"] = JsonValue(static_cast<double>(lamp.intensity));
-		l["radius"] = JsonValue(static_cast<double>(lamp.radius));
-		l["decay"] = JsonValue(static_cast<double>(lamp.decay));
-		lamps.Push(std::move(l));
-	}
-	node["lamps"] = std::move(lamps);
-	node["lampColor"] = MakeVector3({ lampColor_.x, lampColor_.y, lampColor_.z });
-	write("unitsAboveLift", unitsAboveLift_);
-	node["lightEmissive"] = MakeVector3(lightEmissive_);
-	write("lightEmissiveScale", lightEmissiveScale_);
-	write("exitLightScale", exitLightScale_);
-	node["exitOpenToSky"] = JsonValue(exitOpenToSky_);
-	write("exitSkyBloom", exitSkyBloom_);
-	node["neonColor"] = MakeVector3(neonColor_);
-	write("neonScale", neonScale_);
-	write("lcdEmissiveScale", lcdEmissiveScale_);
-	node["readyNeonColor"] = MakeVector3(readyNeonColor_);
-	write("readyNeonScale", readyNeonScale_);
-	write("neonOffColor", neonOffColor_);
-	write("neonOffSeconds", neonOffSeconds_);
-	write("neonSweepOriginZ", neonSweepOriginZ_);
-	write("neonSweepSpeed", neonSweepSpeed_);
-	write("neonFlickerSeconds", neonFlickerSeconds_);
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void CatapultFacility::OnImGui() {

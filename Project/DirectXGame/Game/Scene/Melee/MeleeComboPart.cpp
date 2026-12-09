@@ -15,6 +15,7 @@
 
 #ifdef _DEBUG
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #endif
 
 namespace {
@@ -61,31 +62,7 @@ namespace {
 	// 既定の、強化中のビームの刃の色（赤く戦闘的に）
 	constexpr Vector3 kDefaultBuffBladeCore{ 1.0f, 0.12f, 0.06f };
 	constexpr Vector3 kDefaultBuffBladeEdge{ 1.0f, 0.55f, 0.35f };
-	// 色の成分の数
-	constexpr size_t kColorComponents = 3;
 
-	/// <summary>[r, g, b] の配列を読む（無い・短い時は元のまま）</summary>
-	/// <param name="node">JSON の配列</param>
-	/// <param name="v">読んだ色を書く先</param>
-	void ReadColor(const JsonValue& node, Vector3& v) {
-		if (!node.IsArray() || node.Size() < kColorComponents) {
-			return;
-		}
-		v.x = static_cast<float>(node[0].AsDouble(v.x));
-		v.y = static_cast<float>(node[1].AsDouble(v.y));
-		v.z = static_cast<float>(node[2].AsDouble(v.z));
-	}
-
-	/// <summary>色を [r, g, b] の配列にする</summary>
-	/// <param name="v">色</param>
-	/// <returns>JSON の配列</returns>
-	JsonValue MakeColor(const Vector3& v) {
-		JsonValue a = JsonValue::MakeArray();
-		a.Push(JsonValue(static_cast<double>(v.x)));
-		a.Push(JsonValue(static_cast<double>(v.y)));
-		a.Push(JsonValue(static_cast<double>(v.z)));
-		return a;
-	}
 	// 溜め攻撃の種類ごとの JSON のキーと ImGui の見出し（ChargeKind の順）
 	constexpr const char* kChargeKeys[] = { "solo", "afterB4", "afterY4", "burst" };
 	constexpr const char* kChargeLabels[] = { "Charge Solo (Buff)", "Charge After B4", "Charge After Y4", "Charge Burst (RT+Y+B)" };
@@ -127,168 +104,69 @@ namespace {
 	constexpr const char* kLaunchTypeNames[] = { "none", "wave", "beam" };
 	constexpr int kLaunchTypeCount = static_cast<int>(MeleeLaunchType::Count);
 
-	/// <summary>JSON の名前からヒットストップの段階へ（知らない名前は今の値のまま）</summary>
-	/// <param name="name">名前</param>
-	/// <param name="fallback">知らない名前の時の値</param>
-	/// <returns>段階</returns>
-	MeleeHitStopTier HitStopTierFromName(const std::string& name, MeleeHitStopTier fallback) {
-		for (int i = 0; i < kHitStopTierCount; ++i) {
-			if (name == kHitStopTierNames[i]) {
-				return static_cast<MeleeHitStopTier>(i);
+	/// <summary>技 1 つ分のキーと変数の一覧（JsonTuning::Reader / Writer に通す）。2 回目以降の判定・移動・ガードは、ある技だけ書く</summary>
+	/// <param name="m">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Move, class Visitor>
+	void VisitMove(Move& m, const Visitor& v) {
+		v("prefab", m.prefab);
+		v("damageScale", m.damageScale);
+		v("gaugeGain", m.gaugeGain);
+		v("clip", m.clip);
+		v("clipSpeed", m.clipSpeed);
+		v("tempo", m.tempo);
+		v.Enum("hitStop", m.hitStop, kHitStopTierNames);
+
+		// 読む時は、JSON に無い判定・移動・飛び道具・ガードは無しにする
+		if constexpr (Visitor::kIsReader) {
+			m.hits.clear();
+			m.motions.clear();
+			m.launch = MeleeLaunch{};
+			m.guard = MeleeGuard{};
+		}
+		if (v.IncludeIf(!m.hits.empty())) {
+			v.List("hits", m.hits, [](auto& hit, const auto& h) {
+				h("time", hit.time);
+				h("prefab", hit.prefab);
+				h("damageScale", hit.damageScale);
+			});
+			if constexpr (Visitor::kIsReader) {
+				std::sort(m.hits.begin(), m.hits.end(),
+					[](const MeleeExtraHit& a, const MeleeExtraHit& b) { return a.time < b.time; });
 			}
 		}
-		return fallback;
-	}
-
-	using JsonTuning::ReadFloat;
-
-	/// <summary>攻撃中の移動の種類を名前から（知らない名前は None）</summary>
-	/// <param name="name">JSON の名前</param>
-	/// <returns>種類</returns>
-	MeleeMotionMode MotionModeFromName(const std::string& name) {
-		for (int i = 0; i < kMotionModeCount; ++i) {
-			if (name == kMotionModeNames[i]) {
-				return static_cast<MeleeMotionMode>(i);
-			}
+		if (v.IncludeIf(!m.motions.empty())) {
+			v.List("motions", m.motions, [](auto& motion, const auto& mo) {
+				mo("start", motion.start);
+				mo("end", motion.end);
+				mo.Enum("mode", motion.mode, kMotionModeNames);
+				mo("speed", motion.speed);
+			});
 		}
-		return MeleeMotionMode::None;
-	}
-
-	void ReadMove(const JsonValue& n, MeleeMove& m) {
-		if (!n.IsObject()) {
-			return;
+		if (v.IncludeIf(m.poseReturnTime > 0.0f)) {
+			v("poseReturnTime", m.poseReturnTime);
 		}
-		m.prefab = n["prefab"].AsString(m.prefab);
-		ReadFloat(n, "damageScale", m.damageScale);
-		ReadFloat(n, "gaugeGain", m.gaugeGain);
-		m.clip = n["clip"].AsString(m.clip);
-		ReadFloat(n, "clipSpeed", m.clipSpeed);
-		ReadFloat(n, "tempo", m.tempo);
-		m.hitStop = HitStopTierFromName(n["hitStop"].AsString(std::string(kHitStopTierNames[static_cast<int>(m.hitStop)])), m.hitStop);
-
-		m.hits.clear();
-		const JsonValue& hits = n["hits"];
-		if (hits.IsArray()) {
-			for (size_t i = 0; i < hits.Size(); ++i) {
-				const JsonValue& h = hits[i];
-				if (!h.IsObject()) {
-					continue;
-				}
-				MeleeExtraHit hit;
-				ReadFloat(h, "time", hit.time);
-				hit.prefab = h["prefab"].AsString(hit.prefab);
-				ReadFloat(h, "damageScale", hit.damageScale);
-				m.hits.push_back(std::move(hit));
-			}
-			std::sort(m.hits.begin(), m.hits.end(),
-				[](const MeleeExtraHit& a, const MeleeExtraHit& b) { return a.time < b.time; });
+		if (v.IncludeIf(m.launch.type != MeleeLaunchType::None)) {
+			v.Section("launch", [&m](const auto& launch) {
+				launch.Enum("type", m.launch.type, kLaunchTypeNames);
+				launch("prefab", m.launch.prefab);
+				launch("damageScale", m.launch.damageScale);
+				launch("sizeScale", m.launch.sizeScale);
+				launch("speed", m.launch.speed);
+				launch("distance", m.launch.distance);
+				launch("delay", m.launch.delay);
+				launch("chargeEffect", m.launch.chargeEffect);
+				launch("endEffect", m.launch.endEffect);
+			});
 		}
-
-		m.motions.clear();
-		const JsonValue& motions = n["motions"];
-		if (motions.IsArray()) {
-			for (size_t i = 0; i < motions.Size(); ++i) {
-				const JsonValue& mo = motions[i];
-				if (!mo.IsObject()) {
-					continue;
-				}
-				MeleeMotion motion;
-				ReadFloat(mo, "start", motion.start);
-				ReadFloat(mo, "end", motion.end);
-				motion.mode = MotionModeFromName(mo["mode"].AsString(std::string(kMotionModeNames[0])));
-				ReadFloat(mo, "speed", motion.speed);
-				m.motions.push_back(motion);
-			}
-		}
-
-		ReadFloat(n, "poseReturnTime", m.poseReturnTime);
-
-		m.launch = MeleeLaunch{};
-		const JsonValue& launch = n["launch"];
-		if (launch.IsObject()) {
-			const std::string type = launch["type"].AsString(std::string(kLaunchTypeNames[0]));
-			for (int i = 0; i < kLaunchTypeCount; ++i) {
-				if (type == kLaunchTypeNames[i]) {
-					m.launch.type = static_cast<MeleeLaunchType>(i);
-				}
-			}
-			m.launch.prefab = launch["prefab"].AsString(m.launch.prefab);
-			ReadFloat(launch, "damageScale", m.launch.damageScale);
-			ReadFloat(launch, "sizeScale", m.launch.sizeScale);
-			ReadFloat(launch, "speed", m.launch.speed);
-			ReadFloat(launch, "distance", m.launch.distance);
-			ReadFloat(launch, "delay", m.launch.delay);
-			m.launch.chargeEffect = launch["chargeEffect"].AsString(m.launch.chargeEffect);
-			m.launch.endEffect = launch["endEffect"].AsString(m.launch.endEffect);
-		}
-
-		m.guard = MeleeGuard{};
-		const JsonValue& guard = n["guard"];
-		if (guard.IsObject()) {
-			ReadFloat(guard, "start", m.guard.start);
-			ReadFloat(guard, "end", m.guard.end);
-			ReadFloat(guard, "angle", m.guard.angle);
-			ReadFloat(guard, "pushback", m.guard.pushback);
-			ReadFloat(guard, "pushbackTime", m.guard.pushbackTime);
-		}
-	}
-
-	void WriteMove(JsonValue& n, const MeleeMove& m) {
-		n["prefab"] = JsonValue(m.prefab);
-		n["damageScale"] = JsonValue(static_cast<double>(m.damageScale));
-		n["gaugeGain"] = JsonValue(static_cast<double>(m.gaugeGain));
-		n["clip"] = JsonValue(m.clip);
-		n["clipSpeed"] = JsonValue(static_cast<double>(m.clipSpeed));
-		n["tempo"] = JsonValue(static_cast<double>(m.tempo));
-		n["hitStop"] = JsonValue(std::string(kHitStopTierNames[static_cast<int>(m.hitStop)]));
-		// 2 回目以降の判定・移動・ガードは、ある技だけ書く
-		if (!m.hits.empty()) {
-			JsonValue hits = JsonValue::MakeArray();
-			for (const MeleeExtraHit& hit : m.hits) {
-				JsonValue h = JsonValue::MakeObject();
-				h["time"] = JsonValue(static_cast<double>(hit.time));
-				h["prefab"] = JsonValue(hit.prefab);
-				h["damageScale"] = JsonValue(static_cast<double>(hit.damageScale));
-				hits.Push(std::move(h));
-			}
-			n["hits"] = std::move(hits);
-		}
-		if (!m.motions.empty()) {
-			JsonValue motions = JsonValue::MakeArray();
-			for (const MeleeMotion& motion : m.motions) {
-				JsonValue mo = JsonValue::MakeObject();
-				mo["start"] = JsonValue(static_cast<double>(motion.start));
-				mo["end"] = JsonValue(static_cast<double>(motion.end));
-				mo["mode"] = JsonValue(std::string(kMotionModeNames[static_cast<int>(motion.mode)]));
-				mo["speed"] = JsonValue(static_cast<double>(motion.speed));
-				motions.Push(std::move(mo));
-			}
-			n["motions"] = std::move(motions);
-		}
-		if (m.poseReturnTime > 0.0f) {
-			n["poseReturnTime"] = JsonValue(static_cast<double>(m.poseReturnTime));
-		}
-		if (m.launch.type != MeleeLaunchType::None) {
-			JsonValue launch = JsonValue::MakeObject();
-			launch["type"] = JsonValue(std::string(kLaunchTypeNames[static_cast<int>(m.launch.type)]));
-			launch["prefab"] = JsonValue(m.launch.prefab);
-			launch["damageScale"] = JsonValue(static_cast<double>(m.launch.damageScale));
-			launch["sizeScale"] = JsonValue(static_cast<double>(m.launch.sizeScale));
-			launch["speed"] = JsonValue(static_cast<double>(m.launch.speed));
-			launch["distance"] = JsonValue(static_cast<double>(m.launch.distance));
-			launch["delay"] = JsonValue(static_cast<double>(m.launch.delay));
-			launch["chargeEffect"] = JsonValue(m.launch.chargeEffect);
-			launch["endEffect"] = JsonValue(m.launch.endEffect);
-			n["launch"] = std::move(launch);
-		}
-		if (m.guard.end > m.guard.start) {
-			JsonValue guard = JsonValue::MakeObject();
-			guard["start"] = JsonValue(static_cast<double>(m.guard.start));
-			guard["end"] = JsonValue(static_cast<double>(m.guard.end));
-			guard["angle"] = JsonValue(static_cast<double>(m.guard.angle));
-			guard["pushback"] = JsonValue(static_cast<double>(m.guard.pushback));
-			guard["pushbackTime"] = JsonValue(static_cast<double>(m.guard.pushbackTime));
-			n["guard"] = std::move(guard);
+		if (v.IncludeIf(m.guard.end > m.guard.start)) {
+			v.Section("guard", [&m](const auto& guard) {
+				guard("start", m.guard.start);
+				guard("end", m.guard.end);
+				guard("angle", m.guard.angle);
+				guard("pushback", m.guard.pushback);
+				guard("pushbackTime", m.guard.pushbackTime);
+			});
 		}
 	}
 
@@ -310,24 +188,14 @@ namespace {
 	constexpr float kImGuiBuffScaleMax = 3.0f;
 	constexpr float kImGuiBuffTimeMax = 60.0f;
 
-	/// <summary>文字列の入力欄</summary>
-	/// <param name="label">見出し</param>
-	/// <param name="s">編集する文字列</param>
-	void InputString(const char* label, std::string& s) {
-		char buf[kTextBufferSize];
-		std::snprintf(buf, sizeof(buf), "%s", s.c_str());
-		if (ImGui::InputText(label, buf, sizeof(buf))) {
-			s = buf;
-		}
-	}
 
 	/// <summary>技 1 つ分の編集欄</summary>
 	/// <param name="m">技</param>
 	void DrawMove(MeleeMove& m) {
-		InputString("Prefab", m.prefab);
+		ImGuiInput::InputString<kTextBufferSize>("Prefab", m.prefab);
 		ImGui::DragFloat("Damage Scale", &m.damageScale, 0.01f, 0.0f, kImGuiScaleMax, "%.2f x atk");
 		ImGui::DragFloat("Gauge Gain", &m.gaugeGain, 0.1f, 0.0f, kImGuiGaugeMax, "%.1f");
-		InputString("Clip", m.clip);
+		ImGuiInput::InputString<kTextBufferSize>("Clip", m.clip);
 		ImGui::DragFloat("Clip Speed", &m.clipSpeed, 0.01f, 0.0f, kImGuiSpeedMax, "%.2f");
 		ImGui::DragFloat("Tempo", &m.tempo, 0.01f, kMinTempo, kImGuiSpeedMax, "%.2f x");
 		{
@@ -342,14 +210,14 @@ namespace {
 			if (ImGui::Combo("Type", &type, kLaunchTypeNames, kLaunchTypeCount)) {
 				m.launch.type = static_cast<MeleeLaunchType>(type);
 			}
-			InputString("Prefab (Wave)", m.launch.prefab);
+			ImGuiInput::InputString<kTextBufferSize>("Prefab (Wave)", m.launch.prefab);
 			ImGui::DragFloat("Damage Scale", &m.launch.damageScale, 0.01f, 0.0f, kImGuiScaleMax, "%.2f x");
 			ImGui::DragFloat("Size Scale", &m.launch.sizeScale, 0.01f, 0.0f, kImGuiScaleMax, "%.2f x");
 			ImGui::DragFloat("Speed (Wave)", &m.launch.speed, 0.5f, 0.0f, kImGuiLaunchSpeedMax, "%.1f m/s");
 			ImGui::DragFloat("Distance (Wave)", &m.launch.distance, 0.5f, 0.0f, kImGuiLaunchDistanceMax, "%.1f m");
 			ImGui::DragFloat("Delay", &m.launch.delay, 0.005f, 0.0f, kImGuiTimeMax, "%.3f s");
-			InputString("Charge Effect", m.launch.chargeEffect);
-			InputString("End Effect (Beam)", m.launch.endEffect);
+			ImGuiInput::InputString<kTextBufferSize>("Charge Effect", m.launch.chargeEffect);
+			ImGuiInput::InputString<kTextBufferSize>("End Effect (Beam)", m.launch.endEffect);
 			ImGui::TreePop();
 		}
 
@@ -359,7 +227,7 @@ namespace {
 				ImGui::PushID(static_cast<int>(i));
 				MeleeExtraHit& hit = m.hits[i];
 				ImGui::DragFloat("Time", &hit.time, 0.01f, 0.0f, kImGuiMoveTimeMax, "%.2f s");
-				InputString("Hit Prefab", hit.prefab);
+				ImGuiInput::InputString<kTextBufferSize>("Hit Prefab", hit.prefab);
 				ImGui::DragFloat("Hit Damage Scale", &hit.damageScale, 0.01f, 0.0f, kImGuiScaleMax, "%.2f x atk");
 				const bool erase = ImGui::Button("Remove");
 				ImGui::Separator();
@@ -968,172 +836,97 @@ void MeleeComboPart::ClearBuffer() {
 	holdChordOnUnlock_ = false;
 }
 
+template <class Self, class Visitor>
+void MeleeComboPart::VisitTuning(Self& self, const Visitor& v) {
+	if constexpr (!Visitor::kIsReader) {
+		v.Json()["_comment"] = JsonValue(std::string(
+			"近接コンボ（24 番）。技は routes（押した順番）→ base（ボタン × 段）の順に探す。"
+			"判定の形と時間はプレハブの melee、威力は攻撃力 × damageScale。charge は Y+B の溜め（段階 1〜3）。"
+			"charge.solo は攻撃を出さず buff の段階の強化を掛ける（prefab・damageScale は使わず clip だけ使う）"));
+	}
+	v("inputBuffer", self.inputBuffer_);
+	v("chordWindow", self.chordWindow_);
+	v("clipFade", self.clipFade_);
+	v("autoChargeTime", self.autoChargeTime_);
+	v("tempo", self.globalTempo_);
+
+	v.Section("base", [&self](const auto& base) {
+		base.Elements("B", self.baseB_.size(), [&self](size_t i, const auto& n) { VisitMove(self.baseB_[i], n); });
+		base.Elements("Y", self.baseY_.size(), [&self](size_t i, const auto& n) { VisitMove(self.baseY_[i], n); });
+	});
+
+	// 押した順番 → 技（正しくない順番は読まない）
+	if constexpr (Visitor::kIsReader) {
+		const JsonValue& routes = v.Json()["routes"];
+		if (routes.IsObject()) {
+			self.routes_.clear();
+			for (const auto& entry : routes.AsObject()) {
+				if (!IsValidRoute(entry.first)) {
+					continue;
+				}
+				MeleeMove m;
+				VisitMove(m, JsonTuning::Reader(entry.second));
+				self.routes_.emplace_back(entry.first, std::move(m));
+			}
+		}
+	} else {
+		JsonValue routes = JsonValue::MakeObject();
+		for (const auto& r : self.routes_) {
+			JsonValue n = JsonValue::MakeObject();
+			VisitMove(r.second, JsonTuning::Writer(n));
+			routes[r.first] = std::move(n);
+		}
+		v.Json()["routes"] = std::move(routes);
+	}
+
+	v.Section("charge", [&self](const auto& charge) {
+		for (size_t k = 0; k < self.charges_.size(); ++k) {
+			auto& set = self.charges_[k];
+			charge.Section(kChargeKeys[k], [&set](const auto& c) {
+				c("holdClip", set.holdClip);
+				c.Elements("levels", set.levels.size(), [&set](size_t i, const auto& lv) {
+					lv("holdTime", set.levels[i].holdTime);
+					VisitMove(set.levels[i].move, lv);
+				});
+			});
+		}
+	});
+
+	v("burstRehitIntervals", self.burstRehitIntervals_);
+	v("burstMaxHits", self.burstMaxHits_);
+	v.Section("hitStopSeconds", [&self](const auto& hitStops) {
+		// None は 0 のまま
+		for (int i = 1; i < kHitStopTierCount; ++i) {
+			hitStops(kHitStopTierNames[i], self.hitStopSeconds_[static_cast<size_t>(i)]);
+		}
+	});
+
+	v.Section("buff", [&self](const auto& buff) {
+		buff("lockout", self.buffLockout_);
+		buff("releaseLock", self.buffReleaseLock_);
+		buff("bladeCoreColor", self.buffBladeCoreColor_);
+		buff("bladeEdgeColor", self.buffBladeEdgeColor_);
+		buff.Elements("levels", self.buffLevels_.size(), [&self](size_t i, const auto& lv) {
+			lv("attackScale", self.buffLevels_[i].attackScale);
+			lv("moveScale", self.buffLevels_[i].moveScale);
+			lv("justWindowAdd", self.buffLevels_[i].justWindowAdd);
+			lv("duration", self.buffLevels_[i].duration);
+		});
+	});
+}
+
 bool MeleeComboPart::LoadTuning() {
-	JsonValue loaded;
-	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
+	JsonValue root;
+	if (!JsonTuning::LoadFile(kTuningPath, root)) {
 		return false;
 	}
-	const JsonValue& root = loaded;
-	ReadFloat(root, "inputBuffer", inputBuffer_);
-	ReadFloat(root, "chordWindow", chordWindow_);
-	ReadFloat(root, "clipFade", clipFade_);
-	ReadFloat(root, "autoChargeTime", autoChargeTime_);
-	ReadFloat(root, "tempo", globalTempo_);
-
-	const JsonValue& base = root["base"];
-	const JsonValue& bB = base["B"];
-	const JsonValue& bY = base["Y"];
-	for (size_t i = 0; i < baseB_.size(); ++i) {
-		ReadMove(bB[i], baseB_[i]);
-		ReadMove(bY[i], baseY_[i]);
-	}
-
-	const JsonValue& routes = root["routes"];
-	if (routes.IsObject()) {
-		routes_.clear();
-		for (const auto& entry : routes.AsObject()) {
-			if (!IsValidRoute(entry.first)) {
-				continue;
-			}
-			MeleeMove m;
-			ReadMove(entry.second, m);
-			routes_.emplace_back(entry.first, std::move(m));
-		}
-	}
-
-	const JsonValue& charge = root["charge"];
-	for (size_t k = 0; k < charges_.size(); ++k) {
-		const JsonValue& c = charge[kChargeKeys[k]];
-		if (!c.IsObject()) {
-			continue;
-		}
-		MeleeChargeSet& set = charges_[k];
-		set.holdClip = c["holdClip"].AsString(set.holdClip);
-		const JsonValue& levels = c["levels"];
-		for (size_t i = 0; i < set.levels.size(); ++i) {
-			const JsonValue& lv = levels[i];
-			if (!lv.IsObject()) {
-				continue;
-			}
-			ReadFloat(lv, "holdTime", set.levels[i].holdTime);
-			ReadMove(lv, set.levels[i].move);
-		}
-	}
-
-	const JsonValue& rehit = root["burstRehitIntervals"];
-	if (rehit.IsArray()) {
-		for (size_t i = 0; i < burstRehitIntervals_.size() && i < rehit.Size(); ++i) {
-			burstRehitIntervals_[i] = static_cast<float>(rehit[i].AsDouble(static_cast<double>(burstRehitIntervals_[i])));
-		}
-	}
-	burstMaxHits_ = static_cast<int>(root["burstMaxHits"].AsInt(static_cast<int64_t>(burstMaxHits_)));
-	const JsonValue& hitStops = root["hitStopSeconds"];
-	if (hitStops.IsObject()) {
-		for (int i = 1; i < kHitStopTierCount; ++i) {
-			ReadFloat(hitStops, kHitStopTierNames[i], hitStopSeconds_[static_cast<size_t>(i)]);
-		}
-	}
-
-	const JsonValue& buff = root["buff"];
-	if (buff.IsObject()) {
-		ReadFloat(buff, "lockout", buffLockout_);
-		ReadFloat(buff, "releaseLock", buffReleaseLock_);
-		ReadColor(buff["bladeCoreColor"], buffBladeCoreColor_);
-		ReadColor(buff["bladeEdgeColor"], buffBladeEdgeColor_);
-		const JsonValue& levels = buff["levels"];
-		for (size_t i = 0; i < buffLevels_.size(); ++i) {
-			const JsonValue& lv = levels[i];
-			if (!lv.IsObject()) {
-				continue;
-			}
-			ReadFloat(lv, "attackScale", buffLevels_[i].attackScale);
-			ReadFloat(lv, "moveScale", buffLevels_[i].moveScale);
-			ReadFloat(lv, "justWindowAdd", buffLevels_[i].justWindowAdd);
-			ReadFloat(lv, "duration", buffLevels_[i].duration);
-		}
-	}
+	VisitTuning(*this, JsonTuning::Reader(root));
 	return true;
 }
 
 void MeleeComboPart::SaveTuning() const {
 	JsonValue root = JsonValue::MakeObject();
-	root["_comment"] = JsonValue(std::string(
-		"近接コンボ（24 番）。技は routes（押した順番）→ base（ボタン × 段）の順に探す。"
-		"判定の形と時間はプレハブの melee、威力は攻撃力 × damageScale。charge は Y+B の溜め（段階 1〜3）。"
-		"charge.solo は攻撃を出さず buff の段階の強化を掛ける（prefab・damageScale は使わず clip だけ使う）"));
-	root["inputBuffer"] = JsonValue(static_cast<double>(inputBuffer_));
-	root["chordWindow"] = JsonValue(static_cast<double>(chordWindow_));
-	root["clipFade"] = JsonValue(static_cast<double>(clipFade_));
-	root["autoChargeTime"] = JsonValue(static_cast<double>(autoChargeTime_));
-	root["tempo"] = JsonValue(static_cast<double>(globalTempo_));
-
-	JsonValue base = JsonValue::MakeObject();
-	JsonValue bB = JsonValue::MakeArray();
-	JsonValue bY = JsonValue::MakeArray();
-	for (size_t i = 0; i < baseB_.size(); ++i) {
-		JsonValue nb = JsonValue::MakeObject();
-		WriteMove(nb, baseB_[i]);
-		bB.Push(std::move(nb));
-		JsonValue ny = JsonValue::MakeObject();
-		WriteMove(ny, baseY_[i]);
-		bY.Push(std::move(ny));
-	}
-	base["B"] = std::move(bB);
-	base["Y"] = std::move(bY);
-	root["base"] = std::move(base);
-
-	JsonValue routes = JsonValue::MakeObject();
-	for (const auto& r : routes_) {
-		JsonValue n = JsonValue::MakeObject();
-		WriteMove(n, r.second);
-		routes[r.first] = std::move(n);
-	}
-	root["routes"] = std::move(routes);
-
-	JsonValue charge = JsonValue::MakeObject();
-	for (size_t k = 0; k < charges_.size(); ++k) {
-		const MeleeChargeSet& set = charges_[k];
-		JsonValue c = JsonValue::MakeObject();
-		c["holdClip"] = JsonValue(set.holdClip);
-		JsonValue levels = JsonValue::MakeArray();
-		for (const auto& lv : set.levels) {
-			JsonValue n = JsonValue::MakeObject();
-			n["holdTime"] = JsonValue(static_cast<double>(lv.holdTime));
-			WriteMove(n, lv.move);
-			levels.Push(std::move(n));
-		}
-		c["levels"] = std::move(levels);
-		charge[kChargeKeys[k]] = std::move(c);
-	}
-	root["charge"] = std::move(charge);
-
-	JsonValue rehit = JsonValue::MakeArray();
-	for (float t : burstRehitIntervals_) rehit.Push(JsonValue(static_cast<double>(t)));
-	root["burstRehitIntervals"] = std::move(rehit);
-	root["burstMaxHits"] = JsonValue(static_cast<int64_t>(burstMaxHits_));
-	JsonValue hitStops = JsonValue::MakeObject();
-	for (int i = 1; i < kHitStopTierCount; ++i) {
-		hitStops[kHitStopTierNames[i]] = JsonValue(static_cast<double>(hitStopSeconds_[static_cast<size_t>(i)]));
-	}
-	root["hitStopSeconds"] = std::move(hitStops);
-
-	JsonValue buff = JsonValue::MakeObject();
-	buff["lockout"] = JsonValue(static_cast<double>(buffLockout_));
-	buff["releaseLock"] = JsonValue(static_cast<double>(buffReleaseLock_));
-	buff["bladeCoreColor"] = MakeColor(buffBladeCoreColor_);
-	buff["bladeEdgeColor"] = MakeColor(buffBladeEdgeColor_);
-	JsonValue buffLevels = JsonValue::MakeArray();
-	for (const MeleeBuffLevel& b : buffLevels_) {
-		JsonValue n = JsonValue::MakeObject();
-		n["attackScale"] = JsonValue(static_cast<double>(b.attackScale));
-		n["moveScale"] = JsonValue(static_cast<double>(b.moveScale));
-		n["justWindowAdd"] = JsonValue(static_cast<double>(b.justWindowAdd));
-		n["duration"] = JsonValue(static_cast<double>(b.duration));
-		buffLevels.Push(std::move(n));
-	}
-	buff["levels"] = std::move(buffLevels);
-	root["buff"] = std::move(buff);
-
+	VisitTuning(*this, JsonTuning::Writer(root));
 	JsonTuning::SaveFile(kTuningPath, root);
 }
 
@@ -1216,7 +1009,7 @@ void MeleeComboPart::OnImGui() {
 	for (size_t k = 0; k < charges_.size(); ++k) {
 		MeleeChargeSet& set = charges_[k];
 		if (ImGui::TreeNode(kChargeLabels[k])) {
-			InputString("Hold Clip", set.holdClip);
+			ImGuiInput::InputString<kTextBufferSize>("Hold Clip", set.holdClip);
 			if (static_cast<ChargeKind>(k) == ChargeKind::Burst) {
 				ImGui::DragFloat3("Spin Rehit (Gun 0/1/2)", burstRehitIntervals_.data(), 0.005f, 0.0f, kImGuiTimeMax, "%.3f s");
 				ImGui::TextDisabled("回転斬り（Extra Hits）が同じ相手にもう一度当たれるまでの実時間。ヒットストップ中も進む");

@@ -8,49 +8,15 @@
 #include "PepperMacros.h"
 #include "Log.h"
 #include "Object3DManager.h"
+#include "MeshAssetReader.h"
+#include "AssimpModelReader.h"
 
 namespace {
-	// 白のフォールバックテクスチャの各チャンネルの値（0〜255）
-	constexpr uint8_t kWhiteChannel = 255;
 	// マテリアルの既定値（光沢度・粗さ・視差のレイヤー数の下限と上限）
 	constexpr float kDefaultShininess = 50.0f;
 	constexpr float kDefaultRoughness = 0.5f;
 	constexpr float kDefaultParallaxMinLayers = 8.0f;
 	constexpr float kDefaultParallaxMaxLayers = 32.0f;
-	// 三角形の頂点の数
-	constexpr uint32_t kTriangleVertexCount = 3;
-	// .mat に height_map_path が入ったバージョンと、その位置 [バイト]
-	constexpr uint32_t kMatHeightMapMinVersion = 4;
-	constexpr size_t kMatHeightMapPathOffset = 564;
-	// .mat / .mesh / .skel / .anim の先頭の識別子（"MATL" など）の長さ [バイト]
-	constexpr size_t kMagicSize = 4;
-	// ヘッダの uint32 / float 1 個の大きさ [バイト]
-	constexpr size_t kFieldSize = 4;
-	// ファイルに書かれたパスの固定長 [バイト]
-	constexpr size_t kAssetPathLength = 256;
-	// .mat の対応する最大のバージョン
-	constexpr uint32_t kMatMaxVersion = 5;
-	// .mat に normal_map_path が入ったバージョンと、その位置 [バイト]
-	constexpr uint32_t kMatNormalMapMinVersion = 3;
-	constexpr size_t kMatNormalMapPathOffset = 308;
-	// .mesh の v3（tangent 付き）と v4（ヘッダ末尾に包む球）
-	constexpr uint32_t kMeshVersionTangent = 3;
-	constexpr uint32_t kMeshVersionBounds = 4;
-}
-
-/// <summary>
-/// テクスチャ無しマテリアル（色のみ PBR 等）用のフォールバック白テクスチャ。
-/// 無ければ手続き生成して確保し、パスを返す（pack/FS どちらでも確実に存在させる）。
-/// </summary>
-/// <returns>白テクスチャのパス</returns>
-static const std::string& EnsureFallbackWhiteTexture()
-{
-	static const std::string kWhite = "Resources/Textures/white1x1.dds";
-	auto* tm = TextureManager::GetInstance();
-	if (!tm->HasTexture(kWhite)) {
-		tm->CreateSolidColorTexture(kWhite, kWhiteChannel, kWhiteChannel, kWhiteChannel, kWhiteChannel);
-	}
-	return kWhite;
 }
 
 BoundingSphere ComputeBoundingSphere(const std::vector<VertexData>& vertices)
@@ -202,34 +168,17 @@ void ModelInstance::FinishGPU(DirectXCore* dxCore)
 		// テクスチャ無しマテリアル（色のみ PBR 等）や、参照先 DDS が見つからない場合は
 		// 白テクスチャで代用し material.color で色付けする（未登録 SRV バインドのクラッシュ回避）
 		auto* tm = TextureManager::GetInstance();
-		if (sm.textureFilePath.empty()) {
-			sm.textureFilePath = EnsureFallbackWhiteTexture();
-		}
-		tm->LoadTexture(sm.textureFilePath);
-		if (!tm->HasTexture(sm.textureFilePath)) {
-			sm.textureFilePath = EnsureFallbackWhiteTexture();
-			tm->LoadTexture(sm.textureFilePath);
-		}
+		tm->LoadTextureOrWhite(sm.textureFilePath);
 
 		// 法線マップがあればロード。ロードに失敗したら法線マップ無し扱いにする（不正 SRV 回避）
-		if (!sm.normalMapFilePath.empty()) {
-			// 法線マップは線形データ。sRGB としてデガンマされると法線がずれるので Linear で読む
-			tm->LoadTextureLinear(sm.normalMapFilePath);
-			if (!tm->HasTexture(sm.normalMapFilePath)) {
-				sm.normalMapFilePath.clear();
-			}
-		}
+		// 法線マップは線形データ。sRGB としてデガンマされると法線がずれるので Linear で読む
+		tm->LoadLinearTextureOrClear(sm.normalMapFilePath);
 		if (sm.material) {
 			sm.material->useNormalMap = sm.normalMapFilePath.empty() ? 0 : 1;
 		}
 
 		// 視差のハイトマップ（線形データ）。ロードに失敗したら視差なし扱い
-		if (!sm.heightMapFilePath.empty()) {
-			tm->LoadTextureLinear(sm.heightMapFilePath);
-			if (!tm->HasTexture(sm.heightMapFilePath)) {
-				sm.heightMapFilePath.clear();
-			}
-		}
+		tm->LoadLinearTextureOrClear(sm.heightMapFilePath);
 		if (sm.material) {
 			sm.material->useParallax = sm.heightMapFilePath.empty() ? 0 : 1;
 		}
@@ -316,16 +265,15 @@ void ModelInstance::Draw(DirectXCore* dxCore, const std::vector<D3D12_GPU_VIRTUA
 
 void ModelInstance::DrawIdPass(DirectXCore* dxCore)
 {
-	if (loadState_ != LoadState::GPUReady || !indexResource_ || indexCount_ == 0) {
-		return;
-	}
-	dxCore->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferView_);
-	dxCore->GetCommandList()->IASetIndexBuffer(&indexBufferView_);
-	PEPPER_COUNT("DrawCall");
-	dxCore->GetCommandList()->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
+	DrawAllIndices(dxCore);
 }
 
 void ModelInstance::DrawShadowPass(DirectXCore* dxCore)
+{
+	DrawAllIndices(dxCore);
+}
+
+void ModelInstance::DrawAllIndices(DirectXCore* dxCore)
 {
 	if (loadState_ != LoadState::GPUReady || !indexResource_ || indexCount_ == 0) {
 		return;
@@ -431,27 +379,9 @@ void ModelInstance::CreateVertexData(DirectXCore* dxCore)
 
 	if (useDirectStorage_) {
 		// DEFAULT heap に COMMON state でバッファ作成（DStorage の前提）
-		D3D12_HEAP_PROPERTIES heap{}; heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-		D3D12_RESOURCE_DESC desc{};
-		desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-		desc.Width = sizeInBytes;
-		desc.Height = 1; desc.DepthOrArraySize = 1; desc.MipLevels = 1;
-		desc.SampleDesc.Count = 1;
-		desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		HRESULT hr = dxCore->GetDevice()->CreateCommittedResource(
-			&heap, D3D12_HEAP_FLAG_NONE, &desc,
-			D3D12_RESOURCE_STATE_COMMON, nullptr,
-			IID_PPV_ARGS(&pendingVertexResource_));
-		assert(SUCCEEDED(hr));
-
-		// pack 内 .mesh のオフセットを取得して DStorage で直接 VRAM へ転送（積むだけ。バリアとビューは FinishBufferData）
-		uint64_t packOffset = 0, packSize = 0;
-		AssetLocator::GetInstance()->GetPackEntryInfo(meshFilePath_, packOffset, packSize);
-		auto* ds = DStorageManager::GetInstance();
-		ds->EnqueueBufferRead(ds->GetPackFile(),
-			packOffset + vertexFileOffset_,
-			static_cast<uint32_t>(sizeInBytes),
-			pendingVertexResource_.Get(), 0);
+		pendingVertexResource_ = MeshAssetReader::CreateDirectStorageBuffer(dxCore, sizeInBytes);
+		// pack 内 .mesh の区間を DStorage で直接 VRAM へ転送（積むだけ。バリアとビューは FinishBufferData）
+		MeshAssetReader::EnqueueMeshSection(meshFilePath_, vertexFileOffset_, sizeInBytes, pendingVertexResource_.Get());
 		return;
 	} else {
 		// DEFAULT heap に頂点バッファを作成（中間 UPLOAD バッファ経由でアップロード）
@@ -516,26 +446,8 @@ void ModelInstance::CreateIndexData(DirectXCore* dxCore)
 		: sizeof(uint32_t) * modelData_.indices.size();
 
 	if (useDirectStorage_) {
-		D3D12_HEAP_PROPERTIES heap{}; heap.Type = D3D12_HEAP_TYPE_DEFAULT;
-		D3D12_RESOURCE_DESC desc{};
-		desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-		desc.Width = sizeInBytes;
-		desc.Height = 1; desc.DepthOrArraySize = 1; desc.MipLevels = 1;
-		desc.SampleDesc.Count = 1;
-		desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-		HRESULT hr = dxCore->GetDevice()->CreateCommittedResource(
-			&heap, D3D12_HEAP_FLAG_NONE, &desc,
-			D3D12_RESOURCE_STATE_COMMON, nullptr,
-			IID_PPV_ARGS(&pendingIndexResource_));
-		assert(SUCCEEDED(hr));
-
-		uint64_t packOffset = 0, packSize = 0;
-		AssetLocator::GetInstance()->GetPackEntryInfo(meshFilePath_, packOffset, packSize);
-		auto* ds = DStorageManager::GetInstance();
-		ds->EnqueueBufferRead(ds->GetPackFile(),
-			packOffset + indexFileOffset_,
-			static_cast<uint32_t>(sizeInBytes),
-			pendingIndexResource_.Get(), 0);
+		pendingIndexResource_ = MeshAssetReader::CreateDirectStorageBuffer(dxCore, sizeInBytes);
+		MeshAssetReader::EnqueueMeshSection(meshFilePath_, indexFileOffset_, sizeInBytes, pendingIndexResource_.Get());
 		return;
 	} else {
 		indexResource_ = dxCore->CreateDefaultBuffer(
@@ -580,118 +492,6 @@ void ModelInstance::FinishBufferData(DirectXCore* dxCore)
 	indexBufferView_.Format = DXGI_FORMAT_R32_UINT;
 }
 
-Node ModelInstance::ReadNode(aiNode* node)
-{
-	Node result;
-
-	// assimpの行列をSRTに分解する（Decomposeはassimpの関数）
-	aiVector3D scale, translate;
-	aiQuaternion rotate;
-	node->mTransformation.Decompose(scale, rotate, translate);
-
-	// 右手系→左手系の変換
-	result.transform.scale = { scale.x, scale.y, scale.z };               // Scaleはそのまま
-	result.transform.rotate = { rotate.x, -rotate.y, -rotate.z, rotate.w }; // x軸を反転、回転方向が逆なので軸も反転
-	result.transform.translate = { -translate.x, translate.y, translate.z };  // x軸を反転
-
-	// localMatrixを再構築（Quaternion版MakeAffineMatrix）
-	result.localMatrix = MakeAffineMatrix(
-		result.transform.scale, result.transform.rotate, result.transform.translate);
-
-	result.name = node->mName.C_Str();
-	result.children.resize(node->mNumChildren);
-	for (uint32_t childIndex = 0; childIndex < node->mNumChildren; ++childIndex) {
-		result.children[childIndex] = ReadNode(node->mChildren[childIndex]);
-	}
-	return result;
-}
-
-/// <summary>
-/// .mat (MATL) から base_color_path を抽出するヘルパー。
-/// base_color_path は version 直後で全バージョン共通オフセットなので v1〜v5 を許容する。
-/// </summary>
-/// <param name="matPath">.mat のパス</param>
-/// <returns>テクスチャのパス。開けない・形式が違えば空文字</returns>
-static std::string ReadMatBaseColorPath(const std::string& matPath)
-{
-	auto h = AssetLocator::GetInstance()->Open(matPath);
-	if (!h.IsValid()) {
-		return {};
-	}
-
-	char magic[kMagicSize]{};
-	h.Read(magic, kMagicSize);
-	if (std::memcmp(magic, "MATL", kMagicSize) != 0) {
-		return {};
-	}
-
-	uint32_t version = 0;
-	h.Read(&version, kFieldSize);
-	if (version < 1 || version > kMatMaxVersion) {
-		return {};
-	}
-
-	char baseColorPath[kAssetPathLength]{};
-	h.Read(baseColorPath, kAssetPathLength);
-	return std::string(baseColorPath);
-}
-
-/// <summary>.mat (MATL) v3 から normal_map_path を抽出するヘルパー（固定オフセット 308）</summary>
-/// <param name="matPath">.mat のパス</param>
-/// <returns>法線マップのパス。開けない・v3 未満なら空文字</returns>
-static std::string ReadMatNormalMapPath(const std::string& matPath)
-{
-	auto h = AssetLocator::GetInstance()->Open(matPath);
-	if (!h.IsValid()) {
-		return {};
-	}
-
-	char magic[kMagicSize]{};
-	h.Read(magic, kMagicSize);
-	if (std::memcmp(magic, "MATL", kMagicSize) != 0) {
-		return {};
-	}
-
-	uint32_t version = 0;
-	h.Read(&version, kFieldSize);
-	if (version < kMatNormalMapMinVersion) { // v3 から normal_map_path
-		return {};
-	}
-
-	h.Seek(kMatNormalMapPathOffset);  // magic+ver+base(256)+color(16)+enable+shininess+env+useenv+metallic+roughness+shading
-	char normalPath[kAssetPathLength]{};
-	h.Read(normalPath, kAssetPathLength);
-	return std::string(normalPath);
-}
-
-/// <summary>.mat (MATL) v4 から height_map_path を抽出するヘルパー（固定オフセット 564 = v3 の末尾）</summary>
-/// <param name="matPath">.mat のパス</param>
-/// <returns>ハイトマップのパス。開けない・v4 未満なら空文字</returns>
-static std::string ReadMatHeightMapPath(const std::string& matPath)
-{
-	auto h = AssetLocator::GetInstance()->Open(matPath);
-	if (!h.IsValid()) {
-		return {};
-	}
-
-	char magic[kMagicSize]{};
-	h.Read(magic, kMagicSize);
-	if (std::memcmp(magic, "MATL", kMagicSize) != 0) {
-		return {};
-	}
-
-	uint32_t version = 0;
-	h.Read(&version, kFieldSize);
-	if (version < kMatHeightMapMinVersion) { // v4 から height_map_path
-		return {};
-	}
-
-	h.Seek(kMatHeightMapPathOffset);
-	char heightPath[kAssetPathLength]{};
-	h.Read(heightPath, kAssetPathLength);
-	return std::string(heightPath);
-}
-
 void ModelInstance::LoadMeshBinary(const std::string& directoryPath, const std::string& filename)
 {
 	// Cooker (tools/Python/cook_assets.py) が出力した .mesh バイナリ（v3 / v4）を直読みする。
@@ -711,36 +511,17 @@ void ModelInstance::LoadMeshBinary(const std::string& directoryPath, const std::
 		return;
 	}
 
-	char magic[kMagicSize]{};
-	h.Read(magic, kMagicSize);
-	if (std::memcmp(magic, "MESH", kMagicSize) != 0) {
+	MeshAssetReader::MeshHeader header;
+	if (!MeshAssetReader::ReadHeader(h, header)) {
 		return;
 	}
-
-	uint32_t version = 0, flags = 0, vertexCount = 0, indexCount = 0, submeshCount = 0;
-	uint32_t vertexOffset = 0, indexOffset = 0, skinOffset = 0, submeshOffset = 0;
-	h.Read(&version, kFieldSize);
-	h.Read(&flags, kFieldSize);
-	h.Read(&vertexCount, kFieldSize);
-	h.Read(&indexCount, kFieldSize);
-	h.Read(&submeshCount, kFieldSize);
-	h.Read(&vertexOffset, kFieldSize);
-	h.Read(&indexOffset, kFieldSize);
-	h.Read(&skinOffset, kFieldSize);
-	h.Read(&submeshOffset, kFieldSize);
-
-	if (version != kMeshVersionTangent && version != kMeshVersionBounds) { // v3 = tangent 付き、v4 = v3 ＋ヘッダ末尾に包む球
+	if (!MeshAssetReader::IsSupportedVersion(header.version)) { // v3 = tangent 付き、v4 = v3 ＋ヘッダ末尾に包む球
 		return;
 	}
-
 	// skeleton_path は今は使わない（スキニングモデルは別経路）
-	h.Seek(h.GetPosition() + kAssetPathLength);
-
-	if (version >= kMeshVersionBounds) {
-		float sphere[4]{};
-		h.Read(sphere, sizeof(sphere));
-		bounds_.center = { sphere[0], sphere[1], sphere[2] };
-		bounds_.radius = sphere[3];
+	if (header.hasBounds) {
+		bounds_.center = header.boundsCenter;
+		bounds_.radius = header.boundsRadius;
 	}
 
 	// 静的 .mesh はノード階層を持たないので rootNode の localMatrix を単位行列にしておく
@@ -748,50 +529,20 @@ void ModelInstance::LoadMeshBinary(const std::string& directoryPath, const std::
 
 	// GPU フェーズで使うメタ情報を保持
 	meshFilePath_     = filePath;
-	vertexFileOffset_ = vertexOffset;
-	vertexCount_      = vertexCount;
-	indexFileOffset_  = indexOffset;
-	indexCount_       = indexCount;
+	vertexFileOffset_ = header.vertexOffset;
+	vertexCount_      = header.vertexCount;
+	indexFileOffset_  = header.indexOffset;
+	indexCount_       = header.indexCount;
 
 	// pack モード + DStorage 利用可能なら CPU 経由をスキップして VRAM 直行
-	auto* loc = AssetLocator::GetInstance();
-	auto* ds  = DStorageManager::GetInstance();
-	useDirectStorage_ = loc->IsPackMode() && ds->IsInitialized() && ds->GetPackFile();
-
+	useDirectStorage_ = MeshAssetReader::CanUseDirectStorage();
 	if (!useDirectStorage_) {
-		// 頂点
-		modelData_.vertices.resize(vertexCount);
-		h.ReadAt(vertexOffset, modelData_.vertices.data(),
-		         static_cast<size_t>(vertexCount) * sizeof(VertexData));
-
-		// インデックス
-		modelData_.indices.resize(indexCount);
-		h.ReadAt(indexOffset, modelData_.indices.data(),
-		         static_cast<size_t>(indexCount) * sizeof(uint32_t));
+		MeshAssetReader::ReadGeometry(h, header, modelData_);
 	}
 
 	// 全 submesh を読み、部位別マテリアルとして保持する
-	if (submeshCount > 0) {
-		h.Seek(submeshOffset);
-		submeshes_.clear();
-		submeshes_.reserve(submeshCount);
-		for (uint32_t i = 0; i < submeshCount; ++i) {
-			uint32_t idxStart = 0, idxCount = 0;
-			h.Read(&idxStart, kFieldSize);
-			h.Read(&idxCount, kFieldSize);
-			char matPath[kAssetPathLength]{};
-			h.Read(matPath, kAssetPathLength);
-
-			RenderSubmesh sm;
-			sm.indexStart = idxStart;
-			sm.indexCount = idxCount;
-			sm.matFilePath = std::string(matPath);
-			// .mat を開いて base_color_path / normal_map_path を取得（GPU 前でも AssetLocator で読める）
-			sm.textureFilePath = ReadMatBaseColorPath(sm.matFilePath);
-			sm.normalMapFilePath = ReadMatNormalMapPath(sm.matFilePath);
-			sm.heightMapFilePath = ReadMatHeightMapPath(sm.matFilePath);
-			submeshes_.push_back(std::move(sm));
-		}
+	if (header.submeshCount > 0) {
+		submeshes_ = MeshAssetReader::ReadSubmeshes(h, header, true);
 
 		// 後方互換: submesh[0] を既存メンバへ反映
 		matFilePath_ = submeshes_[0].matFilePath;
@@ -805,63 +556,16 @@ void ModelInstance::LoadModel(const std::string& directoryPath, const std::strin
 	Assimp::Importer importer;
 	std::string filePath = directoryPath + "/" + filename;
 
-	const aiScene* scene = importer.ReadFile(filePath.c_str(),
-		aiProcess_FlipWindingOrder | aiProcess_FlipUVs | aiProcess_Triangulate | aiProcess_CalcTangentSpace);
+	const aiScene* scene = importer.ReadFile(filePath.c_str(), AssimpModelReader::GetImportFlags());
 	assert(scene->HasMeshes());
 
 	for (uint32_t meshIndex = 0; meshIndex < scene->mNumMeshes; ++meshIndex) {
-		aiMesh* mesh = scene->mMeshes[meshIndex];
-		assert(mesh->HasNormals());
-		assert(mesh->HasTextureCoords(0));
-
-		// 複数メッシュ対応：このmeshの頂点が始まる位置を記録
-		uint32_t vertexOffset = static_cast<uint32_t>(modelData_.vertices.size());
-
-		// 頂点解析
-		for (uint32_t vertexIndex = 0; vertexIndex < mesh->mNumVertices; ++vertexIndex) {
-			aiVector3D& position = mesh->mVertices[vertexIndex];
-			aiVector3D& normal = mesh->mNormals[vertexIndex];
-			aiVector3D& texcoord = mesh->mTextureCoords[0][vertexIndex];
-
-			VertexData vertex;
-			vertex.position = { -position.x, position.y, position.z, 1.0f };
-			vertex.normal = { -normal.x, normal.y, normal.z };
-			vertex.texcoord = { texcoord.x, texcoord.y };
-			// tangent（X 反転と整合。handedness は簡易に +1）
-			vertex.tangent = { 1.0f, 0.0f, 0.0f, 1.0f };
-			if (mesh->HasTangentsAndBitangents()) {
-				aiVector3D& tangent = mesh->mTangents[vertexIndex];
-				vertex.tangent = { -tangent.x, tangent.y, tangent.z, 1.0f };
-			}
-			modelData_.vertices.push_back(vertex);
-		}
-
-		// Index解析
-		for (uint32_t faceIndex = 0; faceIndex < mesh->mNumFaces; ++faceIndex) {
-			aiFace& face = mesh->mFaces[faceIndex];
-			assert(face.mNumIndices == kTriangleVertexCount);
-
-			for (uint32_t element = 0; element < face.mNumIndices; ++element) {
-				uint32_t vertexIndex = face.mIndices[element];
-				modelData_.indices.push_back(vertexOffset + vertexIndex);
-			}
-		}
+		AssimpModelReader::AppendMeshGeometry(scene->mMeshes[meshIndex], modelData_);
 	}
 
-	// Material解析
-	for (uint32_t materialIndex = 0; materialIndex < scene->mNumMaterials; ++materialIndex) {
-		aiMaterial* material = scene->mMaterials[materialIndex];
-		if (material->GetTextureCount(aiTextureType_DIFFUSE) != 0) {
-			aiString textureFilePath;
-			material->GetTexture(aiTextureType_DIFFUSE, 0, &textureFilePath);
-			// モデルファイルのあるディレクトリを基準にテクスチャパスを解決
-			std::string modelDirectory = std::filesystem::path(filePath).parent_path().string();
-			std::filesystem::path fullPath = std::filesystem::path(modelDirectory) / textureFilePath.C_Str();
-			modelData_.materialData.textureFilePath = fullPath.lexically_normal().string();
-		}
-	}
+	AssimpModelReader::ReadDiffuseTexture(scene, filePath, modelData_.materialData);
 
-	modelData_.rootNode = ReadNode(scene->mRootNode);
+	modelData_.rootNode = AssimpModelReader::ReadNode(scene->mRootNode);
 
 	assert(!modelData_.indices.empty() && "indices is empty!");
 }

@@ -7,41 +7,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include "MathUtility.h"
 
 namespace {
-	// これより短いベクトルは長さ 0 とみなす
-	constexpr float kNearZeroLength = 1e-6f;
+	// 向きが決まらない時の向き（+Z）
+	constexpr Vector3 kNormalizeFallbackDir{ 0.0f, 0.0f, 1.0f };
 	// 最低高さのなめらかさの下限（0 割りを防ぐ）[m]
 	constexpr float kMinYSoftnessFloor = 1e-4f;
 	// これより短いピッチのフェード・回転キーの間隔は 0 とみなす
 	constexpr float kNearZeroProgress = 1e-6f;
 
-	/// <summary>ベクトルを正規化する</summary>
-	/// <param name="v">正規化するベクトル</param>
-	/// <returns>単位ベクトル。長さがほぼ 0 なら +Z</returns>
-	Vector3 SafeNormalize(const Vector3& v) {
-		float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-		if (len < kNearZeroLength) {
-			return { 0.0f, 0.0f, 1.0f };
-		}
-		return { v.x / len, v.y / len, v.z / len };
-	}
-
-	/// <summary>
-	/// オイラー角をクォータニオンにする。カメラの SetRotate と EulerFromQuaternion が使う
-	/// MakeRotateMatrix(Vector3)=Rz*Ry*Rx 規約に一致させる。
-	/// MakeRotateMatrix(Multiply(a,b)) = M(b)*M(a) の逆順合成になるため、
-	/// Rz*Ry*Rx を得るには qx→qy→qz の順で Multiply する（engine の QuaternionFromEuler は
-	/// 逆順で Rx*Ry*Rz になり、ここでは使えない）
-	/// </summary>
-	/// <param name="e">オイラー角 [ラジアン]（pitch/yaw/roll）</param>
-	/// <returns>クォータニオン</returns>
-	Quaternion EulerToQuatZYX(const Vector3& e) {
-		Quaternion qx = MakeRotateAxisAngleQuaternion({ 1.0f, 0.0f, 0.0f }, e.x);
-		Quaternion qy = MakeRotateAxisAngleQuaternion({ 0.0f, 1.0f, 0.0f }, e.y);
-		Quaternion qz = MakeRotateAxisAngleQuaternion({ 0.0f, 0.0f, 1.0f }, e.z);
-		return Multiply(Multiply(qx, qy), qz);
-	}
 }
 
 void RailCameraController::Initialize(Camera* camera) {
@@ -79,7 +54,7 @@ void RailCameraController::Update(float deltaTime) {
 		const float eps = 0.01f;
 		const Vector3 p0 = cameraPath_->Sample((std::min)(progress_, 1.0f - eps));
 		const Vector3 p1 = cameraPath_->Sample((std::min)(progress_ + eps, 1.0f));
-		const Vector3 fwd = SafeNormalize({ p1.x - p0.x, p1.y - p0.y, p1.z - p0.z });
+		const Vector3 fwd = SafeNormalize(Subtract(p1, p0), kNormalizeFallbackDir);
 		euler = { -std::asin(std::clamp(fwd.y, -1.0f, 1.0f)),
 				  std::atan2(fwd.x, fwd.z),
 				  0.0f };
@@ -114,8 +89,8 @@ void RailCameraController::Update(float deltaTime) {
 			float u = denom > kNearZeroProgress ? (progress_ - A->t) / denom : 0.0f;
 			u = std::clamp(u, 0.0f, 1.0f);
 			const float uu = A->easeToNext.Evaluate(u);
-			const Quaternion q = Slerp(EulerToQuatZYX(A->rotate),
-									   EulerToQuatZYX(B->rotate), uu);
+			const Quaternion q = Slerp(QuaternionFromEulerAxes(A->rotate),
+									   QuaternionFromEulerAxes(B->rotate), uu);
 			euler = EulerFromQuaternion(q);
 		}
 	}

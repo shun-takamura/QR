@@ -25,30 +25,6 @@ namespace {
 	// 破片の回転の速さの上限 [rad/秒]（−6〜6）
 	constexpr float kChunkMaxSpinRadPerSec = 6.0f;
 
-	/// <summary>部品のローカルの点をワールドへ（回転は描画と同じ MakeAffineMatrix の Rx·Ry·Rz）</summary>
-	/// <param name="local">ローカルの点</param>
-	/// <param name="rotate">部品の回転 [rad]</param>
-	/// <returns>回転した点（平行移動は含まない）</returns>
-	Vector3 Rotate(const Vector3& local, const Vector3& rotate) {
-		const Matrix4x4 m = MakeAffineMatrix(Transform{ { 1.0f, 1.0f, 1.0f }, rotate, { 0.0f, 0.0f, 0.0f } });
-		return TransformMatrix(local, m);
-	}
-
-	/// <summary>ベクトルの和</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルの差</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a − b</returns>
-	Vector3 Sub(const Vector3& a, const Vector3& b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
-	/// <summary>ベクトルのスカラー倍</summary>
-	/// <param name="a">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>a × s</returns>
-	Vector3 Scale(const Vector3& a, float s) { return { a.x * s, a.y * s, a.z * s }; }
 }
 
 void ObstacleDebris::Initialize(IObstacleDebrisHost* host) {
@@ -143,18 +119,18 @@ void ObstacleDebris::SpawnFall(const FallDef& def, const Vector3& pos, const Vec
 	m.position = pos;
 	m.hinged = true;
 	m.pivotLocal = def.pivot;
-	m.pivotWorld = Add(pos, Rotate(def.pivot, rotate));
+	m.pivotWorld = Add(pos, RotateByEuler(def.pivot, rotate));
 	m.baseRoll = rotate.z;
 	m.hingeAccel = def.hingeAccel;
 	m.releaseAngle = DegToRad(def.releaseDeg);
 	m.angularVelocity = 0.0f;
 
 	// 倒す向き：tip が下がる方。どちらも同じだけ下がる（まっすぐ立つ岩）なら、awayFrom から離れる方
-	const Vector3 arm = Sub(def.tip, def.pivot);
+	const Vector3 arm = Subtract(def.tip, def.pivot);
 	auto tipAt = [&](float sign) {
 		Vector3 r = rotate;
 		r.z += sign * kTipProbeAngleRad;
-		return Add(m.pivotWorld, Rotate(arm, r));
+		return Add(m.pivotWorld, RotateByEuler(arm, r));
 	};
 	const Vector3 plus = tipAt(1.0f);
 	const Vector3 minus = tipAt(-1.0f);
@@ -177,7 +153,7 @@ void ObstacleDebris::SpawnChunks(const ChunkDef& def, const Vector3& pos, const 
 	if (def.prefab.empty() || def.count <= 0) {
 		return;
 	}
-	const Vector3 center = Add(pos, Rotate(def.origin, rotate));
+	const Vector3 center = Add(pos, RotateByEuler(def.origin, rotate));
 	for (int i = 0; i < def.count; ++i) {
 		const Vector3 at{ center.x + RandRange(-def.spread, def.spread),
 		                  center.y + RandRange(-def.spread, def.spread),
@@ -191,7 +167,7 @@ void ObstacleDebris::SpawnChunks(const ChunkDef& def, const Vector3& pos, const 
 
 		// 上寄りの向きへはじく
 		Vector3 dir{ RandRange(-1.0f, 1.0f), RandRange(-kChunkDirMinY, 1.0f), RandRange(-1.0f, 1.0f) };
-		const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+		const float len = Length(dir);
 		dir = len > kTinyEpsilon ? Scale(dir, 1.0f / len) : Vector3{ 0.0f, 1.0f, 0.0f };
 
 		Moving m;
@@ -214,26 +190,26 @@ void ObstacleDebris::Update(float dt) {
 	for (Moving& m : moving_) {
 		m.life += dt;
 		if (m.hinged) {
-			const Vector3 centerBefore = Add(m.position, Rotate(m.centerLocal, m.rotate));
+			const Vector3 centerBefore = Add(m.position, RotateByEuler(m.centerLocal, m.rotate));
 			m.angularVelocity += m.hingeAccel * dt;
 			m.angle += m.angularVelocity * dt;
 			m.rotate.z = m.baseRoll + m.direction * m.angle;
 			// 支点が動かないように原点を置き直す
-			m.position = Sub(m.pivotWorld, Rotate(m.pivotLocal, m.rotate));
+			m.position = Subtract(m.pivotWorld, RotateByEuler(m.pivotLocal, m.rotate));
 			if (m.angle >= m.releaseAngle) {
 				// 外れる：真ん中の今の速さを引き継ぎ、以後は真ん中を中心に回りながら落ちる
-				const Vector3 centerNow = Add(m.position, Rotate(m.centerLocal, m.rotate));
-				m.velocity = Scale(Sub(centerNow, centerBefore), 1.0f / dt);
+				const Vector3 centerNow = Add(m.position, RotateByEuler(m.centerLocal, m.rotate));
+				m.velocity = Scale(Subtract(centerNow, centerBefore), 1.0f / dt);
 				m.spin = { 0.0f, 0.0f, m.direction * m.angularVelocity };
 				m.hinged = false;
 			}
 		} else {
 			// 回る中心のワールド位置を放物線で進め、そこから原点を戻す
-			Vector3 center = Add(m.position, Rotate(m.centerLocal, m.rotate));
+			Vector3 center = Add(m.position, RotateByEuler(m.centerLocal, m.rotate));
 			m.velocity.y -= gravity_ * dt;
 			center = Add(center, Scale(m.velocity, dt));
 			m.rotate = Add(m.rotate, Scale(m.spin, dt));
-			m.position = Sub(center, Rotate(m.centerLocal, m.rotate));
+			m.position = Subtract(center, RotateByEuler(m.centerLocal, m.rotate));
 		}
 		Apply(m);
 	}

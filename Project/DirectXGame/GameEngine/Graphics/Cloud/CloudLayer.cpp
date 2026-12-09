@@ -1,4 +1,5 @@
 #include "CloudLayer.h"
+#include "DefaultTextures.h"
 
 #include "DirectXCore.h"
 #include "TextureManager.h"
@@ -25,12 +26,6 @@ namespace {
 	// 縁の光の散乱の偏り g の上限
 	constexpr float kMaxRimG = 0.95f;
 
-	/// <summary>小数部だけを取り 0〜1 に折り返す</summary>
-	/// <param name="v">値</param>
-	/// <returns>0 以上 1 未満の値</returns>
-	float Wrap01(float v) {
-		return v - std::floor(v);
-	}
 }
 
 CloudLayer::CloudLayer() = default;
@@ -58,21 +53,17 @@ void CloudLayer::Update(float deltaTime, const Vector3& eyePosition)
 	time_ += deltaTime;
 
 	// 風 [m/s] を UV の速度に直して積む。UV は 1 で1周なので折り返しても見た目は変わらない
-	const auto scroll = [deltaTime](Vector2& offset, const Vector2& wind, float scale) {
-		offset.x = Wrap01(offset.x - wind.x / scale * deltaTime);
-		offset.y = Wrap01(offset.y - wind.y / scale * deltaTime);
-	};
 	const float shapeScale = (std::max)(params_.shapeScale, 1.0f);
 	const float detailScale = (std::max)(params_.detailScale, 1.0f);
 	const float maskScale = (std::max)(params_.maskScale, 1.0f);
 	const float evolveScale = (std::max)(params_.evolveScale, 1.0f);
-	scroll(shapeOffset_, params_.shapeWind, shapeScale);
-	scroll(detailOffset_, params_.detailWind, detailScale);
-	scroll(maskOffset_, params_.maskWind, maskScale);
-	scroll(evolveOffset_, params_.evolveWind, evolveScale);
+	shapeOffset_ = ScrollUv(shapeOffset_, params_.shapeWind, shapeScale, deltaTime);
+	detailOffset_ = ScrollUv(detailOffset_, params_.detailWind, detailScale, deltaTime);
+	maskOffset_ = ScrollUv(maskOffset_, params_.maskWind, maskScale, deltaTime);
+	evolveOffset_ = ScrollUv(evolveOffset_, params_.evolveWind, evolveScale, deltaTime);
 	// もこもこは形（大）と同じ風で流す（こぶだけが雲の上を滑って見えないように）
 	const float mokoScale = (std::max)(params_.mokoScale, 1.0f);
-	scroll(mokoOffset_, params_.shapeWind, mokoScale);
+	mokoOffset_ = ScrollUv(mokoOffset_, params_.shapeWind, mokoScale, deltaTime);
 
 	const float swingA = std::sin(kTwoPi * time_ / (std::max)(params_.swingPeriodA, kMinSwingPeriod));
 	const float swingB = std::sin(kTwoPi * time_ / (std::max)(params_.swingPeriodB, kMinSwingPeriod));
@@ -179,7 +170,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> CloudLayer::CreateDisabledConstantBuffer(
 
 const char* CloudLayer::GetFallbackTexturePath()
 {
-	return "Resources/Textures/white1x1.dds";
+	return DefaultTextures::kWhite;
 }
 
 void CloudLayer::OnImGui()

@@ -6,7 +6,7 @@
 #include "MathUtility.h"
 #include "Quaternion.h"
 #include "Json/JsonValue.h"
-#include "Json/JsonVector.h"
+#include "Json/JsonTuningIO.h"
 
 #include <cmath>
 
@@ -19,8 +19,12 @@ namespace {
 	constexpr const char* kEffectKeys[MechThrusters::kSizeCount] = { nullptr, "smallEffect", "mediumEffect", "largeEffect" };
 	// 向きと真下の内積がこれより大きければ、すでに真下を向いているとみなす
 	constexpr float kAlreadyDownCos = 0.9999f;
+	// スラスターの噴射の向き（真下）
+	constexpr Vector3 kDownDir{ 0.0f, -1.0f, 0.0f };
 	// 回転軸の長さがこれ以下なら X 軸を使う（真上を向いているとき）
 	constexpr float kMinAxisLength = 1e-5f;
+	// 回転軸が決まらない時の軸（+X）
+	constexpr Vector3 kFallbackAxis{ 1.0f, 0.0f, 0.0f };
 	// 背中のスラスターの左右の位置（Spine2 から）[m]
 	constexpr float kBackMountOffsetX = 1.3f;
 	// 背中のスラスターの高さ（Spine2 から）[m]
@@ -39,29 +43,6 @@ namespace {
 	const char* kMountNames[MechThrusters::kCount] = { "Back L", "Back R", "Calf L", "Calf R" };
 	const char* kMountKeys[MechThrusters::kCount] = { "backLeft", "backRight", "calfLeft", "calfRight" };
 
-	/// <summary>
-	/// エフェクトの -Y（噴く向き）を dir へ向けるオイラー角を求める（EffectInstance の MakeRotateMatrix(Vector3) の規約）。
-	/// 筒は Y まわりに対称なので最短の回転でよい。回転の向きの規約に頼らず、回した結果で符号を確かめる
-	/// </summary>
-	/// <param name="dir">噴かせたい向き（長さは問わない）</param>
-	/// <returns>オイラー角 [ラジアン]。すでに -Y を向いていれば 0</returns>
-	Vector3 EulerAimingDown(const Vector3& dir) {
-		const Vector3 from = { 0.0f, -1.0f, 0.0f };
-		const Vector3 to = Normalize(dir);
-		const float c = Dot(from, to);
-		if (c > kAlreadyDownCos) {
-			return { 0.0f, 0.0f, 0.0f };
-		}
-		Vector3 axis = { from.y * to.z - from.z * to.y, from.z * to.x - from.x * to.z, from.x * to.y - from.y * to.x };
-		const float axisLength = std::sqrt(Dot(axis, axis));
-		axis = axisLength > kMinAxisLength ? Vector3{ axis.x / axisLength, axis.y / axisLength, axis.z / axisLength } : Vector3{ 1.0f, 0.0f, 0.0f };
-		const float angle = std::acos(c < -1.0f ? -1.0f : c);
-		Quaternion q = MakeRotateAxisAngleQuaternion(axis, angle);
-		if (Dot(TransformMatrix(from, MakeRotateMatrix(q)), to) < 0.0f) {
-			q = MakeRotateAxisAngleQuaternion(axis, -angle);
-		}
-		return EulerFromQuaternion(q);
-	}
 }
 
 MechThrusters::MechThrusters(Preset preset) {
@@ -136,7 +117,7 @@ void MechThrusters::Update(const AnimatedObject3DInstance* mech, const Sizes& si
 		if (followBody_) {
 			// 機体の向きで回した噴く向きへ（ずらしの角度 → 機体の回転の順）
 			const Vector3 dir = TransformMatrix(TransformMatrix({ 0.0f, -1.0f, 0.0f }, MakeRotateMatrix(rotation)), body);
-			em->SetRotation(handles_[i], EulerAimingDown(dir));
+			em->SetRotation(handles_[i], EulerRotatingFromTo(kDownDir, dir, kAlreadyDownCos, kFallbackAxis, kMinAxisLength));
 		} else {
 			em->SetRotation(handles_[i], rotation);
 		}
@@ -174,50 +155,37 @@ MechThrusters::Sizes MechThrusters::FromThrust(float thrust) const {
 	return All(Size::Large);
 }
 
+template <class Self, class Visitor>
+void MechThrusters::VisitTuning(Self& self, const Visitor& v) {
+	for (std::size_t i = 0; i < kSizeCount; ++i) {
+		if (kEffectKeys[i]) {
+			v(kEffectKeys[i], self.effects_[i]);
+		}
+	}
+	v("smallBelow", self.smallBelow_);
+	v("mediumBelow", self.mediumBelow_);
+	v("neutralLevel", self.neutralLevel_);
+	v("moveThreshold", self.moveThreshold_);
+	v("followBody", self.followBody_);
+	for (int i = 0; i < kCount; ++i) {
+		v.Section(kMountKeys[i], [&self, i](const auto& m) {
+			m("bone", self.mounts_[i].bone);
+			m("offset", self.mounts_[i].offset);
+			m("rotationDegrees", self.mounts_[i].rotationDegrees);
+		});
+	}
+}
+
 void MechThrusters::LoadTuning(const JsonValue& node) {
 	if (!node.IsObject()) {
 		return;
 	}
-	for (std::size_t i = 0; i < kSizeCount; ++i) {
-		if (kEffectKeys[i]) {
-			effects_[i] = node[kEffectKeys[i]].AsString(effects_[i]);
-		}
-	}
-	smallBelow_ = static_cast<float>(node["smallBelow"].AsDouble(smallBelow_));
-	mediumBelow_ = static_cast<float>(node["mediumBelow"].AsDouble(mediumBelow_));
-	neutralLevel_ = static_cast<int>(node["neutralLevel"].AsDouble(neutralLevel_));
-	moveThreshold_ = static_cast<float>(node["moveThreshold"].AsDouble(moveThreshold_));
-	followBody_ = node["followBody"].AsBool(followBody_);
-	for (int i = 0; i < kCount; ++i) {
-		const JsonValue& m = node[kMountKeys[i]];
-		if (!m.IsObject()) {
-			continue;
-		}
-		mounts_[i].bone = m["bone"].AsString(mounts_[i].bone);
-		mounts_[i].offset = ReadVector3(m["offset"], mounts_[i].offset);
-		mounts_[i].rotationDegrees = ReadVector3(m["rotationDegrees"], mounts_[i].rotationDegrees);
-	}
+	VisitTuning(*this, JsonTuning::Reader(node));
 }
 
 void MechThrusters::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	for (std::size_t i = 0; i < kSizeCount; ++i) {
-		if (kEffectKeys[i]) {
-			node[kEffectKeys[i]] = JsonValue(effects_[i]);
-		}
-	}
-	node["smallBelow"] = JsonValue(static_cast<double>(smallBelow_));
-	node["mediumBelow"] = JsonValue(static_cast<double>(mediumBelow_));
-	node["neutralLevel"] = JsonValue(static_cast<double>(neutralLevel_));
-	node["moveThreshold"] = JsonValue(static_cast<double>(moveThreshold_));
-	node["followBody"] = JsonValue(followBody_);
-	for (int i = 0; i < kCount; ++i) {
-		JsonValue m = JsonValue::MakeObject();
-		m["bone"] = JsonValue(mounts_[i].bone);
-		m["offset"] = MakeVector3(mounts_[i].offset);
-		m["rotationDegrees"] = MakeVector3(mounts_[i].rotationDegrees);
-		node[kMountKeys[i]] = m;
-	}
+	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
 void MechThrusters::OnImGui() {

@@ -12,16 +12,13 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3u² − 2u³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3u² − 2u³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 時間の長さの下限 [秒]（これ以下ならすぐ終わったものとして扱う）
 	constexpr float kMinSeconds = 1e-3f;
 	// スラスターごとに咳き込み始めをずらす幅の最大 [秒]
@@ -51,23 +48,6 @@ namespace {
 	// ボス戦の膝つき（rig_player_mech.py --body-clips の Kneel。1 回きり・最後のコマで止める）
 	constexpr const char* kKneelClip = "Resources/Models/Player/PlayerModel/PlayerModel_Kneel.anim";
 
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="u">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		return u * u * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * u);
-	}
-
-	/// <summary>角度を −π〜π に収める</summary>
-	/// <param name="a">角度 [ラジアン]</param>
-	/// <returns>−π〜π の角度 [ラジアン]</returns>
-	float WrapAngle(float a) {
-		while (a > kPi) a -= 2.0f * kPi;
-		while (a < -kPi) a += 2.0f * kPi;
-		return a;
-	}
-
 	/// <summary>エーテル化の演出の名前（kEtherPrefix で始まる）かを返す</summary>
 	/// <param name="name">名前</param>
 	/// <returns>kEtherPrefix で始まれば true</returns>
@@ -75,21 +55,6 @@ namespace {
 		return name.rfind(kEtherPrefix, 0) == 0;
 	}
 
-	/// <summary>色の RGB に tint を掛ける（α はそのまま）</summary>
-	/// <param name="color">掛ける色（書き換える）</param>
-	/// <param name="tint">RGB ごとの倍率</param>
-	void Tint(Vector4& color, const Vector3& tint) {
-		color.x *= tint.x;
-		color.y *= tint.y;
-		color.z *= tint.z;
-	}
-
-	/// <summary>行列の平行移動の成分を取り出す</summary>
-	/// <param name="m">行列</param>
-	/// <returns>位置</returns>
-	Vector3 Translation(const Matrix4x4& m) {
-		return { m.m[3][0], m.m[3][1], m.m[3][2] };
-	}
 }
 
 PlayerDeathPart::PlayerDeathPart()
@@ -269,7 +234,7 @@ bool PlayerDeathPart::RefreshBody(float& minY, float& maxY) {
 	maxY = -kHugeHeight;
 	for (size_t i = 0; i < count; ++i) {
 		const Joint& joint = skeleton.joints[i];
-		jointPositions_[i] = Translation(player_->GetJointWorldMatrix(joint.name));
+		jointPositions_[i] = MatrixTranslation(player_->GetJointWorldMatrix(joint.name));
 		jointParents_[i] = joint.parent ? *joint.parent : -1;
 		minY = (std::min)(minY, jointPositions_[i].y);
 		maxY = (std::max)(maxY, jointPositions_[i].y);
@@ -317,7 +282,7 @@ void PlayerDeathPart::EmitStrands(float planeHeight, float deltaTime) {
 			const Vector3& a = jointPositions_[i];
 			const Vector3& b = parent >= 0 ? jointPositions_[parent] : a;
 			const float u = unit(random_);
-			Vector3 p = { a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u, a.z + (b.z - a.z) * u };
+			Vector3 p = Lerp(a, b, u);
 			if (p.y < planeHeight - band || p.y > planeHeight + band) {
 				continue;
 			}
@@ -401,7 +366,7 @@ void PlayerDeathPart::Update(float deltaTime) {
 		const float from = minY - (noiseAmplitude_ + kUnravelStartMargin) * s;
 		const float to = maxY + (edgeWidth_ + noiseAmplitude_) * s;
 		const float u = unravelSeconds_ > kMinSeconds ? stateTime_ / unravelSeconds_ : 1.0f;
-		planeHeight_ = from + (to - from) * SmoothStep01(u);
+		planeHeight_ = from + (to - from) * Easing::SmoothStep01(u);
 		ApplyDissolve(planeHeight_);
 		EmitStrands(planeHeight_, deltaTime);
 		if (u >= 1.0f) {
@@ -442,7 +407,7 @@ void PlayerDeathPart::ApplyCamera(Camera& camera) const {
 		return;
 	}
 	const float blendSeconds = kind_ == Kind::Boss ? bossCamOrbitSeconds_ : cameraBlendSeconds_;
-	const float w = blendSeconds > kMinSeconds ? SmoothStep01(elapsed_ / blendSeconds) : 1.0f;
+	const float w = blendSeconds > kMinSeconds ? Easing::SmoothStep01(elapsed_ / blendSeconds) : 1.0f;
 	if (w <= 0.0f) {
 		return;
 	}
@@ -456,7 +421,7 @@ void PlayerDeathPart::ApplyCamera(Camera& camera) const {
 float PlayerDeathPart::LookHeight(float from) const {
 	// 見上げる：ほどけ始め（Prelude＋Glow の後）から注視点を from から頭の上へ上げる
 	const float lookStart = PreludeSeconds() + glowSeconds_;
-	const float up = cameraLookUpSeconds_ > kMinSeconds ? SmoothStep01((elapsed_ - lookStart) / cameraLookUpSeconds_) : 1.0f;
+	const float up = cameraLookUpSeconds_ > kMinSeconds ? Easing::SmoothStep01((elapsed_ - lookStart) / cameraLookUpSeconds_) : 1.0f;
 	return from + (cameraLookTo_ - from) * up;
 }
 
@@ -503,10 +468,9 @@ void PlayerDeathPart::ApplyRailCamera(Camera& camera, float w) const {
 	// 寄る：胸までの距離を縮める
 	const Vector3 eye = camera.GetTranslate();
 	const float keep = 1.0f - cameraApproach_ * w;
-	const Vector3 newEye = { pivot.x + (eye.x - pivot.x) * keep, pivot.y + (eye.y - pivot.y) * keep,
-		pivot.z + (eye.z - pivot.z) * keep };
+	const Vector3 newEye = Lerp(pivot, eye, keep);
 
-	const Vector3 look = { target.x - newEye.x, target.y - newEye.y, target.z - newEye.z };
+	const Vector3 look = Subtract(target, newEye);
 	const float lookYaw = std::atan2(look.x, look.z);
 	const float lookPitch = -std::atan2(look.y, std::sqrt(look.x * look.x + look.z * look.z));
 	const Vector3 rot = camera.GetRotate();
@@ -522,7 +486,7 @@ Vector3 PlayerDeathPart::GetBodyGlow() const {
 	float k = 0.0f;
 	switch (state_) {
 	case State::Glow:
-		k = glowSeconds_ > kMinSeconds ? SmoothStep01(stateTime_ / glowSeconds_) : 1.0f;
+		k = glowSeconds_ > kMinSeconds ? Easing::SmoothStep01(stateTime_ / glowSeconds_) : 1.0f;
 		break;
 	case State::Unravel:
 		k = 1.0f;
@@ -545,13 +509,13 @@ uint64_t PlayerDeathPart::PlayEther(const char* effectName, const Vector3& posit
 		if (!IsEther(p.displayName)) {
 			continue;
 		}
-		Tint(p.startColor, etherColor_);
-		Tint(p.endColor, etherColor_);
-		for (EffectColorKey& key : p.colorKeys) Tint(key.color, etherColor_);
+		TintRgb(p.startColor, etherColor_);
+		TintRgb(p.endColor, etherColor_);
+		for (EffectColorKey& key : p.colorKeys) TintRgb(key.color, etherColor_);
 	}
 	for (EffectLightComponent& l : def.lights) {
 		if (IsEther(l.displayName)) {
-			Tint(l.color, etherColor_);
+			TintRgb(l.color, etherColor_);
 		}
 	}
 	return em->PlayWithDef(def, position);

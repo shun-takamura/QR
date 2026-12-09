@@ -4,6 +4,7 @@
 #include <cassert>
 #include <cstring>
 #include <algorithm>
+#include "Easing.h"
 
 #ifdef USE_IMGUI
 #include "imgui.h"
@@ -78,13 +79,8 @@ void OutlineNormalEffect::SetProjectionMatrix(const Matrix4x4& projection)
 /// <summary>負の値を 0 に切り上げる</summary>
 /// <param name="v">値</param>
 /// <returns>0 以上にした値</returns>
-static inline float ClampPositive(float v) { return v < 0.0f ? 0.0f : v; }
-/// <summary>値を 0〜1 に切り詰める</summary>
-/// <param name="v">値</param>
-/// <returns>0〜1 にした値</returns>
-static inline float Clamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
-void OutlineNormalEffect::SetDepthWeight(float v) { depthWeight_ = ClampPositive(v); }
-void OutlineNormalEffect::SetNormalWeight(float v) { normalWeight_ = ClampPositive(v); }
-void OutlineNormalEffect::SetDepthThreshold(float v) { depthThreshold_ = Clamp01(v); }
-void OutlineNormalEffect::SetNormalThreshold(float v) { normalThreshold_ = Clamp01(v); }
+void OutlineNormalEffect::SetDepthWeight(float v) { depthWeight_ = (std::max)(v, 0.0f); }
+void OutlineNormalEffect::SetNormalWeight(float v) { normalWeight_ = (std::max)(v, 0.0f); }
+void OutlineNormalEffect::SetDepthThreshold(float v) { depthThreshold_ = Easing::Clamp01(v); }
+void OutlineNormalEffect::SetNormalThreshold(float v) { normalThreshold_ = Easing::Clamp01(v); }

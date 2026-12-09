@@ -21,6 +21,8 @@ namespace {
     constexpr float kMinFadeLength = 1e-6f;
     // 長さがこれ未満のベクトル・区間は 0 とみなす
     constexpr float kMinLength = 1e-6f;
+    // 正規化で向きが決まらない時の向き（+X）
+    constexpr Vector3 kNormalizeFallbackDir{ 1.0f, 0.0f, 0.0f };
     // 向きの Y 成分の絶対値がこれを超えたら、上方向の基準を X 軸に替える（ほぼ真上・真下）
     constexpr float kParallelUpThreshold = 0.99f;
 }
@@ -244,16 +246,6 @@ namespace PrimitiveGenerator {
             float t;         // 0.0〜1.0
             Vector4 color;
         };
-
-        // 補間係数でinner→outerを線形補間する関数
-        auto lerpColor = [](const Vector4& a, const Vector4& b, float t) {
-            return Vector4{
-                a.x + (b.x - a.x) * t,
-                a.y + (b.y - a.y) * t,
-                a.z + (b.z - a.z) * t,
-                a.w + (b.w - a.w) * t
-            };
-            };
 
         // 4つのリング定義
         // t=0: 内径（innerColor）
@@ -597,37 +589,11 @@ namespace PrimitiveGenerator {
 
         const uint32_t planeCount = app.planeCount < 1 ? 1 : app.planeCount;
 
-        auto length3 = [](const Vector3& v) {
-            return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-            };
-        auto normalize3 = [&](const Vector3& v) -> Vector3 {
-            float len = length3(v);
-            if (len < kMinLength) {
-                return { 1.0f, 0.0f, 0.0f };
-            }
-            return { v.x / len, v.y / len, v.z / len };
-            };
-        auto cross3 = [](const Vector3& a, const Vector3& b) -> Vector3 {
-            return {
-                a.y * b.z - a.z * b.y,
-                a.z * b.x - a.x * b.z,
-                a.x * b.y - a.y * b.x
-            };
-            };
-        auto lerpV4 = [](const Vector4& a, const Vector4& b, float t) {
-            return Vector4{
-                a.x + (b.x - a.x) * t,
-                a.y + (b.y - a.y) * t,
-                a.z + (b.z - a.z) * t,
-                a.w + (b.w - a.w) * t
-            };
-            };
-
         // 各頂点ごとの累積長
         const size_t n = polyline.size();
         std::vector<float> cumLen(n, 0.0f);
         for (size_t i = 1; i < n; ++i) {
-            cumLen[i] = cumLen[i - 1] + length3({
+            cumLen[i] = cumLen[i - 1] + Length({
                 polyline[i].x - polyline[i - 1].x,
                 polyline[i].y - polyline[i - 1].y,
                 polyline[i].z - polyline[i - 1].z });
@@ -642,16 +608,16 @@ namespace PrimitiveGenerator {
         for (size_t i = 0; i < n; ++i) {
             Vector3 t;
             if (i == 0) {
-                t = { polyline[1].x - polyline[0].x, polyline[1].y - polyline[0].y, polyline[1].z - polyline[0].z };
+                t = Subtract(polyline[1], polyline[0]);
             } else if (i == n - 1) {
-                t = { polyline[i].x - polyline[i - 1].x, polyline[i].y - polyline[i - 1].y, polyline[i].z - polyline[i - 1].z };
+                t = Subtract(polyline[i], polyline[i - 1]);
             } else {
-                t = { polyline[i + 1].x - polyline[i - 1].x, polyline[i + 1].y - polyline[i - 1].y, polyline[i + 1].z - polyline[i - 1].z };
+                t = Subtract(polyline[i + 1], polyline[i - 1]);
             }
-            tangents[i] = normalize3(t);
+            tangents[i] = SafeNormalize(t, kNormalizeFallbackDir, kMinLength);
             Vector3 up = (std::abs(tangents[i].y) > kParallelUpThreshold) ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
-            rights[i] = normalize3(cross3(tangents[i], up));
-            ups[i] = cross3(rights[i], tangents[i]);
+            rights[i] = SafeNormalize(Cross(tangents[i], up), kNormalizeFallbackDir, kMinLength);
+            ups[i] = Cross(rights[i], tangents[i]);
         }
 
         // Plane を軸まわりに均等配置（pi/planeCount 刻みで180度未満を埋める：両面で360度カバー）
@@ -670,11 +636,11 @@ namespace PrimitiveGenerator {
                     rights[i].z * cosA + ups[i].z * sinA
                 };
                 // 面法線（接線 × オフセット = 面に垂直）
-                Vector3 faceNormal = normalize3(cross3(tangents[i], offsetDir));
+                Vector3 faceNormal = SafeNormalize(Cross(tangents[i], offsetDir), kNormalizeFallbackDir, kMinLength);
 
                 float t = cumLen[i] / totalLen;
                 float w = app.startWidth + (app.endWidth - app.startWidth) * t;
-                Vector4 col = lerpV4(app.startColor, app.endColor, t);
+                Vector4 col = Lerp(app.startColor, app.endColor, t);
 
                 // 両端フェード（αに焼き込み）
                 float fadeAlpha = 1.0f;
@@ -760,7 +726,7 @@ namespace PrimitiveGenerator {
                 out.push_back(b);
                 return;
             }
-            Vector3 dir = { b.x - a.x, b.y - a.y, b.z - a.z };
+            Vector3 dir = Subtract(b, a);
             float len = std::sqrt(dir.x*dir.x + dir.y*dir.y + dir.z*dir.z);
             if (len < kMinLength) {
                 out.push_back(b);
@@ -769,19 +735,11 @@ namespace PrimitiveGenerator {
             // 線分に垂直な平面内でランダム方向を選ぶ
             Vector3 nDir = { dir.x / len, dir.y / len, dir.z / len };
             Vector3 up = (std::abs(nDir.y) > kParallelUpThreshold) ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
-            Vector3 right = {
-                nDir.y * up.z - nDir.z * up.y,
-                nDir.z * up.x - nDir.x * up.z,
-                nDir.x * up.y - nDir.y * up.x
-            };
+            Vector3 right = Cross(nDir, up);
             float rLen = std::sqrt(right.x*right.x + right.y*right.y + right.z*right.z);
             if (rLen < kMinLength) { out.push_back(b); return; }
             right = { right.x / rLen, right.y / rLen, right.z / rLen };
-            Vector3 up2 = {
-                right.y * nDir.z - right.z * nDir.y,
-                right.z * nDir.x - right.x * nDir.z,
-                right.x * nDir.y - right.y * nDir.x
-            };
+            Vector3 up2 = Cross(right, nDir);
             std::uniform_real_distribution<float> distAngle(0.0f, 2.0f * kPi);
             std::uniform_real_distribution<float> distOffset(-offsetAmount, offsetAmount);
             float theta = distAngle(rng);
@@ -871,7 +829,7 @@ namespace PrimitiveGenerator {
 
                 Vector3 a = mainPoly[i];
                 Vector3 b = mainPoly[i + 1];
-                Vector3 seg = { b.x - a.x, b.y - a.y, b.z - a.z };
+                Vector3 seg = Subtract(b, a);
                 float segLen = std::sqrt(seg.x*seg.x + seg.y*seg.y + seg.z*seg.z);
                 if (segLen < kMinLength) {
                     continue;
@@ -880,21 +838,13 @@ namespace PrimitiveGenerator {
                 // 軸まわりにランダム角度で回転（本線方向から少しズラす）
                 Vector3 nSeg = { seg.x / segLen, seg.y / segLen, seg.z / segLen };
                 Vector3 upRef = (std::abs(nSeg.y) > kParallelUpThreshold) ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
-                Vector3 axR = {
-                    nSeg.y * upRef.z - nSeg.z * upRef.y,
-                    nSeg.z * upRef.x - nSeg.x * upRef.z,
-                    nSeg.x * upRef.y - nSeg.y * upRef.x
-                };
+                Vector3 axR = Cross(nSeg, upRef);
                 float arLen = std::sqrt(axR.x*axR.x + axR.y*axR.y + axR.z*axR.z);
                 if (arLen < kMinLength) {
                     continue;
                 }
                 axR = { axR.x / arLen, axR.y / arLen, axR.z / arLen };
-                Vector3 axU = {
-                    axR.y * nSeg.z - axR.z * nSeg.y,
-                    axR.z * nSeg.x - axR.x * nSeg.z,
-                    axR.x * nSeg.y - axR.y * nSeg.x
-                };
+                Vector3 axU = Cross(axR, nSeg);
 
                 // 軸まわり回転 + 軸からの傾き
                 float tilt = distAngle(rng);
@@ -932,11 +882,7 @@ namespace PrimitiveGenerator {
         std::vector<Vector3> polyline(segs + 1);
         for (uint32_t i = 0; i <= segs; ++i) {
             float t = static_cast<float>(i) / static_cast<float>(segs);
-            polyline[i] = {
-                params.startPos.x + (params.endPos.x - params.startPos.x) * t,
-                params.startPos.y + (params.endPos.y - params.startPos.y) * t,
-                params.startPos.z + (params.endPos.z - params.startPos.z) * t,
-            };
+            polyline[i] = Lerp(params.startPos, params.endPos, t);
         }
         return CreateBeamFromPolyline(polyline, params.appearance);
     }
@@ -952,32 +898,6 @@ namespace PrimitiveGenerator {
         const float yOffset = -totalHeight * 0.5f; // 中心が原点
         const float angularSpeed = 2.0f * kPi * params.turns; // dθ/dt（t∈[0,1]）
 
-        // 線形補間ヘルパ
-        auto lerpf = [](float a, float b, float t) { return a + (b - a) * t; };
-        auto lerpV4 = [](const Vector4& a, const Vector4& b, float t) {
-            return Vector4{
-                a.x + (b.x - a.x) * t,
-                a.y + (b.y - a.y) * t,
-                a.z + (b.z - a.z) * t,
-                a.w + (b.w - a.w) * t
-            };
-            };
-
-        auto normalize3 = [](const Vector3& v) -> Vector3 {
-            float len = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
-            if (len < kMinLength) {
-                return { 1.0f, 0.0f, 0.0f };
-            }
-            return { v.x / len, v.y / len, v.z / len };
-            };
-        auto cross3 = [](const Vector3& a, const Vector3& b) -> Vector3 {
-            return {
-                a.y * b.z - a.z * b.y,
-                a.z * b.x - a.x * b.z,
-                a.x * b.y - a.y * b.x
-            };
-            };
-
         // (lengthSegments+1) × (circleSegments+1) のグリッドで頂点生成
         const uint32_t ringVertCount = circleSegments + 1;
 
@@ -987,9 +907,9 @@ namespace PrimitiveGenerator {
             float sinT = std::sin(theta);
             float cosT = std::cos(theta);
 
-            float helixR = lerpf(params.startHelixRadius, params.endHelixRadius, t);
-            float tubeR  = lerpf(params.startTubeRadius,  params.endTubeRadius,  t);
-            Vector4 col  = lerpV4(params.startColor, params.endColor, t);
+            float helixR = Lerp(params.startHelixRadius, params.endHelixRadius, t);
+            float tubeR  = Lerp(params.startTubeRadius,  params.endTubeRadius,  t);
+            Vector4 col  = Lerp(params.startColor, params.endColor, t);
 
             // 螺旋の中心点 P(t) = (helixR*cosθ, totalHeight*t + yOffset, helixR*sinθ)
             Vector3 center = {
@@ -1006,12 +926,12 @@ namespace PrimitiveGenerator {
                 totalHeight,
                 dHelixR * sinT + helixR * cosT * angularSpeed
             };
-            Vector3 T = normalize3(tangent);
+            Vector3 T = SafeNormalize(tangent, kNormalizeFallbackDir, kMinLength);
 
             // 安定したフレーム：Yワールドが接線とほぼ平行なときはXに切り替え
             Vector3 up = (std::abs(T.y) > kParallelUpThreshold) ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
-            Vector3 N = normalize3(cross3(T, up));
-            Vector3 B = cross3(N, T); // 既に正規直交
+            Vector3 N = SafeNormalize(Cross(T, up), kNormalizeFallbackDir, kMinLength);
+            Vector3 B = Cross(N, T); // 既に正規直交
 
             // 円周頂点
             for (uint32_t j = 0; j <= circleSegments; ++j) {

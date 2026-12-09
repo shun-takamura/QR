@@ -29,30 +29,7 @@ namespace {
 	constexpr size_t kMaxVertices = ((kMaxSamples - 1) * kSubdivisions + 1) * 2;
 	// 速さの幅がこれより狭い時は割らない
 	constexpr float kMinSpeedRange = 1e-3f;
-	// Catmull-Rom の係数（0.5 × (2p1 + (−p0 + p2)t + (2p0 − 5p1 + 4p2 − p3)t² + (−p0 + 3p1 − 3p2 + p3)t³)）
-	constexpr float kCatmullHalf = 0.5f;
-	constexpr float kCatmullTwo = 2.0f;
-	constexpr float kCatmullThree = 3.0f;
-	constexpr float kCatmullFour = 4.0f;
-	constexpr float kCatmullFive = 5.0f;
 
-	/// <summary>Catmull-Rom で p1〜p2 の間を補間する</summary>
-	/// <param name="p0">p1 の前の点</param>
-	/// <param name="p1">始まりの点</param>
-	/// <param name="p2">終わりの点</param>
-	/// <param name="p3">p2 の後の点</param>
-	/// <param name="t">0〜1</param>
-	/// <returns>補間した点</returns>
-	Vector3 CatmullRom(const Vector3& p0, const Vector3& p1, const Vector3& p2, const Vector3& p3, float t) {
-		const float t2 = t * t;
-		const float t3 = t2 * t;
-		auto axis = [&](float a, float b, float c, float d) {
-			return kCatmullHalf * (kCatmullTwo * b + (-a + c) * t
-				+ (kCatmullTwo * a - kCatmullFive * b + kCatmullFour * c - d) * t2
-				+ (-a + kCatmullThree * b - kCatmullThree * c + d) * t3);
-		};
-		return { axis(p0.x, p1.x, p2.x, p3.x), axis(p0.y, p1.y, p2.y, p3.y), axis(p0.z, p1.z, p2.z, p3.z) };
-	}
 }
 
 void BladeTrailRenderer::Initialize(DirectXCore* dxCore)
@@ -94,18 +71,7 @@ void BladeTrailRenderer::CreateRootSignature()
 	desc.pParameters = rootParameters;
 	desc.NumParameters = _countof(rootParameters);
 
-	Microsoft::WRL::ComPtr<ID3DBlob> signatureBlob;
-	Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
-	HRESULT hr = D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &signatureBlob, &errorBlob);
-	if (FAILED(hr)) {
-		if (errorBlob) {
-			Log(reinterpret_cast<char*>(errorBlob->GetBufferPointer()));
-		}
-		assert(false);
-	}
-	hr = dxCore_->GetDevice()->CreateRootSignature(0, signatureBlob->GetBufferPointer(),
-		signatureBlob->GetBufferSize(), IID_PPV_ARGS(&rootSignature_));
-	assert(SUCCEEDED(hr));
+	rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 }
 
 Microsoft::WRL::ComPtr<ID3D12PipelineState> BladeTrailRenderer::CreatePipelineState(bool bloomPass)
@@ -207,8 +173,8 @@ void BladeTrailRenderer::AddSample(const Vector3& root, const Vector3& tip, floa
 	s.root = root;
 	s.tip = tip;
 	if (hasLastTip_) {
-		const Vector3 d{ tip.x - lastTip_.x, tip.y - lastTip_.y, tip.z - lastTip_.z };
-		s.speed = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z) / deltaTime;
+		const Vector3 d = Subtract(tip, lastTip_);
+		s.speed = Length(d) / deltaTime;
 	}
 	lastTip_ = tip;
 	hasLastTip_ = true;

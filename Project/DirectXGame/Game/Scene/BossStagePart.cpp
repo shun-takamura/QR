@@ -14,6 +14,7 @@
 #include "Enemy/Boss/BossBrainCommand.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonTuningIO.h"
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
@@ -26,12 +27,6 @@ namespace {
 	constexpr float kArenaOutsideMargin = 5.0f;
 	// ボスの向きを求められなかったときのカメラの俯角 [rad]（下向き＋）
 	constexpr float kDefaultCamPitch = 0.15f;
-	// 3 次ベジェ（バーンスタイン多項式）の二項係数 3
-	constexpr float kCubicBezierBinomial = 3.0f;
-	// 3 次ベジェの接線（微分）の真ん中の項の係数
-	constexpr float kCubicBezierTangentMid = 6.0f;
-	// なめらかな補間 3x²−2x³ の x² の係数
-	constexpr float kSmoothStepCubicCoeff = 3.0f;
 	// 長さ・秒数がこれ以下なら 0 とみなす（0 割りを避ける）
 	constexpr float kTinyEpsilon = 1e-4f;
 	// 長さ・秒数がこれより小さければ 0 とみなす
@@ -155,53 +150,6 @@ void BossStagePart::Enter() {
 	else { camYaw_ = 0.0f; camPitch_ = kDefaultCamPitch; }
 }
 
-namespace {
-	/// <summary>3 次ベジェの点</summary>
-	/// <param name="p">制御点 4 つ</param>
-	/// <param name="u">曲線の位置（0〜1）</param>
-	/// <returns>曲線上の点</returns>
-	Vector3 Bezier3(const Vector3 (&p)[4], float u) {
-		const float v = 1.0f - u;
-		const float a = v * v * v, b = kCubicBezierBinomial * v * v * u, c = kCubicBezierBinomial * v * u * u, d = u * u * u;
-		return { a * p[0].x + b * p[1].x + c * p[2].x + d * p[3].x,
-			a * p[0].y + b * p[1].y + c * p[2].y + d * p[3].y,
-			a * p[0].z + b * p[1].z + c * p[2].z + d * p[3].z };
-	}
-	/// <summary>3 次ベジェの接線（u での微分）</summary>
-	/// <param name="p">制御点 4 つ</param>
-	/// <param name="u">曲線の位置（0〜1）</param>
-	/// <returns>接線（正規化しない）</returns>
-	Vector3 Bezier3Tangent(const Vector3 (&p)[4], float u) {
-		const float v = 1.0f - u;
-		const float a = kCubicBezierBinomial * v * v, b = kCubicBezierTangentMid * v * u, c = kCubicBezierBinomial * u * u;
-		return { a * (p[1].x - p[0].x) + b * (p[2].x - p[1].x) + c * (p[3].x - p[2].x),
-			a * (p[1].y - p[0].y) + b * (p[2].y - p[1].y) + c * (p[3].y - p[2].y),
-			a * (p[1].z - p[0].z) + b * (p[2].z - p[1].z) + c * (p[3].z - p[2].z) };
-	}
-	/// <summary>始めは等速（s'(0)=1＝レールの速さのまま）、終わりは止まる（s'(1)=0）時間の写像</summary>
-	/// <param name="t">進み具合（0〜1 に収める）</param>
-	/// <returns>写像した値</returns>
-	float EaseOutKeepStart(float t) {
-		t = std::clamp(t, 0.0f, 1.0f);
-		return t + t * t - t * t * t;
-	}
-	/// <summary>0〜1 のなめらかな補間（3x²−2x³）</summary>
-	/// <param name="x">進み具合（0〜1 に収める）</param>
-	/// <returns>補間した値</returns>
-	float SmoothStep01(float x) {
-		x = std::clamp(x, 0.0f, 1.0f);
-		return x * x * (kSmoothStepCubicCoeff - 2.0f * x);
-	}
-	/// <summary>角度を −π〜π に折り返す</summary>
-	/// <param name="a">角度 [rad]</param>
-	/// <returns>折り返した角度 [rad]</returns>
-	float WrapPi(float a) {
-		while (a > kPi) a -= kTwoPi;
-		while (a < -kPi) a += kTwoPi;
-		return a;
-	}
-}
-
 bool BossStagePart::IsOutsideArena(const Vector3& pos) const {
 	if (pos.y < seaY_) {
 		return true;
@@ -227,8 +175,8 @@ void BossStagePart::ComputeStartCamera(Vector3& outEye, float& outYaw, float& ou
 	const Vector3 p = GetPlayerStartPos();
 	const Vector3 focus{ p.x, p.y + camFocusHeight_, p.z };
 	const Vector3 bPos = GetBossStartPos();
-	Vector3 d{ bPos.x - focus.x, bPos.y - focus.y, bPos.z - focus.z };
-	const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	Vector3 d = Subtract(bPos, focus);
+	const float len = Length(d);
 	if (len > kTinyEpsilon) { d.x /= len; d.y /= len; d.z /= len; }
 	else { d = { 0.0f, 0.0f, 1.0f }; }
 	outYaw = std::atan2(d.x, d.z);
@@ -294,14 +242,11 @@ bool BossStagePart::UpdateLanding(float dt) {
 	const float t = (landingDuration_ > kNearZero) ? landingTimer_ / landingDuration_ : 1.0f;
 
 	// カメラ：位置は曲線、向きは「進む先」から「自機の体の中心」へ見る点を移す
-	const Vector3 eye = Bezier3(landingCam_, EaseOutKeepStart(t));
-	const float lookBlend = SmoothStep01(t * kLandingLookBlendSpeed);
-	const Vector3 look{
-		landingLookStart_.x + (landingFocusEnd_.x - landingLookStart_.x) * lookBlend,
-		landingLookStart_.y + (landingFocusEnd_.y - landingLookStart_.y) * lookBlend,
-		landingLookStart_.z + (landingFocusEnd_.z - landingLookStart_.z) * lookBlend };
-	Vector3 d{ look.x - eye.x, look.y - eye.y, look.z - eye.z };
-	const float dl = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	const Vector3 eye = CubicBezier(landingCam_, Easing::EaseOutKeepStart01(t));
+	const float lookBlend = Easing::SmoothStep01(t * kLandingLookBlendSpeed);
+	const Vector3 look = Lerp(landingLookStart_, landingFocusEnd_, lookBlend);
+	Vector3 d = Subtract(look, eye);
+	const float dl = Length(d);
 	if (dl > kTinyEpsilon) {
 		d.x /= dl; d.y /= dl; d.z /= dl;
 		camera_->SetTranslate(eye);
@@ -310,10 +255,10 @@ bool BossStagePart::UpdateLanding(float dt) {
 
 	// 自機
 	const float tp = (landingPlayerRatio_ > kNearZero) ? t / landingPlayerRatio_ : 1.0f;
-	const float sp = EaseOutKeepStart(tp);
+	const float sp = Easing::EaseOutKeepStart01(tp);
 	if (IImGuiEditable* pl = host_->GetPlayer()) {
 		if (Vector3* pp = pl->GetEditableTranslate()) {
-			*pp = Bezier3(landingPlayer_, sp);
+			*pp = CubicBezier(landingPlayer_, sp);
 		}
 	}
 	// 向き：進む向き → 着く前の 3 割でボスの方へ
@@ -321,10 +266,10 @@ bool BossStagePart::UpdateLanding(float dt) {
 		Vector3 e;
 		float yawEnd = 0.0f, pitchEnd = 0.0f;
 		ComputeStartCamera(e, yawEnd, pitchEnd);
-		const Vector3 tan = Bezier3Tangent(landingPlayer_, (std::min)(sp, kLandingTangentSampleMax));
+		const Vector3 tan = CubicBezierTangent(landingPlayer_, (std::min)(sp, kLandingTangentSampleMax));
 		const float moveYaw = (tan.x * tan.x + tan.z * tan.z > kSquaredEpsilon) ? std::atan2(tan.x, tan.z) : landingPlayerYaw_;
-		const float w = SmoothStep01((tp - kLandingTurnToBossStart) / kLandingTurnToBossSpan);
-		landingPlayerYaw_ = moveYaw + WrapPi(yawEnd - moveYaw) * w;
+		const float w = Easing::SmoothStep01((tp - kLandingTurnToBossStart) / kLandingTurnToBossSpan);
+		landingPlayerYaw_ = moveYaw + WrapAngle(yawEnd - moveYaw) * w;
 	}
 	if (tp >= 1.0f && !landingTouchedDown_) {
 		landingTouchedDown_ = true;
@@ -499,8 +444,7 @@ void BossStagePart::UpdatePlayerGroundMovement(IImGuiEditable* player, float dt,
 		const float u0 = (std::min)(guardPushTimer_ / guardPushDuration_, 1.0f);
 		guardPushTimer_ += dt;
 		const float u1 = (std::min)(guardPushTimer_ / guardPushDuration_, 1.0f);
-		const auto easeOut = [](float u) { return 1.0f - (1.0f - u) * (1.0f - u); };
-		const float k = easeOut(u1) - easeOut(u0);
+		const float k = Easing::EaseOutQuad(u1) - Easing::EaseOutQuad(u0);
 		pushStep = { guardPushOffset_.x * k, guardPushOffset_.y * k };
 		tvx = 0.0f;
 		tvz = 0.0f;
@@ -593,39 +537,48 @@ bool BossStagePart::IsAimingAtBoss() const {
 	const Vector3 eye = camera_->GetTranslate();
 	const Vector3 f = camera_->GetForward();
 	const Vector3 d{ bp->x - eye.x, bp->y - eye.y, bp->z - eye.z };
-	const float along = d.x * f.x + d.y * f.y + d.z * f.z;
+	const float along = Dot(d, f);
 	if (along <= 0.0f) {
 		return false;
 	}
-	const float perp2 = (d.x * d.x + d.y * d.y + d.z * d.z) - along * along;
+	const float perp2 = (LengthSquared(d)) - along * along;
 	return perp2 <= aimOnBossRadius_ * aimOnBossRadius_;
+}
+
+bool BossStagePart::ComputeAwayFromAttacker(const Vector3& attackerPos, Vector2& outDir) const {
+	IImGuiEditable* pl = host_ ? host_->GetPlayer() : nullptr;
+	const Vector3* pp = pl ? pl->GetEditableTranslate() : nullptr;
+	if (!pp) {
+		return false;
+	}
+	float dx = pp->x - attackerPos.x;
+	float dz = pp->z - attackerPos.z;
+	float len = std::sqrt(dx * dx + dz * dz);
+	if (len < kNearZero) {
+		// 攻撃元と重なって（真上から等で）向きが取れないときはカメラの後ろ向きへ
+		Vector3 fwd, right;
+		ComputeGroundBasis(fwd, right);
+		dx = -fwd.x;
+		dz = -fwd.z;
+		len = std::sqrt(dx * dx + dz * dz);
+		if (len < kNearZero) {
+			return false;
+		}
+	}
+	outDir = { dx / len, dz / len };
+	return true;
 }
 
 void BossStagePart::ApplyKnockback(const Vector3& attackerPos, bool heavy) {
 	if (!host_) {
 		return;
 	}
-	IImGuiEditable* pl = host_->GetPlayer();
-	const Vector3* pp = pl ? pl->GetEditableTranslate() : nullptr;
-	if (!pp) {
+	Vector2 away;
+	if (!ComputeAwayFromAttacker(attackerPos, away)) {
 		return;
 	}
-
-	float dx = pp->x - attackerPos.x;
-	float dz = pp->z - attackerPos.z;
-	float len = std::sqrt(dx * dx + dz * dz);
-	if (len < kNearZero) {
-		// 真上から等で方向が取れないときはカメラの後ろ向きへ
-		Vector3 fwd, right;
-		ComputeGroundBasis(fwd, right);
-		dx = -fwd.x; dz = -fwd.z;
-		len = std::sqrt(dx * dx + dz * dz);
-		if (len < kNearZero) {
-			return;
-		}
-	}
 	const float speed = heavy ? knockHeavySpeed_ : knockLightSpeed_;
-	groundVelocity_ = { dx / len * speed, dz / len * speed };
+	groundVelocity_ = { away.x * speed, away.y * speed };
 	knockbackTimer_ = heavy ? knockHeavyTime_ : knockLightTime_;
 	knockbackDuration_ = knockbackTimer_;
 	knockbackHop_ = heavy ? knockHeavyHop_ : knockLightHop_;
@@ -635,26 +588,11 @@ void BossStagePart::ApplyGuardPushback(const Vector3& attackerPos, float distanc
 	if (!host_ || distance <= 0.0f) {
 		return;
 	}
-	IImGuiEditable* pl = host_->GetPlayer();
-	const Vector3* pp = pl ? pl->GetEditableTranslate() : nullptr;
-	if (!pp) {
+	Vector2 away;
+	if (!ComputeAwayFromAttacker(attackerPos, away)) {
 		return;
 	}
-
-	float dx = pp->x - attackerPos.x;
-	float dz = pp->z - attackerPos.z;
-	float len = std::sqrt(dx * dx + dz * dz);
-	if (len < kNearZero) {
-		// 攻撃元と重なって方向が取れないときはカメラの後ろ向きへ
-		Vector3 fwd, right;
-		ComputeGroundBasis(fwd, right);
-		dx = -fwd.x; dz = -fwd.z;
-		len = std::sqrt(dx * dx + dz * dz);
-		if (len < kNearZero) {
-			return;
-		}
-	}
-	guardPushOffset_ = { dx / len * distance, dz / len * distance };
+	guardPushOffset_ = { away.x * distance, away.y * distance };
 	guardPushTimer_ = 0.0f;
 	// 時間 0 は 1 フレームで下がり切る（割り算を避けるため最小値にそろえる）
 	guardPushDuration_ = (std::max)(duration, kTinyEpsilon);
@@ -679,8 +617,8 @@ bool BossStagePart::ComputeBossYawPitch(float& outYaw, float& outPitch) const {
 	}
 	// 注視基準（プレイヤー体の中心）からボス中心への方向。
 	const Vector3 focus{ pPos.x, pPos.y + camFocusHeight_, pPos.z };
-	Vector3 d{ bPos.x - focus.x, bPos.y - focus.y, bPos.z - focus.z };
-	const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+	Vector3 d = Subtract(bPos, focus);
+	const float len = Length(d);
 	if (len < kTinyEpsilon) {
 		return false;
 	}
@@ -699,8 +637,7 @@ void BossStagePart::RequestTargetSnap() {
 	snapFromPitch_ = camPitch_;
 	// yaw は最短経路になるよう from を基準に補正
 	float dy = y - snapFromYaw_;
-	while (dy >  kPi) dy -= kTwoPi;
-	while (dy < -kPi) dy += kTwoPi;
+	dy = WrapAngle(dy);
 	snapToYaw_   = snapFromYaw_ + dy;
 	snapToPitch_ = p;
 	snapTimer_   = 0.0f;
@@ -738,8 +675,7 @@ void BossStagePart::UpdateCamera(float dt, float stickX, float stickY, float mou
 		float y, p;
 		if (ComputeBossYawPitch(y, p)) {
 			float dy = y - camYaw_;
-			while (dy >  kPi) dy -= kTwoPi;
-			while (dy < -kPi) dy += kTwoPi;
+			dy = WrapAngle(dy);
 			const float k = std::clamp(lockSpringGain_ * dt, 0.0f, 1.0f);
 			camYaw_   += dy * k;
 			camPitch_  = std::clamp(camPitch_ + (p - camPitch_) * k, pitchMin_, pitchMax_);
@@ -751,7 +687,7 @@ void BossStagePart::UpdateCamera(float dt, float stickX, float stickY, float mou
 		snapTimer_ += dt;
 		float u = (snapDuration_ > kTinyEpsilon) ? (snapTimer_ / snapDuration_) : 1.0f;
 		if (u >= 1.0f) { u = 1.0f; }
-		const float s = u * u * (kSmoothStepCubicCoeff - 2.0f * u); // smoothstep
+		const float s = Easing::SmoothStep01(u);
 		camYaw_   = snapFromYaw_   + (snapToYaw_   - snapFromYaw_)   * s;
 		camPitch_ = std::clamp(snapFromPitch_ + (snapToPitch_ - snapFromPitch_) * s, pitchMin_, pitchMax_);
 		if (u >= 1.0f) { // 完了：以降はフリー/ロックの現在値として継続

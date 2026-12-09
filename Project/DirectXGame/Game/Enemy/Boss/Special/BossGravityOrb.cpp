@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+#include "Easing.h"
+#include "MathUtility.h"
 
 #ifdef USE_IMGUI
 #include "imgui.h"
@@ -22,15 +24,6 @@ namespace {
 	constexpr float kOrbLinearPart = 0.4f;
 	// 岩が浮き上がり始める時の音
 	constexpr const char* kRocksRiseSound = "se_boss_special_rock";
-
-	float SmoothStep01(float t) {
-		t = std::clamp(t, 0.0f, 1.0f);
-		return t * t * (3.0f - 2.0f * t);
-	}
-
-	Vector3 LerpVec(const Vector3& a, const Vector3& b, float t) {
-		return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t };
-	}
 
 	// 段階の名前（ImGui）
 	constexpr const char* kPhaseNames[] = {
@@ -228,10 +221,10 @@ void BossGravityOrb::UpdateBossPosition() {
 		center_.z };
 	switch (phase_) {
 	case Phase::Rise:
-		bossPosition_ = LerpVec(bossStart_, hover, SmoothStep01(GetPhaseProgress()));
+		bossPosition_ = Lerp(bossStart_, hover, Easing::SmoothStep01(GetPhaseProgress()));
 		break;
 	case Phase::Aftermath:
-		bossPosition_ = LerpVec(hover, { center_.x, bossStart_.y, center_.z }, SmoothStep01(GetPhaseProgress()));
+		bossPosition_ = Lerp(hover, { center_.x, bossStart_.y, center_.z }, Easing::SmoothStep01(GetPhaseProgress()));
 		break;
 	case Phase::Idle:
 	case Phase::Done:
@@ -249,7 +242,7 @@ void BossGravityOrb::UpdateOrb() {
 	} else if (phase_ == Phase::Fall) {
 		const float t = GetPhaseProgress();
 		const float e = t * kOrbLinearPart + t * t * (1.0f - kOrbLinearPart);
-		orbPosition_ = LerpVec(orbStart_, center_, e);
+		orbPosition_ = Lerp(orbStart_, center_, e);
 		fx_.SetOrbPosition(orbPosition_);
 	}
 }

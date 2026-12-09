@@ -276,6 +276,32 @@ public:
     void SetGPUParticleManager(GPUParticleManager* manager) { gpuParticleManager_ = manager; }
 
 private:
+    // ----- Initialize の部品（Debug のみ定義） -----
+
+    /// <summary>ImGui 本体と Win32 / DX12 バックエンドを作り、日本語フォントを読む</summary>
+    /// <param name="hwnd">ウィンドウ</param>
+    void InitializeBackend(HWND hwnd);
+    /// <summary>エンジン標準のパネル（ビューポート・ログ・インスペクタ・カメラ・ライト・時間など）を作る</summary>
+    void CreateStandardWindows();
+    /// <summary>Camera パネル（デバッグカメラの切り替えと調整、シーンのカメラ）</summary>
+    void DrawCameraPanel();
+    /// <summary>Light パネル（ライトとシャドウの調整）</summary>
+    void DrawLightPanel();
+    /// <summary>Particle パネル（GPU パーティクルの調整）</summary>
+    void DrawParticlePanel();
+    /// <summary>Highlights パネル（白黒の強調と、強調するオブジェクトの選択）</summary>
+    void DrawHighlightsPanel();
+    /// <summary>TimeControler パネル（シーンの切り替え・シーク・時間の速さ）</summary>
+    void DrawTimeControlPanel();
+    /// <summary>シーンの経過時間とシーク</summary>
+    /// <param name="scene">今のシーン（null なら案内だけ）</param>
+    void DrawSceneTimeline(Scene* scene);
+    /// <summary>全体の時間の速さ</summary>
+    void DrawGlobalTimeScale();
+    /// <summary>シーンの時間グループごとの速さ</summary>
+    /// <param name="scene">今のシーン（null なら案内だけ）</param>
+    void DrawSceneTimeGroups(Scene* scene);
+
     ImGuiManager() = default;
     ~ImGuiManager() = default;
     ImGuiManager(const ImGuiManager&) = delete;

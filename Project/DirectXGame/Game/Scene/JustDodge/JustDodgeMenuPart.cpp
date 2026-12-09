@@ -1,4 +1,5 @@
 #include "JustDodgeMenuPart.h"
+#include "DefaultTextures.h"
 #include "MathUtility.h"
 #include "SpriteInstance.h"
 #include "Camera.h"
@@ -12,13 +13,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	constexpr const char* kWhiteTexture  = "Resources/Textures/white1x1.dds";
 	constexpr const char* kCircleTexture = "Resources/Textures/circle.dds";
 	// これより短い時間・距離は 0 とみなす
 	constexpr float kNearZero = 1e-4f;
@@ -37,54 +38,6 @@ namespace {
 	// 輪の点は真上から時計回りに並べる（上が 0）
 	constexpr float kRingStartAngle = -kPi * 0.5f;
 
-	/// <summary>0〜1 を ease-out（3 次）にかける</summary>
-	/// <param name="u">入力（0〜1 に切る）</param>
-	/// <returns>なめらかに止まる 0〜1</returns>
-	float EaseOutCubic(float u) {
-		u = std::clamp(u, 0.0f, 1.0f);
-		const float inv = 1.0f - u;
-		return 1.0f - inv * inv * inv;
-	}
-
-	using JsonTuning::ReadFloat;
-	/// <summary>[x, y] をあれば読む</summary>
-	void ReadVec2(const JsonValue& j, const char* key, Vector2& v) {
-		const JsonValue& a = j[key];
-		if (a.IsArray() && a.Size() >= 2) {
-			v.x = static_cast<float>(a[0].AsDouble(v.x));
-			v.y = static_cast<float>(a[1].AsDouble(v.y));
-		}
-	}
-	/// <summary>[r, g, b, a] をあれば読む</summary>
-	void ReadVec4(const JsonValue& j, const char* key, Vector4& v) {
-		const JsonValue& a = j[key];
-		if (a.IsArray() && a.Size() >= 4) {
-			v.x = static_cast<float>(a[0].AsDouble(v.x));
-			v.y = static_cast<float>(a[1].AsDouble(v.y));
-			v.z = static_cast<float>(a[2].AsDouble(v.z));
-			v.w = static_cast<float>(a[3].AsDouble(v.w));
-		}
-	}
-	/// <summary>[x, y] を作る</summary>
-	JsonValue MakeVec2(const Vector2& v) {
-		JsonValue a = JsonValue::MakeArray();
-		a.Push(JsonValue(static_cast<double>(v.x)));
-		a.Push(JsonValue(static_cast<double>(v.y)));
-		return a;
-	}
-	/// <summary>[r, g, b, a] を作る</summary>
-	JsonValue MakeVec4(const Vector4& v) {
-		JsonValue a = JsonValue::MakeArray();
-		a.Push(JsonValue(static_cast<double>(v.x)));
-		a.Push(JsonValue(static_cast<double>(v.y)));
-		a.Push(JsonValue(static_cast<double>(v.z)));
-		a.Push(JsonValue(static_cast<double>(v.w)));
-		return a;
-	}
-	/// <summary>色の不透明度だけ掛ける</summary>
-	Vector4 WithAlpha(const Vector4& c, float alpha) {
-		return { c.x, c.y, c.z, c.w * alpha };
-	}
 	/// <summary>真ん中を中心にしたスプライトを作る</summary>
 	std::unique_ptr<SpriteInstance> MakeCentered(SpriteManager* sm, const char* texture, const std::string& name) {
 		auto s = std::make_unique<SpriteInstance>();
@@ -104,17 +57,17 @@ void JustDodgeMenuPart::Initialize(SpriteManager* spriteManager, const std::arra
 	}
 	for (int i = 0; i < kItemCount; ++i) {
 		const std::string n = std::to_string(i);
-		itemFrame_[i]   = MakeCentered(spriteManager, kWhiteTexture, "JdMenuFrame" + n);
-		itemFill_[i]    = MakeCentered(spriteManager, kWhiteTexture, "JdMenuFill" + n);
+		itemFrame_[i]   = MakeCentered(spriteManager, DefaultTextures::kWhite, "JdMenuFrame" + n);
+		itemFill_[i]    = MakeCentered(spriteManager, DefaultTextures::kWhite, "JdMenuFill" + n);
 		buttonRound_[i] = MakeCentered(spriteManager, kCircleTexture, "JdMenuRound" + n);
-		buttonPlate_[i] = MakeCentered(spriteManager, kWhiteTexture, "JdMenuPlate" + n);
+		buttonPlate_[i] = MakeCentered(spriteManager, DefaultTextures::kWhite, "JdMenuPlate" + n);
 	}
 	for (int i = 0; i < kRingDotCount; ++i) {
 		ringDots_[i] = MakeCentered(spriteManager, kCircleTexture, "JdMenuRing" + std::to_string(i));
 	}
 	for (int i = 0; i < kLineSpriteCount; ++i) {
-		lineCore_[i] = MakeCentered(spriteManager, kWhiteTexture, "JdMenuLineCore" + std::to_string(i));
-		lineGlow_[i] = MakeCentered(spriteManager, kWhiteTexture, "JdMenuLineGlow" + std::to_string(i));
+		lineCore_[i] = MakeCentered(spriteManager, DefaultTextures::kWhite, "JdMenuLineCore" + std::to_string(i));
+		lineGlow_[i] = MakeCentered(spriteManager, DefaultTextures::kWhite, "JdMenuLineGlow" + std::to_string(i));
 	}
 	initialized_ = true;
 	Reset();
@@ -205,7 +158,7 @@ float JustDodgeMenuPart::MenuOpenAmount() const {
 		return 0.0f;
 	}
 	const float u = (menuOpenSeconds_ > kNearZero) ? (elapsed_ - menuDelay_) / menuOpenSeconds_ : 1.0f;
-	return EaseOutCubic(u);
+	return Easing::EaseOutCubic01(u);
 }
 
 float JustDodgeMenuPart::MenuAlpha() const {
@@ -238,7 +191,7 @@ void JustDodgeMenuPart::ItemAppearance(int i, float& outScale, float& outAlpha) 
 	const float c = std::clamp((closeSeconds_ > kNearZero) ? closeTime_ / closeSeconds_ : 1.0f, 0.0f, 1.0f);
 	if (i == chosen_) {
 		// 選んだ項目：大きくなりながら消える
-		outScale = 1.0f + chosenScaleAdd_ * EaseOutCubic(c);
+		outScale = 1.0f + chosenScaleAdd_ * Easing::EaseOutCubic01(c);
 		outAlpha *= 1.0f - c;
 	} else {
 		outAlpha *= (std::max)(0.0f, 1.0f - c * kUnchosenFadeRate);
@@ -417,7 +370,7 @@ void JustDodgeMenuPart::DrawTexts() {
 
 	// JUST：大きい所から縮んで止まり、最後に消える
 	if (elapsed_ < justSeconds_) {
-		const float pop = (justPopSeconds_ > kNearZero) ? EaseOutCubic(elapsed_ / justPopSeconds_) : 1.0f;
+		const float pop = (justPopSeconds_ > kNearZero) ? Easing::EaseOutCubic01(elapsed_ / justPopSeconds_) : 1.0f;
 		const float scale = justTextScale_ * (justStartScale_ + (1.0f - justStartScale_) * pop);
 		const float fadeStart = justSeconds_ - justFadeSeconds_;
 		float alpha = 1.0f;
@@ -470,115 +423,65 @@ void JustDodgeMenuPart::DrawTexts() {
 	}
 }
 
+template <class Self, class Visitor>
+void JustDodgeMenuPart::VisitTuning(Self& self, const Visitor& v) {
+	v("flashSeconds", self.flashSeconds_);
+	v("flashColor", self.flashColor_);
+	v("justSeconds", self.justSeconds_);
+	v("justPopSeconds", self.justPopSeconds_);
+	v("justFadeSeconds", self.justFadeSeconds_);
+	v("justStartScale", self.justStartScale_);
+	v("justTextScale", self.justTextScale_);
+	v("justOffset", self.justOffset_);
+	v("justColor", self.justColor_);
+	v("justOutlineColor", self.justOutlineColor_);
+	v("justOutline", self.justOutline_);
+	v("seElectric", self.seElectric_);
+	v("menuDelay", self.menuDelay_);
+	v("menuOpenSeconds", self.menuOpenSeconds_);
+	v("itemRadius", self.itemRadius_);
+	v("itemSize", self.itemSize_);
+	v("itemBorder", self.itemBorder_);
+	v("itemFrameColor", self.itemFrameColor_);
+	v("itemFillColor", self.itemFillColor_);
+	v("buttonSize", self.buttonSize_);
+	v("buttonTextScale", self.buttonTextScale_);
+	v("plateHeight", self.plateHeight_);
+	v("platePadding", self.platePadding_);
+	v("plateColor", self.plateColor_);
+	v("plateTextColor", self.plateTextColor_);
+	v("roundTextColor", self.roundTextColor_);
+	v("labelTextScale", self.labelTextScale_);
+	v("labelGap", self.labelGap_);
+	v("labelColor", self.labelColor_);
+	v("labelOutlineColor", self.labelOutlineColor_);
+	v("labelOutline", self.labelOutline_);
+	v("labels", self.labels_);
+	v("screenCenterOffset", self.screenCenterOffset_);
+	v("closeSeconds", self.closeSeconds_);
+	v("chosenScaleAdd", self.chosenScaleAdd_);
+	v("ringRadius", self.ringRadius_);
+	v("ringDotSize", self.ringDotSize_);
+	v("ringOnColor", self.ringOnColor_);
+	v("ringOffColor", self.ringOffColor_);
+	v("lineThickness", self.lineThickness_);
+	v("lineGlowThickness", self.lineGlowThickness_);
+	v("lineJitterPx", self.lineJitterPx_);
+	v("lineJitterInterval", self.lineJitterInterval_);
+	v("lineCoreColor", self.lineCoreColor_);
+	v("lineGlowColor", self.lineGlowColor_);
+}
+
 void JustDodgeMenuPart::LoadFromJson(const JsonValue& j) {
 	if (!j.IsObject()) {
 		return;
 	}
-	ReadFloat(j, "flashSeconds", flashSeconds_);
-	ReadVec4(j, "flashColor", flashColor_);
-	ReadFloat(j, "justSeconds", justSeconds_);
-	ReadFloat(j, "justPopSeconds", justPopSeconds_);
-	ReadFloat(j, "justFadeSeconds", justFadeSeconds_);
-	ReadFloat(j, "justStartScale", justStartScale_);
-	ReadFloat(j, "justTextScale", justTextScale_);
-	ReadVec2(j, "justOffset", justOffset_);
-	ReadVec4(j, "justColor", justColor_);
-	ReadVec4(j, "justOutlineColor", justOutlineColor_);
-	ReadFloat(j, "justOutline", justOutline_);
-	seElectric_ = j["seElectric"].AsString(seElectric_);
-	ReadFloat(j, "menuDelay", menuDelay_);
-	ReadFloat(j, "menuOpenSeconds", menuOpenSeconds_);
-	ReadFloat(j, "itemRadius", itemRadius_);
-	ReadFloat(j, "itemSize", itemSize_);
-	ReadFloat(j, "itemBorder", itemBorder_);
-	ReadVec4(j, "itemFrameColor", itemFrameColor_);
-	ReadVec4(j, "itemFillColor", itemFillColor_);
-	ReadFloat(j, "buttonSize", buttonSize_);
-	ReadFloat(j, "buttonTextScale", buttonTextScale_);
-	ReadFloat(j, "plateHeight", plateHeight_);
-	ReadFloat(j, "platePadding", platePadding_);
-	ReadVec4(j, "plateColor", plateColor_);
-	ReadVec4(j, "plateTextColor", plateTextColor_);
-	ReadVec4(j, "roundTextColor", roundTextColor_);
-	ReadFloat(j, "labelTextScale", labelTextScale_);
-	ReadFloat(j, "labelGap", labelGap_);
-	ReadVec4(j, "labelColor", labelColor_);
-	ReadVec4(j, "labelOutlineColor", labelOutlineColor_);
-	ReadFloat(j, "labelOutline", labelOutline_);
-	const JsonValue& labels = j["labels"];
-	if (labels.IsArray()) {
-		for (size_t i = 0; i < labels.Size() && i < static_cast<size_t>(kItemCount); ++i) {
-			labels_[i] = labels[i].AsString(labels_[i]);
-		}
-	}
-	ReadVec2(j, "screenCenterOffset", screenCenterOffset_);
-	ReadFloat(j, "closeSeconds", closeSeconds_);
-	ReadFloat(j, "chosenScaleAdd", chosenScaleAdd_);
-	ReadFloat(j, "ringRadius", ringRadius_);
-	ReadFloat(j, "ringDotSize", ringDotSize_);
-	ReadVec4(j, "ringOnColor", ringOnColor_);
-	ReadVec4(j, "ringOffColor", ringOffColor_);
-	ReadFloat(j, "lineThickness", lineThickness_);
-	ReadFloat(j, "lineGlowThickness", lineGlowThickness_);
-	ReadFloat(j, "lineJitterPx", lineJitterPx_);
-	ReadFloat(j, "lineJitterInterval", lineJitterInterval_);
-	ReadVec4(j, "lineCoreColor", lineCoreColor_);
-	ReadVec4(j, "lineGlowColor", lineGlowColor_);
+	VisitTuning(*this, JsonTuning::Reader(j));
 }
 
 JsonValue JustDodgeMenuPart::ToJson() const {
 	JsonValue j = JsonValue::MakeObject();
-	j["flashSeconds"] = static_cast<double>(flashSeconds_);
-	j["flashColor"] = MakeVec4(flashColor_);
-	j["justSeconds"] = static_cast<double>(justSeconds_);
-	j["justPopSeconds"] = static_cast<double>(justPopSeconds_);
-	j["justFadeSeconds"] = static_cast<double>(justFadeSeconds_);
-	j["justStartScale"] = static_cast<double>(justStartScale_);
-	j["justTextScale"] = static_cast<double>(justTextScale_);
-	j["justOffset"] = MakeVec2(justOffset_);
-	j["justColor"] = MakeVec4(justColor_);
-	j["justOutlineColor"] = MakeVec4(justOutlineColor_);
-	j["justOutline"] = static_cast<double>(justOutline_);
-	j["seElectric"] = JsonValue(seElectric_);
-	j["menuDelay"] = static_cast<double>(menuDelay_);
-	j["menuOpenSeconds"] = static_cast<double>(menuOpenSeconds_);
-	j["itemRadius"] = static_cast<double>(itemRadius_);
-	j["itemSize"] = static_cast<double>(itemSize_);
-	j["itemBorder"] = static_cast<double>(itemBorder_);
-	j["itemFrameColor"] = MakeVec4(itemFrameColor_);
-	j["itemFillColor"] = MakeVec4(itemFillColor_);
-	j["buttonSize"] = static_cast<double>(buttonSize_);
-	j["buttonTextScale"] = static_cast<double>(buttonTextScale_);
-	j["plateHeight"] = static_cast<double>(plateHeight_);
-	j["platePadding"] = static_cast<double>(platePadding_);
-	j["plateColor"] = MakeVec4(plateColor_);
-	j["plateTextColor"] = MakeVec4(plateTextColor_);
-	j["roundTextColor"] = MakeVec4(roundTextColor_);
-	j["labelTextScale"] = static_cast<double>(labelTextScale_);
-	j["labelGap"] = static_cast<double>(labelGap_);
-	j["labelColor"] = MakeVec4(labelColor_);
-	j["labelOutlineColor"] = MakeVec4(labelOutlineColor_);
-	j["labelOutline"] = static_cast<double>(labelOutline_);
-	{
-		JsonValue labels = JsonValue::MakeArray();
-		for (const std::string& l : labels_) {
-			labels.Push(JsonValue(l));
-		}
-		j["labels"] = std::move(labels);
-	}
-	j["screenCenterOffset"] = MakeVec2(screenCenterOffset_);
-	j["closeSeconds"] = static_cast<double>(closeSeconds_);
-	j["chosenScaleAdd"] = static_cast<double>(chosenScaleAdd_);
-	j["ringRadius"] = static_cast<double>(ringRadius_);
-	j["ringDotSize"] = static_cast<double>(ringDotSize_);
-	j["ringOnColor"] = MakeVec4(ringOnColor_);
-	j["ringOffColor"] = MakeVec4(ringOffColor_);
-	j["lineThickness"] = static_cast<double>(lineThickness_);
-	j["lineGlowThickness"] = static_cast<double>(lineGlowThickness_);
-	j["lineJitterPx"] = static_cast<double>(lineJitterPx_);
-	j["lineJitterInterval"] = static_cast<double>(lineJitterInterval_);
-	j["lineCoreColor"] = MakeVec4(lineCoreColor_);
-	j["lineGlowColor"] = MakeVec4(lineGlowColor_);
+	VisitTuning(*this, JsonTuning::Writer(j));
 	return j;
 }
 

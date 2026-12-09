@@ -1,4 +1,5 @@
 #include "FeatherRiseTransition.h"
+#include "DefaultTextures.h"
 #include "Json/JsonTuningIO.h"
 #include "TransitionManager.h"
 #include "SceneManager.h"
@@ -12,16 +13,13 @@
 #include "Game.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3t² − 2t³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3t² − 2t³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 定数バッファの大きさを 256 バイト単位にそろえるためのマスク
 	constexpr int kConstantBufferAlignMask = 255;
 	// 画面を羽根で埋めるので明るくした、光の当たらない面の明るさ
@@ -99,23 +97,6 @@ namespace {
 	constexpr UINT kRootNoise = ScreenWaterSurface::kRootExtraTextures;
 	// kPi はエンジンの MathUtility.h のものを使う
 
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float t) {
-		t = std::clamp(t, 0.0f, 1.0f);
-		return t * t * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * t);
-	}
-	/// <summary>2 つのベクトルを足す（Vector3 には演算子が無いので用意する）</summary>
-	/// <param name="a">左辺</param>
-	/// <param name="b">右辺</param>
-	/// <returns>a + b</returns>
-	Vector3 Add3(const Vector3& a, const Vector3& b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
-	/// <summary>ベクトルを s 倍する</summary>
-	/// <param name="v">ベクトル</param>
-	/// <param name="s">倍率</param>
-	/// <returns>v × s</returns>
-	Vector3 Scale3(const Vector3& v, float s) { return { v.x * s, v.y * s, v.z * s }; }
 }
 
 FeatherRiseTransition::~FeatherRiseTransition() = default;
@@ -140,7 +121,7 @@ void FeatherRiseTransition::OnInitialize() {
 
 	// 最後に画面を真っ白にする（羽根の上に重ねる）
 	whiteSprite_ = std::make_unique<SpriteInstance>();
-	whiteSprite_->Initialize(GetSpriteManager(), "Resources/Textures/white1x1.dds", "FeatherRiseWhite");
+	whiteSprite_->Initialize(GetSpriteManager(), DefaultTextures::kWhite, "FeatherRiseWhite");
 	whiteSprite_->SetPosition({ 0.0f, 0.0f });
 	whiteSprite_->SetSize({ GetScreenWidth(), GetScreenHeight() });
 	whiteSprite_->SetColor({ 1.0f, 1.0f, 1.0f, 0.0f });
@@ -201,7 +182,7 @@ float FeatherRiseTransition::Whiteness() const {
 	}
 	switch (GetState()) {
 	case TransitionState::FadeIn:
-		return SmoothStep01((GetPhaseTime() - settings_.whiteStart) / (std::max)(settings_.whiteTime, kMinPhaseSeconds));
+		return Easing::SmoothStep01((GetPhaseTime() - settings_.whiteStart) / (std::max)(settings_.whiteTime, kMinPhaseSeconds));
 	case TransitionState::Hold:
 		return 1.0f;
 	case TransitionState::FadeOut:
@@ -218,11 +199,11 @@ float FeatherRiseTransition::GapFill() const {
 	}
 	switch (GetState()) {
 	case TransitionState::FadeIn:
-		return SmoothStep01((GetPhaseTime() - s.fillStart) / (std::max)(s.coverTime - s.fillStart, kMinPhaseSeconds));
+		return Easing::SmoothStep01((GetPhaseTime() - s.fillStart) / (std::max)(s.coverTime - s.fillStart, kMinPhaseSeconds));
 	case TransitionState::Hold:
 		return 1.0f;
 	case TransitionState::FadeOut:
-		return 1.0f - SmoothStep01(GetPhaseTime() / (std::max)(s.fillOutTime, kMinPhaseSeconds));
+		return 1.0f - Easing::SmoothStep01(GetPhaseTime() / (std::max)(s.fillOutTime, kMinPhaseSeconds));
 	default:
 		return 0.0f;
 	}
@@ -248,7 +229,7 @@ Vector3 FeatherRiseTransition::ScreenToWorld(const Vector2& uv, float depth) con
 
 void FeatherRiseTransition::RandomizeFacing(FlyingFeather& f) {
 	std::uniform_real_distribution<float> unit(0.0f, 1.0f);
-	const auto range = [&](float a, float b) { return a + (b - a) * unit(random_); };
+	const auto range = [&](float a, float b) { return Lerp(a, b, unit(random_)); };
 	const Settings& s = settings_;
 	// 面はこちら向きのまま少しだけ傾け（X・Y）、回るのは主に画面の中（Z）
 	f.look.rotation = { range(-s.faceTilt, s.faceTilt), range(-s.faceTilt, s.faceTilt), range(0.0f, 2.0f * kPi) };
@@ -260,7 +241,7 @@ void FeatherRiseTransition::SpawnFromUpwind() {
 		return;
 	}
 	std::uniform_real_distribution<float> unit(0.0f, 1.0f);
-	const auto range = [&](float a, float b) { return a + (b - a) * unit(random_); };
+	const auto range = [&](float a, float b) { return Lerp(a, b, unit(random_)); };
 	const Settings& s = settings_;
 
 	FlyingFeather f{};
@@ -291,7 +272,14 @@ void FeatherRiseTransition::SpawnFromUpwind() {
 	};
 	const float tEnter = (std::max)(entry(offset * across.x, wind.x, halfW), entry(offset * across.y, wind.y, halfH));
 	f.position = { offset * across.x + tEnter * wind.x, offset * across.y + tEnter * wind.y, depth };
-	f.velocity = Scale3(wind, range(s.windSpeedMin, s.windSpeedMax));
+	f.velocity = Scale(wind, range(s.windSpeedMin, s.windSpeedMax));
+	RandomizeFlutterAndLook(f);
+	flying_.push_back(f);
+}
+
+void FeatherRiseTransition::RandomizeFlutterAndLook(FlyingFeather& f) {
+	std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+	const auto range = [&](float a, float b) { return Lerp(a, b, unit(random_)); };
 	RandomizeFacing(f);
 	f.turbulencePhase = range(0.0f, 2.0f * kPi);
 	f.flutterPhase = range(0.0f, 2.0f * kPi);
@@ -301,13 +289,12 @@ void FeatherRiseTransition::SpawnFromUpwind() {
 	f.look.texture = static_cast<uint32_t>(unit(random_) * FeatherRenderer::kTextureCount) % FeatherRenderer::kTextureCount;
 	f.look.noiseOffset = unit(random_);
 	f.look.brightness = 1.0f;
-	flying_.push_back(f);
 }
 
 void FeatherRiseTransition::SpawnBurst() {
 	// 飛び立つ瞬間、よみがえった一枚のまわりから一緒に舞い上がる
 	std::uniform_real_distribution<float> unit(0.0f, 1.0f);
-	const auto range = [&](float a, float b) { return a + (b - a) * unit(random_); };
+	const auto range = [&](float a, float b) { return Lerp(a, b, unit(random_)); };
 	const Settings& s = settings_;
 	const Vector3 wind = WindDirection();
 	// 出す所：よみがえった一枚の画面の位置から burstOffsetX だけ左右へずらした所（奥行きは一枚と同じ）
@@ -315,19 +302,11 @@ void FeatherRiseTransition::SpawnBurst() {
 	for (int i = 0; i < s.burstCount && flying_.size() + 1 < FeatherRenderer::kMaxFeathers; ++i) {
 		FlyingFeather f{};
 		f.look.size = range(s.sizeMin, s.sizeMax) * kBurstSizeScale;
-		f.position = Add3(burstCenter, { range(-kBurstSpreadX, kBurstSpreadX), range(-kBurstSpreadY, kBurstSpreadY), range(-kBurstSpreadZ, kBurstSpreadZ) });
+		f.position = Add(burstCenter, { range(-kBurstSpreadX, kBurstSpreadX), range(-kBurstSpreadY, kBurstSpreadY), range(-kBurstSpreadZ, kBurstSpreadZ) });
 		// 風の向き＋上向きに、ばらばらの速さで散る
 		const float speed = range(s.windSpeedMin, s.windSpeedMax) * range(kBurstSpeedJitterMin, 1.0f);
 		f.velocity = { wind.x * speed + range(-1.0f, 1.0f), wind.y * speed + range(kBurstUpSpeedMin, kBurstUpSpeedMax), range(-1.0f, 1.0f) };
-		RandomizeFacing(f);
-		f.turbulencePhase = range(0.0f, 2.0f * kPi);
-		f.flutterPhase = range(0.0f, 2.0f * kPi);
-		f.baseBend = range(kBendMin, kBendMax);
-		f.look.bend = f.baseBend;
-		f.look.cup = range(kCupMin, kCupMax);
-		f.look.texture = static_cast<uint32_t>(unit(random_) * FeatherRenderer::kTextureCount) % FeatherRenderer::kTextureCount;
-		f.look.noiseOffset = unit(random_);
-		f.look.brightness = 1.0f;
+		RandomizeFlutterAndLook(f);
 		flying_.push_back(f);
 	}
 }
@@ -341,8 +320,8 @@ void FeatherRiseTransition::UpdateFlying(float dt) {
 		f.turbulencePhase += s.turbulenceFrequency * dt;
 		f.flutterPhase += kFlutterSpeed * dt;
 		const float sway = s.turbulence * std::sin(f.turbulencePhase);
-		f.position = Add3(f.position, Scale3(Add3(f.velocity, Scale3(across, sway)), dt));
-		f.look.rotation = Add3(f.look.rotation, Scale3(f.spin, dt));
+		f.position = Add(f.position, Scale(Add(f.velocity, Scale(across, sway)), dt));
+		f.look.rotation = Add(f.look.rotation, Scale(f.spin, dt));
 		// 傾き（X・Y）は上限の中で行ったり来たりさせる（回り続けると横を向いて細く見えるため）
 		// （上限の外で毎フレーム反転して震えないよう、外へ向かって動いているときだけ折り返す）
 		if (f.look.rotation.x * f.spin.x > 0.0f && std::abs(f.look.rotation.x) > s.faceTilt) {
@@ -368,7 +347,7 @@ void FeatherRiseTransition::UpdateHero(float dt) {
 	const Settings& s = settings_;
 	if (GetState() == TransitionState::FadeIn) {
 		// よみがえる：着水のディゾルブを逆にたどる
-		hero_.look.dissolve = 1.0f - SmoothStep01(GetPhaseTime() / (std::max)(s.reformTime, kMinPhaseSeconds));
+		hero_.look.dissolve = 1.0f - Easing::SmoothStep01(GetPhaseTime() / (std::max)(s.reformTime, kMinPhaseSeconds));
 
 		if (!heroLifted_ && GetPhaseTime() >= s.liftStart) {
 			heroLifted_ = true;
@@ -379,9 +358,9 @@ void FeatherRiseTransition::UpdateHero(float dt) {
 	if (heroLifted_) {
 		// 風に乗って加速しながら飛び立つ（少し上向きを足す）
 		const Vector3 wind = WindDirection();
-		hero_.velocity = Add3(hero_.velocity, Scale3({ wind.x, wind.y + kHeroLiftUp, 0.0f }, s.heroLiftAcceleration * dt));
-		hero_.position = Add3(hero_.position, Scale3(hero_.velocity, dt));
-		hero_.look.rotation = Add3(hero_.look.rotation, Scale3(kHeroSpinSpeed, dt));
+		hero_.velocity = Add(hero_.velocity, Scale({ wind.x, wind.y + kHeroLiftUp, 0.0f }, s.heroLiftAcceleration * dt));
+		hero_.position = Add(hero_.position, Scale(hero_.velocity, dt));
+		hero_.look.rotation = Add(hero_.look.rotation, Scale(kHeroSpinSpeed, dt));
 		hero_.flutterPhase += kFlutterSpeed * dt;
 		hero_.look.bend = hero_.baseBend + kHeroFlutterBend * std::sin(hero_.flutterPhase);
 	} else {
@@ -406,7 +385,7 @@ void FeatherRiseTransition::UpdateVisual() {
 	if (blowing) {
 		const float gust = (GetState() == TransitionState::Hold) ? 1.0f
 			: (GetPhaseTime() - s.gustStart) / (std::max)(s.coverTime - s.gustStart, kMinPhaseSeconds);
-		const float rate = s.spawnRateStart + (s.spawnRateEnd - s.spawnRateStart) * SmoothStep01(gust);
+		const float rate = s.spawnRateStart + (s.spawnRateEnd - s.spawnRateStart) * Easing::SmoothStep01(gust);
 		spawnAccumulator_ += rate * dt;
 		while (spawnAccumulator_ >= 1.0f) {
 			SpawnFromUpwind();

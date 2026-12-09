@@ -57,7 +57,7 @@ public:
 		timer_ += dt;
 
 		if (phase_ == Phase::Telegraph) {
-			SetBossTelegraphTint(ctx, { 1.0f, 1.0f, 1.0f }, timer_, telegraphTime_); // 弾幕系=黄 / 近接系=白
+			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, telegraphTime_);
 			// 予兆（判定なし）：腕を外へ振りかぶる
 			if (useArm_ && ctx.rig) {
 				ctx.rig->SetArmTarget(side_, kWindRaise, kWindSwing, kWindSmoothTime);

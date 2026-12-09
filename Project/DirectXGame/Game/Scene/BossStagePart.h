@@ -95,6 +95,11 @@ public:
 	/// 残留速度が派生終了後に持ち越されない（勝手に滑り出さない）ようにする。
 	/// </summary>
 	void StopGroundVelocity() { groundVelocity_ = { 0.0f, 0.0f }; }
+	/// <summary>攻撃元から自機へ向かう水平の向き（重なって取れないときはカメラの後ろ向き）。ノックバックとガードの後退で使う</summary>
+	/// <param name="attackerPos">攻撃元の位置</param>
+	/// <param name="outDir">向き（x=X, y=Z。正規化済み）</param>
+	/// <returns>自機が無い・向きが決まらないときは false</returns>
+	bool ComputeAwayFromAttacker(const Vector3& attackerPos, Vector2& outDir) const;
 	/// <summary>被弾ノックバック。attackerPos から離れる水平方向へ飛ばし、一定時間は移動入力を無視する</summary>
 	/// <param name="attackerPos">攻撃元の位置</param>
 	/// <param name="heavy">true は近接系（大きく）、false は弾（小さく）</param>

@@ -141,6 +141,15 @@ private:
 	float GetPostEffectFade() const;
 	/// <summary>演出パラメータの「Title Tuning」窓（Debug のみ）</summary>
 	void OnImGuiTuning();
+	// OnImGuiTuning の中身（Debug だけ定義）
+	/// <summary>保存・読み直し・今の段階・最初からやり直す・Ready へ飛ばす</summary>
+	void DrawTitleTuningControls();
+	/// <summary>段取りの秒数・マウスの波紋とデモ・Enter（⑥）の演出</summary>
+	void DrawTitleSequenceSections();
+	/// <summary>周回・カメラの構図・ロゴの位置と揺れ・導入・終了ボタン</summary>
+	void DrawTitleCameraAndLayout();
+	/// <summary>扉・水面・雲</summary>
+	void DrawTitleScenerySections();
 
 	std::unique_ptr<Camera> camera_;
 	std::unique_ptr<Skybox> skybox_;

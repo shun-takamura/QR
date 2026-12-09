@@ -177,9 +177,21 @@ void PrimitiveInstance::ApplyPrefabParams(const PrimitivePrefabParams& p) {
 
 void PrimitiveInstance::OnImGuiInspector() {
 #ifdef USE_IMGUI
+    DrawTypeAndGeometryInspector();
 
-    Transform& transform = mesh_.GetTransform();
+    DrawTransformInspector();
 
+    DrawMaterialInspector();
+
+    DrawUvInspector();
+
+    DrawTextureInspector();
+
+#endif // USE_IMGUI
+}
+
+#ifdef USE_IMGUI
+void PrimitiveInstance::DrawTypeAndGeometryInspector() {
     // タイプ表示
     ImGui::Text("Type: %s", PrimitiveTypeToString(primitiveType_));
 
@@ -262,7 +274,10 @@ void PrimitiveInstance::OnImGuiInspector() {
             }
         }
     }
+}
 
+void PrimitiveInstance::DrawTransformInspector() {
+    Transform& transform = mesh_.GetTransform();
     // Transform
     if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::DragFloat3("Position", &transform.translate.x, 0.1f);
@@ -275,7 +290,9 @@ void PrimitiveInstance::OnImGuiInspector() {
 
         ImGui::DragFloat3("Scale", &transform.scale.x, 0.01f);
     }
+}
 
+void PrimitiveInstance::DrawMaterialInspector() {
     // Material（色・ブレンドモード・深度書き込み）
     if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
         Vector4 color = mesh_.GetColor();
@@ -312,7 +329,9 @@ void PrimitiveInstance::OnImGuiInspector() {
             mesh_.SetSamplerMode(samplerMode_);
         }
     }
+}
 
+void PrimitiveInstance::DrawUvInspector() {
     // UV（自動スクロール / 手動オフセット / Scale / Flip）
     if (ImGui::CollapsingHeader("UV", ImGuiTreeNodeFlags_DefaultOpen)) {
         // --- 自動スクロール ---
@@ -370,7 +389,9 @@ void PrimitiveInstance::OnImGuiInspector() {
             mesh_.SetUVFlipV(false);
         }
     }
+}
 
+void PrimitiveInstance::DrawTextureInspector() {
     // Texture（Sprite ドラッグ&ドロップ受け入れ）
     if (ImGui::CollapsingHeader("Texture", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::Text("Current:");
@@ -396,6 +417,5 @@ void PrimitiveInstance::OnImGuiInspector() {
             SetTexture(GetDefaultTexturePath());
         }
     }
-
-#endif // USE_IMGUI
 }
+#endif

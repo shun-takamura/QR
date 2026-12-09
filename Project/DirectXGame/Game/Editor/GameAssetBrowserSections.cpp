@@ -6,28 +6,18 @@
 #include "Components/EntityTag.h"
 #include "Components/PrefabManager.h"
 #include "Components/Prefab.h"
+#include "EditorDropPayload.h"
 
 #include "imgui.h"
 
 #include <string>
 #include <vector>
 #include <iterator>
-#include <cstring>
 
 namespace {
 
 // 削除の確認ダイアログのボタンの幅 [px]
 constexpr int kConfirmButtonWidth = 120;
-
-/// <summary>文字配列ペイロードへ安全にコピーする（D&amp;D ペイロードは固定長 char 配列のため。入りきらない分は切り捨て、必ず終端する）</summary>
-/// <param name="dst">コピー先</param>
-/// <param name="cap">コピー先の大きさ（終端を含む文字数）</param>
-/// <param name="src">コピーする文字列</param>
-inline void SafeCopy(char* dst, size_t cap, const std::string& src) {
-    size_t n = src.size() < cap - 1 ? src.size() : cap - 1;
-    std::memcpy(dst, src.data(), n);
-    dst[n] = '\0';
-}
 
 /// <summary>プレハブ一覧を描く（ボタンをドラッグ元として使う）。Debug ビルドのみ</summary>
 void DrawPrefabs() {
@@ -58,7 +48,7 @@ void DrawPrefabs() {
                 ImGui::Button(p.name.c_str());
                 if (ImGui::BeginDragDropSource()) {
                     PrefabDropPayload pld{};
-                    SafeCopy(pld.prefabName, sizeof(pld.prefabName), p.name);
+                    CopyToPayload(pld.prefabName, p.name);
                     ImGui::SetDragDropPayload(PREFAB_DROP_PAYLOAD_TYPE, &pld, sizeof(pld));
                     ImGui::Text("Prefab: %s", p.name.c_str());
                     ImGui::TextDisabled("[%s] %s/%s",

@@ -3,16 +3,13 @@
 #include "Json/JsonValue.h"
 #include <algorithm>
 #include <cmath>
+#include "Easing.h"
 
 #ifdef _DEBUG
 #include "imgui.h"
 #endif
 
 namespace {
-	// smoothstep（3t² − 2t³）の 2 乗の項の係数
-	constexpr float kSmoothStepSquareCoef = 3.0f;
-	// smoothstep（3t² − 2t³）の 3 乗の項の係数
-	constexpr float kSmoothStepCubeCoef = 2.0f;
 	// 待機中の灯りの明るさの初期値
 	constexpr float kDefaultIdleLightLevel = 0.25f;
 	// 表示板が LOCKED になる時刻の初期値 [秒]
@@ -87,21 +84,6 @@ namespace {
 	constexpr float kBlinkEnd = 0.5f;
 	// 点き直す区間で明るさを引く割合
 	constexpr float kBlinkDim = 0.4f;
-
-	/// <summary>0〜1 に切る</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 の値</returns>
-	float Clamp01(float t) {
-		return std::clamp(t, 0.0f, 1.0f);
-	}
-
-	/// <summary>0〜1 に切ってから smoothstep をかける</summary>
-	/// <param name="t">入力</param>
-	/// <returns>0〜1 のなめらかな値</returns>
-	float SmoothStep01(float t) {
-		t = Clamp01(t);
-		return t * t * (kSmoothStepSquareCoef - kSmoothStepCubeCoef * t);
-	}
 
 	// 線形の上げ下げ：rise の間に 0→1、hold の間 1、fall の間に 1→0
 }
@@ -188,7 +170,7 @@ float CockpitReveal::Flicker(float t, float seconds) {
 	if (u < kFlickerDimEnd) {
 		return kFlickerDimLevel;
 	}
-	return kFlickerRiseStartLevel + kFlickerRiseRange * SmoothStep01((u - kFlickerDimEnd) / kFlickerRiseSpan);
+	return kFlickerRiseStartLevel + kFlickerRiseRange * Easing::SmoothStep01((u - kFlickerDimEnd) / kFlickerRiseSpan);
 }
 
 CockpitReveal::State CockpitReveal::Evaluate() const {
@@ -204,9 +186,9 @@ CockpitReveal::State CockpitReveal::Evaluate() const {
 		// 六角形が広がる前に消す（点くときのチカチカを裏返して消える）
 		s.signAlpha = 1.0f - Flicker(t - signHideTime_, signHideSeconds_);
 		// 閉じ切りで一度落ちて、チカチカしながら点く
-		const float idle = idleLightLevel_ * (1.0f - SmoothStep01(t / kIdleLightDropSeconds));
+		const float idle = idleLightLevel_ * (1.0f - Easing::SmoothStep01(t / kIdleLightDropSeconds));
 		s.lightLevel = (std::max)(idle, Flicker(t - lightsOnTime_, lightsOnSeconds_));
-		s.reveal = SmoothStep01((t - hexStartTime_) / (std::max)(hexSeconds_, kMinSeconds));
+		s.reveal = Easing::SmoothStep01((t - hexStartTime_) / (std::max)(hexSeconds_, kMinSeconds));
 		s.backgroundAlpha = Flicker(t - backgroundTime_, kBackgroundFlickerSeconds);
 		s.menuTime = t - menuTime_;
 		s.inputEnabled = t >= menuTime_ + inputDelay_;
@@ -216,15 +198,15 @@ CockpitReveal::State CockpitReveal::Evaluate() const {
 	case Phase::ShuttingDown:
 	case Phase::Off: {
 		const float t = (phase_ == Phase::Off) ? shutdownEndTime_ : time_;
-		s.collapse = Clamp01(t / (std::max)(collapseSeconds_, kMinSeconds));
+		s.collapse = Easing::Clamp01(t / (std::max)(collapseSeconds_, kMinSeconds));
 		s.backgroundAlpha = 1.0f;
 		s.menuTime = kMenuFullyShownTime;   // メニューは出し切った状態のまま潰す
-		s.reveal = 1.0f - SmoothStep01((t - hexCloseStartTime_) / (std::max)(hexCloseSeconds_, kMinSeconds));
+		s.reveal = 1.0f - Easing::SmoothStep01((t - hexCloseStartTime_) / (std::max)(hexCloseSeconds_, kMinSeconds));
 		// ハッチはまだ閉じているので LOCKED のまま。外を映す壁が戻ったら出す（UNLOCK はハッチが開くとき）
 		s.signLocked = true;
 		s.signAlpha = Flicker(t - signShowTime_, signHideSeconds_);
 		// 落ちる途中で一度だけ点き直す
-		const float off = Clamp01((t - lightsOffTime_) / (std::max)(lightsOffSeconds_, kMinSeconds));
+		const float off = Easing::Clamp01((t - lightsOffTime_) / (std::max)(lightsOffSeconds_, kMinSeconds));
 		const float blink = (off > kBlinkStart && off < kBlinkEnd) ? kBlinkDim : 0.0f;
 		s.lightLevel = (std::max)(idleLightLevel_, 1.0f - off) * (1.0f - blink);
 		break;
@@ -239,11 +221,11 @@ CockpitReveal::State CockpitReveal::Evaluate() const {
 		s.signLocked = true;
 		s.signAlpha = Flicker(t - arriveSignTime_, signHideSeconds_);
 		const float on = Flicker(t - arriveLightsOnTime_, lightsOnSeconds_);
-		const float off = Clamp01((t - arriveLightsDownTime_) / (std::max)(lightsOffSeconds_, kMinSeconds));
+		const float off = Easing::Clamp01((t - arriveLightsDownTime_) / (std::max)(lightsOffSeconds_, kMinSeconds));
 		const float blink = (off > kBlinkStart && off < kBlinkEnd) ? kBlinkDim : 0.0f;
 		s.lightLevel = (std::min)(on, (std::max)(idleLightLevel_, 1.0f - off) * (1.0f - blink));
 		// 外の光も真っ暗の間は 0（閉じたコクピットの壁をうっすら照らさない）
-		s.sunScale = SmoothStep01((t - arriveLightsOnTime_) / (std::max)(lightsOnSeconds_, kMinSeconds));
+		s.sunScale = Easing::SmoothStep01((t - arriveLightsOnTime_) / (std::max)(lightsOnSeconds_, kMinSeconds));
 		break;
 	}
 	}

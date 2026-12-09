@@ -794,23 +794,13 @@ void DemoScene::Draw() {
 
 	// DSVを切り替えてSkybox描画
 	// 必ず最初に背景から描画していくこと
-	auto commandList = GetDxCore()->GetCommandList();
-	auto rtvHandle = Game::GetPostEffect()->GetSceneRenderTarget()->GetRTVHandle();
 
 	// Skybox描画は深度を書き込まないのでRead-Only DSVで問題なし
-	auto readOnlyDsv = GetDxCore()->GetReadOnlyDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &readOnlyDsv);
+	BindSceneTarget(true);
+	DrawSkybox(skybox_.get());
 
-	GetSkyboxManager()->DrawSetting();
-	skybox_->Draw(GetDxCore());
-
-	// Object3D以降は通常DSVに切り替え（深度書き込みを有効化）
-	auto normalDsv = GetDxCore()->GetDsvHandle();
-	commandList->OMSetRenderTargets(1, &rtvHandle, false, &normalDsv);
-
-	// 3Dオブジェクトの共通描画設定
-	GetObject3DManager()->DrawSetting();
-	LightManager::GetInstance()->BindLights(GetDxCore()->GetCommandList());
+	// Object3D以降は通常DSVに切り替え（深度書き込みを有効化）し、3Dオブジェクトの共通描画設定とライト
+	BeginSceneObjects();
 
 	// 3Dオブジェクト描画
 	for (const auto& obj : GetDynamicObjects()) {

@@ -191,16 +191,6 @@ public:
 	/// <summary>調整値の ImGui を表示する</summary>
 	virtual void OnImGui() {}
 
-	/// <summary>段階 1〜3 の値を JSON の配列（[段階1, 段階2, 段階3]）から読む（無い要素は今の値のまま）</summary>
-	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先</param>
-	static void ReadLevels(const JsonValue& node, const char* key, float (&v)[3]);
-	/// <summary>段階 1〜3 の値を JSON の配列（[段階1, 段階2, 段階3]）にして書く</summary>
-	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">書く値</param>
-	static void WriteLevels(JsonValue& node, const char* key, const float (&v)[3]);
 	/// <summary>段階 1〜3 の値を ImGui の DragFloat3 で調整する（Debug のみ）</summary>
 	/// <param name="label">ラベル</param>
 	/// <param name="v">調整する値</param>
@@ -208,34 +198,15 @@ public:
 	/// <param name="minV">下限</param>
 	/// <param name="maxV">上限</param>
 	static void DragLevels(const char* label, float (&v)[3], float speed, float minV, float maxV);
-	/// <summary>キーの値（要素 4 つの配列）を Vector4 として読む（配列でなければ今の値のまま）。色は FlightUnitPart の表示でも使う</summary>
-	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先</param>
-	static void ReadVec4(const JsonValue& node, const char* key, Vector4& v);
-	/// <summary>Vector4 を要素 4 つの配列にしてキーへ書く</summary>
-	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">書く値</param>
-	static void WriteVec4(JsonValue& node, const char* key, const Vector4& v);
-	/// <summary>キーの値（要素 3 つの配列）を Vector3 として読む（配列でなければ今の値のまま）</summary>
-	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">読み込み先</param>
-	static void ReadVec3(const JsonValue& node, const char* key, Vector3& v);
-	/// <summary>Vector3 を要素 3 つの配列にしてキーへ書く</summary>
-	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	/// <param name="key">キー</param>
-	/// <param name="v">書く値</param>
-	static void WriteVec3(JsonValue& node, const char* key, const Vector3& v);
-	/// <summary>{ translate, rotate（ラジアン）, scale } の JSON オブジェクトを Transform として読む（無いキーは今の値のまま）</summary>
-	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	/// <param name="t">読み込み先</param>
-	static void ReadTransform(const JsonValue& node, Transform& t);
-	/// <summary>Transform を { translate, rotate（ラジアン）, scale } の JSON オブジェクトにする</summary>
-	/// <param name="t">書き出す値</param>
-	/// <returns>JSON オブジェクト</returns>
-	static JsonValue WriteTransform(const Transform& t);
+	/// <summary>{ translate, rotate（ラジアン）, scale } のキーと変数の一覧（JsonTuning::Reader / Writer に通す）</summary>
+	/// <param name="transform">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class TransformT, class Visitor>
+	static void VisitTransform(TransformT& transform, const Visitor& v) {
+		v("translate", transform.translate);
+		v("rotate", transform.rotate);
+		v("scale", transform.scale);
+	}
 	/// <summary>付ける位置・角度（度で見せる。自分の軸まわりにも回せる）・大きさを ImGui で調整する（Debug のみ）</summary>
 	/// <param name="id">ImGui の ID</param>
 	/// <param name="t">調整する値</param>
@@ -377,6 +348,11 @@ public:
 	bool LoadTuning();
 	/// <summary>調整値を Resources/Json/Tuning/FlightUnit.json へ書く</summary>
 	void SaveTuning() const;
+	/// <summary>FlightUnit.json のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
+	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
+	/// <param name="v">Reader か Writer</param>
+	template <class Self, class Visitor>
+	static void VisitTuning(Self& self, const Visitor& v);
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 

@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "PrimitiveMesh.h"
+#include "DefaultTextures.h"
 #include "PrimitiveGenerator.h"  // RingParams / CylinderParams
 #include "PrimitivePrefabParams.h"
 #include "IImGuiEditable.h"
@@ -181,9 +182,20 @@ public:
     /// デフォルトテクスチャパス（白1x1）
     /// </summary>
     /// <returns>"Resources/Textures/white1x1.dds"</returns>
-    static const char* GetDefaultTexturePath() { return "Resources/Textures/white1x1.dds"; }
+    static const char* GetDefaultTexturePath() { return DefaultTextures::kWhite; }
 
 private:
+    // OnImGuiInspector の中身（USE_IMGUI のときだけ定義）
+    /// <summary>種類・TimeGroup・ビルボード（面のみ）・形（Ring / Cylinder / Helix のみ）</summary>
+    void DrawTypeAndGeometryInspector();
+    /// <summary>Transform（位置・回転・大きさ）</summary>
+    void DrawTransformInspector();
+    /// <summary>Material（色・ブレンドモード・深度書き込み）</summary>
+    void DrawMaterialInspector();
+    /// <summary>UV（自動スクロール・手動オフセット・Scale・Flip）</summary>
+    void DrawUvInspector();
+    /// <summary>Texture（Sprite のドラッグ&ドロップ受け入れ）</summary>
+    void DrawTextureInspector();
     PrimitiveMesh mesh_;
     PrimitiveType primitiveType_ = PrimitiveType::Plane;
     Camera* camera_ = nullptr;
