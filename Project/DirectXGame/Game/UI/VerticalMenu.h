@@ -48,7 +48,7 @@ public:
 	/// Draw とマウスの当たり判定の両方がこの位置を使うので、Update より前に設定する
 	/// </summary>
 	/// <param name="center">基準の位置（UI 座標）</param>
-	void SetPosition(const Vector2& center) { center_ = center; }
+	void SetPosition(Vector2 center) { center_ = center; }
 	/// <summary>項目を縦に並べて TextRenderer に積む（選択中は色を変えて "> " を付け、選べない項目は灰色）</summary>
 	void Draw() const;
 
@@ -92,7 +92,7 @@ private:
 	/// <summary>画面上のその位置にある項目を探す</summary>
 	/// <param name="position">位置（UI 座標）</param>
 	/// <returns>項目の番号。無い・TextRenderer が未初期化なら -1</returns>
-	int HitTest(const Vector2& position) const;
+	int HitTest(Vector2 position) const;
 	/// <summary>表示の文字列を作る</summary>
 	/// <param name="index">項目の番号</param>
 	/// <param name="selected">選択中か（"> " を付ける）</param>

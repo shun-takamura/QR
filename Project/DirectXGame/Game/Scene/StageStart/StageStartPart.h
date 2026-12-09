@@ -116,7 +116,7 @@ public:
 	/// <param name="input">入力</param>
 	/// <param name="deltaTime">経過 [秒]</param>
 	/// <param name="screenSize">画面の大きさ [px]</param>
-	void Update(InputManager* input, float deltaTime, const Vector2& screenSize);
+	void Update(InputManager* input, float deltaTime, Vector2 screenSize);
 	/// <summary>
 	/// カメラの行列ができた後に、施設・コクピット・機体・ケーブル・表示板の行列を作る。
 	/// Object3DInstance::Update はその時のカメラで WVP を作るので、先に作ると 1 フレーム前のカメラになり、
@@ -124,7 +124,7 @@ public:
 	/// </summary>
 	/// <param name="deltaTime">経過 [秒]</param>
 	/// <param name="screenSize">描画解像度（DirectXCore::GetRenderWidth/Height。コクピットの六角形のディゾルブが画面のピクセルで並べるため）</param>
-	void LateUpdate(float deltaTime, const Vector2& screenSize);
+	void LateUpdate(float deltaTime, Vector2 screenSize);
 	/// <summary>表示板とタコメーターの中身を RenderTexture へ描く。シーンの RT を描き始める前に呼ぶ（RTV とビューポートを切り替える）</summary>
 	/// <param name="commandList">描画のコマンドリスト</param>
 	void RenderBoardTexture(ID3D12GraphicsCommandList* commandList);
@@ -218,7 +218,7 @@ private:
 	/// <summary>表示板とタコメーターの状態と置き場所を更新する</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
 	/// <param name="screenSize">画面の大きさ [px]</param>
-	void UpdateBoard(float deltaTime, const Vector2& screenSize);
+	void UpdateBoard(float deltaTime, Vector2 screenSize);
 	/// <summary>4 基のスラスターを噴かす（機体確認は WASD、充電後は SPACE の出力、射出中は大。一人称では噴かさない）</summary>
 	void UpdateThrusters();
 	/// <summary>電磁カタパルトの雷を進める（ネオンの点け直しと一緒に伸び、点き切った後は溝で放電・SPACE で強く、射出中は固定台の足元）</summary>
@@ -274,7 +274,7 @@ private:
 	Vector3 ThirdPersonTargetAt(float travel) const;
 	/// <summary>平行光源の強さ・IBL（縦穴／カタパルト）・施設の灯り・コクピットの灯りを今の高さと視点に合わせる</summary>
 	/// <param name="screenSize">画面の大きさ [px]（コクピットの六角形に使う）</param>
-	void ApplyLighting(const Vector2& screenSize);
+	void ApplyLighting(Vector2 screenSize);
 	/// <summary>給電ケーブルの付け根（カタパルトの後ろの壁）を返す</summary>
 	/// <returns>ワールド位置</returns>
 	Vector3 CableAnchorWorld() const;

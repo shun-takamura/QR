@@ -365,7 +365,7 @@ namespace {
 	/// <param name="screen">UI の画面の大きさ [px]</param>
 	/// <param name="out">画面の座標 [px] の受け取り先</param>
 	/// <returns>カメラの後ろなら false</returns>
-	bool ProjectToScreen(const Camera& camera, const Vector3& p, const Vector2& screen, Vector2& out) {
+	bool ProjectToScreen(const Camera& camera, const Vector3& p, Vector2 screen, Vector2& out) {
 		const Matrix4x4& vp = camera.GetViewProjectionMatrix();
 		const float x = p.x * vp.m[0][0] + p.y * vp.m[1][0] + p.z * vp.m[2][0] + vp.m[3][0];
 		const float y = p.x * vp.m[0][1] + p.y * vp.m[1][1] + p.z * vp.m[2][1] + vp.m[3][1];
@@ -522,7 +522,7 @@ LoadoutScreen::Rect LoadoutScreen::LevelArrowRect(int index, int direction) cons
 	return { cx - loadoutLayout.size * 0.5f, cy - loadoutLayout.size * 0.5f, loadoutLayout.size, loadoutLayout.size };
 }
 
-LoadoutScreen::Rect LoadoutScreen::BackButtonRect(const Vector2& screen) const {
+LoadoutScreen::Rect LoadoutScreen::BackButtonRect(Vector2 screen) const {
 	return { marginX_, screen.y - loadoutLayout.backButtonBottomOffset, loadoutLayout.backButtonWidth, loadoutLayout.backButtonHeight };
 }
 
@@ -532,18 +532,18 @@ LoadoutScreen::Rect LoadoutScreen::LeftPanelRect() const {
 	return { marginX_, topY_, leftWidth_, last.y + last.height - topY_ };
 }
 
-LoadoutScreen::Rect LoadoutScreen::RightPanelRect(const Vector2& screen) const {
+LoadoutScreen::Rect LoadoutScreen::RightPanelRect(Vector2 screen) const {
 	return { screen.x - marginX_ - rightWidth_, topY_, rightWidth_, screen.y - topY_ - loadoutLayout.rightPanelBottomMargin };
 }
 
-bool LoadoutScreen::IsOverPanel(const Vector2& position, const Vector2& screen) const {
+bool LoadoutScreen::IsOverPanel(Vector2 position, Vector2 screen) const {
 	return LeftPanelRect().Contains(position) || RightPanelRect(screen).Contains(position)
 		|| BackButtonRect(screen).Contains(position);
 }
 
 //==================== 入力 ====================
 
-LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer& pointer, const Vector2& screen,
+LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer& pointer, Vector2 screen,
 	bool inputEnabled) {
 	hoverArrow_ = 0;
 	hoverBack_ = false;
@@ -660,7 +660,7 @@ LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer
 
 //==================== 描く ====================
 
-void LoadoutScreen::Text(std::string_view text, const Vector2& pos, float scale, const Vector4& color, float glowStrength) {
+void LoadoutScreen::Text(std::string_view text, Vector2 pos, float scale, const Vector4& color, float glowStrength) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	tr->DrawText(text, pos, scale, color);
 	if (glow_ && glowStrength > 0.0f) {
@@ -684,7 +684,7 @@ void LoadoutScreen::Frame(const Rect& r, const Vector4& color, float thickness) 
 	Rect4({ r.x + r.width - thickness, r.y, thickness, r.height }, color, 0.0f);
 }
 
-void LoadoutScreen::Arrow(const Vector2& center, float size, bool right, const Vector4& color, float glowStrength) {
+void LoadoutScreen::Arrow(Vector2 center, float size, bool right, const Vector4& color, float glowStrength) {
 	const int steps = (std::max)(static_cast<int>(size * 0.5f / loadoutLayout.strip), 1);
 	for (int s = 0; s < steps; ++s) {
 		const float k = static_cast<float>(s) / static_cast<float>(steps);
@@ -724,7 +724,7 @@ std::vector<std::string> LoadoutScreen::Wrap(std::string_view text, float scale,
 	return lines;
 }
 
-void LoadoutScreen::DrawBackdrop(const Vector2& screen, const Camera& camera, const Vector3& floorCenter, float radius,
+void LoadoutScreen::DrawBackdrop(Vector2 screen, const Camera& camera, const Vector3& floorCenter, float radius,
 	float time) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	if (!tr->IsInitialized()) {
@@ -767,7 +767,7 @@ void LoadoutScreen::DrawBackdrop(const Vector2& screen, const Camera& camera, co
 	drawFloorRing(radius * loadoutLayout.floorOuterRingRadiusRatio, loadoutLayout.floorOuterRingDots, WithAlpha(color_, loadoutLayout.floorOuterRingAlpha), loadoutLayout.floorSubRingDotSize);
 }
 
-void LoadoutScreen::Draw(const Vector2& screen, float uiTime, float collapse, const FlightUnitPart* unit, bool glow) {
+void LoadoutScreen::Draw(Vector2 screen, float uiTime, float collapse, const FlightUnitPart* unit, bool glow) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	if (!tr->IsInitialized() || uiTime < 0.0f || collapse >= 1.0f) {
 		return;
@@ -870,7 +870,7 @@ void LoadoutScreen::DrawLeft(float appear, const FlightUnitPart* unit) {
 	}
 }
 
-void LoadoutScreen::DrawRight(const Vector2& screen, float appear, const FlightUnitPart* unit) {
+void LoadoutScreen::DrawRight(Vector2 screen, float appear, const FlightUnitPart* unit) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Rect panel = RightPanelRect(screen);
 	Rect4(panel, { loadoutLayout.panelFillRed, loadoutLayout.panelFillGreen, loadoutLayout.panelFillBlue, loadoutLayout.panelFillAlpha * appear }, 0.0f);
@@ -998,7 +998,7 @@ float LoadoutScreen::DrawCost(const Rect& panel, float appear, bool measureOnly)
 	return height;
 }
 
-void LoadoutScreen::DrawFooter(const Vector2& screen, float appear) {
+void LoadoutScreen::DrawFooter(Vector2 screen, float appear) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	// 戻るボタン
 	const Rect back = BackButtonRect(screen);

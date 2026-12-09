@@ -68,7 +68,7 @@ public:
 
 	/// <summary>シミュレーションする範囲の中心を設定する</summary>
 	/// <param name="centerXZ">ワールドの XZ</param>
-	void SetCenter(const Vector2& centerXZ) { center_ = centerXZ; }
+	void SetCenter(Vector2 centerXZ) { center_ = centerXZ; }
 	/// <summary>
 	/// 高さマップが表す範囲の中心。PS はこれで UV を出すこと。
 	/// スクロールが無効なら SetCenter の値、有効なら Dispatch でテクセルの格子にそろえた値

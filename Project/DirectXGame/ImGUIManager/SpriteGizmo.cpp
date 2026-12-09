@@ -9,7 +9,7 @@ namespace {
     constexpr float kAxisTipRadius = 4.0f;
 }
 
-ImVec2 SpriteGizmo::SpriteToScreen(const Vector2& spritePos,
+ImVec2 SpriteGizmo::SpriteToScreen(Vector2 spritePos,
                                    ImVec2 imagePos, ImVec2 imageSize,
                                    float clientW, float clientH) {
     return ImVec2(

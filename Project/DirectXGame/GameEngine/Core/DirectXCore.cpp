@@ -772,7 +772,7 @@ IDxcBlob* DirectXCore::CompileShader(const std::wstring& filePath, const wchar_t
 }
 
 Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> DirectXCore::CreateDescriptorHeap(
-    Microsoft::WRL::ComPtr<ID3D12Device> device,
+    const Microsoft::WRL::ComPtr<ID3D12Device>& device,
     D3D12_DESCRIPTOR_HEAP_TYPE heapType,
     UINT numDescriptor,
     bool shaderVicible)

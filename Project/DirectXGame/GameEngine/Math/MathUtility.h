@@ -54,7 +54,7 @@ float Cotangent(float theta);
 /// <param name="matrix1">1つ目の行列</param>
 /// <param name="matrix2">2つ目の行列</param>
 /// <returns>4x4行列の積</returns>
-Matrix4x4 Multiply(Matrix4x4 matrix1, Matrix4x4 matrix2);
+Matrix4x4 Multiply(const Matrix4x4& matrix1, const Matrix4x4& matrix2);
 
 /// <summary>
 /// 4x4 単位行列を作る
@@ -120,7 +120,7 @@ Matrix4x4 MakeLookAtMatrix(const Vector3& eye, const Vector3& target, const Vect
 /// </summary>
 /// <param name="matrix4x4">逆行列を求めたい行列</param>
 /// <returns>4x4逆行列</returns>
-Matrix4x4 Inverse(Matrix4x4 matrix4x4);
+Matrix4x4 Inverse(const Matrix4x4& matrix4x4);
 
 /// <summary>
 /// 転置行列を求める関数
@@ -132,27 +132,27 @@ Matrix4x4 Transpose(const Matrix4x4& matrix);
 /// <summary>拡縮行列を作る</summary>
 /// <param name="transform">scale だけを使う</param>
 /// <returns>拡縮行列</returns>
-Matrix4x4 MakeScaleMatrix(Transform transform);
+Matrix4x4 MakeScaleMatrix(const Transform& transform);
 
 /// <summary>Rz·Ry·Rx 順の回転行列を作る（カメラの基底には MakeCameraRotateMatrix を使う）</summary>
 /// <param name="rotate">各軸の回転角 [ラジアン]</param>
 /// <returns>回転行列</returns>
-Matrix4x4 MakeRotateMatrix(Vector3 rotate);
+Matrix4x4 MakeRotateMatrix(const Vector3& rotate);
 
 /// <summary>X 軸まわりの回転行列を作る</summary>
 /// <param name="rotate">x だけを使う [ラジアン]</param>
 /// <returns>回転行列</returns>
-Matrix4x4 MakeRotateXMatrix(Vector3 rotate);
+Matrix4x4 MakeRotateXMatrix(const Vector3& rotate);
 
 /// <summary>Y 軸まわりの回転行列を作る</summary>
 /// <param name="rotate">y だけを使う [ラジアン]</param>
 /// <returns>回転行列</returns>
-Matrix4x4 MakeRotateYMatrix(Vector3 rotate);
+Matrix4x4 MakeRotateYMatrix(const Vector3& rotate);
 
 /// <summary>Z 軸まわりの回転行列を作る</summary>
 /// <param name="rotate">z だけを使う [ラジアン]</param>
 /// <returns>回転行列</returns>
-Matrix4x4 MakeRotateZMatrix(Vector3 rotate);
+Matrix4x4 MakeRotateZMatrix(const Vector3& rotate);
 
 /// <summary>
 /// カメラのワールド行列（Camera::Update → MakeAffineMatrix）と同じ Rx·Ry·Rz 順の回転行列を作る。
@@ -166,7 +166,7 @@ Matrix4x4 MakeCameraRotateMatrix(const Vector3& rotate);
 /// <summary>平行移動行列を作る</summary>
 /// <param name="transform">translate だけを使う</param>
 /// <returns>平行移動行列</returns>
-Matrix4x4 MakeTranslateMatrix(Transform transform);
+Matrix4x4 MakeTranslateMatrix(const Transform& transform);
 
 /// <summary>点を行列で変換し、w で割る（TransformCoordinate と同じ。w が 0 なら assert）</summary>
 /// <param name="vector">変換する点</param>
@@ -671,6 +671,6 @@ inline T CubicBezierTangent(const T (&p)[4], float u) {
 /// <param name="scale">UV 1 周あたりの長さ [m]</param>
 /// <param name="deltaTime">経過時間 [秒]</param>
 /// <returns>流したずらし量</returns>
-inline Vector2 ScrollUv(const Vector2& offset, const Vector2& wind, float scale, float deltaTime) {
+inline Vector2 ScrollUv(Vector2 offset, Vector2 wind, float scale, float deltaTime) {
 	return { Wrap01(offset.x - wind.x / scale * deltaTime), Wrap01(offset.y - wind.y / scale * deltaTime) };
 }

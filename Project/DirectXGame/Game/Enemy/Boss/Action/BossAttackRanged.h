@@ -15,7 +15,7 @@ public:
 	/// <summary>遠距離攻撃を作る</summary>
 	/// <param name="telegraphTime">予兆の長さ [秒]</param>
 	/// <param name="params">硬直（BossAttack.json の actions.Ranged）</param>
-	explicit BossAttackRanged(float telegraphTime = kDefaultTelegraphTime, const BossRangedParams& params = {})
+	explicit BossAttackRanged(float telegraphTime = kDefaultTelegraphTime, BossRangedParams params = {})
 		: telegraphTime_(telegraphTime), params_(params) {}
 
 	// 攻撃の表が空の時に使う予兆の長さ [秒]

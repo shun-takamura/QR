@@ -155,7 +155,7 @@ void StageEnvironment::UpdateClouds(float deltaTime, const Vector3& eyePosition)
 	}
 }
 
-void StageEnvironment::SetCloudFlowDirection(const Vector2& forwardXZ) {
+void StageEnvironment::SetCloudFlowDirection(Vector2 forwardXZ) {
 	const float len = std::sqrt(forwardXZ.x * forwardXZ.x + forwardXZ.y * forwardXZ.y);
 	if (len > kTinyEpsilon) {
 		cloudFlowForward_ = { forwardXZ.x / len, forwardXZ.y / len };

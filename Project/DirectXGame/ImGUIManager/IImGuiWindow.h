@@ -47,7 +47,7 @@ public:
     /// 初めて出す時のウィンドウの大きさを設定する（ImGui の ini に記録があればそちらが優先）
     /// </summary>
     /// <param name="size">大きさ [px]（0 以下なら指定しない）</param>
-    void SetInitialSize(const ImVec2& size) { initialSize_ = size; }
+    void SetInitialSize(ImVec2 size) { initialSize_ = size; }
 
     /// <summary>
     /// ウィンドウ名（ImGui の ID を兼ねる）

@@ -72,7 +72,7 @@ public:
 	/// <param name="target">カメラの注視点（ワールド）</param>
 	/// <param name="fovY">カメラの縦の画角 [ラジアン]</param>
 	/// <param name="aspect">カメラの縦横比（幅 / 高さ）</param>
-	static void PlaceOnScreen(Object3DInstance& panel, const Vector2& anchor, float distance, bool faceEye,
+	static void PlaceOnScreen(Object3DInstance& panel, Vector2 anchor, float distance, bool faceEye,
 		const Vector3& angleOffsetDegrees, float screenWidth, float heightPerWidth,
 		const Vector3& eye, const Vector3& target, float fovY, float aspect);
 
@@ -136,7 +136,7 @@ protected:
 	/// <param name="panelAngleOffsetDegrees">三人称：足す傾き [度]</param>
 	/// <param name="panelScreenWidth">三人称：幅（画面に対する割合）</param>
 	void ResetCommonTuning(const Vector3& offsetFromEye, const Vector3& rotationDegrees, float width,
-		const Vector2& panelScreenAnchor, float panelDistance, const Vector3& panelAngleOffsetDegrees, float panelScreenWidth);
+		Vector2 panelScreenAnchor, float panelDistance, const Vector3& panelAngleOffsetDegrees, float panelScreenWidth);
 
 	/// <summary>置き場所・発光・地の濃さのキーと変数の一覧（JsonTuning::Reader / Writer に通す）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
@@ -157,7 +157,7 @@ protected:
 	/// <summary>色の ImGui と中身の絵を表示する</summary>
 	/// <param name="idSuffix">ImGui の ID の後ろに付ける文字</param>
 	/// <param name="previewSize">中身の絵の表示の大きさ [px]</param>
-	void OnImGuiColorsAndPreview(const char* idSuffix, const Vector2& previewSize);
+	void OnImGuiColorsAndPreview(const char* idSuffix, Vector2 previewSize);
 
 	// RenderTexture のピクセルで積む
 	/// <summary>文字を積む</summary>

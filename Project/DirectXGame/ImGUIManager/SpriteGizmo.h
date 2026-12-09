@@ -33,7 +33,7 @@ private:
     /// <param name="clientW">UI の仮想解像度の幅</param>
     /// <param name="clientH">UI の仮想解像度の高さ</param>
     /// <returns>スクリーン座標</returns>
-    ImVec2 SpriteToScreen(const Vector2& spritePos,
+    ImVec2 SpriteToScreen(Vector2 spritePos,
                           ImVec2 imagePos, ImVec2 imageSize,
                           float clientW, float clientH);
 

@@ -93,7 +93,7 @@ public:
 	void SetRailGlide(bool glide) { railGlide_ = glide; }
 	/// <summary>地上の移動（自機の向きから見た向き。x=右、y=前、長さ 0〜1）。走りの向きを選ぶのに使う</summary>
 	/// <param name="localMove">移動</param>
-	void SetGroundMove(const Vector2& localMove) { groundMove_ = localMove; }
+	void SetGroundMove(Vector2 localMove) { groundMove_ = localMove; }
 
 	/// <summary>押している間の状態を始める・終える（毎フレーム呼んでよい）</summary>
 	/// <param name="state">状態（押している間の種類）</param>

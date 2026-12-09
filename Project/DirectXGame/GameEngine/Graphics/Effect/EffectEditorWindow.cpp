@@ -377,7 +377,7 @@ void EffectEditorWindow::ProcessPendingRemovals() {
     if (!pendingRemovals_.empty()) {
         // index 大きい順に消す（小さい index から消すと後続のIDがずれる）
         std::sort(pendingRemovals_.begin(), pendingRemovals_.end(),
-            [](const PendingRemoval& a, const PendingRemoval& b) { return a.index > b.index; });
+            [](PendingRemoval a, PendingRemoval b) { return a.index > b.index; });
         for (const auto& r : pendingRemovals_) {
             auto inRange = [](int i, size_t n) { return i >= 0 && i < static_cast<int>(n); };
             switch (r.kind) {

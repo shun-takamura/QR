@@ -52,7 +52,7 @@ public:
 
 	/// <summary>ひし形の中心を決める（画面の座標 [px]）。Update の前に呼ぶ</summary>
 	/// <param name="centerPx">中心</param>
-	void SetCenter(const Vector2& centerPx) { centerPx_ = centerPx; }
+	void SetCenter(Vector2 centerPx) { centerPx_ = centerPx; }
 	/// <summary>案 B のひし形の中心（画面の中央＋オフセット）</summary>
 	/// <returns>中心 [px]</returns>
 	Vector2 GetScreenCenter() const;

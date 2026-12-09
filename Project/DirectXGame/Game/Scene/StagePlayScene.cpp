@@ -1038,7 +1038,7 @@ void StagePlayScene::FaceJdCloneToCounterTarget(IImGuiEditable* clone) const
 	clone->SetRotate({ 0.0f, std::atan2(dx, dz), 0.0f });
 }
 
-bool StagePlayScene::TrySelectCloneByAction(InputActionMap* actions, const Vector2& moveDelta)
+bool StagePlayScene::TrySelectCloneByAction(InputActionMap* actions, Vector2 moveDelta)
 {
 	if (!actions) {
 		return false;
@@ -1065,7 +1065,7 @@ bool StagePlayScene::TrySelectCloneByAction(InputActionMap* actions, const Vecto
 	return true;
 }
 
-void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, const Vector2& moveDelta)
+void StagePlayScene::TriggerCloneCounterAction(CounterDir dir, Vector2 moveDelta)
 {
 	if (dir == CounterDir::None) {
 		return;
@@ -1135,16 +1135,25 @@ float StagePlayScene::PrepareCloneCounterAction(CounterDir dir, bool& hasClonePo
 	return cloneClipTime;
 }
 
+void StagePlayScene::HealPlayer(int amount)
+{
+	if (!player_ || amount <= 0) {
+		return;
+	}
+	// 無敵の間は RefreshPlayerHpInvincibility が HP.enabled を切っている（HP::Heal は無効だと何もしない）。
+	// 回復は無敵と関係なく効かせたいので、enabled を見ずに最大 HP までで止めて足す
+	HP& hp = Gameplay::Of(player_).GetHP();
+	hp.currentHP = (std::min)(hp.maxHP, hp.currentHP + amount);
+}
+
 void StagePlayScene::ApplyCounterHeal(float cloneClipTime)
 {
-	if (player_) {
-		Gameplay::Of(player_).GetHP().Heal(healSmallAmount_);
-	}
+	HealPlayer(healSmallAmount_);
 	SoundManager::GetInstance()->Play2DSound("se_player_heal");
 	playerAnim_.Trigger(PlayerAnimState::Heal, cloneClipTime);
 }
 
-void StagePlayScene::BeginBossCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime, bool hasClonePos, const Vector3& clonePos)
+void StagePlayScene::BeginBossCounterAction(CounterDir dir, Vector2 moveDelta, float cloneClipTime, bool hasClonePos, const Vector3& clonePos)
 {
 	jdChosen_            = dir;
 	jdSelecting_         = false;
@@ -1232,7 +1241,7 @@ void StagePlayScene::BeginBossCounterAction(CounterDir dir, const Vector2& moveD
 	}
 }
 
-void StagePlayScene::BeginRailCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime)
+void StagePlayScene::BeginRailCounterAction(CounterDir dir, Vector2 moveDelta, float cloneClipTime)
 {
 	// 復帰用に「派生開始時の playerInputOffset_」を保存（近接派生の元位置復帰で使う）。
 	jdReturnOffset_ = playerInputOffset_;
@@ -1476,7 +1485,7 @@ void StagePlayScene::UpdateJustDodgeCounterAction(float dt)
 	}
 }
 
-void StagePlayScene::UpdateJustDodgeClones(InputActionMap* actions, const Vector2& moveDelta, float dt)
+void StagePlayScene::UpdateJustDodgeClones(InputActionMap* actions, Vector2 moveDelta, float dt)
 {
 	PEPPER_SCOPE("StagePlayScene::UpdateJustDodgeClones");
 	if (!jdSelecting_ && !jdMerging_) {
@@ -1698,7 +1707,7 @@ void StagePlayScene::ApplyJustDodgeCameraB(const Vector3& playerWorldPos)
 	jdCameraPart_.Apply(camera_.get(), playerWorldPos, tp, phase_ == Phase::Boss);
 }
 
-void StagePlayScene::UpdateDodge(InputActionMap* actions, const Vector2& moveDelta, float dt)
+void StagePlayScene::UpdateDodge(InputActionMap* actions, Vector2 moveDelta, float dt)
 {
 	PEPPER_SCOPE("StagePlayScene::UpdateDodge");
 	// クールダウン・行動ロックを実時間で減衰
@@ -1818,7 +1827,7 @@ void StagePlayScene::UpdateHeal(InputActionMap* actions)
 		return;
 	}
 
-	Gameplay::Of(player_).GetHP().Heal(healAmount_);
+	HealPlayer(healAmount_);
 	SoundManager::GetInstance()->Play2DSound("se_player_heal");
 	++used;
 	playerAnim_.Trigger(PlayerAnimState::Heal);
@@ -4620,7 +4629,7 @@ Vector2 StagePlayScene::ReadMoveInput() const {
 // ----- ボス戦の自機（地上） -----
 
 // 地上の移動・回避・分身カウンター → 向き → カメラ
-void StagePlayScene::UpdateBossPlayerMovement(InputActionMap* actions, const Vector2& moveDelta, float dt) {
+void StagePlayScene::UpdateBossPlayerMovement(InputActionMap* actions, Vector2 moveDelta, float dt) {
 	// ジャスト回避のタイミング窓/無敵は UpdateDodge に委ねる（弾に対するジャスト回避検証のため）。
 	// ※追加回避（Down派生）のダッシュは bossStage_->ApplyDashImpulse 経由で groundVelocity_ に入る
 	//   （TriggerCloneCounterAction 側で呼ぶ。通常回避 Dodge の playerVelocity_ とは別経路）。
@@ -4693,7 +4702,7 @@ void StagePlayScene::UpdateBossPlayerMovement(InputActionMap* actions, const Vec
 }
 
 // 自機の向き（yaw のみ）を更新。実際の SetRotate は後段の照準（UpdateAimTarget）で適用する。
-void StagePlayScene::UpdateBossPlayerFacing(const Vector2& moveDelta, const Vector3& playerPos, float dt, bool aimFacing) {
+void StagePlayScene::UpdateBossPlayerFacing(Vector2 moveDelta, const Vector3& playerPos, float dt, bool aimFacing) {
 	// ・ジャスト回避スロー中：攻撃元（ボス）方向へ向く。
 	// ・射撃中・精密射撃中（aimFacing）：カメラの向き（地面に沿った前＝弾の飛ぶ向き）を向く。
 	// ・通常時：移動入力方向を向く（入力が無ければ直前の向きを保持）。
@@ -4803,7 +4812,7 @@ bool StagePlayScene::CounterTargetYaw(float& outYaw) const {
 	return true;
 }
 
-bool StagePlayScene::MoveInputToBossYaw(const Vector2& moveDelta, float& outYaw) const {
+bool StagePlayScene::MoveInputToBossYaw(Vector2 moveDelta, float& outYaw) const {
 	if (!bossStage_) {
 		return false;
 	}
@@ -4908,7 +4917,7 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 // ----- シューティングの自機（カメラ空間のオフセット） -----
 
 // 慣性付きの移動 → 回避 → 画面端・床で止める → ワールドに置く → 演出カメラ
-void StagePlayScene::UpdateRailPlayerMovement(InputActionMap* actions, const Vector2& moveDelta, float dt) {
+void StagePlayScene::UpdateRailPlayerMovement(InputActionMap* actions, Vector2 moveDelta, float dt) {
 	// 分身選択中も WASD/スティックは通常移動として有効（方向選択はアクションボタン側で受ける）。
 	// 下=追加回避を選んだ瞬間の WASD を回避方向に使うため、ここでは zero 化しない。
 
@@ -6512,7 +6521,7 @@ void StagePlayScene::SyncPlayerAnim(float dt) {
 	playerAnim_.Update(dt);
 }
 
-Vector2 StagePlayScene::GroundMoveToPlayerLocal(const Vector2& moveDelta) const {
+Vector2 StagePlayScene::GroundMoveToPlayerLocal(Vector2 moveDelta) const {
 	if (!bossStage_) {
 		return { 0.0f, 0.0f };
 	}
@@ -6526,7 +6535,7 @@ Vector2 StagePlayScene::GroundMoveToPlayerLocal(const Vector2& moveDelta) const 
 	return { wx * c - wz * s, wx * s + wz * c };
 }
 
-void StagePlayScene::TriggerDodgeAnim(const Vector2& moveDelta, float startClipTime) {
+void StagePlayScene::TriggerDodgeAnim(Vector2 moveDelta, float startClipTime) {
 	const bool ground = CurrentPlayerAnimMode() == PlayerAnimMode::Ground;
 	const Vector2 dir = ground ? GroundMoveToPlayerLocal(moveDelta) : moveDelta;
 	PlayerAnimState state = ground ? PlayerAnimState::GroundDodgeNeutral : PlayerAnimState::RailDodgeNeutral;
@@ -6935,7 +6944,7 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 	}
 }
 
-void StagePlayScene::ApplyInvincibilityBlink(const PlayerInvincibility& inv) {
+void StagePlayScene::ApplyInvincibilityBlink(PlayerInvincibility inv) {
 	const bool invincible = inv.just || inv.dodge || inv.damage || inv.special;
 
 	// 色のコマは発光を足して色を付ける（色を掛ける作りだと、青い自機の新モデルに赤を掛けてもほぼ黒になり、
@@ -7184,7 +7193,7 @@ bool StagePlayScene::TryGuardIncomingHit(const IncomingHit& hit) {
 	return true;
 }
 
-void StagePlayScene::ResolveIncomingHit(const IncomingHit& hit, const PlayerInvincibility& inv) {
+void StagePlayScene::ResolveIncomingHit(const IncomingHit& hit, PlayerInvincibility inv) {
 	const float justWindow = dodgeJustWindow_ + (flightUnit_ ? flightUnit_->GetJustDodgeWindowBonus() : 0.0f)
 		+ meleeCombo_.GetBuffJustWindowAdd();
 	if (hit.dodgeable && hit.justDodgeable && dodgeActive_ && dodgeTimer_ <= justWindow) {

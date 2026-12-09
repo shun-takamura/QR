@@ -63,7 +63,7 @@ public:
 	// ===== パラメータ =====
 	/// <summary>光源の中心を設定する</summary>
 	/// <param name="uv">光源の中心（画面 UV）</param>
-	void SetLightPosition(const Vector2& uv) { lightUV_ = uv; }
+	void SetLightPosition(Vector2 uv) { lightUV_ = uv; }
 	/// <summary>光源とみなす idMask の値を設定する</summary>
 	/// <param name="id">idMask の値</param>
 	void SetTargetId(uint32_t id) { targetId_ = id; }

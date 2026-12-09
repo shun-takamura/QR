@@ -15,7 +15,7 @@ float Cotangent(float theta)
 //===============================
 // MT3でも使う関数
 //===============================
-Matrix4x4 Multiply(Matrix4x4 matrix1, Matrix4x4 matrix2)
+Matrix4x4 Multiply(const Matrix4x4& matrix1, const Matrix4x4& matrix2)
 {
 	Matrix4x4 resoultMatrix4x4;
 
@@ -296,7 +296,7 @@ Matrix4x4 MakeLookAtMatrix(const Vector3& eye, const Vector3& target, const Vect
 	return result;
 }
 
-Matrix4x4 Inverse(Matrix4x4 matrix4x4)
+Matrix4x4 Inverse(const Matrix4x4& matrix4x4)
 {
 	// 行列式|A|を求める
 	float bottom =
@@ -475,7 +475,7 @@ Matrix4x4 Transpose(const Matrix4x4& matrix)
 	return resoltMatrix;
 }
 
-Matrix4x4 MakeScaleMatrix(Transform transform)
+Matrix4x4 MakeScaleMatrix(const Transform& transform)
 {
 	Matrix4x4 scaleMatrix4x4;
 	scaleMatrix4x4.m[0][0] = transform.scale.x;
@@ -501,14 +501,14 @@ Matrix4x4 MakeScaleMatrix(Transform transform)
 	return scaleMatrix4x4;
 }
 
-Matrix4x4 MakeRotateMatrix(Vector3 rotate)
+Matrix4x4 MakeRotateMatrix(const Vector3& rotate)
 {
 	return Multiply(
 		Multiply(MakeRotateZMatrix(rotate), MakeRotateYMatrix(rotate)),
 		MakeRotateXMatrix(rotate));
 }
 
-Matrix4x4 MakeRotateXMatrix(Vector3 rotate)
+Matrix4x4 MakeRotateXMatrix(const Vector3& rotate)
 {
 	// Xの回転行列
 	Matrix4x4 rotateMatrixX;
@@ -535,7 +535,7 @@ Matrix4x4 MakeRotateXMatrix(Vector3 rotate)
 	return rotateMatrixX;
 }
 
-Matrix4x4 MakeRotateYMatrix(Vector3 rotate)
+Matrix4x4 MakeRotateYMatrix(const Vector3& rotate)
 {
 	// Yの回転行列
 	Matrix4x4 rotateMatrixY;
@@ -562,7 +562,7 @@ Matrix4x4 MakeRotateYMatrix(Vector3 rotate)
 	return rotateMatrixY;
 }
 
-Matrix4x4 MakeRotateZMatrix(Vector3 rotate)
+Matrix4x4 MakeRotateZMatrix(const Vector3& rotate)
 {
 	// Zの回転行列
 	Matrix4x4 rotateMatrixZ;
@@ -594,7 +594,7 @@ Matrix4x4 MakeCameraRotateMatrix(const Vector3& rotate)
 	return Multiply(MakeRotateXMatrix(rotate), Multiply(MakeRotateYMatrix(rotate), MakeRotateZMatrix(rotate)));
 }
 
-Matrix4x4 MakeTranslateMatrix(Transform transform)
+Matrix4x4 MakeTranslateMatrix(const Transform& transform)
 {
 	//==================
 	// 移動の行列の作成

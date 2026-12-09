@@ -917,7 +917,7 @@ void ShatterlinePart::DrawAimLine() {
 	// pixel → world（同一NDC深度でアンプロジェクト＝再投影でまっすぐな画面線になる）
 	const Matrix4x4 invVP = Inverse(camera_->GetViewProjectionMatrix());
 	const float ndcZ = kDebugNdcDepth; // 中間深度（debug 可視化用、見た目に影響なし）
-	auto pixelToWorld = [&](const Vector2& px) -> Vector3 {
+	auto pixelToWorld = [&](Vector2 px) -> Vector3 {
 		const float ndcX = (px.x / w) * 2.0f - 1.0f;
 		const float ndcY = 1.0f - (px.y / h) * 2.0f;
 		return TransformCoordinate(Vector3{ ndcX, ndcY, ndcZ }, invVP);
@@ -962,7 +962,7 @@ bool ShatterlinePart::IsOnSlashLine(const Vector3& centerWorld, float worldRadiu
 	const float dirY = std::sin(aimAngle_);
 
 	// 点 P（pixel）の「中央支点を通る角度 θ の直線」への垂直距離。d は単位ベクトルなので外積の大きさ＝距離。
-	auto distToLine = [&](const Vector2& px) -> float {
+	auto distToLine = [&](Vector2 px) -> float {
 		const float ex = px.x - cx;
 		const float ey = px.y - cy;
 		return std::abs(ex * dirY - ey * dirX);
@@ -1094,7 +1094,7 @@ void ShatterlinePart::BakeCutLine(float depth) {
 			: (lineWidthPx_ * kFallbackLineWidthScale);
 	}
 	const Matrix4x4 invVP = Inverse(camera_->GetViewProjectionMatrix());
-	auto pixelToWorldAtDepth = [&](const Vector2& px) -> Vector3 {
+	auto pixelToWorldAtDepth = [&](Vector2 px) -> Vector3 {
 		const float ndcX = (px.x / w) * 2.0f - 1.0f;
 		const float ndcY = 1.0f - (px.y / h) * 2.0f;
 		const Vector3 farW = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);
@@ -1306,7 +1306,7 @@ float ShatterlinePart::CollapseRevealT() const {
 	return Easing::SmoothStep01(raw);
 }
 
-float ShatterlinePart::BreakOrder::DistanceOf(const Vector2& uv) const {
+float ShatterlinePart::BreakOrder::DistanceOf(Vector2 uv) const {
 	return std::abs(Dot(Subtract(Vector2{ uv.x * aspect, uv.y }, origin), perp));
 }
 
@@ -1356,7 +1356,7 @@ void ShatterlinePart::BuildCellMeshesAndUpload() {
 	const Matrix4x4 camRot = MakeCameraRotateMatrix(camera_->GetRotate());
 	const Vector3 camFwd{ camRot.m[2][0], camRot.m[2][1], camRot.m[2][2] };
 	const float depth = cutDepth_;
-	auto uvToWorld = [&](const Vector2& uv) -> Vector3 {
+	auto uvToWorld = [&](Vector2 uv) -> Vector3 {
 		const float ndcX = uv.x * 2.0f - 1.0f;
 		const float ndcY = 1.0f - uv.y * 2.0f;
 		const Vector3 farW = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);
@@ -1390,7 +1390,7 @@ void ShatterlinePart::BuildCellMeshesAndUpload() {
 
 		ScreenShardRenderer::CellMesh mesh;
 		mesh.verts.reserve(m * kVertsPerTriangle);
-		auto push = [&](const Vector3& w, const Vector2& uv) {
+		auto push = [&](const Vector3& w, Vector2 uv) {
 			ScreenShardRenderer::Vertex v;
 			v.pos[0] = w.x - cW.x; v.pos[1] = w.y - cW.y; v.pos[2] = w.z - cW.z; // 重心ローカル
 			v.uv[0] = uv.x; v.uv[1] = uv.y;                                       // baked UV
@@ -1610,7 +1610,7 @@ void ShatterlinePart::BuildCells() {
 	const Vector2 rect[4] = { {0.0f,0.0f}, {aspect,0.0f}, {aspect,1.0f}, {0.0f,1.0f} };
 
 	// 半平面クリップ：種点 i 側（dot(p-mid, dir) <= 0、dir = seedJ - seedI）だけ残す
-	auto clipHalfPlane = [](std::vector<Vector2>& poly, const Vector2& mid, const Vector2& dir) {
+	auto clipHalfPlane = [](std::vector<Vector2>& poly, Vector2 mid, Vector2 dir) {
 		std::vector<Vector2> out;
 		out.reserve(poly.size() + kClipExtraVerts);
 		const size_t m = poly.size();
@@ -1697,7 +1697,7 @@ void ShatterlinePart::DrawCellBordersDebug() {
 
 	// スクリーンUV → ワールド（DrawAimLine と同じ中間深度アンプロジェクト）
 	const Matrix4x4 invVP = Inverse(camera_->GetViewProjectionMatrix());
-	auto uvToWorld = [&](const Vector2& uv) -> Vector3 {
+	auto uvToWorld = [&](Vector2 uv) -> Vector3 {
 		const float ndcX = uv.x * 2.0f - 1.0f;
 		const float ndcY = 1.0f - uv.y * 2.0f;
 		return TransformCoordinate(Vector3{ ndcX, ndcY, kDebugNdcDepth }, invVP);
@@ -1843,7 +1843,7 @@ bool ShatterlinePart::BuildCutPlaneFromScreenLine(float angle, Vector3& outNorma
 	// 画面の点を通る視線の向き。切断面はこの 2 本の視線を含む＝カメラの位置を通り、画面ではちょうど線に見える
 	const Vector3 eye = camera_->GetTranslate();
 	const Matrix4x4 invVP = Inverse(camera_->GetViewProjectionMatrix());
-	auto rayDir = [&](const Vector2& px) -> Vector3 {
+	auto rayDir = [&](Vector2 px) -> Vector3 {
 		const float ndcX = (px.x / w) * 2.0f - 1.0f;
 		const float ndcY = 1.0f - (px.y / h) * 2.0f;
 		const Vector3 farW = TransformCoordinate(Vector3{ ndcX, ndcY, 1.0f }, invVP);

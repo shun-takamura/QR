@@ -180,7 +180,7 @@ public:
     // UV変換設定
     /// <summary>UV のスクロール速度を設定する</summary>
     /// <param name="scrollPerSec">1 秒あたりのスクロール量</param>
-    void SetUVScroll(const Vector2& scrollPerSec) { uvScrollSpeed_ = scrollPerSec; }
+    void SetUVScroll(Vector2 scrollPerSec) { uvScrollSpeed_ = scrollPerSec; }
     /// <summary>V を反転するか設定する</summary>
     /// <param name="flip">反転するなら true</param>
     void SetUVFlipV(bool flip) { uvFlipV_ = flip; }
@@ -189,15 +189,15 @@ public:
     void SetUVFlipU(bool flip) { uvFlipU_ = flip; }
     /// <summary>UV の拡大率を設定する</summary>
     /// <param name="scale">拡大率</param>
-    void SetUVScale(const Vector2& scale) { uvScale_ = scale; }
+    void SetUVScale(Vector2 scale) { uvScale_ = scale; }
     /// <summary>UV のオフセットを設定する（スクロールの累積に足す）</summary>
     /// <param name="offset">オフセット</param>
-    void SetUVOffset(const Vector2& offset) { uvOffset_ = offset; } // 手動で設定したい場合
+    void SetUVOffset(Vector2 offset) { uvOffset_ = offset; } // 手動で設定したい場合
 
     // Distortion 用 UV 変換設定（通常テクスチャの UV と完全に独立）
     /// <summary>歪みテクスチャの UV スクロール速度を設定する</summary>
     /// <param name="scrollPerSec">1 秒あたりのスクロール量</param>
-    void SetDistortionUVScroll(const Vector2& scrollPerSec) { distortionUVScrollSpeed_ = scrollPerSec; }
+    void SetDistortionUVScroll(Vector2 scrollPerSec) { distortionUVScrollSpeed_ = scrollPerSec; }
     /// <summary>歪みテクスチャの U を反転するか設定する</summary>
     /// <param name="flip">反転するなら true</param>
     void SetDistortionUVFlipU(bool flip) { distortionUVFlipU_ = flip; }
@@ -206,10 +206,10 @@ public:
     void SetDistortionUVFlipV(bool flip) { distortionUVFlipV_ = flip; }
     /// <summary>歪みテクスチャの UV 拡大率を設定する</summary>
     /// <param name="scale">拡大率</param>
-    void SetDistortionUVScale(const Vector2& scale) { distortionUVScale_ = scale; }
+    void SetDistortionUVScale(Vector2 scale) { distortionUVScale_ = scale; }
     /// <summary>歪みテクスチャの UV オフセットを設定する</summary>
     /// <param name="offset">オフセット</param>
-    void SetDistortionUVOffset(const Vector2& offset) { distortionUVOffset_ = offset; }
+    void SetDistortionUVOffset(Vector2 offset) { distortionUVOffset_ = offset; }
     /// <summary>per-instance の歪み強度（0..1）。distortionMaterialData_->color.a に書かれ、シェーダーで texture.a × vertex.color.a × strength として使われる</summary>
     /// <param name="s">強さ</param>
     void SetDistortionStrength(float s) { distortionStrength_ = s; }

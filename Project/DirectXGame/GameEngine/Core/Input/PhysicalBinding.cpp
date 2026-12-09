@@ -242,7 +242,7 @@ PhysicalBinding PhysicalBinding::FromString(std::string_view text) {
 	return {};
 }
 
-std::string PhysicalBinding::GetDisplayName(const PhysicalBinding& binding) {
+std::string PhysicalBinding::GetDisplayName(PhysicalBinding binding) {
 	std::string_view name;
 	switch (binding.device) {
 	case InputDevice::Keyboard:
@@ -260,7 +260,7 @@ std::string PhysicalBinding::GetDisplayName(const PhysicalBinding& binding) {
 	return std::string(name);
 }
 
-bool PhysicalBinding::GetDisplayColor(const PhysicalBinding& binding, Vector4& outColor) {
+bool PhysicalBinding::GetDisplayColor(PhysicalBinding binding, Vector4& outColor) {
 	if (binding.device != InputDevice::Gamepad) {
 		return false;
 	}
@@ -282,7 +282,7 @@ bool PhysicalBinding::GetDisplayColor(const PhysicalBinding& binding, Vector4& o
 	}
 }
 
-InputPromptLabel PhysicalBinding::GetPromptLabel(const PhysicalBinding& binding) {
+InputPromptLabel PhysicalBinding::GetPromptLabel(PhysicalBinding binding) {
 	InputPromptLabel label;
 	label.text = GetDisplayName(binding);
 	label.hasColor = GetDisplayColor(binding, label.color);

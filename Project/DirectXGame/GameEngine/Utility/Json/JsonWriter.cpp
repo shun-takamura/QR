@@ -67,7 +67,7 @@ namespace {
 	/// <param name="options">整形の設定</param>
 	/// <param name="depth">今の入れ子の深さ</param>
 	void WriteValue(std::string& out, const JsonValue& value,
-		const JsonWriter::Options& options, int depth);
+		JsonWriter::Options options, int depth);
 
 	/// <summary>配列を書く（空なら []）</summary>
 	/// <param name="out">足す先</param>
@@ -75,7 +75,7 @@ namespace {
 	/// <param name="options">整形の設定</param>
 	/// <param name="depth">今の入れ子の深さ</param>
 	void WriteArray(std::string& out, const JsonValue::Array& arr,
-		const JsonWriter::Options& options, int depth) {
+		JsonWriter::Options options, int depth) {
 		if (arr.empty()) {
 			out += "[]";
 			return;
@@ -107,7 +107,7 @@ namespace {
 	/// <param name="options">整形の設定</param>
 	/// <param name="depth">今の入れ子の深さ</param>
 	void WriteObject(std::string& out, const JsonValue::Object& obj,
-		const JsonWriter::Options& options, int depth) {
+		JsonWriter::Options options, int depth) {
 		if (obj.empty()) {
 			out += "{}";
 			return;
@@ -139,7 +139,7 @@ namespace {
 	}
 
 	void WriteValue(std::string& out, const JsonValue& value,
-		const JsonWriter::Options& options, int depth) {
+		JsonWriter::Options options, int depth) {
 		switch (value.GetType()) {
 		case JsonValue::Type::Null:
 			out += "null";
@@ -171,13 +171,13 @@ namespace {
 
 } // namespace
 
-std::string JsonWriter::Write(const JsonValue& value, const Options& options) {
+std::string JsonWriter::Write(const JsonValue& value, Options options) {
 	std::string out;
 	WriteValue(out, value, options, 0);
 	return out;
 }
 
-bool JsonWriter::WriteFile(const std::string& filePath, const JsonValue& value, const Options& options) {
+bool JsonWriter::WriteFile(const std::string& filePath, const JsonValue& value, Options options) {
 	std::ofstream ofs(filePath, std::ios::binary);
 	if (!ofs) {
 		return false;

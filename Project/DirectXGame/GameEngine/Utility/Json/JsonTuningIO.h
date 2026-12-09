@@ -224,15 +224,15 @@ namespace JsonTuning {
 		/// <summary>float の値をキーへ書く</summary>
 		/// <param name="key">キー</param>
 		/// <param name="v">書く値</param>
-		void operator()(const char* key, const float& v) const { json_[key] = JsonValue(static_cast<double>(v)); }
+		void operator()(const char* key, float v) const { json_[key] = JsonValue(static_cast<double>(v)); }
 		/// <summary>int の値をキーへ書く</summary>
 		/// <param name="key">キー</param>
 		/// <param name="v">書く値</param>
-		void operator()(const char* key, const int& v) const { json_[key] = JsonValue(static_cast<int64_t>(v)); }
+		void operator()(const char* key, int v) const { json_[key] = JsonValue(static_cast<int64_t>(v)); }
 		/// <summary>bool の値をキーへ書く</summary>
 		/// <param name="key">キー</param>
 		/// <param name="v">書く値</param>
-		void operator()(const char* key, const bool& v) const { json_[key] = JsonValue(v); }
+		void operator()(const char* key, bool v) const { json_[key] = JsonValue(v); }
 		/// <summary>文字列をキーへ書く</summary>
 		/// <param name="key">キー</param>
 		/// <param name="v">書く値</param>
@@ -240,7 +240,7 @@ namespace JsonTuning {
 		/// <summary>Vector2 を [x, y] にしてキーへ書く</summary>
 		/// <param name="key">キー</param>
 		/// <param name="v">書く値</param>
-		void operator()(const char* key, const Vector2& v) const { json_[key] = MakeVector2(v); }
+		void operator()(const char* key, Vector2 v) const { json_[key] = MakeVector2(v); }
 		/// <summary>Vector3 を [x, y, z] にしてキーへ書く</summary>
 		/// <param name="key">キー</param>
 		/// <param name="v">書く値</param>

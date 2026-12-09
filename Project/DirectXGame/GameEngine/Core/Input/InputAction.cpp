@@ -76,7 +76,7 @@ void InputActionMap::BeginFrame() {
 	}
 }
 
-void InputActionMap::Bind(int actionId, size_t slot, const PhysicalBinding& binding) {
+void InputActionMap::Bind(int actionId, size_t slot, PhysicalBinding binding) {
 	if (actionId < 0 || static_cast<size_t>(actionId) >= actions_.size()) {
 		return;
 	}
@@ -188,7 +188,7 @@ bool InputActionMap::AnyInputTriggered() const {
 	return false;
 }
 
-bool InputActionMap::IsBindingPressed(const PhysicalBinding& b) const {
+bool InputActionMap::IsBindingPressed(PhysicalBinding b) const {
 	if (b.IsEmpty()) {
 		return false;
 	}
@@ -218,7 +218,7 @@ bool InputActionMap::IsBindingPressed(const PhysicalBinding& b) const {
 	}
 }
 
-bool InputActionMap::IsBindingTriggered(const PhysicalBinding& b) const {
+bool InputActionMap::IsBindingTriggered(PhysicalBinding b) const {
 	if (b.IsEmpty()) {
 		return false;
 	}
@@ -250,7 +250,7 @@ bool InputActionMap::IsBindingTriggered(const PhysicalBinding& b) const {
 	}
 }
 
-bool InputActionMap::IsBindingReleased(const PhysicalBinding& b) const {
+bool InputActionMap::IsBindingReleased(PhysicalBinding b) const {
 	if (b.IsEmpty()) {
 		return false;
 	}

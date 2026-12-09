@@ -21,7 +21,7 @@ namespace JsonVectorDetail {
 /// <summary>Vector2 を [x, y] の JSON 配列にする</summary>
 /// <param name="v">書き出す値</param>
 /// <returns>要素 2 つの数値の配列</returns>
-inline JsonValue MakeVector2(const Vector2& v) {
+inline JsonValue MakeVector2(Vector2 v) {
 	JsonValue array = JsonValue::MakeArray();
 	array.Push(JsonValue(static_cast<double>(v.x)));
 	array.Push(JsonValue(static_cast<double>(v.y)));
@@ -55,7 +55,7 @@ inline JsonValue MakeVector4(const Vector4& v) {
 /// <param name="json">読み込み元（数値の配列）</param>
 /// <param name="fallback">配列でない・要素が足りない時に返す値。数値でない要素はこの値の同じ成分になる</param>
 /// <returns>読んだ値</returns>
-inline Vector2 ReadVector2(const JsonValue& json, const Vector2& fallback = {}) {
+inline Vector2 ReadVector2(const JsonValue& json, Vector2 fallback = {}) {
 	if (!json.IsArray() || json.Size() < JsonVectorDetail::kVector2ComponentCount) {
 		return fallback;
 	}

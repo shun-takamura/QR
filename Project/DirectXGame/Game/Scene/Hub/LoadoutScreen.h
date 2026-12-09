@@ -56,12 +56,12 @@ public:
 	/// <param name="screen">画面の大きさ [px]（戻るボタンの位置に使う）</param>
 	/// <param name="inputEnabled">入力を受け付けるか</param>
 	/// <returns>付け替えた・段階を変えた・戻る・何もなし（None）</returns>
-	Result Update(InputManager* input, const UIPointer& pointer, const Vector2& screen, bool inputEnabled);
+	Result Update(InputManager* input, const UIPointer& pointer, Vector2 screen, bool inputEnabled);
 	/// <summary>マウスが UI の枠の上にあるかを返す（枠の外のドラッグは機体を回す）</summary>
 	/// <param name="position">マウスの位置 [px]</param>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <returns>左右の枠か戻るボタンの上なら true</returns>
-	bool IsOverPanel(const Vector2& position, const Vector2& screen) const;
+	bool IsOverPanel(Vector2 position, Vector2 screen) const;
 	/// <summary>選んでいるタブを返す（カメラの位置と付け替えのノイズの部分に使う）</summary>
 	/// <returns>0 メイン武器 / 1 盾 / 2 飛行ユニット</returns>
 	int GetTab() const { return tab_; }
@@ -72,14 +72,14 @@ public:
 	/// <param name="floorCenter">足元の輪の中心（ワールド）</param>
 	/// <param name="radius">足元の輪の半径 [m]</param>
 	/// <param name="time">輪を回す経過 [秒]</param>
-	void DrawBackdrop(const Vector2& screen, const Camera& camera, const Vector3& floorCenter, float radius, float time);
+	void DrawBackdrop(Vector2 screen, const Camera& camera, const Vector3& floorCenter, float radius, float time);
 	/// <summary>UI を積む（Flush は呼び出し側）</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <param name="uiTime">出始めてからの秒 [秒]（負は描かない）</param>
 	/// <param name="collapse">戻るときに潰れる進み 0〜1</param>
 	/// <param name="unit">飛行ユニット（値を読むため）</param>
 	/// <param name="glow">false なら発光の層には積まない</param>
-	void Draw(const Vector2& screen, float uiTime, float collapse, const FlightUnitPart* unit, bool glow);
+	void Draw(Vector2 screen, float uiTime, float collapse, const FlightUnitPart* unit, bool glow);
 
 	/// <summary>調整値（Hub.json の "loadoutScreen"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
@@ -100,7 +100,7 @@ private:
 		/// <summary>点が四角の中にあるかを返す</summary>
 		/// <param name="p">点 [px]</param>
 		/// <returns>中（縁を含む）なら true</returns>
-		bool Contains(const Vector2& p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
+		bool Contains(Vector2 p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
 	};
 	// フレームの合計
 	struct FrameStats {
@@ -151,14 +151,14 @@ private:
 	/// <summary>「戻る」ボタンの四角を求める</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <returns>四角</returns>
-	Rect BackButtonRect(const Vector2& screen) const;
+	Rect BackButtonRect(Vector2 screen) const;
 	/// <summary>左の枠（タブと一覧）の四角を求める</summary>
 	/// <returns>四角</returns>
 	Rect LeftPanelRect() const;
 	/// <summary>右の枠（性能と説明文）の四角を求める</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <returns>四角</returns>
-	Rect RightPanelRect(const Vector2& screen) const;
+	Rect RightPanelRect(Vector2 screen) const;
 
 	// 描く
 	/// <summary>文字を通常の層と発光の層の両方に積む</summary>
@@ -167,7 +167,7 @@ private:
 	/// <param name="scale">文字の大きさの倍率</param>
 	/// <param name="color">色</param>
 	/// <param name="glowStrength">発光の層に積む色の倍率（0 なら光らせない）</param>
-	void Text(std::string_view text, const Vector2& pos, float scale, const Vector4& color, float glowStrength);
+	void Text(std::string_view text, Vector2 pos, float scale, const Vector4& color, float glowStrength);
 	/// <summary>塗りつぶしの四角を通常の層と発光の層の両方に積む</summary>
 	/// <param name="r">四角</param>
 	/// <param name="color">色</param>
@@ -184,7 +184,7 @@ private:
 	/// <param name="right">true で ▶、false で ◀</param>
 	/// <param name="color">色</param>
 	/// <param name="glowStrength">発光の層に積む色の倍率</param>
-	void Arrow(const Vector2& center, float size, bool right, const Vector4& color, float glowStrength);
+	void Arrow(Vector2 center, float size, bool right, const Vector4& color, float glowStrength);
 	/// <summary>左上のタブと一覧を積む</summary>
 	/// <param name="appear">出 0〜1</param>
 	/// <param name="unit">飛行ユニット</param>
@@ -193,11 +193,11 @@ private:
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <param name="appear">出 0〜1</param>
 	/// <param name="unit">飛行ユニット</param>
-	void DrawRight(const Vector2& screen, float appear, const FlightUnitPart* unit);
+	void DrawRight(Vector2 screen, float appear, const FlightUnitPart* unit);
 	/// <summary>下の端の「戻る」ボタンと操作の案内を積む</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <param name="appear">出 0〜1</param>
-	void DrawFooter(const Vector2& screen, float appear);
+	void DrawFooter(Vector2 screen, float appear);
 	/// <summary>右の枠の下の端に「作成／強化に必要」を積む</summary>
 	/// <param name="panel">右の枠の四角</param>
 	/// <param name="appear">出 0〜1</param>

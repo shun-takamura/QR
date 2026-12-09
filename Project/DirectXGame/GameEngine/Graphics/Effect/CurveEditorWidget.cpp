@@ -71,7 +71,7 @@ namespace EffectUI {
         }
         dl->AddRect(p0, p1, kCanvasBorderColor);
 
-        auto toScreen = [&](const Vector2& pt) -> ImVec2 {
+        auto toScreen = [&](Vector2 pt) -> ImVec2 {
             return { p0.x + pt.x * size.x, p0.y + (1.0f - pt.y) * size.y };
         };
 

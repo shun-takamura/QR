@@ -15,7 +15,7 @@ public:
 	/// <param name="speed">退避の速さ [m/秒]</param>
 	/// <param name="maxDistance">この距離 [m] 進んだら終わる</param>
 	explicit RetreatCommand(
-		Vector3 direction = { 0.0f, 0.8f, -0.6f }, // 画面後方+上方向（正規化済みで渡す）
+		const Vector3& direction = { 0.0f, 0.8f, -0.6f }, // 画面後方+上方向（正規化済みで渡す）
 		float speed = 25.0f,
 		float maxDistance = 80.0f)
 		: speed_(speed), maxDistance_(maxDistance) {

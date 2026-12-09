@@ -39,7 +39,7 @@ public:
 	/// <param name="reveal">外が透ける割合 0〜1（六角形のディゾルブで中心から晴れる）</param>
 	/// <param name="screenSize">画面の大きさ [px]（六角形の中心と大きさに使う）</param>
 	/// <param name="signColor">ハッチの表示板の色（RGB 0〜1）</param>
-	void Apply(CockpitModel& cockpit, float level, float reveal, const Vector2& screenSize, const Vector3& signColor);
+	void Apply(CockpitModel& cockpit, float level, float reveal, Vector2 screenSize, const Vector3& signColor);
 
 	/// <summary>発光 RT に描く物があるかを返す</summary>
 	/// <returns>灯りが点いているか、六角形が光っていれば true</returns>

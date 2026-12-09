@@ -219,7 +219,7 @@ float FeatherRiseTransition::VisibleHalfHeight(float depth) const {
 	return depth * std::tan(settings_.fovY * 0.5f);
 }
 
-Vector3 FeatherRiseTransition::ScreenToWorld(const Vector2& uv, float depth) const {
+Vector3 FeatherRiseTransition::ScreenToWorld(Vector2 uv, float depth) const {
 	const float halfHeight = VisibleHalfHeight(depth);
 	const float halfWidth = halfHeight * GetScreenWidth() / (std::max)(GetScreenHeight(), 1.0f);
 	return { (uv.x - 0.5f) * 2.0f * halfWidth, (0.5f - uv.y) * 2.0f * halfHeight, depth };

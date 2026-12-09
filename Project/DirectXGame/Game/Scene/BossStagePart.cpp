@@ -378,7 +378,7 @@ void BossStagePart::ComputeGroundBasis(Vector3& outForward, Vector3& outRight) c
 	outRight = { fwd.z, 0.0f, -fwd.x };
 }
 
-void BossStagePart::ApplyDashImpulse(const Vector2& moveDelta) {
+void BossStagePart::ApplyDashImpulse(Vector2 moveDelta) {
 	// 移動入力方向へ地上速度の初速を上乗せ（入力なしはその場）。以降は UpdatePlayerGroundMovement の
 	// 指数減衰で自然に walk 速度へ落ちる＝STG のダッシュ→減速と同じ手触りになる。
 	const float mlen = std::sqrt(moveDelta.x * moveDelta.x + moveDelta.y * moveDelta.y);
@@ -393,7 +393,7 @@ void BossStagePart::ApplyDashImpulse(const Vector2& moveDelta) {
 	groundVelocity_.y += (right.z * nx + fwd.z * ny) * dodgeDashSpeed_;
 }
 
-void BossStagePart::UpdatePlayerGroundMovement(IImGuiEditable* player, float dt, const Vector2& moveDelta) {
+void BossStagePart::UpdatePlayerGroundMovement(IImGuiEditable* player, float dt, Vector2 moveDelta) {
 	if (!player || !camera_) {
 		return;
 	}

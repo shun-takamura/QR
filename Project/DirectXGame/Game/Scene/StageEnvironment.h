@@ -181,7 +181,7 @@ public:
 	/// レールは雲の上ではほとんど進まないので、流さないと止まって見える（2026-10-19 ユーザー）
 	/// </summary>
 	/// <param name="forwardXZ">自機の進む向き（XZ。正規化する。長さがほぼ 0 なら今の向きのまま）</param>
-	void SetCloudFlowDirection(const Vector2& forwardXZ);
+	void SetCloudFlowDirection(Vector2 forwardXZ);
 
 	/// <summary>セクション（root["sections"]）・雲の流れ・雲海とそれを消す時刻を読む</summary>
 	/// <param name="root">ステージのチューニング JSON のルート</param>
