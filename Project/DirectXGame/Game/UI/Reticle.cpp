@@ -63,7 +63,7 @@ void Reticle::ResetToCenter() {
 	};
 }
 
-void Reticle::Update(bool mouseHovered, const Vector2& mouseClient, bool mouseMoved,
+void Reticle::Update(bool mouseHovered, Vector2 mouseClient, bool mouseMoved,
 	ControllerInput* pad, float deltaTime)
 {
 	if (!sprite_) {

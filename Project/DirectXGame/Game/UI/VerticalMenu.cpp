@@ -101,7 +101,7 @@ std::string VerticalMenu::MakeLabel(size_t index, bool selected) const {
 	return (selected ? "> " : "  ") + items_[index];
 }
 
-int VerticalMenu::HitTest(const Vector2& position) const {
+int VerticalMenu::HitTest(Vector2 position) const {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	if (!tr->IsInitialized()) {
 		return -1;

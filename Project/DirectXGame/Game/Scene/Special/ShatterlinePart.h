@@ -191,7 +191,7 @@ private:
 		/// <summary>スクリーン UV の点の、切断線からの垂直距離</summary>
 		/// <param name="uv">スクリーン UV</param>
 		/// <returns>距離（縦横比をかけた空間）</returns>
-		float DistanceOf(const Vector2& uv) const;
+		float DistanceOf(Vector2 uv) const;
 	};
 	/// <summary>今の切断線（無効なら水平線 y=0.5）から割れ順の物差しを作る</summary>
 	/// <returns>物差し</returns>

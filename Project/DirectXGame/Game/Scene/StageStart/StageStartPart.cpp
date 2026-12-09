@@ -510,7 +510,7 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 	}
 }
 
-void StageStartPart::UpdateBoard(float deltaTime, const Vector2& screenSize) {
+void StageStartPart::UpdateBoard(float deltaTime, Vector2 screenSize) {
 	LaunchControlBoard::Status status = LaunchControlBoard::Status::Checking;
 	float appear = -1.0f;
 	if (state_ == State::Inspection) {
@@ -721,7 +721,7 @@ bool StageStartPart::ArePanelsHidden() const {
 	return (state_ == State::Launch && stateTime_ >= launchPanelHideDelay_) || state_ == State::WhiteOut || state_ == State::CloudTop;
 }
 
-void StageStartPart::Update(InputManager* input, float deltaTime, const Vector2& screenSize) {
+void StageStartPart::Update(InputManager* input, float deltaTime, Vector2 screenSize) {
 	if (!active_) {
 		return;
 	}
@@ -787,7 +787,7 @@ void StageStartPart::Update(InputManager* input, float deltaTime, const Vector2&
 	ApplyCamera(deltaTime);
 }
 
-void StageStartPart::LateUpdate(float deltaTime, const Vector2& screenSize) {
+void StageStartPart::LateUpdate(float deltaTime, Vector2 screenSize) {
 	if (!active_) {
 		return;
 	}
@@ -902,7 +902,7 @@ Vector3 StageStartPart::GetSkyViewOffset() const {
 		skyAnchor_.z + skyAnchorOffset_.z - exit.z };
 }
 
-void StageStartPart::ApplyLighting(const Vector2& screenSize) {
+void StageStartPart::ApplyLighting(Vector2 screenSize) {
 	const float liftY = facility_->GetLiftY();
 	// 縦穴の付け根（カタパルトの天井）より下へ降りるほど外の光を弱める
 	const float ceiling = (std::max)(geometry_.catapultCeilingY, kMinLength);

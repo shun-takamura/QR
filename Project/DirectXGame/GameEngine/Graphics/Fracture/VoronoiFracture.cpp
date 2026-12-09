@@ -263,11 +263,11 @@ namespace {
 		return failures;
 	}
 
-	float Cross2(const Point2& o, const Point2& a, const Point2& b) {
+	float Cross2(Point2 o, Point2 a, Point2 b) {
 		return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 	}
 
-	bool StrictlyInside(const Point2& p, const Point2& a, const Point2& b, const Point2& c) {
+	bool StrictlyInside(Point2 p, Point2 a, Point2 b, Point2 c) {
 		return Cross2(a, b, p) > 0.0f && Cross2(b, c, p) > 0.0f && Cross2(c, a, p) > 0.0f;
 	}
 

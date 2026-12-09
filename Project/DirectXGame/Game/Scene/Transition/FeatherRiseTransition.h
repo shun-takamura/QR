@@ -217,7 +217,7 @@ private:
 	/// <param name="uv">画面 UV</param>
 	/// <param name="depth">奥行き</param>
 	/// <returns>ワールドの位置</returns>
-	Vector3 ScreenToWorld(const Vector2& uv, float depth) const;
+	Vector3 ScreenToWorld(Vector2 uv, float depth) const;
 
 	FeatherRenderer renderer_;
 	ScreenWaterSurface water_;

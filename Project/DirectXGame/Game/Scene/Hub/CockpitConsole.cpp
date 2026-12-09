@@ -236,14 +236,14 @@ void CockpitConsole::Initialize() {
 	menu_.SetItemEnabled(kItemTutorial, false);
 }
 
-void CockpitConsole::PlaceMenu(const Vector2& screen) {
+void CockpitConsole::PlaceMenu(Vector2 screen) {
 	menu_.SetScale(menuScale_);
 	menu_.SetLineHeight(menuLineHeight_);
 	menu_.SetPosition({ screen.x * 0.5f, screen.y * menuCenterY_ });
 }
 
 CockpitConsole::Result CockpitConsole::Update(InputActionMap* actions, const UIPointer* pointer,
-	const Vector2& screenSize, bool inputEnabled) {
+	Vector2 screenSize, bool inputEnabled) {
 	PlaceMenu(screenSize);
 	if (!inputEnabled || !actions) {
 		return Result::None;
@@ -275,7 +275,7 @@ void CockpitConsole::SelectItem(Result item, bool playSound) {
 	}
 }
 
-void CockpitConsole::Text(std::string_view text, const Vector2& pos, float scale, const Vector4& color, float glowStrength) {
+void CockpitConsole::Text(std::string_view text, Vector2 pos, float scale, const Vector4& color, float glowStrength) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Vector4 c = { color.x * brightness_, color.y * brightness_, color.z * brightness_, color.w };
 	tr->DrawText(text, pos, scale, c);
@@ -284,7 +284,7 @@ void CockpitConsole::Text(std::string_view text, const Vector2& pos, float scale
 	}
 }
 
-void CockpitConsole::Rect(const Vector2& pos, const Vector2& size, const Vector4& color, float glowStrength) {
+void CockpitConsole::Rect(Vector2 pos, Vector2 size, const Vector4& color, float glowStrength) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Vector4 c = { color.x * brightness_, color.y * brightness_, color.z * brightness_, color.w };
 	tr->DrawRect(pos, size, c);
@@ -293,7 +293,7 @@ void CockpitConsole::Rect(const Vector2& pos, const Vector2& size, const Vector4
 	}
 }
 
-void CockpitConsole::Draw(const Vector2& screenSize, float backgroundAlpha, float menuTime, float collapse,
+void CockpitConsole::Draw(Vector2 screenSize, float backgroundAlpha, float menuTime, float collapse,
 	float time, bool glow) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	if (!tr->IsInitialized() || collapse >= 1.0f) {
@@ -336,7 +336,7 @@ void CockpitConsole::Draw(const Vector2& screenSize, float backgroundAlpha, floa
 	brightness_ = 1.0f;
 }
 
-void CockpitConsole::DrawBackground(const Vector2& screen, float alpha, float time) {
+void CockpitConsole::DrawBackground(Vector2 screen, float alpha, float time) {
 	const float w = screen.x;
 	const float h = screen.y;
 	const Vector4 line = WithAlpha(color_, consoleLayout.backgroundLineAlpha * alpha);
@@ -396,7 +396,7 @@ void CockpitConsole::DrawBackground(const Vector2& screen, float alpha, float ti
 	Text(timeCode, { w * consoleLayout.timeCodeX, h * consoleLayout.bottomFrameY - consoleLayout.decorLabelAboveFrame }, labelScale, faint, 0.0f);
 }
 
-void CockpitConsole::DrawMenu(const Vector2& screen, float menuTime) {
+void CockpitConsole::DrawMenu(Vector2 screen, float menuTime) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const float panelAlpha = CockpitReveal::Flicker(menuTime, consoleLayout.panelFlickerSeconds);
 	if (panelAlpha <= 0.0f) {

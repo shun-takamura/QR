@@ -63,16 +63,16 @@ public:
 	}
 	/// <summary>視野角を設定する（次の Update で射影行列に反映）</summary>
 	/// <param name="fovY">視野角 [ラジアン]</param>
-	void SetFovY(const float& fovY) { horizontalFovY_ = fovY; }
+	void SetFovY(float fovY) { horizontalFovY_ = fovY; }
 	/// <summary>縦横比を設定する（次の Update で射影行列に反映）</summary>
 	/// <param name="aspectRatio">幅 / 高さ</param>
-	void SetAspectRatio(const float& aspectRatio) { aspectRatio_ = aspectRatio; }
+	void SetAspectRatio(float aspectRatio) { aspectRatio_ = aspectRatio; }
 	/// <summary>ニアクリップ距離を設定する</summary>
 	/// <param name="nearClip">距離 [m]</param>
-	void SetNearClip(const float& nearClip) { nearClip_ = nearClip; }
+	void SetNearClip(float nearClip) { nearClip_ = nearClip; }
 	/// <summary>ファークリップ距離を設定する</summary>
 	/// <param name="farClip">距離 [m]</param>
-	void SetFarClip(const float& farClip) { farClip_ = farClip; }
+	void SetFarClip(float farClip) { farClip_ = farClip; }
 
 	/// <summary>
 	/// カメラシェイクを開始する（揺れは EaseOutCubic で減衰し、Z 方向には揺らさない）

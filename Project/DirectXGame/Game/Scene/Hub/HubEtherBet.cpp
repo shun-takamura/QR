@@ -457,7 +457,7 @@ void HubEtherBet::DrawBand(float centerY, float height, float alpha) const {
 	}
 }
 
-void HubEtherBet::DrawDroplet(const Vector2& center, float height, float alpha) const {
+void HubEtherBet::DrawDroplet(Vector2 center, float height, float alpha) const {
 	// しずくの印（絵が無いので 1px の横線を重ねる）：下が円、上へすぼまって尖る
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const float radius = height * kDropletRadiusRatio;
@@ -483,7 +483,7 @@ void HubEtherBet::DrawDroplet(const Vector2& center, float height, float alpha) 
 	}
 }
 
-void HubEtherBet::DrawArrow(const Vector2& center, float size, bool right, float alpha, bool highlighted) const {
+void HubEtherBet::DrawArrow(Vector2 center, float size, bool right, float alpha, bool highlighted) const {
 	// ◀ ▶（文字のフォントに無いかもしれないので四角を重ねて三角に）
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const int columns = (std::max)(static_cast<int>(size), kMinArrowColumns);

@@ -73,7 +73,7 @@ public:
 	/// <param name="player">動かす自機</param>
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="moveDelta">移動入力（x=右, y=奥。-1..1）</param>
-	void UpdatePlayerGroundMovement(IImGuiEditable* player, float dt, const Vector2& moveDelta);
+	void UpdatePlayerGroundMovement(IImGuiEditable* player, float dt, Vector2 moveDelta);
 	/// <summary>
 	/// カメラ前方をXZ平面へ射影した地上基底（forward=奥, right=右）。地上移動・プレイヤー向き・
 	/// ジャスト回避分身リングの配置など、地面と平行な方向計算をすべてここに一本化する。
@@ -89,7 +89,7 @@ public:
 	/// 入力なし（moveDelta≈0）はその場回避。ボス戦の回避は playerVelocity_ ではなくこちらへ入れる。
 	/// </summary>
 	/// <param name="moveDelta">移動入力（x=右, y=奥。-1..1）</param>
-	void ApplyDashImpulse(const Vector2& moveDelta);
+	void ApplyDashImpulse(Vector2 moveDelta);
 	/// <summary>
 	/// 地上速度をゼロ化。近接派生でワープ／攻撃中は地上移動を止めるため、開始時に呼んで
 	/// 残留速度が派生終了後に持ち越されない（勝手に滑り出さない）ようにする。

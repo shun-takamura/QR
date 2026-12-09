@@ -89,7 +89,7 @@ private:
 	/// <summary>「ゲーム終了」の上か（当たりは文字の四角に quitHitPadding_ を足した範囲）</summary>
 	/// <param name="position">マウスの位置（UI 座標）</param>
 	/// <returns>上にあれば true</returns>
-	bool IsOverQuit(const Vector2& position) const;
+	bool IsOverQuit(Vector2 position) const;
 	/// <summary>マウスカーソルでなぞった水面に、動かした距離に比例して軌跡に沿って波源を置く</summary>
 	void UpdateMouseRipples();
 	/// <summary>マウスの位置から描画カメラのレイを飛ばし、水面との交点を求める</summary>

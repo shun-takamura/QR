@@ -215,7 +215,7 @@ void TextRenderer::CreateInstanceBuffer()
 		total, sizeof(GlyphInstance));
 }
 
-void TextRenderer::SetTransform(const Vector2& center, const Vector2& scale)
+void TextRenderer::SetTransform(Vector2 center, Vector2 scale)
 {
 	hasTransform_ = true;
 	transformCenter_ = center;
@@ -228,7 +228,7 @@ void TextRenderer::ResetTransform()
 	transformScale_ = { 1.0f, 1.0f };
 }
 
-void TextRenderer::PushText(std::vector<GlyphInstance>& out, std::string_view utf8, const Vector2& pos, float scale,
+void TextRenderer::PushText(std::vector<GlyphInstance>& out, std::string_view utf8, Vector2 pos, float scale,
 	const Vector4& color, float outlineThickness, const Vector4& outlineColor)
 {
 	if (!initialized_ || !atlas_) {
@@ -280,7 +280,7 @@ void TextRenderer::PushText(std::vector<GlyphInstance>& out, std::string_view ut
 	}
 }
 
-void TextRenderer::PushRect(std::vector<GlyphInstance>& out, const Vector2& pos, const Vector2& size, const Vector4& color)
+void TextRenderer::PushRect(std::vector<GlyphInstance>& out, Vector2 pos, Vector2 size, const Vector4& color)
 {
 	if (!initialized_ || out.size() >= kMaxInstances) {
 		return;
@@ -301,23 +301,23 @@ void TextRenderer::PushRect(std::vector<GlyphInstance>& out, const Vector2& pos,
 	out.push_back(inst);
 }
 
-void TextRenderer::DrawText(std::string_view utf8, const Vector2& pos, float scale, const Vector4& color,
+void TextRenderer::DrawText(std::string_view utf8, Vector2 pos, float scale, const Vector4& color,
 	float outlineThickness, const Vector4& outlineColor)
 {
 	PushText(CurrentLayer(), utf8, pos, scale, color, outlineThickness, outlineColor);
 }
 
-void TextRenderer::DrawRect(const Vector2& pos, const Vector2& size, const Vector4& color)
+void TextRenderer::DrawRect(Vector2 pos, Vector2 size, const Vector4& color)
 {
 	PushRect(CurrentLayer(), pos, size, color);
 }
 
-void TextRenderer::DrawTextGlow(std::string_view utf8, const Vector2& pos, float scale, const Vector4& color)
+void TextRenderer::DrawTextGlow(std::string_view utf8, Vector2 pos, float scale, const Vector4& color)
 {
 	PushText(layers_[kLayerGlow], utf8, pos, scale, color, 0.0f, { 0.0f, 0.0f, 0.0f, 0.0f });
 }
 
-void TextRenderer::DrawRectGlow(const Vector2& pos, const Vector2& size, const Vector4& color)
+void TextRenderer::DrawRectGlow(Vector2 pos, Vector2 size, const Vector4& color)
 {
 	PushRect(layers_[kLayerGlow], pos, size, color);
 }

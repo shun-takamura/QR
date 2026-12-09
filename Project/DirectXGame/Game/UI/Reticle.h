@@ -38,7 +38,7 @@ public:
 	/// <param name="mouseMoved">このフレームでマウスが動いたか</param>
 	/// <param name="pad">ゲームパッド（nullptr なら右スティックは使わない）</param>
 	/// <param name="deltaTime">経過時間 [秒]</param>
-	void Update(bool mouseHovered, const Vector2& mouseClient, bool mouseMoved,
+	void Update(bool mouseHovered, Vector2 mouseClient, bool mouseMoved,
 		ControllerInput* pad, float deltaTime);
 
 	/// <summary>内側のレティクルと、チャージ中なら外側パーツを描く</summary>
@@ -49,7 +49,7 @@ public:
 	const Vector2& GetPosition() const { return position_; }
 	/// <summary>レティクルの中心の位置を設定する</summary>
 	/// <param name="p">クライアント空間（ゲーム内部解像度ピクセル）座標</param>
-	void SetPosition(const Vector2& p) { position_ = p; }
+	void SetPosition(Vector2 p) { position_ = p; }
 
 	/// <summary>レティクルを UI 画面の中央へ戻す</summary>
 	void ResetToCenter();

@@ -350,7 +350,7 @@ public:
 	/// <param name="shaderVicible">シェーダから見えるヒープにするなら true</param>
 	/// <returns>作ったヒープ</returns>
 	Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> CreateDescriptorHeap(
-		Microsoft::WRL::ComPtr<ID3D12Device> device,
+		const Microsoft::WRL::ComPtr<ID3D12Device>& device,
 		D3D12_DESCRIPTOR_HEAP_TYPE heapType,
 		UINT numDescriptor,
 		bool shaderVicible);

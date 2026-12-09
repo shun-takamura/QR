@@ -47,7 +47,7 @@ CockpitScreenBoard::CockpitScreenBoard(float textureWidth, float textureHeight, 
 CockpitScreenBoard::~CockpitScreenBoard() = default;
 
 void CockpitScreenBoard::ResetCommonTuning(const Vector3& offsetFromEye, const Vector3& rotationDegrees, float width,
-	const Vector2& panelScreenAnchor, float panelDistance, const Vector3& panelAngleOffsetDegrees, float panelScreenWidth) {
+	Vector2 panelScreenAnchor, float panelDistance, const Vector3& panelAngleOffsetDegrees, float panelScreenWidth) {
 	offsetFromEye_ = offsetFromEye;
 	rotationDegrees_ = rotationDegrees;
 	width_ = width;
@@ -101,7 +101,7 @@ void CockpitScreenBoard::Update(float deltaTime, const Vector3& mechOrigin, cons
 	ApplyMaterial();
 }
 
-void CockpitScreenBoard::PlaceOnScreen(Object3DInstance& panel, const Vector2& anchor, float distance, bool faceEye,
+void CockpitScreenBoard::PlaceOnScreen(Object3DInstance& panel, Vector2 anchor, float distance, bool faceEye,
 	const Vector3& angleOffsetDegrees, float screenWidth, float heightPerWidth,
 	const Vector3& eye, const Vector3& target, float fovY, float aspect) {
 	// カメラの基底（左手系。right = up × forward、up = forward × right）から、画面の anchor に見える向きへ distance 進んだ所
@@ -272,7 +272,7 @@ void CockpitScreenBoard::OnImGuiPlacement(const char* idSuffix, const char* firs
 #endif // _DEBUG
 }
 
-void CockpitScreenBoard::OnImGuiColorsAndPreview(const char* idSuffix, const Vector2& previewSize) {
+void CockpitScreenBoard::OnImGuiColorsAndPreview(const char* idSuffix, Vector2 previewSize) {
 #ifdef _DEBUG
 	const std::string suffix = idSuffix;
 	auto label = [&suffix](const char* name) { return std::string(name) + suffix; };

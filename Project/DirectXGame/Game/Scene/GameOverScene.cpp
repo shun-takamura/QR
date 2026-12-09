@@ -463,7 +463,7 @@ void GameOverScene::LayoutOptions(std::vector<OptionRect>& rects) const {
 	}
 }
 
-int GameOverScene::HitOption(const Vector2& position) const {
+int GameOverScene::HitOption(Vector2 position) const {
 	std::vector<OptionRect> rects;
 	LayoutOptions(rects);
 	for (size_t i = 0; i < rects.size(); ++i) {

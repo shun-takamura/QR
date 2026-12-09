@@ -180,7 +180,7 @@ void GPUParticleManager::BurstEmit(const std::string& name, const Vector3& posit
 
 void GPUParticleManager::BurstEmit(const std::string& name, const Vector3& position, uint32_t count, float radius,
                                     uint32_t colorMode, const Vector4& startColor, const Vector4& endColor,
-                                    const Vector2& scaleMin, const Vector2& scaleMax, bool uniformScale)
+                                    Vector2 scaleMin, Vector2 scaleMax, bool uniformScale)
 {
     BurstEmit(name, position, count, radius, colorMode, startColor, endColor,
               scaleMin, scaleMax, uniformScale, 1.0f);
@@ -188,7 +188,7 @@ void GPUParticleManager::BurstEmit(const std::string& name, const Vector3& posit
 
 void GPUParticleManager::BurstEmit(const std::string& name, const Vector3& position, uint32_t count, float radius,
                                     uint32_t colorMode, const Vector4& startColor, const Vector4& endColor,
-                                    const Vector2& scaleMin, const Vector2& scaleMax, bool uniformScale,
+                                    Vector2 scaleMin, Vector2 scaleMax, bool uniformScale,
                                     float particleLifeTime,
                                     float lifeScaleStart, float lifeScaleEnd,
                                     const Vector3& rotRandomRange, const Vector3& rotateSpeed)

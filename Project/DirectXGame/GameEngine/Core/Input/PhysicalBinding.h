@@ -51,7 +51,7 @@ struct PhysicalBinding {
 	/// <summary>デバイスとコードが同じか</summary>
 	/// <param name="other">比べる相手</param>
 	/// <returns>同じなら true</returns>
-	bool operator==(const PhysicalBinding& other) const {
+	bool operator==(PhysicalBinding other) const {
 		return device == other.device && code == other.code;
 	}
 
@@ -73,7 +73,7 @@ struct PhysicalBinding {
 	/// </summary>
 	/// <param name="binding">割り当て</param>
 	/// <returns>表示名（UTF-8。Empty・表示名の表に無いコードなら空文字列）</returns>
-	static std::string GetDisplayName(const PhysicalBinding& binding);
+	static std::string GetDisplayName(PhysicalBinding binding);
 
 	/// <summary>
 	/// ボタン固有の色を返す（パッドの A=緑 / B=赤 / X=青 / Y=黄）
@@ -81,14 +81,14 @@ struct PhysicalBinding {
 	/// <param name="binding">割り当て</param>
 	/// <param name="outColor">色を書く先（色が無ければ書き換えない）</param>
 	/// <returns>色があれば true</returns>
-	static bool GetDisplayColor(const PhysicalBinding& binding, Vector4& outColor);
+	static bool GetDisplayColor(PhysicalBinding binding, Vector4& outColor);
 
 	/// <summary>
 	/// 表示名と色をまとめて返す
 	/// </summary>
 	/// <param name="binding">割り当て</param>
 	/// <returns>表示 1 つ分（色が無ければ白・hasColor=false）</returns>
-	static InputPromptLabel GetPromptLabel(const PhysicalBinding& binding);
+	static InputPromptLabel GetPromptLabel(PhysicalBinding binding);
 
 	/// <summary>この割り当てが指定の機器のまとまりに入るか</summary>
 	/// <param name="kind">機器のまとまり</param>

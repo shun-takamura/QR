@@ -68,7 +68,7 @@ public:
 	/// <param name="uv">波源の位置（画面 UV）</param>
 	/// <param name="radius">半径（画面の幅 = 1）</param>
 	/// <param name="strength">深さ（画面の幅 = 1）</param>
-	void AddImpulse(const Vector2& uv, float radius, float strength);
+	void AddImpulse(Vector2 uv, float radius, float strength);
 
 	// ===== 3D の水面として使う（羽根の着水：斜めに見下ろす水面）=====
 	// 波は画面ではなく水面のワールド XZ で解く。中心を決めると、以後は ConstantsForGPU の
@@ -76,13 +76,13 @@ public:
 
 	/// <summary>波の範囲の中心をワールド XZ で決める（呼ぶまでは画面の中心）</summary>
 	/// <param name="centerXZ">中心のワールド XZ</param>
-	void SetRippleWorldCenter(const Vector2& centerXZ);
+	void SetRippleWorldCenter(Vector2 centerXZ);
 
 	/// <summary>ワールド XZ の点に波源を入れる</summary>
 	/// <param name="positionXZ">波源のワールド XZ</param>
 	/// <param name="radius">半径（ワールドの長さ）</param>
 	/// <param name="strength">深さ（ワールドの長さ）</param>
-	void AddImpulseWorld(const Vector2& positionXZ, float radius, float strength);
+	void AddImpulseWorld(Vector2 positionXZ, float radius, float strength);
 
 	/// <summary>調整値を波紋へ反映して波の時間を進める（実際の計算は Dispatch）</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
@@ -141,7 +141,7 @@ public:
 	/// <summary>画面 UV を画面の幅 = 1 の座標へ直す</summary>
 	/// <param name="uv">画面 UV</param>
 	/// <returns>画面の幅 = 1 の座標（y は縦横比で割る）</returns>
-	Vector2 ToWidthSpace(const Vector2& uv) const;
+	Vector2 ToWidthSpace(Vector2 uv) const;
 	/// <summary>画面の縦横比を返す</summary>
 	/// <returns>幅 / 高さ</returns>
 	float GetAspect() const;

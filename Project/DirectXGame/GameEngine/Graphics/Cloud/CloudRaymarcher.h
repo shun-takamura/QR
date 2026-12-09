@@ -197,7 +197,7 @@ public:
 	/// 使う側が毎フレーム決める（例：自機の進む向きと逆へ流して飛んでいる感じを出す）
 	/// </summary>
 	/// <param name="wind">足す風 [m/s]（XZ）</param>
-	void SetExtraWind(const Vector2& wind) { extraWind_ = wind; }
+	void SetExtraWind(Vector2 wind) { extraWind_ = wind; }
 
 	/// <summary>
 	/// 雲を描いてシーンに重ねる。不透明物（と水面）の後、半透明の前に呼ぶ。

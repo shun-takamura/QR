@@ -92,7 +92,7 @@ float ScreenWaterSurface::GetAspect() const {
 	return screenWidth_ / (std::max)(screenHeight_, 1.0f);
 }
 
-Vector2 ScreenWaterSurface::ToWidthSpace(const Vector2& uv) const {
+Vector2 ScreenWaterSurface::ToWidthSpace(Vector2 uv) const {
 	return { uv.x, uv.y / GetAspect() };
 }
 
@@ -112,17 +112,17 @@ void ScreenWaterSurface::Reset() {
 	useWorldCenter_ = false;
 }
 
-void ScreenWaterSurface::SetRippleWorldCenter(const Vector2& centerXZ) {
+void ScreenWaterSurface::SetRippleWorldCenter(Vector2 centerXZ) {
 	useWorldCenter_ = true;
 	worldCenter_ = centerXZ;
 	ApplyRippleSettings();
 }
 
-void ScreenWaterSurface::AddImpulseWorld(const Vector2& positionXZ, float radius, float strength) {
+void ScreenWaterSurface::AddImpulseWorld(Vector2 positionXZ, float radius, float strength) {
 	ripple_.AddImpulse({ positionXZ.x, 0.0f, positionXZ.y }, radius, strength);
 }
 
-void ScreenWaterSurface::AddImpulse(const Vector2& uv, float radius, float strength) {
+void ScreenWaterSurface::AddImpulse(Vector2 uv, float radius, float strength) {
 	// RippleSimulation の Z ＝ 画面の下向き
 	const Vector2 p = ToWidthSpace(uv);
 	ripple_.AddImpulse({ p.x, 0.0f, p.y }, radius, strength);

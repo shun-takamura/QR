@@ -1212,7 +1212,7 @@ void ResultScene::DrawRewardPanel(float uiAlpha) {
 	DrawStageSelectButton(layout, a);
 }
 
-void ResultScene::DrawSlotGrid(const std::vector<RewardSlot>& slots, const Vector2& origin, int minRows,
+void ResultScene::DrawSlotGrid(const std::vector<RewardSlot>& slots, Vector2 origin, int minRows,
 	int selectableOffset, float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const int total = RowsFor(slots.size(), minRows) * resultLayout.slotColumns;
@@ -1260,7 +1260,7 @@ void ResultScene::DrawSlotGrid(const std::vector<RewardSlot>& slots, const Vecto
 	}
 }
 
-void ResultScene::DrawItemIcon(const LootItemDef& item, const Vector2& pos, float size, float alpha) {
+void ResultScene::DrawItemIcon(const LootItemDef& item, Vector2 pos, float size, float alpha) {
 	// アイコンの画像はまだ無い（23 番 §2.1）。色付きの図形で代わりにする。画像ができたらここだけ差し替える
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Vector4& c = item.color;
@@ -1517,7 +1517,7 @@ void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 		{ 0.0f, 0.0f, 0.0f, appear }, resultLayout.textOutline);
 }
 
-void ResultScene::DrawFrame(const Vector2& pos, const Vector2& size, float thickness, const Vector4& color) {
+void ResultScene::DrawFrame(Vector2 pos, Vector2 size, float thickness, const Vector4& color) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	tr->DrawRect(pos, { size.x, thickness }, color);
 	tr->DrawRect({ pos.x, pos.y + size.y - thickness }, { size.x, thickness }, color);

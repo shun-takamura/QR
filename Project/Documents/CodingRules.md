@@ -13,6 +13,7 @@
 1. [データ駆動](#1-データ駆動)
 2. [調整データの外部ファイル化](#2-調整データの外部ファイル化)
 3. [関数化](#3-関数化)
+4. [引数の const 参照](#4-引数の-const-参照)
 
 ---
 
@@ -249,3 +250,86 @@
   - `StagePlayScene::VisitTuning`：JSON のキーと変数の一覧。1 か所に並んでいることに意味がある（第 2 章）。分けると、キーを探す所が増える。
   - `Inverse`・`MakeAffineMatrix`（`MathUtility.cpp`）：行列の成分を展開して書いた式。分けると式が追いにくくなるだけで、何も読みやすくならない。
   - `PostEffect::CreateRootSignatures`・`Object3DManager::CreateRootSignature`：ルートシグネチャのレジスタを並べた表。並びそのものが仕様なので、1 か所で見られる方がよい。
+
+---
+
+## 4. 引数の const 参照
+
+### 決まり
+
+- **8 バイト（64bit）を超える型の引数は、読むだけなら `const T&` で受ける。** `std::string`・`std::vector`・`Vector3`・`Vector4`・`Matrix4x4`・`Quaternion`・`Transform`・中身の大きい自作の構造体が対象。
+- **8 バイト以下の型は値で受ける。** 参照は中ではポインタ（x64 では 8 バイト）なので、8 バイト以下を const 参照にしても軽くならず、値を読むたびに参照先を見に行く分だけ遅くなる。
+  - 組み込みの型（`bool`・`char`・`short`・`int`・`float`・`double`・`uint32_t`・`size_t` など）、enum、ポインタ、整数の別名（`EffectHandle` など）。
+  - **8 バイトまでの小さな構造体**：`Vector2`・`ImVec2`・`PhysicalBinding`・`JsonWriter::Options`（bool と int）・`PlayerInvincibility`（bool が 4 つ）など。
+- **書き換えない参照の引数には必ず `const` を付ける。** `const` の無い参照は「この関数は引数を書き換える」という意味になる。書き換えて返す引数は `T&`（`out…` の名前）、null を許すならポインタにする。
+- **受け取って持つ引数は、値で受けて `std::move` する。** メンバやコンテナにしまう引数を `const T&` にすると、コピーが 1 回増える。値で受けたら、最後に使う所で必ず `std::move` する。
+- **コピーに処理が付く型は、8 バイトでも const 参照で受ける。** `Microsoft::WRL::ComPtr` は 8 バイトだが、コピーのたびに参照カウントを増やして減らす（`AddRef` / `Release`）。持たずに使うだけなら `const Microsoft::WRL::ComPtr<T>&` で受ける。
+- **戻り値も同じ考え方にする。** 8 バイト以下のメンバは値で返す（`const float&` を返さない）。ローカル変数への参照は返さない（関数を抜けると消えるので、消えた場所を指す）。
+- **宣言（.h）と定義（.cpp）の両方をそろえる。** 既定の引数（`= {}` など）は、値でも `const T&` でもそのまま使える。
+
+### なぜ
+
+- 値で受けると、呼ぶたびにコピーが作られる。`Matrix4x4` は 64 バイトあり、`Multiply` のように毎フレーム何度も呼ぶ関数ではそのまま負担になる。`std::string` や `std::vector` はコピーのたびにヒープを確保する。
+- 反対に、8 バイト以下の型を const 参照にしても得をしない。型の大きさを考えずに const 参照を付けていると、分かって使っていないように読まれる。
+- `const` の有無で「書き換えるかどうか」が宣言だけで分かる。呼ぶ側が中身を読まずに済む。
+
+### 型の大きさの目安
+
+| 型 | 大きさ | 渡し方 |
+|---|---|---|
+| `bool`・`int`・`float`・enum・ポインタ | 1〜8 バイト | 値 |
+| `Vector2`・`ImVec2` | 8 バイト | 値 |
+| `PhysicalBinding`（enum 1 バイト＋uint32_t） | 8 バイト | 値 |
+| `D3D12_CPU_DESCRIPTOR_HANDLE`・`D3D12_GPU_DESCRIPTOR_HANDLE` | 8 バイト | 値 |
+| `std::string_view` | 16 バイト | 値（標準の決まりで値渡し用の型） |
+| `Microsoft::WRL::ComPtr<T>` | 8 バイト | `const` 参照（コピーで参照カウントが動く） |
+| `Vector3` | 12 バイト | `const` 参照 |
+| `Vector4`・`Quaternion` | 16 バイト | `const` 参照 |
+| `Matrix4x4` | 64 バイト | `const` 参照 |
+| `std::string`・`std::vector`・`std::function` | 24 バイト以上 | `const` 参照（持つなら値＋move） |
+
+大きさが分からない自作の構造体は、メンバを足して確かめる（並びの詰め物も入る）。迷ったら `static_assert(sizeof(T) <= 8)` で確かめる。
+
+### やり方
+
+1. **大きい型の値渡しを探す**
+   - 引数の並びの中で、`const` も `&` も `*` も付いていない型名を grep する（`Matrix4x4 \w+\s*[,)]` のように型ごとに探す）。
+   - 引数が何行かに分かれている時は、前の行が `(` か `,` で終わる行も見る。
+2. **小さい型の const 参照を探す**
+   - `const (Vector2|ImVec2|float|bool|int)\s*&` を引数の位置で grep する。自作の構造体は、メンバが 1〜2 個の物の名前で探す。
+   - 範囲 for（`for (const Vector2& p : list)`）と、配列の要素を指すローカルの `const Vector2& a = poly[k];` は引数ではないので対象外。
+3. **読むだけか、持つか、書き換えるかを見分ける**
+   - 中で `std::move(引数)` してメンバ・コンテナにしまっている → 値渡し（受け取って持つ）。
+   - 中で引数そのものを書き換えて使う → 値渡し（写しを書き換える関数）。
+   - 呼び出し元へ書き戻す → `const` の無い参照（またはポインタ）。
+   - それ以外 → 大きさで決める（8 バイトを超えたら `const T&`、以下なら値）。
+4. **値で受けているのにコピーで渡していないか見る**
+   - 値で受けた `std::function` などを別の関数へ渡す時、最後に使う所なら `std::move` を付ける（例：`TransitionManager::StartTransition`）。
+5. **書き換える**
+   - 宣言と定義をそろえて直す。同じ名前の関数に「値」と「`const` の無い参照」の 2 つの版があると、呼び出しがあいまいになるので先に調べる。
+   - 一度にたくさん直す時は Python で書き換え、改行（CRLF/LF）と BOM を元のまま残す（Git Bash の `sed -i` は改行を LF にしてしまう）。
+
+### このプロジェクトでの例
+
+- **const 参照にした（8 バイトを超える）**
+  - `GameEngine/Math/MathUtility.h` の `Multiply`・`Inverse`（`Matrix4x4`）、`MakeScaleMatrix`・`MakeTranslateMatrix`（`Transform`）、`MakeRotateMatrix`・`MakeRotateXMatrix`・`MakeRotateYMatrix`・`MakeRotateZMatrix`（`Vector3`）。
+  - `RetreatCommand` のコンストラクタ（`const Vector3&` に既定の値）。
+- **値にした（8 バイト以下）**
+  - `Vector2`・`ImVec2`・`PhysicalBinding` の引数すべて（`SpriteInstance` の setter、`Gizmo`・`SpriteGizmo`、`InputActionMap::Bind`、`JsonTuning::Writer` など）。
+  - `Camera` の `SetFovY` など・`SpriteInstance` の `SetIsFlipX` など（`const float&` / `const bool&` だった）。
+  - `JsonWriter` の `Options`、`BossAttackRanged` の `BossRangedParams`（float 1 つ）、`StagePlayScene` の `PlayerInvincibility`、`VoronoiFracture.cpp` の `Point2`、`EffectEditorWindow` の `PendingRemoval`。
+  - 戻り値：`SpriteInstance::GetRotation`・`GetIsFlipX`・`GetIsFlipY`（`const float&` / `const bool&` を返していた）。
+- **ComPtr を使うだけ（const 参照）**：`DirectXCore::CreateDescriptorHeap`、`SpriteManager::CreateTextureResource`・`UploadTextureData`。
+- **受け取って持つ（値で受けて move）**：`HubCameraTrack::SetKeys`・`VerticalMenu::SetItems`（`std::vector`）、`IImGuiEditable::SetHooks`・`ImGuiManager::AddCallbackWindow`・`BaseTransition::Start`（`std::function`）、`AnimatedMeshCache::Insert`（`std::shared_ptr`）、`DirectXCore::TrackIntermediateResource`（`ComPtr`）、`JsonValue` のコンストラクタと `Push`。
+
+### 対象外
+
+- **`std::unique_ptr`**：コピーできないので、所有権を渡す時は値で受ける（`Scene::AdoptDynamicObject`・`ImGuiManager::AddWindow` など）。
+- **写しを書き換えて使う関数**：`EffectManager::SaveDef`（名前を付け直して `defs_` へ move する）、`LoadoutTab.cpp` の `ReplaceAll`（受けた文字列を置き換えて返す）。
+- **別スレッドに渡す引数**：`MoviePlayer::ThreadFunc` の `std::wstring`。参照にすると、呼んだ側の文字列が先に消えた時に壊れる。
+- **テンプレートの関数オブジェクト**（`MathUtility.h` の `ComponentWise` の `Op`）と関数ポインタ（`EffectInstance.cpp` の `MeshNeedsRebuildFn`）。標準ライブラリと同じく値で受ける。
+- **型を決めないテンプレートの引数**（`MathUtility.h` の `Add`・`Lerp` などの `const T&`）。Vector2 でも Vector4 でも使うので、大きい方に合わせて const 参照のままにする。
+- **書き換えない `const` の無い参照のうち、残す物**
+  - 仮想関数の引数（`IBossState::OnEnter` の `BossStateContext&` など）。派生クラスで書き換えるので、基底の署名に合わせる。
+  - 中身がまだ無い関数（`SpringBone::Update`・`VerletSolver::Step`）。中を作る時に書き換える引数。
+  - `Visit` / `VisitTuning` の `Visitor&`・`Self&`。読む時は書き込み先になる。

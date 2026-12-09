@@ -132,7 +132,7 @@ void CockpitLighting::Finalize(CockpitModel* cockpit) {
 	}
 }
 
-void CockpitLighting::Apply(CockpitModel& cockpit, float level, float reveal, const Vector2& screenSize,
+void CockpitLighting::Apply(CockpitModel& cockpit, float level, float reveal, Vector2 screenSize,
 	const Vector3& signColor) {
 	level_ = (std::max)(level, 0.0f);
 	reveal_ = std::clamp(reveal, 0.0f, 1.0f);

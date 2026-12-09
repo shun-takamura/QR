@@ -122,7 +122,7 @@ public:
     /// <param name="uniformScale">幅=高さにするなら true</param>
     void BurstEmit(const std::string& name, const Vector3& position, uint32_t count, float radius,
                    uint32_t colorMode, const Vector4& startColor, const Vector4& endColor,
-                   const Vector2& scaleMin, const Vector2& scaleMax, bool uniformScale);
+                   Vector2 scaleMin, Vector2 scaleMax, bool uniformScale);
 
     /// <summary>
     /// 粒子寿命まで指定するバージョン。Effect の totalDuration でクランプしたいとき等に使う。
@@ -145,7 +145,7 @@ public:
     /// <param name="rotateSpeed">各軸の角速度 [rad/s]</param>
     void BurstEmit(const std::string& name, const Vector3& position, uint32_t count, float radius,
                    uint32_t colorMode, const Vector4& startColor, const Vector4& endColor,
-                   const Vector2& scaleMin, const Vector2& scaleMax, bool uniformScale,
+                   Vector2 scaleMin, Vector2 scaleMax, bool uniformScale,
                    float particleLifeTime,
                    float lifeScaleStart = 1.0f, float lifeScaleEnd = 1.0f,
                    const Vector3& rotRandomRange = { 0.0f, 0.0f, 0.0f },

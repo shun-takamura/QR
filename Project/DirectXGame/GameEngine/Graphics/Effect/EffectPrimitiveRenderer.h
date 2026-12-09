@@ -140,13 +140,13 @@ public:
 
     /// <summary>UV のスクロール速度を設定する</summary>
     /// <param name="v">1 秒あたりのスクロール量</param>
-    void SetUVScroll(const Vector2& v) { mesh_.SetUVScroll(v); }
+    void SetUVScroll(Vector2 v) { mesh_.SetUVScroll(v); }
     /// <summary>UV のオフセットを設定する</summary>
     /// <param name="v">オフセット</param>
-    void SetUVOffset(const Vector2& v) { mesh_.SetUVOffset(v); }
+    void SetUVOffset(Vector2 v) { mesh_.SetUVOffset(v); }
     /// <summary>UV の拡大率を設定する</summary>
     /// <param name="v">拡大率</param>
-    void SetUVScale(const Vector2& v)  { mesh_.SetUVScale(v); }
+    void SetUVScale(Vector2 v)  { mesh_.SetUVScale(v); }
     /// <summary>U を反転するか設定する</summary>
     /// <param name="b">反転するなら true</param>
     void SetUVFlipU(bool b)            { mesh_.SetUVFlipU(b); }
@@ -180,13 +180,13 @@ public:
 
     /// <summary>歪みテクスチャの UV スクロール速度を設定する</summary>
     /// <param name="v">1 秒あたりのスクロール量</param>
-    void SetDistortionUVScroll(const Vector2& v) { mesh_.SetDistortionUVScroll(v); }
+    void SetDistortionUVScroll(Vector2 v) { mesh_.SetDistortionUVScroll(v); }
     /// <summary>歪みテクスチャの UV オフセットを設定する</summary>
     /// <param name="v">オフセット</param>
-    void SetDistortionUVOffset(const Vector2& v) { mesh_.SetDistortionUVOffset(v); }
+    void SetDistortionUVOffset(Vector2 v) { mesh_.SetDistortionUVOffset(v); }
     /// <summary>歪みテクスチャの UV 拡大率を設定する</summary>
     /// <param name="v">拡大率</param>
-    void SetDistortionUVScale(const Vector2& v)  { mesh_.SetDistortionUVScale(v); }
+    void SetDistortionUVScale(Vector2 v)  { mesh_.SetDistortionUVScale(v); }
     /// <summary>歪みテクスチャの U を反転するか設定する</summary>
     /// <param name="b">反転するなら true</param>
     void SetDistortionUVFlipU(bool b)            { mesh_.SetDistortionUVFlipU(b); }

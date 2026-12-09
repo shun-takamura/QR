@@ -575,7 +575,7 @@ void TitleScene::SkipToReady() {
 	ChangePhase(Phase::Ready);
 }
 
-bool TitleScene::IsOverQuit(const Vector2& position) const {
+bool TitleScene::IsOverQuit(Vector2 position) const {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	if (!tr->IsInitialized()) {
 		return false;

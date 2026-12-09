@@ -59,7 +59,7 @@ public:
 	/// <param name="color">文字色（RGBA）</param>
 	/// <param name="outlineThickness">アウトラインの太さ（0 以下でなし）</param>
 	/// <param name="outlineColor">アウトラインの色（RGBA）</param>
-	void DrawText(std::string_view utf8, const Vector2& pos, float scale = 1.0f,
+	void DrawText(std::string_view utf8, Vector2 pos, float scale = 1.0f,
 		const Vector4& color = { 1.0f, 1.0f, 1.0f, 1.0f },
 		float outlineThickness = 0.0f,
 		const Vector4& outlineColor = { 0.0f, 0.0f, 0.0f, 1.0f });
@@ -68,19 +68,19 @@ public:
 	/// <param name="pos">左上のピクセル座標</param>
 	/// <param name="size">大きさ [px]</param>
 	/// <param name="color">色（RGBA）</param>
-	void DrawRect(const Vector2& pos, const Vector2& size, const Vector4& color);
+	void DrawRect(Vector2 pos, Vector2 size, const Vector4& color);
 
 	/// <summary>文字を発光の層に積む（ブルームの発光 RT に描く）</summary>
 	/// <param name="utf8">描く文字列（UTF-8）</param>
 	/// <param name="pos">左上のピクセル座標（UI 座標）</param>
 	/// <param name="scale">フォントサイズ倍率</param>
 	/// <param name="color">色（1 を超えてよい＝強さ）</param>
-	void DrawTextGlow(std::string_view utf8, const Vector2& pos, float scale, const Vector4& color);
+	void DrawTextGlow(std::string_view utf8, Vector2 pos, float scale, const Vector4& color);
 	/// <summary>塗りつぶしの四角を発光の層に積む</summary>
 	/// <param name="pos">左上のピクセル座標（UI 座標）</param>
 	/// <param name="size">大きさ [px]</param>
 	/// <param name="color">色（1 を超えてよい＝強さ）</param>
-	void DrawRectGlow(const Vector2& pos, const Vector2& size, const Vector4& color);
+	void DrawRectGlow(Vector2 pos, Vector2 size, const Vector4& color);
 
 	/// <summary>
 	/// 以後に積む物の位置と大きさを center を中心に scale 倍する（ResetTransform まで。全部の層に効く）。
@@ -88,7 +88,7 @@ public:
 	/// </summary>
 	/// <param name="center">拡大縮小の中心（ピクセル座標）</param>
 	/// <param name="scale">X・Y それぞれの倍率</param>
-	void SetTransform(const Vector2& center, const Vector2& scale);
+	void SetTransform(Vector2 center, Vector2 scale);
 	/// <summary>SetTransform の拡大縮小をやめる</summary>
 	void ResetTransform();
 
@@ -183,14 +183,14 @@ private:
 	/// <param name="color">文字色（RGBA）</param>
 	/// <param name="outlineThickness">アウトラインの太さ（0 以下でなし）</param>
 	/// <param name="outlineColor">アウトラインの色（RGBA）</param>
-	void PushText(std::vector<GlyphInstance>& out, std::string_view utf8, const Vector2& pos, float scale,
+	void PushText(std::vector<GlyphInstance>& out, std::string_view utf8, Vector2 pos, float scale,
 		const Vector4& color, float outlineThickness, const Vector4& outlineColor);
 	/// <summary>塗りつぶしの四角のインスタンス（outlineWidth=-1、アトラスを読まない）を積む</summary>
 	/// <param name="out">積む先の層</param>
 	/// <param name="pos">左上のピクセル座標</param>
 	/// <param name="size">大きさ [px]</param>
 	/// <param name="color">色（RGBA）</param>
-	void PushRect(std::vector<GlyphInstance>& out, const Vector2& pos, const Vector2& size, const Vector4& color);
+	void PushRect(std::vector<GlyphInstance>& out, Vector2 pos, Vector2 size, const Vector4& color);
 	/// <summary>通常の DrawText / DrawRect の積む先を返す（BeginOffscreen の間は画面の外）</summary>
 	/// <returns>今の層のバッファ</returns>
 	std::vector<GlyphInstance>& CurrentLayer() { return layers_[offscreenActive_ ? kLayerOffscreen : kLayerScreen]; }

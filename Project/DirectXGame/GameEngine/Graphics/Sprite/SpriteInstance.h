@@ -131,7 +131,7 @@ public:
     const Vector2& GetAnchorPoint() const { return anchorPoint_; }
     /// <summary>回転を返す</summary>
     /// <returns>回転 [ラジアン]</returns>
-    const float& GetRotation() const { return rotation_; }
+    float GetRotation() const { return rotation_; }
     /// <summary>色を返す</summary>
     /// <returns>色（RGBA）</returns>
     const Vector4& GetColor() const { return materialData_->color; }
@@ -140,10 +140,10 @@ public:
     const Vector2& GetSize() const { return size_; }
     /// <summary>左右反転するかを返す</summary>
     /// <returns>反転するなら true</returns>
-    const bool& GetIsFlipX() const { return isFlipX_; }
+    bool GetIsFlipX() const { return isFlipX_; }
     /// <summary>上下反転するかを返す</summary>
     /// <returns>反転するなら true</returns>
-    const bool& GetIsFlipY() const { return isFlipY_; }
+    bool GetIsFlipY() const { return isFlipY_; }
     /// <summary>テクスチャの切り出し範囲の左上を返す</summary>
     /// <returns>テクスチャ上の座標 [px]</returns>
     const Vector2& GetTextureLeftTop() const { return textureLeftTop_; }
@@ -160,31 +160,31 @@ public:
     void SetName(const std::string& name) override { name_ = name; }
     /// <summary>位置を設定する</summary>
     /// <param name="position">UI 座標 [px]</param>
-    void SetPosition(const Vector2& position) { position_ = position; }
+    void SetPosition(Vector2 position) { position_ = position; }
     /// <summary>アンカーポイントを設定する</summary>
     /// <param name="anchorPoint">アンカー（0〜1。(0,0)=左上、(0.5,0.5)=中央）</param>
-    void SetAnchorPoint(const Vector2& anchorPoint) { anchorPoint_ = anchorPoint; }
+    void SetAnchorPoint(Vector2 anchorPoint) { anchorPoint_ = anchorPoint; }
     /// <summary>回転を設定する</summary>
     /// <param name="rotation">回転 [ラジアン]</param>
-    void SetRotation(const float& rotation) { rotation_ = rotation; }
+    void SetRotation(float rotation) { rotation_ = rotation; }
     /// <summary>色を設定する（マテリアルに直接書く）</summary>
     /// <param name="color">色（RGBA）</param>
     void SetColor(const Vector4& color) { materialData_->color = color; }
     /// <summary>表示サイズを設定する</summary>
     /// <param name="size">サイズ [px]</param>
-    void SetSize(const Vector2& size) { size_ = size; }
+    void SetSize(Vector2 size) { size_ = size; }
     /// <summary>左右反転するかを設定する</summary>
     /// <param name="isFlipX">反転するなら true</param>
-    void SetIsFlipX(const bool& isFlipX) { isFlipX_ = isFlipX; }
+    void SetIsFlipX(bool isFlipX) { isFlipX_ = isFlipX; }
     /// <summary>上下反転するかを設定する</summary>
     /// <param name="isFlipY">反転するなら true</param>
-    void SetIsFlipY(const bool& isFlipY) { isFlipY_ = isFlipY; }
+    void SetIsFlipY(bool isFlipY) { isFlipY_ = isFlipY; }
     /// <summary>テクスチャの切り出し範囲の左上を設定する</summary>
     /// <param name="textureLeftTop">テクスチャ上の座標 [px]</param>
-    void SetTextureLeftTop(const Vector2& textureLeftTop) { textureLeftTop_ = textureLeftTop; }
+    void SetTextureLeftTop(Vector2 textureLeftTop) { textureLeftTop_ = textureLeftTop; }
     /// <summary>テクスチャの切り出し範囲の大きさを設定する</summary>
     /// <param name="textureSize">テクスチャ上の大きさ [px]</param>
-    void SetTextureSize(const Vector2& textureSize) { textureSize_ = textureSize; }
+    void SetTextureSize(Vector2 textureSize) { textureSize_ = textureSize; }
 
     /// <summary>
     /// 実行時にテクスチャを差し替える（パス指定）。サイズ等はそのまま維持する。

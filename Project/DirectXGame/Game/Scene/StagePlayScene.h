@@ -198,7 +198,7 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1）</param>
 	/// <param name="dt">経過時間 [秒]（Player グループ）</param>
-	void UpdateBossPlayerMovement(class InputActionMap* actions, const Vector2& moveDelta, float dt);
+	void UpdateBossPlayerMovement(class InputActionMap* actions, Vector2 moveDelta, float dt);
 	/// <summary>
 	/// ボス戦：必殺技の間はボスの体の高さまで浮き、終わったら床へ降りる（2026-11-30 ユーザー）。
 	/// 自機の高さは地上の移動が毎フレーム床に戻すので、その後で浮く分を足す
@@ -213,12 +213,12 @@ private:
 	/// <param name="playerPos">自機の位置</param>
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="aimFacing">true ならカメラの向き（弾の飛ぶ向き）へ回す</param>
-	void UpdateBossPlayerFacing(const Vector2& moveDelta, const Vector3& playerPos, float dt, bool aimFacing);
+	void UpdateBossPlayerFacing(Vector2 moveDelta, const Vector3& playerPos, float dt, bool aimFacing);
 	/// <summary>ボス戦の移動の入力（カメラから見た右・奥）を、地上の向き（yaw）にする</summary>
 	/// <param name="moveDelta">移動入力（-1..1）</param>
 	/// <param name="outYaw">向き [rad]（入力がある時だけ書く）</param>
 	/// <returns>入力があれば true</returns>
-	bool MoveInputToBossYaw(const Vector2& moveDelta, float& outYaw) const;
+	bool MoveInputToBossYaw(Vector2 moveDelta, float& outYaw) const;
 	/// <summary>自機をボスの体（球の判定）の外へ水平に押し出す（大技のスーパーアーマー中、吹き飛ばずにめり込むのを防ぐ）</summary>
 	void PushPlayerOutOfBoss();
 	/// <summary>ジャスト回避の派生で向く先（ボスの本体、いなければ回避した攻撃の持ち主）への地上の向き</summary>
@@ -237,7 +237,7 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1）</param>
 	/// <param name="dt">経過時間 [秒]（Player グループ）</param>
-	void UpdateRailPlayerMovement(class InputActionMap* actions, const Vector2& moveDelta, float dt);
+	void UpdateRailPlayerMovement(class InputActionMap* actions, Vector2 moveDelta, float dt);
 	/// <summary>
 	/// 速度で動かした候補のオフセットを、コライダーが画面端（+ マージン）と水面の床を越えない軸だけ採用する。
 	/// 拒否した軸は速度もゼロに（壁にぶつかった扱い）
@@ -938,11 +938,11 @@ private:
 	/// <summary>地上の移動入力を、自機の向きから見た向き（x=右、y=前）にする</summary>
 	/// <param name="moveDelta">移動入力（カメラから見た向き）</param>
 	/// <returns>自機から見た移動</returns>
-	Vector2 GroundMoveToPlayerLocal(const Vector2& moveDelta) const;
+	Vector2 GroundMoveToPlayerLocal(Vector2 moveDelta) const;
 	/// <summary>回避を始めた：入力の向きから回避のアニメの状態を選んで鳴らす</summary>
 	/// <param name="moveDelta">移動入力</param>
 	/// <param name="startClipTime">始めるコマの時刻 [秒]（ジャスト回避の分身の続きから。0 なら最初から）</param>
-	void TriggerDodgeAnim(const Vector2& moveDelta, float startClipTime = 0.0f);
+	void TriggerDodgeAnim(Vector2 moveDelta, float startClipTime = 0.0f);
 	/// <summary>回避のアニメ（STG・地上の全部の向き）をやめる。ジャスト回避の派生を選んだ時、元の回避の続きを出さない</summary>
 	void StopDodgeAnim();
 	// 近接判定の生成をプレイヤー原点（足元）から world-up にこの高さ持ち上げる（体の中心へ）。
@@ -1260,7 +1260,7 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
 	/// <param name="dt">経過時間 [秒]</param>
-	void UpdateJustDodgeClones(class InputActionMap* actions, const Vector2& moveDelta, float dt);
+	void UpdateJustDodgeClones(class InputActionMap* actions, Vector2 moveDelta, float dt);
 	/// <summary>分身をすべて破棄する</summary>
 	void ClearJustDodgeClones();
 	/// <summary>
@@ -1270,17 +1270,20 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
 	/// <returns>確定したら true</returns>
-	bool TrySelectCloneByAction(class InputActionMap* actions, const Vector2& moveDelta);
+	bool TrySelectCloneByAction(class InputActionMap* actions, Vector2 moveDelta);
 	/// <summary>選ばれた方向の派生を発動する（分身はすべて破棄し、プレイヤーを分身位置へテレポート・該当アクションを発動）</summary>
 	/// <param name="dir">確定した方向</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
-	void TriggerCloneCounterAction(CounterDir dir, const Vector2& moveDelta);
+	void TriggerCloneCounterAction(CounterDir dir, Vector2 moveDelta);
 	/// <summary>派生の準備：分身のコマと位置を覚え、ひし形を閉じ、分身を消して自機を再表示する</summary>
 	/// <param name="dir">確定した方向</param>
 	/// <param name="hasClonePos">選んだ分身の位置が取れたか</param>
 	/// <param name="clonePos">選んだ分身の位置</param>
 	/// <returns>本体が続きから鳴らすアニメの時刻 [秒]</returns>
 	float PrepareCloneCounterAction(CounterDir dir, bool& hasClonePos, Vector3& clonePos);
+	/// <summary>自機の HP を回復する（無敵で HP.enabled が切れていても効く。最大 HP で止める）</summary>
+	/// <param name="amount">回復する量（0 以下なら何もしない）</param>
+	void HealPlayer(int amount);
 	/// <summary>派生の回復（小回復・無制限）：HP を回復し、回復の音とアニメを鳴らす</summary>
 	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
 	void ApplyCounterHeal(float cloneClipTime);
@@ -1290,12 +1293,12 @@ private:
 	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
 	/// <param name="hasClonePos">選んだ分身の位置が取れたか</param>
 	/// <param name="clonePos">選んだ分身の位置</param>
-	void BeginBossCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime, bool hasClonePos, const Vector3& clonePos);
+	void BeginBossCounterAction(CounterDir dir, Vector2 moveDelta, float cloneClipTime, bool hasClonePos, const Vector3& clonePos);
 	/// <summary>レール（STG）の派生を発動する（自機を分身の位置へ移し、該当アクションを発動）</summary>
 	/// <param name="dir">確定した方向</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
 	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
-	void BeginRailCounterAction(CounterDir dir, const Vector2& moveDelta, float cloneClipTime);
+	void BeginRailCounterAction(CounterDir dir, Vector2 moveDelta, float cloneClipTime);
 	/// <summary>レールの近接派生：詰め寄りの始点・終点・戻る位置をワールド座標で決める</summary>
 	void SetupRailMeleeApproach();
 
@@ -1303,7 +1306,7 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1。ダッシュの向き）</param>
 	/// <param name="dt">経過時間 [秒]（実時間）</param>
-	void UpdateDodge(class InputActionMap* actions, const Vector2& moveDelta, float dt);
+	void UpdateDodge(class InputActionMap* actions, Vector2 moveDelta, float dt);
 	/// <summary>デフォルトの回復（大回復・STG/ボスごとの回数制）。ジャスト回避演出中は発動しない</summary>
 	/// <param name="actions">アクションの入力</param>
 	void UpdateHeal(class InputActionMap* actions);
@@ -1603,7 +1606,7 @@ private:
 	};
 	/// <summary>無敵の種類に合わせて自機を点滅させる（無敵が終わった直後に通常色へ戻す）</summary>
 	/// <param name="inv">今の無敵の種類</param>
-	void ApplyInvincibilityBlink(const PlayerInvincibility& inv);
+	void ApplyInvincibilityBlink(PlayerInvincibility inv);
 	/// <summary>攻撃の性質（ガード可・回避可・ジャスト回避可）を写す</summary>
 	/// <param name="hit">写す先</param>
 	/// <param name="dd">攻撃の性質</param>
@@ -1630,7 +1633,7 @@ private:
 	/// <summary>当たった攻撃を、ジャスト回避・無敵で無効・通常被弾のどれかとして処理する</summary>
 	/// <param name="hit">当たった攻撃</param>
 	/// <param name="inv">今の無敵の種類</param>
-	void ResolveIncomingHit(const IncomingHit& hit, const PlayerInvincibility& inv);
+	void ResolveIncomingHit(const IncomingHit& hit, PlayerInvincibility inv);
 	/// <summary>被弾した時の処理（HP を減らし、被弾音・無敵・射撃禁止・カメラの揺れを始める）</summary>
 	/// <param name="damageAmount">受けたダメージ</param>
 	/// <param name="ignoreInvincibility">無敵の間でも HP を減らすか（回避できない攻撃＝ボスの必殺技）</param>

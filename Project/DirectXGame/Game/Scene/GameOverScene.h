@@ -100,7 +100,7 @@ private:
 	/// <summary>その位置にある選択肢の番号。当たりは文字の四角に hitPadding を足した範囲</summary>
 	/// <param name="position">マウスの位置（UI 座標）</param>
 	/// <returns>選択肢の番号（無ければ -1）</returns>
-	int HitOption(const Vector2& position) const;
+	int HitOption(Vector2 position) const;
 	/// <summary>選択肢の表示名（負けを感じさせる言葉は使わない）</summary>
 	/// <param name="option">選択肢</param>
 	/// <returns>表示名（チェックポイントが無ければ Restart は「もう一度」）</returns>

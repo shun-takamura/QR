@@ -59,7 +59,7 @@ public:
 	/// <param name="actionId">アクション ID</param>
 	/// <param name="slot">スロット（0=プライマリ, 1=セカンダリ）</param>
 	/// <param name="binding">割り当てる物理入力</param>
-	void Bind(int actionId, size_t slot, const PhysicalBinding& binding);
+	void Bind(int actionId, size_t slot, PhysicalBinding binding);
 
 	/// <summary>指定スロットのバインドをクリアする（範囲外の ID・スロットは無視）</summary>
 	/// <param name="actionId">アクション ID</param>
@@ -169,15 +169,15 @@ private:
 	/// <summary>1 つの物理入力が押下中か（LT/RT はトリガー値 0.5 以上で押下）</summary>
 	/// <param name="b">物理入力</param>
 	/// <returns>押下中なら true（Empty・デバイス未設定なら false）</returns>
-	bool IsBindingPressed(const PhysicalBinding& b) const;
+	bool IsBindingPressed(PhysicalBinding b) const;
 	/// <summary>1 つの物理入力が押された瞬間か（LT/RT は BeginFrame で控えた前フレの状態と比べる）</summary>
 	/// <param name="b">物理入力</param>
 	/// <returns>押された瞬間なら true（Empty・デバイス未設定なら false）</returns>
-	bool IsBindingTriggered(const PhysicalBinding& b) const;
+	bool IsBindingTriggered(PhysicalBinding b) const;
 	/// <summary>1 つの物理入力が離された瞬間か（LT/RT は BeginFrame で控えた前フレの状態と比べる）</summary>
 	/// <param name="b">物理入力</param>
 	/// <returns>離された瞬間なら true（Empty・デバイス未設定なら false）</returns>
-	bool IsBindingReleased(const PhysicalBinding& b) const;
+	bool IsBindingReleased(PhysicalBinding b) const;
 
 private:
 	std::vector<Slots> actions_;

@@ -227,7 +227,7 @@ void TransitionManager::StartTransition(TransitionType coverType, TransitionType
 	history_.push_back(lastRecord_);
 
 	// トランジション開始
-	currentTransition_->Start(onSceneChange, coverPlaysReveal);
+	currentTransition_->Start(std::move(onSceneChange), coverPlaysReveal);
 }
 
 void TransitionManager::StartCoveredByScene(TransitionType revealType,
@@ -283,7 +283,7 @@ void TransitionManager::StartRandomTransition(const std::string& fromScene,
 	const int index = RandomGenerator::GetInstance()->NextInt(0, static_cast<int>(available.size()) - 1);
 
 	TransitionType selectedType = available[index];
-	StartTransition(selectedType, fromScene, toScene, onSceneChange);
+	StartTransition(selectedType, fromScene, toScene, std::move(onSceneChange));
 }
 
 bool TransitionManager::IsTransitioning() const {

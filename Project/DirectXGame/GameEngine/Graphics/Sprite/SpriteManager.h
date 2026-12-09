@@ -118,7 +118,7 @@ public:
    /// <param name="metadata">テクスチャの大きさ・ミップ数・配列数・フォーマット</param>
    /// <returns>作ったテクスチャリソース</returns>
    Microsoft::WRL::ComPtr<ID3D12Resource> CreateTextureResource(
-       Microsoft::WRL::ComPtr<ID3D12Device> device, 
+       const Microsoft::WRL::ComPtr<ID3D12Device>& device, 
        const DirectX::TexMetadata& metadata
    );
 
@@ -132,9 +132,9 @@ public:
    /// <param name="commandList">コピーを積むコマンドリスト</param>
    /// <returns>使った中間バッファ</returns>
    Microsoft::WRL::ComPtr<ID3D12Resource> UploadTextureData(
-       Microsoft::WRL::ComPtr<ID3D12Resource> texture,
+       const Microsoft::WRL::ComPtr<ID3D12Resource>& texture,
        const DirectX::ScratchImage& mipImages,
-       Microsoft::WRL::ComPtr<ID3D12Device> device, 
+       const Microsoft::WRL::ComPtr<ID3D12Device>& device, 
        ID3D12GraphicsCommandList* commandList
    );
 

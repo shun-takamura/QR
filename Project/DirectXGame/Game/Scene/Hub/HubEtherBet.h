@@ -110,14 +110,14 @@ private:
 	/// <param name="center">中心 [px]（UI 座標）</param>
 	/// <param name="height">高さ [px]</param>
 	/// <param name="alpha">不透明度 0〜1</param>
-	void DrawDroplet(const Vector2& center, float height, float alpha) const;
+	void DrawDroplet(Vector2 center, float height, float alpha) const;
 	/// <summary>◀ ▶ を四角を重ねた三角で積む（フォントに無いかもしれないため）</summary>
 	/// <param name="center">中心 [px]（UI 座標）</param>
 	/// <param name="size">大きさ [px]</param>
 	/// <param name="right">true で ▶、false で ◀</param>
 	/// <param name="alpha">不透明度 0〜1</param>
 	/// <param name="highlighted">マウスが重なっていれば true（明るくする）</param>
-	void DrawArrow(const Vector2& center, float size, bool right, float alpha, bool highlighted) const;
+	void DrawArrow(Vector2 center, float size, bool right, float alpha, bool highlighted) const;
 	/// <summary>見やすいように後ろに暗い帯（左右の端と上下はぼかす）を積む</summary>
 	/// <param name="centerY">帯の中心の高さ [px]（UI 座標）</param>
 	/// <param name="height">帯の高さ [px]</param>
@@ -132,7 +132,7 @@ private:
 		/// <summary>点が四角の中にあるかを返す</summary>
 		/// <param name="p">点（UI 座標）</param>
 		/// <returns>中（縁を含む）なら true</returns>
-		bool Contains(const Vector2& p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
+		bool Contains(Vector2 p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
 	};
 	/// <summary>下の帯の ◀ ▶ と中央（使用するエーテル）の当たりの四角を求める（UI 座標）</summary>
 	/// <param name="left">◀ の当たりの受け取り先</param>
