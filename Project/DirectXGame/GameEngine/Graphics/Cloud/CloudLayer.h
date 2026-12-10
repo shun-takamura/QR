@@ -5,6 +5,8 @@
 #include "Vector2.h"
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 
 /// <summary>
@@ -247,3 +249,5 @@ private:
 	Vector2 mokoOffset_{};
 	float time_ = 0.0f;
 };
+
+} // namespace ArcanaEngine

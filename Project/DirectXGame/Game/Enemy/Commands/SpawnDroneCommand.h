@@ -19,7 +19,7 @@ public:
 	/// <summary>タイマーと出した数を 0 に戻す</summary>
 	/// <param name="entity">動かす敵（このコマンドでは使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先（このコマンドでは使わない）</param>
-	void OnEnter([[maybe_unused]] IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
+	void OnEnter([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
 		timer_      = 0.0f;
 		spawnCount_ = 0;
 	}
@@ -28,7 +28,7 @@ public:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">運び屋</param>
 	/// <param name="ctx">敵の入力（子のプレハブ・間隔・上限）と結果の書き込み先</param>
-	void Update(float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update(float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		if (!ctx.scene || ctx.childPrefab.empty()) {
 			return;
 		}
@@ -58,13 +58,13 @@ public:
 		}
 
 		// 運び屋の真下（脚の先）にスポーン
-		Vector3 spawnPos{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 spawnPos{ 0.0f, 0.0f, 0.0f };
 		if (entity) {
-			if (const Vector3* p = entity->GetEditableTranslate()) {
+			if (const ArcanaEngine::Vector3* p = entity->GetEditableTranslate()) {
 				spawnPos = { p->x, p->y - drop.spawnDrop, p->z };
 			}
 		}
-		IImGuiEditable* child = ctx.scene->SpawnEnemyAt(ctx.childPrefab, spawnPos);
+		ArcanaEngine::IImGuiEditable* child = ctx.scene->SpawnEnemyAt(ctx.childPrefab, spawnPos);
 		if (!child) {
 			return;
 		}

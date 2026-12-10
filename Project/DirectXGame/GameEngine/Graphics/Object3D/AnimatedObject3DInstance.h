@@ -27,6 +27,8 @@
 // ImGui対応
 #include "IImGuiEditable.h"
 
+namespace ArcanaEngine {
+
 class Object3DManager;
 class PrimitiveMesh;  // unique_ptrで持つので前方宣言でOK
 struct SkinCluster;
@@ -497,3 +499,5 @@ public:
     void DrawSkeletonDebug(DirectXCore* dxCore);
 #endif
 };
+
+} // namespace ArcanaEngine

@@ -1,5 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
+
+namespace ArcanaEngine {
+
 class SmoothingEffect :public BaseFilterEffect
 {
 public:
@@ -53,3 +56,4 @@ private:
 	
 };
 
+} // namespace ArcanaEngine

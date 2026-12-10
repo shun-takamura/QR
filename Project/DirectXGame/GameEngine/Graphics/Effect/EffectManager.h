@@ -7,6 +7,8 @@
 #include <unordered_map>
 #include <vector>
 
+namespace ArcanaEngine {
+
 class Camera;
 class GPUParticleManager;
 
@@ -359,3 +361,5 @@ private:
     // プレビューを寿命終了で消さず自動 Rewind してループ表示するか（編集中の常時プレビュー用）。
     bool previewLoop_ = true;
 };
+
+} // namespace ArcanaEngine

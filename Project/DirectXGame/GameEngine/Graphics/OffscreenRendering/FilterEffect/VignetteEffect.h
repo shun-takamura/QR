@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 class VignetteEffect :public BaseFilterEffect
 {
 public:
@@ -67,3 +69,4 @@ private:
     float scale_ = 16.0f;
 };
 
+} // namespace ArcanaEngine

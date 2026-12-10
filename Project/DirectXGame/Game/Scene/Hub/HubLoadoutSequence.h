@@ -3,7 +3,9 @@
 #include "GlitchEffect.h"
 #include <array>
 
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// コクピット ↔ 機体設定（装備画面。20_Loadout.md）の行き来の時間軸とカメラ。描画は持たない（HubScene が見え方を受け取って反映する）。
@@ -31,7 +33,7 @@ public:
 		float uiTime = -1.0f;           // 装備の UI が出始めてからの秒（負はまだ）
 		float uiCollapse = 0.0f;        // 装備の UI の潰れ 0..1（出るとき）
 		float glitch = 0.0f;            // ノイズの強さ 0..1
-		GlitchEffect::MaskMode glitchMask = GlitchEffect::MaskMode::Screen;
+		ArcanaEngine::GlitchEffect::MaskMode glitchMask = ArcanaEngine::GlitchEffect::MaskMode::Screen;
 		bool inputEnabled = false;      // 装備の UI の入力を受け付ける
 	};
 
@@ -86,7 +88,7 @@ public:
 	/// <param name="eye">カメラの位置の受け取り先</param>
 	/// <param name="rotate">カメラの回転 [ラジアン] の受け取り先</param>
 	/// <param name="fovY">縦の画角 [ラジアン] の受け取り先</param>
-	void GetCamera(const Vector3& mechOrigin, Vector3& eye, Vector3& rotate, float& fovY) const;
+	void GetCamera(const ArcanaEngine::Vector3& mechOrigin, ArcanaEngine::Vector3& eye, ArcanaEngine::Vector3& rotate, float& fovY) const;
 	/// <summary>足元の輪（背景）の半径を返す（機体の原点から）</summary>
 	/// <returns>半径 [m]</returns>
 	float GetFloorRingRadius() const { return floorRingRadius_; }
@@ -96,14 +98,14 @@ public:
 	float GetGlitchTime() const { return glitchTime_; }
 	/// <summary>ノイズの見た目の値を返す（HubScene が GlitchEffect へ渡す）</summary>
 	/// <returns>ノイズの値</returns>
-	const GlitchEffect::Params& GetGlitchParams() const { return glitchParams_; }
+	const ArcanaEngine::GlitchEffect::Params& GetGlitchParams() const { return glitchParams_; }
 
 	/// <summary>調整値（Hub.json の "loadout"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -175,7 +177,7 @@ private:
 	// 調整値：ノイズ
 	float cutIntensity_ = 1.0f;
 	float templeIntensity_ = 1.0f;
-	GlitchEffect::Params glitchParams_{};
+	ArcanaEngine::GlitchEffect::Params glitchParams_{};
 	// 調整値：外のカメラ。タブごとの位置（メイン武器＝右前・盾＝左前・飛行ユニット＝真後ろ。2026-11-05 ユーザーのスケッチ）
 	std::array<Shot, kShotCount> shots_{};
 	float tweenSeconds_ = 0.6f;       // タブを替えたときにカメラが動く秒

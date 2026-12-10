@@ -20,6 +20,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// I の傾きがこれ以下なら針の位置を傾きから逆算しない [度]
 	constexpr float kMinTiltDegrees = 1e-4f;

@@ -2,6 +2,8 @@
 #include "BaseFilterEffect.h"
 #include <string>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 画面（レンズ）に付いた水滴（13_RiverWater.md §9）。水しぶき・雲の中の霧雨が画面に付く。
 /// 水滴はシェーダが格子と乱数で作るので、外から渡すのは「濡れ具合」と「流れの向き（モード）」だけ。
@@ -163,3 +165,5 @@ private:
     int editMode_ = 0;              // どちらのモードの値を触るか
     float previewWetness_ = -1.0f;  // 0 以上なら target の代わりに使い、モードも editMode_ にする
 };
+
+} // namespace ArcanaEngine

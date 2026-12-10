@@ -17,7 +17,7 @@ struct MeleeParams {
 	float   startup        = 0.05f;            // 入力から判定発生までの時間 [sec]
 	float   activeDuration = 0.20f;            // 判定の持続時間 [sec]
 	float   recovery       = 0.15f;            // 判定終了から次の行動（射撃/回避/近接）までの後隙 [sec]
-	Vector3 offset{ 0.0f, 0.0f, 2.0f };        // aim 基準オフセット：右(X)/上(Y)/前(Z)
+	ArcanaEngine::Vector3 offset{ 0.0f, 0.0f, 2.0f };        // aim 基準オフセット：右(X)/上(Y)/前(Z)
 
 	// ----- コンボ進行（弱攻撃の段送り）-----
 	float   comboWindow    = 0.40f;            // 後隙終了後、次段入力を受け付ける猶予 [sec]

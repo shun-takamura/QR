@@ -28,6 +28,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// シーンカメラのギズモで、近平面から遠端を表示する長さの上限（実際の遠端は長すぎるため）
 	constexpr float kGizmoFarDisplayLength = 4.0f;
@@ -752,3 +754,5 @@ void Scene::DrawSceneServices() {
 		cameraPreview_->Draw();
 	}
 }
+
+} // namespace ArcanaEngine

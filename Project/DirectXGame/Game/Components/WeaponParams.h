@@ -11,9 +11,9 @@
 struct WeaponParams {
 	bool        enabled = true;
 	std::string bone;                              // 追従先ボーン名（例: "mixamorig:RightHand"）
-	Vector3     offsetTranslate{ 0.0f, 0.0f, 0.0f }; // 握りオフセット（ボーンローカル）
-	Vector3     offsetRotate{ 0.0f, 0.0f, 0.0f };
-	Vector3     offsetScale{ 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3     offsetTranslate{ 0.0f, 0.0f, 0.0f }; // 握りオフセット（ボーンローカル）
+	ArcanaEngine::Vector3     offsetRotate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3     offsetScale{ 1.0f, 1.0f, 1.0f };
 	std::string modelDir;                          // 武器モデルのディレクトリ
 	std::string modelFile;                         // 武器モデルのファイル
 };

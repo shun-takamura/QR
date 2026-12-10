@@ -1,8 +1,10 @@
 #pragma once
 #include <array>
 
+namespace ArcanaEngine {
 class InputManager;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// スタート演出の機体確認（16_StageStart.md §3.1、F4）の判定。操作説明を兼ねるので、実際の操作で項目が CLEAR になる。
@@ -28,7 +30,7 @@ public:
 	/// <param name="input">入力</param>
 	/// <param name="deltaTime">経過 [秒]</param>
 	/// <param name="autoClear">true ならデモモードの自動の進め方</param>
-	void Update(InputManager* input, float deltaTime, bool autoClear);
+	void Update(ArcanaEngine::InputManager* input, float deltaTime, bool autoClear);
 
 	/// <summary>項目が CLEAR になったかを返す</summary>
 	/// <param name="item">項目</param>
@@ -65,10 +67,10 @@ public:
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "checklist"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 

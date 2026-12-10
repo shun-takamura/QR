@@ -6,6 +6,8 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 class Camera;
@@ -179,3 +181,5 @@ private:
     // デバッグ：影係数をそのままグレースケール表示する
     bool debugShadowOnly_ = false;
 };
+
+} // namespace ArcanaEngine

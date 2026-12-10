@@ -7,6 +7,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// copyRootSignature のルートパラメータの番号（テクスチャだけ）
 	enum CopyRootParam : UINT {
@@ -1159,3 +1162,5 @@ void PostEffect::Finalize()
 		stillCaptureRT_->Finalize();
 	}
 }
+
+} // namespace ArcanaEngine

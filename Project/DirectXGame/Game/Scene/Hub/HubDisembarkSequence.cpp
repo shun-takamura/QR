@@ -9,6 +9,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 座った目と同じ外（+Z）を向く yaw [度]
 	constexpr float kFaceForwardYawDegrees = 360.0f;

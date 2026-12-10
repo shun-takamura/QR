@@ -25,6 +25,8 @@
 #include "SkinningComputeManager.h"
 #include "ShadowMap.h"
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class ConvertStringClass;
 class WindowsApplication;
@@ -208,3 +210,5 @@ private:
 	D3D12_VIEWPORT viewport_{};
 	D3D12_RECT scissorRect_{};
 };
+
+} // namespace ArcanaEngine

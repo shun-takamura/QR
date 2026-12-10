@@ -10,6 +10,8 @@
 #include <format>
 #include <fstream>
 
+namespace ArcanaEngine {
+
 namespace {
 	constexpr double kBytesPerMB = 1024.0 * 1024.0;
 
@@ -175,3 +177,5 @@ void LoadProfiler::LogSummary() const {
 			r.wallMs, r.cpuMs, static_cast<double>(r.cpuCycles) / kCyclesPerMegaCycle, r.ThroughputMBps()));
 	}
 }
+
+} // namespace ArcanaEngine

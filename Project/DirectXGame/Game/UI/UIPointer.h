@@ -2,7 +2,9 @@
 
 #include "Vector2.h"
 
+namespace ArcanaEngine {
 class InputManager;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// UI 用のマウスの状態（ゲーム画面のピクセル座標）。各シーンが毎フレーム1回作って UI に渡す。
@@ -11,7 +13,7 @@ class InputManager;
 /// </summary>
 struct UIPointer {
 	bool valid = false;       // マウスがゲーム画面の上にある
-	Vector2 position{};       // ゲーム画面のピクセル座標（TextRenderer / Sprite の描画座標と同じ）
+	ArcanaEngine::Vector2 position{};       // ゲーム画面のピクセル座標（TextRenderer / Sprite の描画座標と同じ）
 	bool moved = false;       // このフレームで動いた
 	bool clicked = false;     // ゲーム画面の上で左ボタンを押した（Debug の ImGui パネル上のクリックは数えない）
 	bool pressed = false;     // ゲーム画面の上で左ボタンを押している（長押し。賭ける画面の ◀ ▶ など）
@@ -19,5 +21,5 @@ struct UIPointer {
 	/// <summary>今のフレームのマウスの状態を作る（Debug はビューポート窓、Release は黒帯を引いて換算）</summary>
 	/// <param name="input">入力の管理（nullptr なら valid = false）</param>
 	/// <returns>マウスの状態。ゲーム画面の外なら valid = false</returns>
-	static UIPointer FromInput(InputManager* input);
+	static UIPointer FromInput(ArcanaEngine::InputManager* input);
 };

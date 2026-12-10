@@ -5,6 +5,8 @@
 
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
 	// スプラインを引くのに要る制御点の数の下限
 	constexpr size_t kMinSplinePoints = 2;
@@ -238,3 +240,5 @@ namespace DebugDraw {
 	}
 
 } // namespace DebugDraw
+
+} // namespace ArcanaEngine

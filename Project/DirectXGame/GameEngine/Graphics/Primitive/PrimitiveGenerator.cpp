@@ -3,6 +3,9 @@
 #include "RandomGenerator.h"
 #include <cmath>
 #include <random>
+
+namespace ArcanaEngine {
+
     // 折れ線として扱うのに要る点の数の下限
     constexpr size_t kMinPolylinePoints = 2;
 
@@ -985,3 +988,5 @@ namespace PrimitiveGenerator {
         return mesh;
     }
 }
+
+} // namespace ArcanaEngine

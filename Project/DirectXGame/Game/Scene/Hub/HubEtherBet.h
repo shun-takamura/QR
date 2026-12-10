@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 
+namespace ArcanaEngine {
 class Camera;
 class DirectXCore;
 class SRVManager;
@@ -12,6 +13,8 @@ class SpriteManager;
 class InputManager;
 class InputActionMap;
 class JsonValue;
+} // namespace ArcanaEngine
+
 class EtherVesselRoom;
 class GameSession;
 struct UIPointer;
@@ -47,7 +50,7 @@ public:
 	/// <param name="srvManager">SRV の管理</param>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="spriteManager">スプライトの管理</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3DManager* object3DManager, SpriteManager* spriteManager);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::SpriteManager* spriteManager);
 	/// <summary>器の間の終了処理をする</summary>
 	void Finalize();
 
@@ -59,7 +62,7 @@ public:
 	/// <param name="inputEnabled">false の間は入力を読まない（フェード中）</param>
 	/// <param name="attract">デモモード（少し待って今の値で決める）</param>
 	/// <returns>決定（演出が終わってから）・戻る・まだ（None）</returns>
-	Result Update(float deltaTime, InputManager* input, bool inputEnabled, bool attract);
+	Result Update(float deltaTime, ArcanaEngine::InputManager* input, bool inputEnabled, bool attract);
 	/// <summary>器の間と UI を描く</summary>
 	void Draw();
 	/// <summary>
@@ -72,14 +75,14 @@ public:
 	void DrawBloom();
 	/// <summary>器の間のカメラを返す</summary>
 	/// <returns>カメラ。Initialize 前は nullptr</returns>
-	Camera* GetCamera() const;
+	ArcanaEngine::Camera* GetCamera() const;
 
 	/// <summary>調整値（Hub.json の "etherBet"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 
@@ -110,14 +113,14 @@ private:
 	/// <param name="center">中心 [px]（UI 座標）</param>
 	/// <param name="height">高さ [px]</param>
 	/// <param name="alpha">不透明度 0〜1</param>
-	void DrawDroplet(Vector2 center, float height, float alpha) const;
+	void DrawDroplet(ArcanaEngine::Vector2 center, float height, float alpha) const;
 	/// <summary>◀ ▶ を四角を重ねた三角で積む（フォントに無いかもしれないため）</summary>
 	/// <param name="center">中心 [px]（UI 座標）</param>
 	/// <param name="size">大きさ [px]</param>
 	/// <param name="right">true で ▶、false で ◀</param>
 	/// <param name="alpha">不透明度 0〜1</param>
 	/// <param name="highlighted">マウスが重なっていれば true（明るくする）</param>
-	void DrawArrow(Vector2 center, float size, bool right, float alpha, bool highlighted) const;
+	void DrawArrow(ArcanaEngine::Vector2 center, float size, bool right, float alpha, bool highlighted) const;
 	/// <summary>見やすいように後ろに暗い帯（左右の端と上下はぼかす）を積む</summary>
 	/// <param name="centerY">帯の中心の高さ [px]（UI 座標）</param>
 	/// <param name="height">帯の高さ [px]</param>
@@ -132,7 +135,7 @@ private:
 		/// <summary>点が四角の中にあるかを返す</summary>
 		/// <param name="p">点（UI 座標）</param>
 		/// <returns>中（縁を含む）なら true</returns>
-		bool Contains(Vector2 p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
+		bool Contains(ArcanaEngine::Vector2 p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
 	};
 	/// <summary>下の帯の ◀ ▶ と中央（使用するエーテル）の当たりの四角を求める（UI 座標）</summary>
 	/// <param name="left">◀ の当たりの受け取り先</param>
@@ -143,7 +146,7 @@ private:
 	/// <returns>純度 1.0〜9.0</returns>
 	float GetValue() const { return static_cast<float>(valueTenths_) * kValuePerTenth; }
 
-	DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
 	std::unique_ptr<EtherVesselRoom> room_;
 
 	Step step_ = Step::Adjust;
@@ -160,11 +163,11 @@ private:
 	float attractTimer_ = 0.0f;
 	float attractStepTimer_ = 0.0f;
 	float confirmedCost_ = 0.0f;
-	const InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
+	const ArcanaEngine::InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
 
 	// ----- 調整値（Hub.json の "etherBet"） -----
-	Vector3 cameraPos_{ 0.0f, 3.801f, 2.801f };     // 器の原点から（既定は GameOver.json の camera.farPos）
-	Vector3 cameraRotDeg_{ 15.0f, 180.0f, 0.0f };
+	ArcanaEngine::Vector3 cameraPos_{ 0.0f, 3.801f, 2.801f };     // 器の原点から（既定は GameOver.json の camera.farPos）
+	ArcanaEngine::Vector3 cameraRotDeg_{ 15.0f, 180.0f, 0.0f };
 	float uiFadeSeconds_ = 0.5f;
 	float followSpeed_ = 10.0f;     // 針・光が値へ寄る速さ [1/s]
 	float repeatDelay_ = 0.4f;      // 押し続けてから連続で動き始めるまで

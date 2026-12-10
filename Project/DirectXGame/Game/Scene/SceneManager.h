@@ -5,9 +5,9 @@
 #include "ISceneRunner.h"
 
 // 前方宣言
+namespace ArcanaEngine {
 class Scene;
 class AbstractSceneFactory;
-class GameSession;
 class SpriteManager;
 class Object3DManager;
 class SkyboxManager;
@@ -15,12 +15,15 @@ class DirectXCore;
 class SRVManager;
 class InputManager;
 class SkinningComputeManager;
+} // namespace ArcanaEngine
+
+class GameSession;
 
 /// <summary>
 /// シーン管理クラス。エンジンの Framework からは ISceneRunner 経由で駆動される。
 /// シングルトンにする理由：今のシーンは常に 1 つで、シーンの切り替えの予約をどのシーン・部品からも出せるようにするため。
 /// </summary>
-class SceneManager : public ISceneRunner {
+class SceneManager : public ArcanaEngine::ISceneRunner {
 public:
 	/// <summary>
 	/// シングルトンインスタンスの取得
@@ -39,13 +42,13 @@ public:
 	/// <param name="input">入力の管理</param>
 	/// <param name="skinningComputeManager">スキニングのコンピュートの管理</param>
 	void Initialize(
-		SpriteManager* spriteManager,
-		Object3DManager* object3DManager,
-		SkyboxManager* skyboxManager,
-		DirectXCore* dxCore,
-		SRVManager* srvManager,
-		InputManager* input,
-		SkinningComputeManager* skinningComputeManager
+		ArcanaEngine::SpriteManager* spriteManager,
+		ArcanaEngine::Object3DManager* object3DManager,
+		ArcanaEngine::SkyboxManager* skyboxManager,
+		ArcanaEngine::DirectXCore* dxCore,
+		ArcanaEngine::SRVManager* srvManager,
+		ArcanaEngine::InputManager* input,
+		ArcanaEngine::SkinningComputeManager* skinningComputeManager
 	) override;
 
 	/// <summary>
@@ -111,7 +114,7 @@ public:
 	/// シーンファクトリーのセッター
 	/// </summary>
 	/// <param name="sceneFactory">シーンを作る工場（参照のみ）</param>
-	void SetSceneFactory(AbstractSceneFactory* sceneFactory) { sceneFactory_ = sceneFactory; }
+	void SetSceneFactory(ArcanaEngine::AbstractSceneFactory* sceneFactory) { sceneFactory_ = sceneFactory; }
 
 	/// <summary>
 	/// シーンをまたいで残るプレイの状態を設定する。作ったシーン（GameScene）へ Initialize の前に渡す
@@ -123,7 +126,7 @@ public:
 	/// 現在のシーンを取得
 	/// </summary>
 	/// <returns>現在のシーン（無ければ nullptr）</returns>
-	Scene* GetCurrentScene() const { return currentScene_.get(); }
+	ArcanaEngine::Scene* GetCurrentScene() const { return currentScene_.get(); }
 
 	/// <summary>
 	/// 現在のシーン名を取得
@@ -171,25 +174,25 @@ public:
 	//====================
 	/// <summary>スプライトの共通描画設定を取得</summary>
 	/// <returns>Initialize で受け取ったポインタ</returns>
-	SpriteManager* GetSpriteManager() const { return spriteManager_; }
+	ArcanaEngine::SpriteManager* GetSpriteManager() const { return spriteManager_; }
 	/// <summary>3D オブジェクトの共通描画設定を取得</summary>
 	/// <returns>Initialize で受け取ったポインタ</returns>
-	Object3DManager* GetObject3DManager() const { return object3DManager_; }
+	ArcanaEngine::Object3DManager* GetObject3DManager() const { return object3DManager_; }
 	/// <summary>Skybox の共通描画設定を取得</summary>
 	/// <returns>Initialize で受け取ったポインタ</returns>
-	SkyboxManager* GetSkyboxManager() const { return skyboxManager_; }
+	ArcanaEngine::SkyboxManager* GetSkyboxManager() const { return skyboxManager_; }
 	/// <summary>DirectX の基盤を取得</summary>
 	/// <returns>Initialize で受け取ったポインタ</returns>
-	DirectXCore* GetDirectXCore() const { return dxCore_; }
+	ArcanaEngine::DirectXCore* GetDirectXCore() const { return dxCore_; }
 	/// <summary>SRV の管理を取得</summary>
 	/// <returns>Initialize で受け取ったポインタ</returns>
-	SRVManager* GetSRVManager() const { return srvManager_; }
+	ArcanaEngine::SRVManager* GetSRVManager() const { return srvManager_; }
 	/// <summary>入力の管理を取得</summary>
 	/// <returns>Initialize で受け取ったポインタ</returns>
-	InputManager* GetInputManager() const { return input_; }
+	ArcanaEngine::InputManager* GetInputManager() const { return input_; }
 	/// <summary>スキニングのコンピュートの管理を取得</summary>
 	/// <returns>Initialize で受け取ったポインタ</returns>
-	SkinningComputeManager* GetSkinningComputeManager() const { return skinningComputeManager_; }
+	ArcanaEngine::SkinningComputeManager* GetSkinningComputeManager() const { return skinningComputeManager_; }
 
 private:
 	SceneManager() = default;
@@ -199,7 +202,7 @@ private:
 
 	/// <summary>シーンに各マネージャーのポインタを渡し、エンジンの時間スケールの供給元にする</summary>
 	/// <param name="scene">設定するシーン（nullptr なら何もしない）</param>
-	void SetupScene(Scene* scene);
+	void SetupScene(ArcanaEngine::Scene* scene);
 	/// <summary>トランジションが覆い切った所で呼ばれ、今のシーンを終えて予約されたシーンを作って読む</summary>
 	void ExecuteSceneChange();
 	/// <summary>currentScene_ の Initialize（先読みの残り・DStorage バッチ・計測・読み込みの内訳のログ込み）</summary>
@@ -223,27 +226,27 @@ private:
 	SceneChangeTiming changeTiming_;
 
 	// 現在のシーン
-	std::unique_ptr<Scene> currentScene_;
+	std::unique_ptr<ArcanaEngine::Scene> currentScene_;
 	std::string currentSceneName_;
 
 	// 次のシーン（即時切り替え用）
-	std::unique_ptr<Scene> nextScene_;
+	std::unique_ptr<ArcanaEngine::Scene> nextScene_;
 
 	// 予約されたシーン名（トランジション用）
 	std::string pendingSceneName_;
 
 	// シーンファクトリー
-	AbstractSceneFactory* sceneFactory_ = nullptr;
+	ArcanaEngine::AbstractSceneFactory* sceneFactory_ = nullptr;
 
 	// シーンをまたいで残るプレイの状態（Game が持つ。参照のみ）
 	GameSession* gameSession_ = nullptr;
 
 	// 各マネージャーへのポインタ
-	SpriteManager* spriteManager_ = nullptr;
-	Object3DManager* object3DManager_ = nullptr;
-	SkyboxManager* skyboxManager_ = nullptr;
-	DirectXCore* dxCore_ = nullptr;
-	SRVManager* srvManager_ = nullptr;
-	InputManager* input_ = nullptr;
-	SkinningComputeManager* skinningComputeManager_ = nullptr;
+	ArcanaEngine::SpriteManager* spriteManager_ = nullptr;
+	ArcanaEngine::Object3DManager* object3DManager_ = nullptr;
+	ArcanaEngine::SkyboxManager* skyboxManager_ = nullptr;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::SRVManager* srvManager_ = nullptr;
+	ArcanaEngine::InputManager* input_ = nullptr;
+	ArcanaEngine::SkinningComputeManager* skinningComputeManager_ = nullptr;
 };

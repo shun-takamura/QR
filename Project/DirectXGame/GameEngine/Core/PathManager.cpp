@@ -2,6 +2,8 @@
 #include <filesystem>
 #include <iostream>
 
+namespace ArcanaEngine {
+
 const std::wstring& PathManager::GetResourceDir() {
     
     static const std::wstring path =L"Resources/";
@@ -13,3 +15,5 @@ const std::wstring& PathManager::GetShaderDir() {
    static const std::wstring path = GetResourceDir()+ L"Shaders/";  
    return path;  
 }
+
+} // namespace ArcanaEngine

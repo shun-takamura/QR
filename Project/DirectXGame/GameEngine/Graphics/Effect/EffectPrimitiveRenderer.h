@@ -9,6 +9,8 @@
 #include "Matrix4x4.h"
 #include <string>
 
+namespace ArcanaEngine {
+
 class Camera;
 
 /// <summary>
@@ -221,3 +223,5 @@ private:
     uint32_t distortionTextureSrvIndex_ = 0;
     bool     hasDistortionTexture_ = false;
 };
+
+} // namespace ArcanaEngine

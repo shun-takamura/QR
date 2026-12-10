@@ -4,6 +4,8 @@
 
 struct IDXGIAdapter3;
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// プロセスのRAM（WorkingSet/Private）とVRAM使用量を継続サンプリングし、
 /// Profiler のゲージへ流すプローブ（シングルトン）。
@@ -36,3 +38,5 @@ private:
     double ramPrivMb_ = 0.0;
     double vramMb_ = 0.0;
 };
+
+} // namespace ArcanaEngine

@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <unordered_map>
 
+namespace ArcanaEngine {
+
 namespace {
 	// このフレームに当たっているコライダーのデバッグ表示の色（赤）
 	constexpr Vector4 kCollidingColor = { 1.0f, 0.15f, 0.15f, 1.0f };
@@ -177,3 +179,5 @@ void CollisionSystem::DrawDebug() {
 		}
 	}
 }
+
+} // namespace ArcanaEngine

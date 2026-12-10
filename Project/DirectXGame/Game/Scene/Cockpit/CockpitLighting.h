@@ -6,8 +6,11 @@
 #include <string>
 #include <vector>
 
-class CockpitModel;
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
+
+class CockpitModel;
 
 /// <summary>
 /// コクピットの中の見た目（18_HubTransitions.md ①「C で決まったこと」）。部位のマテリアルと緑のポイントライトを毎フレーム決める。
@@ -39,7 +42,7 @@ public:
 	/// <param name="reveal">外が透ける割合 0〜1（六角形のディゾルブで中心から晴れる）</param>
 	/// <param name="screenSize">画面の大きさ [px]（六角形の中心と大きさに使う）</param>
 	/// <param name="signColor">ハッチの表示板の色（RGB 0〜1）</param>
-	void Apply(CockpitModel& cockpit, float level, float reveal, Vector2 screenSize, const Vector3& signColor);
+	void Apply(CockpitModel& cockpit, float level, float reveal, ArcanaEngine::Vector2 screenSize, const ArcanaEngine::Vector3& signColor);
 
 	/// <summary>発光 RT に描く物があるかを返す</summary>
 	/// <returns>灯りが点いているか、六角形が光っていれば true</returns>
@@ -53,10 +56,10 @@ public:
 
 	/// <summary>調整値を JSON（Hub.json の "cockpitLighting"）から読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -68,12 +71,12 @@ public:
 private:
 	struct GlowPart {
 		std::string material;   // .mat のパスに含まれる文字（例 "CP_Glow"）
-		Vector3 color;          // followSign が false のときの色
+		ArcanaEngine::Vector3 color;          // followSign が false のときの色
 		float strength = 1.0f;  // level = 1 のときの発光の強さ
 		bool followSign = true; // 表示板の色にする
 	};
 	struct Lamp {
-		Vector3 offset;         // コクピットの軸（CockpitModel::GetAxis）からの位置
+		ArcanaEngine::Vector3 offset;         // コクピットの軸（CockpitModel::GetAxis）からの位置
 		float intensity = 1.0f;
 		float radius = 2.0f;
 		float decay = 2.0f;
@@ -88,11 +91,11 @@ private:
 	std::vector<GlowPart> glowParts_;
 	std::vector<std::string> monitorParts_;   // 外を映す（六角形で晴れる）部位
 	std::array<Lamp, kLampCount> lamps_{};
-	Vector3 lampColor_ = { 0.3f, 1.0f, 0.55f };   // lampFollowSign が false のときの色
+	ArcanaEngine::Vector3 lampColor_ = { 0.3f, 1.0f, 0.55f };   // lampFollowSign が false のときの色
 	bool lampFollowSign_ = true;                  // ポイントライトも表示板の色にする
 	float hexCellPixels_ = 42.0f;   // 六角形の大きさ（画面の高さ 900 のとき）
 	float hexBand_ = 0.12f;         // 光る帯の幅（中心からの遠さ 0..1 の単位）
 	float hexJitter_ = 0.12f;       // マスごとのばらつき
-	Vector3 hexColor_ = { 0.35f, 1.0f, 0.85f };
+	ArcanaEngine::Vector3 hexColor_ = { 0.35f, 1.0f, 0.85f };
 	float bloomScale_ = 3.0f;       // 発光 RT に書くときの倍率
 };

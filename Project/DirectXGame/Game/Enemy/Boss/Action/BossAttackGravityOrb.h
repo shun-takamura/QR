@@ -18,7 +18,7 @@ public:
 		ctx.billboardToPlayer = true;
 		finished_ = false;
 		orb_ = ctx.scene ? ctx.scene->GetBossGravityOrb() : nullptr;
-		const Vector3* bossPosition = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr;
+		const ArcanaEngine::Vector3* bossPosition = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr;
 		if (!orb_ || !bossPosition || !orb_->Begin(*bossPosition, ctx.arenaCenter, ctx.arenaRadius)) {
 			orb_ = nullptr;
 			finished_ = true;
@@ -37,7 +37,7 @@ public:
 			finished_ = true;
 			return;
 		}
-		if (Vector3* bossPosition = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+		if (ArcanaEngine::Vector3* bossPosition = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 			*bossPosition = orb_->GetBossPosition();
 		}
 		if (orb_->IsCharging()) {
@@ -72,7 +72,7 @@ public:
 
 private:
 	// 溜めの予兆の点滅の色（青白い光）
-	static constexpr Vector3 kChargeTint{ 0.6f, 0.8f, 1.0f };
+	static constexpr ArcanaEngine::Vector3 kChargeTint{ 0.6f, 0.8f, 1.0f };
 
 	static void SetInvincible(BossStateContext& ctx, bool invincible) {
 		if (ctx.boss) {

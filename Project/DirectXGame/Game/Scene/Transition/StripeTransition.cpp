@@ -9,6 +9,8 @@
 #include <cmath>
 #include <imgui.h>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 1600x900 で目視調整した帯の幅 [px]
 	constexpr float kDesignStripeWidth = 890.0f;

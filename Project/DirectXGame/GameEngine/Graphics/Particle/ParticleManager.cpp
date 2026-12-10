@@ -13,6 +13,9 @@
 #include <cassert>
 #include <cmath>
 #include "imgui.h"
+
+namespace ArcanaEngine {
+
     // 発生させた粒子の寿命 [秒]
     constexpr float kDefaultLifeTime = 2.0f;
 
@@ -669,3 +672,5 @@ void ParticleManager::CreateMaterialResource()
 
     materialResource_->Unmap(0, nullptr);
 }
+
+} // namespace ArcanaEngine

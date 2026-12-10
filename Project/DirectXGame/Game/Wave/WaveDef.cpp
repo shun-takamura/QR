@@ -5,6 +5,8 @@
 #include "Json/JsonVector.h"
 #include "Json/JsonTuningIO.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// Vector3 の要素数（JSON 配列の長さの確認用）
 	constexpr int kVector3ElementCount = 3;

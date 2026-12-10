@@ -6,6 +6,8 @@
 #include <cassert>
 #include <cstring>
 
+namespace ArcanaEngine {
+
 namespace {
 	// .mat / .mesh の先頭の識別子（"MATL" など）の長さ [バイト]
 	constexpr size_t kMagicSize = 4;
@@ -169,3 +171,5 @@ namespace MeshAssetReader {
 		return ReadMatPathField(matPath, kMatHeightMapMinVersion, UINT32_MAX, kMatHeightMapPathOffset);
 	}
 }
+
+} // namespace ArcanaEngine

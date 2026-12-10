@@ -18,6 +18,8 @@
 #include "ImGuiInputString.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/MeleeCombo.json";
 	// 振りの音（毎回この中から選ぶ）と、Y の 1 段目の盾の攻撃の音

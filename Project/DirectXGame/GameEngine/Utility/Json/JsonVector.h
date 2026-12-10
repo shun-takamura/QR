@@ -6,6 +6,8 @@
 
 #include <cstddef>
 
+namespace ArcanaEngine {
+
 // Vector2 / Vector3 / Vector4 と JSON の数値の配列（[x, y] / [x, y, z] / [x, y, z, w]）を相互に変換する。
 // 読み込みは「配列でない・要素が足りない時は fallback をそのまま返す」「要素が数値でない時はその成分だけ fallback の値」にそろえる。
 
@@ -95,3 +97,5 @@ inline Vector4 ReadVector4(const JsonValue& json, const Vector4& fallback = {}) 
 		static_cast<float>(json[3].AsDouble(fallback.w)),
 	};
 }
+
+} // namespace ArcanaEngine

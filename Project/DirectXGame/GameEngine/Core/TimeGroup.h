@@ -6,6 +6,8 @@
 
 #include "EnumNameTable.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 時間スケールのグループ識別子。
 /// シーンが用途別に独立した時間倍率を持てるようにする。
@@ -46,3 +48,5 @@ inline const char* GetTimeGroupName(TimeGroup g) {
 inline TimeGroup TimeGroupFromName(std::string_view name, TimeGroup fallback) {
     return EnumNameTable::FromName(kTimeGroupNames, name, fallback);
 }
+
+} // namespace ArcanaEngine

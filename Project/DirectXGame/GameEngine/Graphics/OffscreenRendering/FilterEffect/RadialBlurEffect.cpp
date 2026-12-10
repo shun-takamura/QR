@@ -6,6 +6,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ResetParams で戻す既定値（中心は画面の真ん中の UV）
 	constexpr float kDefaultCenterU = 0.5f;
@@ -104,3 +107,5 @@ void RadialBlurEffect::SetNumSamples(int samples)
 	}
 	numSamples_ = samples;
 }
+
+} // namespace ArcanaEngine

@@ -2,6 +2,8 @@
 #include "Enemy/Boss/BossIdleState.h"
 #include "Enemy/Boss/Action/BossStagger.h"
 
+using namespace ArcanaEngine;
+
 std::unique_ptr<IBossState> IBossState::OnPartBroken(float staggerSeconds, BossStateContext& ctx) {
 	// 今の行動は打ち切る（OnExit で判定の消去・高さの戻しが走る）
 	const BossTuning& tuning = ctx.brain->tuning;

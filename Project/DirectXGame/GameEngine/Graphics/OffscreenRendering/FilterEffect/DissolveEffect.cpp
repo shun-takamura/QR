@@ -7,6 +7,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ResetParams で戻す既定値（境目の幅・境目の色の G / B（R は 1）・ノイズの細かさ）
 	constexpr float kDefaultEdgeWidth = 0.03f;
@@ -184,3 +187,5 @@ void DissolveEffect::SetMaskTexture(const std::string& texturePath)
 	maskTexturePath_ = texturePath;
 	maskSrvIndex_ = tm->GetSrvIndex(texturePath);
 }
+
+} // namespace ArcanaEngine

@@ -11,6 +11,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// 定数バッファを 256 バイト境界へ切り上げるためのマスク
 	constexpr int kConstantBufferAlignMask = 255;
@@ -231,3 +233,5 @@ void CloudLayer::OnImGui()
 	ImGui::EndDisabled();
 #endif
 }
+
+} // namespace ArcanaEngine

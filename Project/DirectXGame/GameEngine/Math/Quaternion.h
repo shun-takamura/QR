@@ -1,6 +1,8 @@
 #pragma once
 #include "MathUtility.h"
 
+namespace ArcanaEngine {
+
 // クオータニオン（回転を表す4要素）
 struct Quaternion {
     float x, y, z, w;
@@ -113,3 +115,5 @@ bool EulerFromSpanAndForward(Vector3& span, const Vector3& forward, Vector3& out
 /// <param name="minAxisLength">回転軸の長さがこれ以下なら fallbackAxis を使う</param>
 /// <returns>オイラー角 [ラジアン]</returns>
 Vector3 EulerRotatingFromTo(const Vector3& from, const Vector3& to, float alignedCos, const Vector3& fallbackAxis, float minAxisLength);
+
+} // namespace ArcanaEngine

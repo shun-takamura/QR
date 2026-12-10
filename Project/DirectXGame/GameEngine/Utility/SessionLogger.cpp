@@ -7,6 +7,8 @@
 
 #include "CrashHandler.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // 1 秒のミリ秒数
     constexpr int kMsPerSecond = 1000;
@@ -182,3 +184,5 @@ void SessionLogger::Finalize() {
     }
     initialized_ = false;
 }
+
+} // namespace ArcanaEngine

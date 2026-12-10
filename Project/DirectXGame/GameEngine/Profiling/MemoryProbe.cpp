@@ -6,6 +6,8 @@
 
 #include "Profiler.h"
 
+namespace ArcanaEngine {
+
 #pragma comment(lib, "psapi.lib")
 #pragma comment(lib, "dxgi.lib")
 
@@ -72,3 +74,5 @@ void MemoryProbe::Sample() {
     Profiler::GetInstance()->SetGauge("RAM_Priv_MB", ramPrivMb_);
     Profiler::GetInstance()->SetGauge("VRAM_MB", vramMb_);
 }
+
+} // namespace ArcanaEngine

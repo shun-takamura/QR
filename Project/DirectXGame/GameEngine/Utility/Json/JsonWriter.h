@@ -4,6 +4,8 @@
 
 #include "JsonValue.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// JSONシリアライザ
 /// pretty出力（インデント付き）とcompact出力（空白なし）に対応
@@ -29,3 +31,5 @@ public:
 	/// <returns>開けて書き終えたら true（開けない・書き込みに失敗したら false）</returns>
 	static bool WriteFile(const std::string& filePath, const JsonValue& value, Options options = {});
 };
+
+} // namespace ArcanaEngine

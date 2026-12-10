@@ -8,6 +8,8 @@
 #include "Vector2.h"
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 class RippleSimulation;
@@ -282,3 +284,5 @@ private:
 	// ImGui の確認用
 	float debugRippleStrength_ = 0.006f;
 };
+
+} // namespace ArcanaEngine

@@ -6,6 +6,8 @@
 #include "Vector2.h"
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 
@@ -166,3 +168,5 @@ private:
 	bool scrollWithCenter_ = false;
 	Vector2 gridCenter_{};              // 高さマップが表す範囲の中心（テクセルの格子にそろえた値）
 };
+
+} // namespace ArcanaEngine

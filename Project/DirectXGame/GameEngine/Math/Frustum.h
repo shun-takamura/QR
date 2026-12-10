@@ -3,6 +3,8 @@
 #include "Matrix4x4.h"
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 視錐台（6平面）。ビュープロジェクション行列から抽出して当たり判定に使う。
 ///
@@ -57,3 +59,5 @@ public:
 private:
 	Plane planes_[PlaneCount]{};
 };
+
+} // namespace ArcanaEngine

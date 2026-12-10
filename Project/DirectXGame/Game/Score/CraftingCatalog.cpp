@@ -3,6 +3,8 @@
 #include "Json/JsonValue.h"
 #include "Json/JsonTuningIO.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Crafting.json";
 

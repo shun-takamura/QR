@@ -5,6 +5,8 @@
 #include <unordered_map>
 #include <cstdint>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// P.E.P.P.E.R. の計測本体（シングルトン）。
 /// 名前付き区間ごとに CPU 時間（QueryPerformanceCounter）を計測し、
@@ -263,3 +265,5 @@ public:
     ProfileScope(const ProfileScope&) = delete;
     ProfileScope& operator=(const ProfileScope&) = delete;
 };
+
+} // namespace ArcanaEngine

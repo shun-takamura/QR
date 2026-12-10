@@ -5,6 +5,8 @@
 
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// Blenderレベルエディタが出力したJSONを読み込んだシーン配置用データ。
 /// 描画やゲームロジックには依存しない純粋なデータ構造。
@@ -42,3 +44,5 @@ struct LevelData {
 	std::string name;                 // ルートノード名（"scene"）
 	std::vector<ObjectData> objects;  // ルート直下のオブジェクト
 };
+
+} // namespace ArcanaEngine

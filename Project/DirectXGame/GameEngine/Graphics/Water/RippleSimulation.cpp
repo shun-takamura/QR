@@ -9,6 +9,8 @@
 #include <cassert>
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
 	enum RootParam : UINT {
 		kRootParams = 0,  // b0
@@ -294,3 +296,5 @@ D3D12_GPU_DESCRIPTOR_HANDLE RippleSimulation::GetHeightSrvHandle() const
 {
 	return srvManager_->GetGPUDescriptorHandle(srvIndices_[current_]);
 }
+
+} // namespace ArcanaEngine

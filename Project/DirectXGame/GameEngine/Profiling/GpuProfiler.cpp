@@ -4,6 +4,8 @@
 
 #include "Profiler.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // 1 秒のミリ秒数
     constexpr double kMsPerSecond = 1000.0;
@@ -209,3 +211,5 @@ void GpuProfiler::ReadbackAndReport() {
     statsSkipped_ = false;
     statsDone_.clear();
 }
+
+} // namespace ArcanaEngine

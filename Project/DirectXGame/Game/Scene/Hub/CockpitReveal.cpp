@@ -9,6 +9,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 待機中の灯りの明るさの初期値
 	constexpr float kDefaultIdleLightLevel = 0.25f;

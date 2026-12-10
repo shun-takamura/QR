@@ -25,6 +25,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// L2 が書き出す川のマップの対応情報（12_TerrainRendering.md。作り直しは gen_terrain.py --river-map）
 	constexpr const char* kRiverInfoPath = "Resources/Json/Terrain/RiverTerrain.json";

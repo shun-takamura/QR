@@ -4,6 +4,9 @@
 #include "AssetLocator.h"
 #include "DStorageManager.h"
 #include <algorithm>
+
+namespace ArcanaEngine {
+
 namespace {
     // RGBA8 の 1 ピクセルのバイト数（= チャンネル数）
     constexpr int kRGBA8BytesPerPixel = 4;
@@ -880,3 +883,5 @@ void TextureManager::Finalize()
 {
     textureDatas.clear();
 }
+
+} // namespace ArcanaEngine

@@ -3,9 +3,11 @@
 #include <string>
 
 // 前方宣言
+namespace ArcanaEngine {
 class SpriteManager;
 class DirectXCore;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// トランジションの状態
@@ -50,7 +52,7 @@ public:
 	/// <param name="dxCore">GPU リソースの作成と経過時間に使う</param>
 	/// <param name="screenWidth">画面幅。呼び出し側が実ウィンドウサイズを渡すこと</param>
 	/// <param name="screenHeight">画面高さ</param>
-	void Initialize(SpriteManager* spriteManager, DirectXCore* dxCore,
+	void Initialize(ArcanaEngine::SpriteManager* spriteManager, ArcanaEngine::DirectXCore* dxCore,
 		float screenWidth, float screenHeight);
 
 	/// <summary>派生が作ったスプライト・GPU リソースを解放する</summary>
@@ -119,10 +121,10 @@ public:
 	/// 調整値を持たないトランジションは何もしない
 	/// </summary>
 	/// <param name="json">このトランジションの欄</param>
-	virtual void LoadTuning([[maybe_unused]] const JsonValue& json) {}
+	virtual void LoadTuning([[maybe_unused]] const ArcanaEngine::JsonValue& json) {}
 	/// <summary>調整値を JSON へ書く。調整値を持たないトランジションは何もしない</summary>
 	/// <param name="json">書き込み先（このトランジションの欄）</param>
-	virtual void SaveTuning([[maybe_unused]] JsonValue& json) const {}
+	virtual void SaveTuning([[maybe_unused]] ArcanaEngine::JsonValue& json) const {}
 
 protected:
 	/// <summary>派生ごとの初期化（スプライト・GPU リソースの作成など）。Initialize から呼ばれ、マネージャーと画面サイズは受け取り済み</summary>
@@ -156,10 +158,10 @@ protected:
 	float GetPhaseTime() const { return currentTime_; }
 	/// <summary>スプライトの描画に使うマネージャーを返す</summary>
 	/// <returns>マネージャー</returns>
-	SpriteManager* GetSpriteManager() const { return spriteManager_; }
+	ArcanaEngine::SpriteManager* GetSpriteManager() const { return spriteManager_; }
 	/// <summary>GPU リソースの作成とコマンドリストに使う DirectXCore を返す</summary>
 	/// <returns>DirectXCore</returns>
-	DirectXCore* GetDxCore() const { return dxCore_; }
+	ArcanaEngine::DirectXCore* GetDxCore() const { return dxCore_; }
 	/// <summary>画面幅（Initialize で受け取った実ウィンドウサイズ）を返す</summary>
 	/// <returns>幅</returns>
 	float GetScreenWidth() const { return screenWidth_; }
@@ -193,8 +195,8 @@ private:
 	bool sceneChangeTriggered_ = false;
 
 	// マネージャーへのポインタ
-	SpriteManager* spriteManager_ = nullptr;
-	DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::SpriteManager* spriteManager_ = nullptr;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
 
 	// 画面サイズ（Initialize で実ウィンドウサイズを受け取る）
 	float screenWidth_ = 0.0f;

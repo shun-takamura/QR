@@ -28,6 +28,8 @@
 #include "Easing.h"
 #include "MathUtility.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// リザルト画面の配置・時間・色（ファイルが無い・キーが無い時はこの初期値）
 	constexpr const char* kLayoutPath = "Resources/Json/Tuning/Result.json";

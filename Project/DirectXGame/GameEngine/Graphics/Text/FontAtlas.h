@@ -7,6 +7,8 @@
 #include <wrl.h>
 #include <d3d12.h>
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 
@@ -131,3 +133,5 @@ private:
 	/// <param name="newState">遷移先の状態</param>
 	void TransitionTo(ID3D12GraphicsCommandList* cmd, D3D12_RESOURCE_STATES newState);
 };
+
+} // namespace ArcanaEngine

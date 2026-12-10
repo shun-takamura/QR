@@ -1,6 +1,8 @@
 #include "ControllerInput.h"
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
 	// トリガーの生の値の最大（XInput は 0〜255）
 	constexpr int kTriggerMaxValue = 255;
@@ -199,3 +201,5 @@ ControllerInput::StickInput ControllerInput::ApplyCircularDeadZone(SHORT rawX, S
 
 	return result;
 }
+
+} // namespace ArcanaEngine

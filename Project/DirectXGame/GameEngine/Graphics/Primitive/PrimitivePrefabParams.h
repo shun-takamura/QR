@@ -8,6 +8,8 @@
 #include "BillboardMode.h"
 #include "TimeGroup.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// PrimitiveInstance の見た目設定（マテリアル / UV / 形状 / ビルボード / 時間グループ）を
 /// まとめたシリアライズ可能なパラメータ。Prefab（ゲーム）やエフェクト定義から
@@ -46,3 +48,5 @@ struct PrimitivePrefabParams {
 	PrimitiveGenerator::CylinderParams cylinderParams{};
 	PrimitiveGenerator::HelixParams    helixParams{};
 };
+
+} // namespace ArcanaEngine

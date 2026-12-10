@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// ランプの ImGui の ID の始まり（ほかの欄の ID と重ならないように離す）
 	constexpr int kLampImGuiIdBase = 1000;

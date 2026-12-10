@@ -6,6 +6,8 @@
 #include "Vector3.h"
 #include "BladeTrailAppearance.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class Camera;
 
@@ -135,3 +137,5 @@ private:
 	bool hasLastTip_ = false;
 	Vector3 lastTip_{ 0.0f, 0.0f, 0.0f };
 };
+
+} // namespace ArcanaEngine

@@ -101,6 +101,8 @@
 #include "Primitive/DebugDraw.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kStagePlayTuningPath = "Resources/Json/Tuning/StagePlay.json";
 

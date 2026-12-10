@@ -5,6 +5,8 @@
 #include <fstream>
 #include <sstream>
 
+namespace ArcanaEngine {
+
 namespace {
 
 	// UTF-16 のサロゲート（\u の値が D800〜DFFF の物。上位と下位の 2 つ組で 1 文字を表す。絵文字など）の範囲
@@ -461,3 +463,5 @@ JsonParser::Result JsonParser::ParseFile(const std::string& filePath) {
 	oss << ifs.rdbuf();
 	return Parse(oss.str());
 }
+
+} // namespace ArcanaEngine

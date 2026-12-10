@@ -68,12 +68,12 @@ private:
 		if (!ctx.boss || !ctx.player || !ctx.scene) {
 			return;
 		}
-		const Vector3* bp = ctx.boss->GetEditableTranslate();
-		const Vector3* pp = ctx.player->GetEditableTranslate();
+		const ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate();
+		const ArcanaEngine::Vector3* pp = ctx.player->GetEditableTranslate();
 		if (!bp || !pp) {
 			return;
 		}
-		Vector3 d{ pp->x - bp->x, pp->y - bp->y, pp->z - bp->z };
+		ArcanaEngine::Vector3 d{ pp->x - bp->x, pp->y - bp->y, pp->z - bp->z };
 		const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 		if (len < kNearZeroLength) {
 			return;

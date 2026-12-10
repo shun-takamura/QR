@@ -6,8 +6,10 @@
 #include <functional>
 #include "BaseTransition.h"
 
+namespace ArcanaEngine {
 class SpriteManager;
 class DirectXCore;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// トランジション履歴の記録
@@ -47,7 +49,7 @@ public:
 	/// <param name="dxCore">GPU リソースの作成と経過時間に使う</param>
 	/// <param name="screenWidth">画面幅。0 以下なら UI の幅（WindowsApplication::kUIWidth）を使う</param>
 	/// <param name="screenHeight">画面高さ。0 以下なら UI の高さ（WindowsApplication::kUIHeight）を使う</param>
-	void Initialize(SpriteManager* spriteManager, DirectXCore* dxCore,
+	void Initialize(ArcanaEngine::SpriteManager* spriteManager, ArcanaEngine::DirectXCore* dxCore,
 		float screenWidth = 0.0f, float screenHeight = 0.0f);
 
 	/// <summary>登録した全トランジションを終了して捨て、履歴も消す</summary>
@@ -187,8 +189,8 @@ private:
 	std::vector<TransitionRecord> history_;
 
 	// マネージャーへのポインタ
-	SpriteManager* spriteManager_ = nullptr;
-	DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::SpriteManager* spriteManager_ = nullptr;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
 	// Initialize で実クライアントサイズを受け取る
 	float screenWidth_ = 0.0f;
 	float screenHeight_ = 0.0f;

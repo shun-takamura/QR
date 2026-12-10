@@ -16,6 +16,8 @@
 #include "TimeGroup.h"
 #include <random>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class Camera;
 
@@ -266,3 +268,5 @@ private:
     /// <summary>全グループ共通のマテリアル CB を作る</summary>
     void CreateMaterialResource();
 };
+
+} // namespace ArcanaEngine

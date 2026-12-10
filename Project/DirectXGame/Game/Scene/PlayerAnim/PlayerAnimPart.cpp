@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 状態の JSON のキー（PlayerAnimState の順）
 	constexpr const char* kStateKeys[] = {

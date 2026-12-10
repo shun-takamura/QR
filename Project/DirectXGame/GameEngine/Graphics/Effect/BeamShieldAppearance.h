@@ -1,6 +1,8 @@
 #pragma once
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 /// <summary>ビームシールドの見た目の調整値（JSON・ImGui で触る物）。長さはローカル（付ける行列の中）の単位</summary>
 struct BeamShieldAppearance {
 	// ----- 形（縦長の六角形。上下がとがる。中心＝発生装置） -----
@@ -38,3 +40,5 @@ struct BeamShieldAppearance {
 	float flashEdgeNoise = 1.0f;   // 被弾の瞬間に縁のゆらぎを何倍にするか
 	float flashDecay = 6.0f;       // 光りが引く速さ [1/s]
 };
+
+} // namespace ArcanaEngine

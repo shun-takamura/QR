@@ -16,6 +16,8 @@
 #include <cmath>
 #include <cstdio>
 
+namespace ArcanaEngine {
+
 namespace {
     constexpr uint32_t kRtSizeStep = 32;
     constexpr uint32_t kRtMin = 128;
@@ -962,3 +964,5 @@ void EffectEditorWindow::DrawPreviewMotionUI() {
     }
 #endif
 }
+
+} // namespace ArcanaEngine

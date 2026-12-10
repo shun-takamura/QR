@@ -5,6 +5,8 @@
 
 #include "JsonValue.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// JSONパーサ
 /// 純JSON仕様 + 拡張として // 行コメントと / * ブロックコメント * / を許容する
@@ -35,3 +37,5 @@ public:
 	/// </returns>
 	static Result ParseFile(const std::string& filePath);
 };
+
+} // namespace ArcanaEngine

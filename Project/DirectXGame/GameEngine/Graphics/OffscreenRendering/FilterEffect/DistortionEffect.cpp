@@ -7,6 +7,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
     // ResetParams で戻すゆがみの強さの既定値
     constexpr float kDefaultStrength = 0.1f;
@@ -61,3 +64,5 @@ void DistortionEffect::ResetParams() {
 uint32_t DistortionEffect::GetMaskTextureSRVIndex() const {
     return distortionRT_ ? distortionRT_->GetSRVIndex() : 0u;
 }
+
+} // namespace ArcanaEngine

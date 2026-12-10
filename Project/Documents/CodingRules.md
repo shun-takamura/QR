@@ -16,6 +16,7 @@
 4. [引数の const 参照](#4-引数の-const-参照)
 5. [new/delete 禁止](#5-newdelete-禁止)
 6. [マジックナンバー撲滅](#6-マジックナンバー撲滅)
+7. [エンジンnamespace](#7-エンジンnamespace)
 
 ---
 
@@ -452,3 +453,83 @@
 - **ビット演算・UTF-8 などの決まった値**（`>> 2`・`& 3`・`0x80`、PCG のシフト量など）。
 - **`DemoScene`**（消さない・触らない約束のシーン）。
 - **`externals/` の外部ライブラリ**の中。
+
+---
+
+## 7. エンジンnamespace
+
+### 決まり
+
+- **エンジンのコードは全部 `namespace ArcanaEngine` の中に書く。** `ArcanaEngine.vcxproj` に入っている自作のコード（`GameEngine/`・`Debug/`・`ImGUIManager/`）が対象。新しいファイルも囲む。
+- **段は増やさない。** `ArcanaEngine::Graphics` のような入れ子は作らない。機能ごとのまとまり（`Easing`・`JsonTuning`・`CollisionGeometry` など）は、`ArcanaEngine::Easing` のように `ArcanaEngine` の中に置く。
+- **.h はクラスの定義を、.cpp はメンバ関数の定義を囲む。** `#include` は namespace の前（外）に置く。namespace の分の字下げは付けず、閉じる所に `} // namespace ArcanaEngine` と書く。
+- **外部の物は namespace の外に置く。** 外部ライブラリの型の前方宣言（`struct ID3D12Device;`・`struct aiScene;`・`struct HWND__;`）と、外部の関数の宣言（`ImGui_ImplWin32_WndProcHandler`・quirc の `extern "C"`）。中に書くと、`ArcanaEngine::ID3D12Device` という別の型の宣言になる。
+- **ヘッダーに `using namespace` を書かない。** ゲーム側のヘッダーでは `ArcanaEngine::Vector3` のように省略せずに書く。エンジンの型の前方宣言は `namespace ArcanaEngine { class DirectXCore; }` の形にする。
+- **ゲーム側の .cpp は、`#include` の後に `using namespace ArcanaEngine;` を 1 行だけ書く。** ほかの所（関数の中・ヘッダー）には書かない。
+- **マクロの中の名前は `::ArcanaEngine::` から書く。** マクロは使う側のファイルで展開されるので、ヘッダーの中でも、ゲーム側の namespace の中でも通るようにする（`PEPPER_SCOPE`・`LOAD_PHASE`）。
+- **エンジンの中で「メンバではなく namespace の関数」と言いたい時は `ArcanaEngine::名前` と書く。** `::名前` はグローバルを指すので、もう見つからない。
+- **ゲーム側に、エンジンと同じ名前の物をグローバルに作らない。** `using namespace ArcanaEngine;` のある .cpp で、どちらか分からなくなる（あいまい）。同じ名前にしたい時は、クラスの中に入れる。
+- HLSL と同じ並びの構造体（定数バッファ）も `ArcanaEngine` の中に置く。namespace はメモリの並びを変えないので、HLSL 側は何も変えない。
+
+### なぜ
+
+- エンジンには `Vector3`・`Camera`・`Scene`・`Log` のような、どこにでもありそうな名前が多い。ゲームや外部ライブラリに同じ名前が出てくると、ぶつかってビルドが通らない。`ArcanaEngine::Camera` にしておけば、ゲーム側の `Camera` と並べて使える。
+- 型を見ただけで、エンジンの物かゲームの物かが分かる。エンジンを別のリポジトリ（チーム制作）で使う時の境目にもなる。
+- ヘッダーに `using namespace` を書くと、そのヘッダーを include したファイル全部で名前が省略される（名前空間の汚染）。include しただけで、ぶつかる名前が使えなくなる。
+
+### やり方
+
+1. **エンジンに新しいファイルを足す**
+   ```cpp
+   #pragma once
+   #include <vector>
+   #include "Vector3.h"
+
+   struct ID3D12Resource; // 外部の型は外
+
+   namespace ArcanaEngine {
+
+   class DirectXCore; // エンジンの型は中
+
+   class Foo {
+   public:
+       void Bar(const Vector3& v);
+   };
+
+   } // namespace ArcanaEngine
+   ```
+   - .cpp も同じ形で、include の後から最後までを囲む。無名名前空間は `ArcanaEngine` の中に置いてよい。
+   - `#ifdef USE_IMGUI` で囲んだ include は、namespace より前に置く（後ろにあると、その include の中身まで `ArcanaEngine` に入る）。
+2. **ゲーム側のヘッダー**
+   - エンジンの名前には全部 `ArcanaEngine::` を付ける（型・`kPi` のような定数・`Easing::` のような namespace・引数が float だけの関数）。
+   - 前方宣言はまとめて 1 つの `namespace ArcanaEngine { ... } // namespace ArcanaEngine` に入れる。ゲーム側の前方宣言はその外に残す。
+   - 引数の中で `class InputActionMap* actions` のように `class` / `struct` を付けて宣言を兼ねる書き方はしない。`class ArcanaEngine::InputActionMap*` は先に宣言が無いと通らない（C2039）。`class` を外して `ArcanaEngine::InputActionMap*` と書き、前方宣言を頭のまとまりに足す。
+   - エンジンの中でも同じ。namespace の中で `struct ID3D12GraphicsCommandList*` と書くと、`ArcanaEngine::ID3D12GraphicsCommandList` という別の型を宣言してしまう。外部の型は namespace の外で前方宣言してから使う（`Scene.h`）。
+3. **ゲーム側の .cpp**
+   - `#include` の後に `using namespace ArcanaEngine;` を書けば、中は今までどおり `Vector3` と書ける。
+   - エンジンのヘッダーを 1 つも（間接的にも）include していない .cpp には書かない。`ArcanaEngine` がまだ無いので C2871 になる（`Game/Score/` の `GameSession.cpp`・`ScoreManager.cpp` など）。
+4. **一度にたくさん直す時**
+   - Python で書き換え、改行（CRLF/LF）と BOM を元のまま残す。コメント・文字列（`R"(...)"` の生文字列も）・`#` の行は書き換えない。
+   - enum の列挙子に同じ名前がある（`EntityTag::Skybox`・`JdPresentation::Camera`）ので、enum の `{ }` の中は書き換えない。
+5. **確かめる**
+   - 書き換えをもう一度流して、新しく付ける所が出ないこと（前方宣言のまとまりの中を除く）。
+   - `::名前`（グローバルの修飾）でエンジンの名前を呼んでいる所が無いこと。
+   - Visual Studio でビルドする（エンジンだけ先に通しても、ゲーム側が直っていなければ通らないので、両方をまとめて直してからビルドする）。
+
+### このプロジェクトでの例
+
+- **外に出した前方宣言**：`GpuProfiler.h`（`ID3D12Device` など）、`MemoryProbe.h`（`IDXGIAdapter3`）、`AssimpModelReader.h`（`aiNode`・`aiMesh`・`aiScene`）、`MeshAssetReader.h`（`ID3D12Resource`）、`ImGuiManager.h`（`HWND__` と `typedef HWND__* HWND`）。
+- **外に残した宣言**：`WindowsApplication.cpp` の `ImGui_ImplWin32_WndProcHandler`、`QRCodeReader.cpp` の `extern "C"`（quirc）。
+- **include の並びを直した**：`EffectManager.cpp` は無名名前空間の後に `#ifdef USE_IMGUI` の include があったので、include の並びの最後へ上げた。`ImGuiInputString.h` は全体が `#ifdef USE_IMGUI` の中なので、その中で囲んだ。
+- **マクロ**：`PepperMacros.h` の `PEPPER_*`、`LoadProfiler.h` の `LOAD_PHASE`。
+- **`::` から直した**：`AnimatedObject3DInstance.cpp` の `ArcanaEngine::SetDissolveSphere` など（同じ名前のメンバ関数と分けるため、`::SetDissolveSphere` と書いていた）。
+- **ゲーム側**：`Game.h` の `class Game : public ArcanaEngine::Framework`、`CollisionManager.h` の `namespace ArcanaEngine { namespace CollisionGeometry { struct WorldData; } }`、`ControlGuide.h` の `enum class InputDeviceKind : uint8_t;`（列挙型の前方宣言も `ArcanaEngine` の中）。
+- **同じ名前をクラスの中に置いている例**：`FeatherRenderer::CameraForGPU`、`CraftingCatalog` の `Material`。ゲーム側の `SphereCollider`（`Game/Components/SphereCollider.h` の `using SphereCollider = ArcanaEngine::Collider;`）は、エンジンの `ArcanaEngine::SphereCollider`（`VerletSolver.h`）とは別物。
+
+### 対象外
+
+- **ゲーム側のコード**（`Game/`・`main.cpp`）。ゲームを namespace で囲むのは、この章の範囲ではない。`WinMain` はグローバルのまま。
+- **`externals/` の外部ライブラリ**（DirectXTex・ImGui・quirc・stb など）。`GameEngine/External/stb_truetype_impl.cpp` も中身は stb の実装なので囲まない。
+- **HLSL**（`Resources/Shaders/`）。
+- **マクロだけのヘッダー**（`PepperMacros.h`。中の名前だけ `::ArcanaEngine::` から書く）。
+- **ImGui の `ImGui::` 名前空間**と、Windows・DirectX の型。

@@ -4,7 +4,9 @@
 #include <vector>
 #include <memory>
 
+namespace ArcanaEngine {
 class SpriteInstance;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// スマブラ風斜めストライプトランジション
@@ -44,10 +46,10 @@ public:
 
 	/// <summary>調整値を Transition.json の "Stripe" の欄から読む</summary>
 	/// <param name="json">"Stripe" の欄</param>
-	void LoadTuning(const JsonValue& json) override;
+	void LoadTuning(const ArcanaEngine::JsonValue& json) override;
 	/// <summary>調整値を Transition.json の "Stripe" の欄へ書く</summary>
 	/// <param name="json">書き込み先の欄</param>
-	void SaveTuning(JsonValue& json) const override;
+	void SaveTuning(ArcanaEngine::JsonValue& json) const override;
 
 protected:
 	/// <summary>必要なら帯を作り直し、全部の帯の進行度を 0 に戻す</summary>
@@ -97,13 +99,13 @@ private:
 	bool needsRecreate_ = false;
 
 	// 各帯のスプライト
-	std::vector<std::unique_ptr<SpriteInstance>> stripes_;
+	std::vector<std::unique_ptr<ArcanaEngine::SpriteInstance>> stripes_;
 
 	// 各帯の進行度（0.0〜1.0）
 	std::vector<float> stripeProgress_;
 
 	// デバッグ用：各帯の位置を保存
-	std::vector<Vector2> stripePositions_;
+	std::vector<ArcanaEngine::Vector2> stripePositions_;
 
 	// ImGui調整用パラメータ
 	float debugStripeWidth_ = 210.0f;

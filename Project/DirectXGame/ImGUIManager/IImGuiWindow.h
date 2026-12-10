@@ -4,6 +4,8 @@
 #include <utility>
 #include "imgui.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ImGuiウィンドウの基底クラス
 /// 派生クラスはOnDraw()を実装する
@@ -100,3 +102,5 @@ protected:
 private:
     std::function<void()> draw_;
 };
+
+} // namespace ArcanaEngine

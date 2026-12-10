@@ -13,6 +13,8 @@
 #include "Json/JsonTuningIO.h"
 #include "Log.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 敵の行動のルールの表
 	constexpr const char* kBehaviorPath = "Resources/Json/Tuning/EnemyBehavior.json";

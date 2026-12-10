@@ -15,6 +15,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 天井のランプの高さ [m]
 	constexpr float kLampHeight = 21.0f;

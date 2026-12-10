@@ -6,10 +6,12 @@
 #include <random>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class JsonValue;
 class PrimitiveMesh;
 struct MeshVertex;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 電磁カタパルトの雷（16_StageStart.md §3.2、F5）。2026-10-19 ユーザー決定：
@@ -42,7 +44,7 @@ public:
 	void Initialize(const StageStartGeometry& geometry);
 	/// <summary>カタパルトの原点を置くワールドの位置を設定する</summary>
 	/// <param name="origin">ワールド位置</param>
-	void SetOrigin(const Vector3& origin) { origin_ = origin; }
+	void SetOrigin(const ArcanaEngine::Vector3& origin) { origin_ = origin; }
 	/// <summary>出ている雷を全部消す（演出の始め・機体確認のやり直し）</summary>
 	void Reset();
 	/// <summary>雷を年取らせ、drive に合わせて伸びる雷・放電・固定台の雷・溝を走る雷を出す</summary>
@@ -51,16 +53,16 @@ public:
 	void Update(float deltaTime, const Drive& drive);
 	/// <summary>カメラへ向けた帯を作って描く。不透明物の後に呼ぶ（PrimitivePipeline に切り替える）</summary>
 	/// <param name="camera">描画に使うカメラ</param>
-	void Draw(Camera* camera);
+	void Draw(ArcanaEngine::Camera* camera);
 	/// <summary>発光パスで描く（Draw の後に呼ぶ。同じフレームの形を使う）</summary>
 	void DrawBloom();
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "lightning"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 
@@ -70,7 +72,7 @@ public:
 private:
 	struct Bolt {
 		bool alive = false;
-		Vector3 a, b;              // カタパルトの原点から
+		ArcanaEngine::Vector3 a, b;              // カタパルトの原点から
 		bool followClamp = false;  // 固定台について走る（射出中の足元）
 		float spawnTravel = 0.0f;  // 生まれたときの固定台の前進量
 		float age = 0.0f;
@@ -94,7 +96,7 @@ private:
 	/// <param name="brightness">明るさ</param>
 	/// <param name="followClamp">true なら固定台について前へ進む</param>
 	/// <param name="travel">出したときの固定台の前進量 [m]</param>
-	void Spawn(const Vector3& a, const Vector3& b, float life, float width, float brightness, bool followClamp, float travel);
+	void Spawn(const ArcanaEngine::Vector3& a, const ArcanaEngine::Vector3& b, float life, float width, float brightness, bool followClamp, float travel);
 	/// <summary>雷の折れ線の点を少しずらしてチラつかせる（両端は動かさず、真ん中ほど大きく）</summary>
 	/// <param name="bolt">ずらす雷</param>
 	void Jitter(Bolt& bolt);
@@ -133,13 +135,13 @@ private:
 	bool CullByLaunch(float z, float& brightness);
 	/// <summary>出ている雷から、カメラへ向けた帯の頂点を作る</summary>
 	/// <param name="cameraPos">カメラの位置（ワールド）</param>
-	void BuildVertices(const Vector3& cameraPos);
+	void BuildVertices(const ArcanaEngine::Vector3& cameraPos);
 
 	StageStartGeometry geometry_;
-	Vector3 origin_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 origin_ = { 0.0f, 0.0f, 0.0f };
 	std::vector<Bolt> bolts_;
-	std::unique_ptr<PrimitiveMesh> mesh_;
-	std::vector<MeshVertex> vertices_;
+	std::unique_ptr<ArcanaEngine::PrimitiveMesh> mesh_;
+	std::vector<ArcanaEngine::MeshVertex> vertices_;
 	std::mt19937 random_{ 20261019u };
 	float clampTravel_ = 0.0f;
 	bool built_ = false;
@@ -181,7 +183,7 @@ private:
 	float jagMax_ = 0.7f;               // 横ずれの上限 [m]（長い雷が太いジグザグになりすぎないように）
 	float jitterSeconds_ = 0.035f;      // 折れ線を描き直す間隔（チラつき）
 	// 青白（2026-10-19 ユーザー指示。緑だとネオンに埋もれた）
-	Vector4 coreColor_ = { 0.85f, 0.93f, 1.0f, 1.0f };   // 芯（ほぼ白）
-	Vector4 glowColor_ = { 0.3f, 0.55f, 1.0f, 1.0f };    // 縁（青）
+	ArcanaEngine::Vector4 coreColor_ = { 0.85f, 0.93f, 1.0f, 1.0f };   // 芯（ほぼ白）
+	ArcanaEngine::Vector4 glowColor_ = { 0.3f, 0.55f, 1.0f, 1.0f };    // 縁（青）
 	float bloomIntensity_ = 2.5f;
 };

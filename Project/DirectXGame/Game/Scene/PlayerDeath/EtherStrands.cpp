@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 体の大きさの下限
 	constexpr float kMinScale = 1e-3f;

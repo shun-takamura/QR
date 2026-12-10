@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 class RenderTexture;
@@ -203,3 +205,5 @@ private:
     // 次フレームに反映する複製要求
     std::vector<PendingRemoval> pendingDuplications_;
 };
+
+} // namespace ArcanaEngine

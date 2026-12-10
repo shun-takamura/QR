@@ -9,6 +9,8 @@
 #include <vector>
 #include"SRVManager.h"
 
+namespace ArcanaEngine {
+
 class SpriteManager {  
 
 public:
@@ -158,3 +160,5 @@ private:
    DirectX::ScratchImage LoadTexture(const std::string& filePath);
 
 };
+
+} // namespace ArcanaEngine

@@ -2,6 +2,8 @@
 #include "IImGuiEditable.h"
 #include <string>
 
+namespace ArcanaEngine {
+
 class EffectEditorWindow;
 
 /// <summary>
@@ -57,3 +59,5 @@ private:
     Kind kind_;
     int index_;
 };
+
+} // namespace ArcanaEngine

@@ -11,6 +11,8 @@
 #include "Vector4.h"
 #include <algorithm>
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kPath = "Resources/Json/UI/ControlGuide.json";
 

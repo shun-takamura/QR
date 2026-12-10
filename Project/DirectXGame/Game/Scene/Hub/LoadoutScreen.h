@@ -10,11 +10,14 @@
 #include <string_view>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
-class FlightUnitPart;
 class InputManager;
 class InputActionMap;
 class JsonValue;
+} // namespace ArcanaEngine
+
+class FlightUnitPart;
 class GameSession;
 struct CraftCost;
 struct UIPointer;
@@ -56,12 +59,12 @@ public:
 	/// <param name="screen">画面の大きさ [px]（戻るボタンの位置に使う）</param>
 	/// <param name="inputEnabled">入力を受け付けるか</param>
 	/// <returns>付け替えた・段階を変えた・戻る・何もなし（None）</returns>
-	Result Update(InputManager* input, const UIPointer& pointer, Vector2 screen, bool inputEnabled);
+	Result Update(ArcanaEngine::InputManager* input, const UIPointer& pointer, ArcanaEngine::Vector2 screen, bool inputEnabled);
 	/// <summary>マウスが UI の枠の上にあるかを返す（枠の外のドラッグは機体を回す）</summary>
 	/// <param name="position">マウスの位置 [px]</param>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <returns>左右の枠か戻るボタンの上なら true</returns>
-	bool IsOverPanel(Vector2 position, Vector2 screen) const;
+	bool IsOverPanel(ArcanaEngine::Vector2 position, ArcanaEngine::Vector2 screen) const;
 	/// <summary>選んでいるタブを返す（カメラの位置と付け替えのノイズの部分に使う）</summary>
 	/// <returns>0 メイン武器 / 1 盾 / 2 飛行ユニット</returns>
 	int GetTab() const { return tab_; }
@@ -72,21 +75,21 @@ public:
 	/// <param name="floorCenter">足元の輪の中心（ワールド）</param>
 	/// <param name="radius">足元の輪の半径 [m]</param>
 	/// <param name="time">輪を回す経過 [秒]</param>
-	void DrawBackdrop(Vector2 screen, const Camera& camera, const Vector3& floorCenter, float radius, float time);
+	void DrawBackdrop(ArcanaEngine::Vector2 screen, const ArcanaEngine::Camera& camera, const ArcanaEngine::Vector3& floorCenter, float radius, float time);
 	/// <summary>UI を積む（Flush は呼び出し側）</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <param name="uiTime">出始めてからの秒 [秒]（負は描かない）</param>
 	/// <param name="collapse">戻るときに潰れる進み 0〜1</param>
 	/// <param name="unit">飛行ユニット（値を読むため）</param>
 	/// <param name="glow">false なら発光の層には積まない</param>
-	void Draw(Vector2 screen, float uiTime, float collapse, const FlightUnitPart* unit, bool glow);
+	void Draw(ArcanaEngine::Vector2 screen, float uiTime, float collapse, const FlightUnitPart* unit, bool glow);
 
 	/// <summary>調整値（Hub.json の "loadoutScreen"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 
@@ -100,7 +103,7 @@ private:
 		/// <summary>点が四角の中にあるかを返す</summary>
 		/// <param name="p">点 [px]</param>
 		/// <returns>中（縁を含む）なら true</returns>
-		bool Contains(Vector2 p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
+		bool Contains(ArcanaEngine::Vector2 p) const { return p.x >= x && p.x <= x + width && p.y >= y && p.y <= y + height; }
 	};
 	// フレームの合計
 	struct FrameStats {
@@ -151,14 +154,14 @@ private:
 	/// <summary>「戻る」ボタンの四角を求める</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <returns>四角</returns>
-	Rect BackButtonRect(Vector2 screen) const;
+	Rect BackButtonRect(ArcanaEngine::Vector2 screen) const;
 	/// <summary>左の枠（タブと一覧）の四角を求める</summary>
 	/// <returns>四角</returns>
 	Rect LeftPanelRect() const;
 	/// <summary>右の枠（性能と説明文）の四角を求める</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <returns>四角</returns>
-	Rect RightPanelRect(Vector2 screen) const;
+	Rect RightPanelRect(ArcanaEngine::Vector2 screen) const;
 
 	// 描く
 	/// <summary>文字を通常の層と発光の層の両方に積む</summary>
@@ -167,24 +170,24 @@ private:
 	/// <param name="scale">文字の大きさの倍率</param>
 	/// <param name="color">色</param>
 	/// <param name="glowStrength">発光の層に積む色の倍率（0 なら光らせない）</param>
-	void Text(std::string_view text, Vector2 pos, float scale, const Vector4& color, float glowStrength);
+	void Text(std::string_view text, ArcanaEngine::Vector2 pos, float scale, const ArcanaEngine::Vector4& color, float glowStrength);
 	/// <summary>塗りつぶしの四角を通常の層と発光の層の両方に積む</summary>
 	/// <param name="r">四角</param>
 	/// <param name="color">色</param>
 	/// <param name="glowStrength">発光の層に積む色の倍率（0 なら光らせない）</param>
-	void Rect4(const Rect& r, const Vector4& color, float glowStrength);
+	void Rect4(const Rect& r, const ArcanaEngine::Vector4& color, float glowStrength);
 	/// <summary>四角の枠線（4 辺）を積む</summary>
 	/// <param name="r">四角</param>
 	/// <param name="color">色</param>
 	/// <param name="thickness">線の太さ [px]</param>
-	void Frame(const Rect& r, const Vector4& color, float thickness);
+	void Frame(const Rect& r, const ArcanaEngine::Vector4& color, float thickness);
 	/// <summary>◀ ▶ を四角を重ねた三角で積む</summary>
 	/// <param name="center">中心 [px]</param>
 	/// <param name="size">大きさ [px]</param>
 	/// <param name="right">true で ▶、false で ◀</param>
 	/// <param name="color">色</param>
 	/// <param name="glowStrength">発光の層に積む色の倍率</param>
-	void Arrow(Vector2 center, float size, bool right, const Vector4& color, float glowStrength);
+	void Arrow(ArcanaEngine::Vector2 center, float size, bool right, const ArcanaEngine::Vector4& color, float glowStrength);
 	/// <summary>左上のタブと一覧を積む</summary>
 	/// <param name="appear">出 0〜1</param>
 	/// <param name="unit">飛行ユニット</param>
@@ -193,11 +196,11 @@ private:
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <param name="appear">出 0〜1</param>
 	/// <param name="unit">飛行ユニット</param>
-	void DrawRight(Vector2 screen, float appear, const FlightUnitPart* unit);
+	void DrawRight(ArcanaEngine::Vector2 screen, float appear, const FlightUnitPart* unit);
 	/// <summary>下の端の「戻る」ボタンと操作の案内を積む</summary>
 	/// <param name="screen">画面の大きさ [px]</param>
 	/// <param name="appear">出 0〜1</param>
-	void DrawFooter(Vector2 screen, float appear);
+	void DrawFooter(ArcanaEngine::Vector2 screen, float appear);
 	/// <summary>右の枠の下の端に「作成／強化に必要」を積む</summary>
 	/// <param name="panel">右の枠の四角</param>
 	/// <param name="appear">出 0〜1</param>
@@ -214,7 +217,7 @@ private:
 	/// <returns>キーの名前（入力アクションをまだ受け取っていなければパッドの名前）</returns>
 	std::string FlightSkillKeyName() const;
 
-	const InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
+	const ArcanaEngine::InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
 	// タブ（添字 = Tab の値）。タブごとに違う所はこの中
 	std::array<std::unique_ptr<LoadoutTab>, kTabCount> tabs_;
 	int tab_ = kTabMain;
@@ -225,11 +228,11 @@ private:
 	LoadoutUnitTexts unitTexts_;
 
 	// 調整値
-	Vector4 color_ = { 0.35f, 1.0f, 0.6f, 1.0f };       // 緑のネオン（コクピットと同じ）
-	Vector4 dimColor_ = { 0.12f, 0.4f, 0.22f, 1.0f };
-	Vector4 upColor_ = { 0.55f, 1.0f, 0.95f, 1.0f };     // 替えると上がる値
-	Vector4 downColor_ = { 1.0f, 0.45f, 0.4f, 1.0f };    // 替えると下がる値
-	Vector4 backdropColor_ = { 0.006f, 0.016f, 0.024f, 1.0f };
+	ArcanaEngine::Vector4 color_ = { 0.35f, 1.0f, 0.6f, 1.0f };       // 緑のネオン（コクピットと同じ）
+	ArcanaEngine::Vector4 dimColor_ = { 0.12f, 0.4f, 0.22f, 1.0f };
+	ArcanaEngine::Vector4 upColor_ = { 0.55f, 1.0f, 0.95f, 1.0f };     // 替えると上がる値
+	ArcanaEngine::Vector4 downColor_ = { 1.0f, 0.45f, 0.4f, 1.0f };    // 替えると下がる値
+	ArcanaEngine::Vector4 backdropColor_ = { 0.006f, 0.016f, 0.024f, 1.0f };
 	float textGlow_ = 1.4f;
 	float lineGlow_ = 1.0f;
 	float marginX_ = 48.0f;

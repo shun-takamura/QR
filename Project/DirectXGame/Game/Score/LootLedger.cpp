@@ -8,6 +8,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 表示が取り出さない場面（表示の無いシーン）で列が伸び続けないように
 	constexpr size_t kMaxPendingPickups = 64;

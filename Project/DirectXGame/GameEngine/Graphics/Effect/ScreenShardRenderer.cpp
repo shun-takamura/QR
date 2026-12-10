@@ -7,6 +7,8 @@
 #include <cstring>
 #include <algorithm>
 
+namespace ArcanaEngine {
+
 namespace {
 	// 定数バッファを 256 バイト境界へ切り上げるためのマスク
 	constexpr uint32_t kConstantBufferAlignMask = 255u;
@@ -229,3 +231,5 @@ void ScreenShardRenderer::Draw(const Matrix4x4& viewProjection, uint32_t capture
 		cmd->DrawInstanced(range.count, 1, range.start, 0);
 	}
 }
+
+} // namespace ArcanaEngine

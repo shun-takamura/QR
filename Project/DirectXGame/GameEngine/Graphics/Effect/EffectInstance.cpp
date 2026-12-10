@@ -18,6 +18,8 @@
 #include<cmath>
 #include "Easing.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // GPU の移動カーブ LUT のサンプル数
     constexpr int kMotionLutSize = 32;
@@ -1514,3 +1516,5 @@ void EffectInstance::Cleanup() {
     // この Cleanup() が ImGui コールバック等の Draw 中に呼ばれる可能性があるため、
     // renderer のリソース解放はマネージャ側で1フレーム遅延させる前提。
 }
+
+} // namespace ArcanaEngine

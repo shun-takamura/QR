@@ -10,6 +10,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ResetParams で戻すカーネルの一辺の既定値 [px]
 	constexpr int kDefaultKernelSize = 3;
@@ -93,3 +96,5 @@ void GaussianEffect::SetSigma(float sigma)
 {
     sigma_ = (std::max)(kMinSigma, sigma);
 }
+
+} // namespace ArcanaEngine

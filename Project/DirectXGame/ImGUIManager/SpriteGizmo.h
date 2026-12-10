@@ -2,6 +2,8 @@
 #include "imgui.h"
 #include "Vector2.h"
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class IImGuiEditable;
 
@@ -61,3 +63,5 @@ private:
     static constexpr float kCenterRadius = 6.0f;       // 中心ハンドル半径
     static constexpr float kHandleThickness = 3.0f;    // 軸の太さ
 };
+
+} // namespace ArcanaEngine

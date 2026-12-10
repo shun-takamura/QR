@@ -65,9 +65,9 @@ public:
 			if (timer_ >= telegraphTime_) {
 				SpawnHitVolume(ctx);
 				// 音を選ぶのは見た目用の乱数（ボスの抽選に使うゲーム用の乱数の並びをずらさない）
-				const float pick = RandomGenerator::GetInstance()->NextVisualFloat(0.0f, static_cast<float>(kSwingSounds.size()));
+				const float pick = ArcanaEngine::RandomGenerator::GetInstance()->NextVisualFloat(0.0f, static_cast<float>(kSwingSounds.size()));
 				const size_t index = (std::min)(static_cast<size_t>(pick), kSwingSounds.size() - 1);
-				SoundManager::GetInstance()->Play2DSound(kSwingSounds[index]);
+				ArcanaEngine::SoundManager::GetInstance()->Play2DSound(kSwingSounds[index]);
 				phase_ = Phase::Active;
 				timer_ = 0.0f;
 			}
@@ -110,7 +110,7 @@ private:
 		if (!ctx.scene) {
 			return;
 		}
-		const Vector3 pos = HitPos(ctx);
+		const ArcanaEngine::Vector3 pos = HitPos(ctx);
 		hitVolume_ = ctx.scene->SpawnEnemyAt("BossMeleeHit", pos);
 		if (hitVolume_) {
 			hitVolume_->SetRotate(ComputeFacingRotate(ctx)); // OBB を前方（ボス→プレイヤー方向）へ向ける
@@ -123,7 +123,7 @@ private:
 		if (!hitVolume_) {
 			return;
 		}
-		if (Vector3* p = hitVolume_->GetEditableTranslate()) {
+		if (ArcanaEngine::Vector3* p = hitVolume_->GetEditableTranslate()) {
 			*p = HitPos(ctx);
 		}
 	}
@@ -143,7 +143,7 @@ private:
 	/// <summary>判定を置く位置を求める</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	/// <returns>腕があれば拳の中心、無ければ従来どおり胴の前（ワールド）</returns>
-	Vector3 HitPos(const BossStateContext& ctx) const {
+	ArcanaEngine::Vector3 HitPos(const BossStateContext& ctx) const {
 		if (useArm_ && ctx.rig && ctx.rig->IsArmAlive(side_)) {
 			return ctx.rig->GetFistPos(side_);
 		}
@@ -153,13 +153,13 @@ private:
 	/// <summary>ボス→自機の水平方向へ向くオイラー角を求める</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	/// <returns>オイラー角 [ラジアン]（Y だけ。自機が無ければ +Z 向き）</returns>
-	Vector3 ComputeFacingRotate(const BossStateContext& ctx) const {
-		Vector3 fwd{ 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector3 ComputeFacingRotate(const BossStateContext& ctx) const {
+		ArcanaEngine::Vector3 fwd{ 0.0f, 0.0f, 1.0f };
 		if (ctx.boss && ctx.player) {
-			const Vector3* bp = ctx.boss->GetEditableTranslate();
-			const Vector3* pp = ctx.player->GetEditableTranslate();
+			const ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate();
+			const ArcanaEngine::Vector3* pp = ctx.player->GetEditableTranslate();
 			if (bp && pp) {
-				Vector3 d{ pp->x - bp->x, 0.0f, pp->z - bp->z };
+				ArcanaEngine::Vector3 d{ pp->x - bp->x, 0.0f, pp->z - bp->z };
 				const float len = std::sqrt(d.x * d.x + d.z * d.z);
 				if (len > kNearZeroLength) {
 					fwd = { d.x / len, 0.0f, d.z / len };
@@ -174,7 +174,7 @@ private:
 	float telegraphTime_  = 0.6f;
 	BossMeleeParams params_; // 調整値（BossAttack.json の actions.Melee）
 
-	IImGuiEditable* hitVolume_ = nullptr;
+	ArcanaEngine::IImGuiEditable* hitVolume_ = nullptr;
 
 	// 腕の薙ぎ払い（BossRig の raise / swing）
 	static constexpr float kArmSweepTime  = 0.35f; // 薙ぐ時間（判定の出ている時間）

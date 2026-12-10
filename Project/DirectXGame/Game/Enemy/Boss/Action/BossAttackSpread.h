@@ -39,7 +39,7 @@ private:
 		const float step = (bulletCount_ > 1) ? params_.spreadAngle / static_cast<float>(bulletCount_ - 1) : 0.0f;
 		const float start = -params_.spreadAngle * 0.5f + ((GetVolleysFired() % 2 == 1) ? step * 0.5f : 0.0f);
 		for (int i = 0; i < bulletCount_; ++i) {
-			const Vector3 dir = BossDirFromYawPitch(aim.yaw + start + step * static_cast<float>(i), aim.pitch);
+			const ArcanaEngine::Vector3 dir = BossDirFromYawPitch(aim.yaw + start + step * static_cast<float>(i), aim.pitch);
 			ctx.scene->SpawnEnemyBullet(aim.origin, dir, -1.0f, -1.0f, "EnemyBullet", nullptr, 0.0f);
 		}
 	}

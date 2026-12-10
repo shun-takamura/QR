@@ -32,6 +32,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/GameOver.json";
 	// TextRenderer のフォントの高さ（Framework::Initialize の MPLUS1p 32px）

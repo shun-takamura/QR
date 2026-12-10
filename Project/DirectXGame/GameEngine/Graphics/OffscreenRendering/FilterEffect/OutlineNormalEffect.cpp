@@ -9,6 +9,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ResetParams で戻す深度の重みの既定値
 	constexpr float kDefaultDepthWeight = 6.0f;
@@ -84,3 +87,5 @@ void OutlineNormalEffect::SetDepthWeight(float v) { depthWeight_ = (std::max)(v,
 void OutlineNormalEffect::SetNormalWeight(float v) { normalWeight_ = (std::max)(v, 0.0f); }
 void OutlineNormalEffect::SetDepthThreshold(float v) { depthThreshold_ = Easing::Clamp01(v); }
 void OutlineNormalEffect::SetNormalThreshold(float v) { normalThreshold_ = Easing::Clamp01(v); }
+
+} // namespace ArcanaEngine

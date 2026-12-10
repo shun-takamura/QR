@@ -4,6 +4,8 @@
 #include "MathUtility.h"
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
     // クリップ空間の w がこれ以下ならカメラの後ろとみなす
     constexpr float kMinClipW = 0.0001f;
@@ -286,3 +288,5 @@ bool Gizmo::DragAlongAxis(ImVec2 mouseDelta, const Matrix4x4& viewProj, ImVec2 i
     };
     return true;
 }
+
+} // namespace ArcanaEngine

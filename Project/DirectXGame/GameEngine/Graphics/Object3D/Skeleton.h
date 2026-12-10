@@ -7,6 +7,8 @@
 #include <optional>
 #include <cstdint>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 struct Node;
 struct Animation;
@@ -66,3 +68,5 @@ void ApplyAnimationBlended(Skeleton& skeleton,
     const Animation& a, float timeA,
     const Animation& b, float timeB,
     float weight);
+
+} // namespace ArcanaEngine

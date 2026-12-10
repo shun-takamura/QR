@@ -17,14 +17,14 @@ public:
 	/// <param name="arenaCenter">アリーナの中心（ワールド）</param>
 	/// <param name="arenaRadius">アリーナの半径 [m]（0 以下なら制限なし）</param>
 	/// <param name="rig">ボスの手足（無ければ nullptr）</param>
-	BossBrainCommand(const Vector3& arenaCenter = { 0.0f, 0.0f, 0.0f }, float arenaRadius = 0.0f, BossRig* rig = nullptr)
+	BossBrainCommand(const ArcanaEngine::Vector3& arenaCenter = { 0.0f, 0.0f, 0.0f }, float arenaRadius = 0.0f, BossRig* rig = nullptr)
 		: arenaCenter_(arenaCenter), arenaRadius_(arenaRadius), rig_(rig) {}
 
 	/// <summary>雑魚敵用のコンテキストをボス用に詰め替えて BossStateMachine を 1 フレーム進め、向きと予兆の色を戻す</summary>
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">ボス本体の実体</param>
 	/// <param name="ctx">雑魚敵と共通のコンテキスト（billboardToPlayer を書き戻す）</param>
-	void Update(float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update(float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		BossStateContext bctx;
 		bctx.boss             = entity;
 		bctx.player            = ctx.player;
@@ -55,9 +55,9 @@ private:
 	/// <summary>予兆の点滅色をボス本体（モデルか Primitive）へ反映する。元の色は初回に控えて、重み 0 で元へ戻す</summary>
 	/// <param name="entity">ボス本体（Object3DInstance でも PrimitiveInstance でもなければ何もしない）</param>
 	/// <param name="tint">重ねる色（rgb）と重み（a、0〜1）</param>
-	void ApplyTint(IImGuiEditable* entity, const Vector4& tint) {
-		auto* obj = dynamic_cast<Object3DInstance*>(entity);
-		auto* prim = obj ? nullptr : dynamic_cast<PrimitiveInstance*>(entity);
+	void ApplyTint(ArcanaEngine::IImGuiEditable* entity, const ArcanaEngine::Vector4& tint) {
+		auto* obj = dynamic_cast<ArcanaEngine::Object3DInstance*>(entity);
+		auto* prim = obj ? nullptr : dynamic_cast<ArcanaEngine::PrimitiveInstance*>(entity);
 		if (!obj && !prim) {
 			return;
 		}
@@ -66,7 +66,7 @@ private:
 			baseColorCaptured_ = true;
 		}
 		const float w = (std::clamp)(tint.w, 0.0f, 1.0f);
-		const Vector4 color{
+		const ArcanaEngine::Vector4 color{
 			baseColor_.x + (tint.x - baseColor_.x) * w,
 			baseColor_.y + (tint.y - baseColor_.y) * w,
 			baseColor_.z + (tint.z - baseColor_.z) * w,
@@ -78,10 +78,10 @@ private:
 		}
 	}
 
-	Vector3 arenaCenter_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 arenaCenter_{ 0.0f, 0.0f, 0.0f };
 	float   arenaRadius_ = 0.0f;
 	BossRig* rig_ = nullptr;
-	Vector4 baseColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 baseColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
 	bool    baseColorCaptured_ = false;
 	BossStateMachine stateMachine_;
 };

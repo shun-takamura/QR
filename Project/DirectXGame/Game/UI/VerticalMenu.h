@@ -5,7 +5,10 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class InputActionMap;
+} // namespace ArcanaEngine
+
 struct UIPointer;
 
 /// <summary>
@@ -41,14 +44,14 @@ public:
 	/// <param name="actions">入力アクション</param>
 	/// <param name="pointer">マウスの状態（null ならマウスは使わない）</param>
 	/// <returns>決定なら Confirmed、キャンセルなら Canceled、どちらでもなければ None</returns>
-	Result Update(InputActionMap* actions, const UIPointer* pointer = nullptr);
+	Result Update(ArcanaEngine::InputActionMap* actions, const UIPointer* pointer = nullptr);
 
 	/// <summary>
 	/// 配置を設定する。center.x を中央揃えの基準、center.y を項目ブロック全体の縦中心にする。
 	/// Draw とマウスの当たり判定の両方がこの位置を使うので、Update より前に設定する
 	/// </summary>
 	/// <param name="center">基準の位置（UI 座標）</param>
-	void SetPosition(Vector2 center) { center_ = center; }
+	void SetPosition(ArcanaEngine::Vector2 center) { center_ = center; }
 	/// <summary>項目を縦に並べて TextRenderer に積む（選択中は色を変えて "> " を付け、選べない項目は灰色）</summary>
 	void Draw() const;
 
@@ -86,13 +89,13 @@ public:
 	/// <summary>Draw と同じ項目の左上の位置を求める（マウスの当たりもこの位置）</summary>
 	/// <param name="index">項目の番号</param>
 	/// <returns>左上の位置（UI 座標）</returns>
-	Vector2 GetItemDrawPosition(int index) const;
+	ArcanaEngine::Vector2 GetItemDrawPosition(int index) const;
 
 private:
 	/// <summary>画面上のその位置にある項目を探す</summary>
 	/// <param name="position">位置（UI 座標）</param>
 	/// <returns>項目の番号。無い・TextRenderer が未初期化なら -1</returns>
-	int HitTest(Vector2 position) const;
+	int HitTest(ArcanaEngine::Vector2 position) const;
 	/// <summary>表示の文字列を作る</summary>
 	/// <param name="index">項目の番号</param>
 	/// <param name="selected">選択中か（"> " を付ける）</param>
@@ -106,14 +109,14 @@ private:
 
 	std::vector<std::string> items_;
 	std::vector<bool> enabled_;
-	Vector2 center_{};
+	ArcanaEngine::Vector2 center_{};
 	int selectedIndex_ = 0;
 
 	float scale_ = 1.5f;
 	float lineHeight_ = 60.0f;
-	Vector4 normalColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };
-	Vector4 selectedColor_ = { 1.0f, 0.85f, 0.2f, 1.0f };
-	Vector4 disabledColor_ = { 0.5f, 0.5f, 0.5f, 1.0f };
-	Vector4 outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector4 normalColor_ = { 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 selectedColor_ = { 1.0f, 0.85f, 0.2f, 1.0f };
+	ArcanaEngine::Vector4 disabledColor_ = { 0.5f, 0.5f, 0.5f, 1.0f };
+	ArcanaEngine::Vector4 outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
 	float outlineThickness_ = 2.0f;
 };

@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
 	// 線分の長さの 2 乗がこれ未満なら点とみなす
 	constexpr float kDegenerateSegmentLengthSq = 1e-6f;
@@ -274,3 +276,5 @@ bool TestPair(const Collider& ca, const WorldData& wA,
 }
 
 } // namespace CollisionGeometry
+
+} // namespace ArcanaEngine

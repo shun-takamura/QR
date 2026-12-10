@@ -17,6 +17,8 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 
+namespace ArcanaEngine {
+
 struct Node{
 	QuaternionTransform transform;
 	Matrix4x4 localMatrix;
@@ -315,3 +317,4 @@ private:
 
 };
 
+} // namespace ArcanaEngine

@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 class RenderTexture;
 
 /// <summary>
@@ -74,3 +76,5 @@ private:
 	float intensity_ = 1.0f;
 	RenderTexture* idMaskRT_ = nullptr;  // PostEffect 所有
 };
+
+} // namespace ArcanaEngine

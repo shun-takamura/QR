@@ -12,6 +12,8 @@
 #include "ConvertString.h"
 #include "TextureManager.h"
 
+namespace ArcanaEngine {
+
 // MediaFoundation用のライブラリをリンク
 #pragma comment(lib, "mfplat.lib")    // Media Foundation Platform
 #pragma comment(lib, "mf.lib")        // Media Foundation Core
@@ -158,3 +160,5 @@ private:
     /// </summary>
     void CaptureThreadFunc();
 };
+
+} // namespace ArcanaEngine

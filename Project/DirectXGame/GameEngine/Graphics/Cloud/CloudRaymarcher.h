@@ -9,6 +9,8 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 class Camera;
 class DirectXCore;
 class JsonValue;
@@ -385,3 +387,5 @@ private:
 	Vector3 volOffset_{};   // 3D ノイズを読む位置のずれ [m]（2D の形と同じ風で流す。y はこぶがゆっくり湧く動き）
 	float time_ = 0.0f;
 };
+
+} // namespace ArcanaEngine

@@ -12,6 +12,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 距離の下限 [m]（0 で割らないように）
 	constexpr float kMinOrbitDistance = 1e-3f;

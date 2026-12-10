@@ -1,6 +1,8 @@
 #include "VerletSolver.h"
 #include "MathUtility.h"
 
+namespace ArcanaEngine {
+
 void VerletSolver::Step(std::vector<VerletParticle>& particles,
                         const VerletParams& params,
                         const std::vector<SphereCollider>& colliders,
@@ -17,3 +19,5 @@ void VerletSolver::Step(std::vector<VerletParticle>& particles,
     (void)colliders;
     (void)dt;
 }
+
+} // namespace ArcanaEngine

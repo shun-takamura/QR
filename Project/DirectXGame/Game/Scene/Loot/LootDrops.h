@@ -6,8 +6,11 @@
 #include <string>
 #include <vector>
 
-class GameSession;
+namespace ArcanaEngine {
 class IImGuiEditable;
+} // namespace ArcanaEngine
+
+class GameSession;
 
 /// <summary>
 /// LootDrops がシーンに頼むこと（見た目の出し入れと、吸い寄せる先）。RailStagePart が IRailStageHost へ取り次ぐ
@@ -22,14 +25,14 @@ public:
 	/// <param name="prefab">プレハブの名前</param>
 	/// <param name="pos">置く位置（ワールド）</param>
 	/// <returns>置いた物。置けなければ nullptr</returns>
-	virtual IImGuiEditable* SpawnLootPiece(const std::string& prefab, const Vector3& pos) = 0;
+	virtual ArcanaEngine::IImGuiEditable* SpawnLootPiece(const std::string& prefab, const ArcanaEngine::Vector3& pos) = 0;
 	/// <summary>SpawnLootPiece で置いた物を消す</summary>
 	/// <param name="entity">消す物</param>
-	virtual void DestroyLootPiece(IImGuiEditable* entity) = 0;
+	virtual void DestroyLootPiece(ArcanaEngine::IImGuiEditable* entity) = 0;
 	/// <summary>吸い寄せる先（自機の足元）を返す</summary>
 	/// <param name="out">足元のワールド位置の受け取り先</param>
 	/// <returns>自機がいなければ false</returns>
-	virtual bool GetLootCollectPoint(Vector3& out) const = 0;
+	virtual bool GetLootCollectPoint(ArcanaEngine::Vector3& out) const = 0;
 };
 
 /// <summary>
@@ -50,7 +53,7 @@ public:
 	/// <param name="enemyPrefab">倒れた敵のプレハブの名前</param>
 	/// <param name="pos">倒れた位置（ワールド）</param>
 	/// <param name="source">拾ったときの出どころ（ボスの部位破壊は PartBreak。リザルトで分けて見せる）</param>
-	void DropFrom(const std::string& enemyPrefab, const Vector3& pos, LootSource source = LootSource::Stage);
+	void DropFrom(const std::string& enemyPrefab, const ArcanaEngine::Vector3& pos, LootSource source = LootSource::Stage);
 	/// <summary>落ちている物を弾けさせてから自機へ吸い寄せ、collectRadius まで来たら拾う</summary>
 	/// <param name="dt">経過 [秒]</param>
 	void Update(float dt);
@@ -62,18 +65,18 @@ public:
 	/// <summary>落ちている物かを返す（シーンの保存から外す）</summary>
 	/// <param name="entity">調べる物</param>
 	/// <returns>このクラスが置いた物なら true</returns>
-	bool Owns(const IImGuiEditable* entity) const;
+	bool Owns(const ArcanaEngine::IImGuiEditable* entity) const;
 
 private:
 	struct Piece {
-		IImGuiEditable* entity = nullptr;
+		ArcanaEngine::IImGuiEditable* entity = nullptr;
 		std::string itemId;   // LootLedger の id（エーテルは "Ether"）
 		int amount = 1;
 		LootSource source = LootSource::Stage;
-		Vector3 offset{};     // 吸い寄せる先からのずれ
-		Vector3 velocity{};   // 弾けた勢い
-		Vector3 rotate{};
-		Vector3 spin{};
+		ArcanaEngine::Vector3 offset{};     // 吸い寄せる先からのずれ
+		ArcanaEngine::Vector3 velocity{};   // 弾けた勢い
+		ArcanaEngine::Vector3 rotate{};
+		ArcanaEngine::Vector3 spin{};
 		float scale = 0.5f;
 		float age = 0.0f;
 	};
@@ -88,7 +91,7 @@ private:
 	/// <param name="target">吸い寄せる先（ワールド）</param>
 	/// <param name="source">拾ったときの出どころ</param>
 	void Spawn(const std::string& itemId, const std::string& prefab, int amount, float scale, float spinSpeed,
-		const Vector3& pos, const Vector3& target, LootSource source);
+		const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& target, LootSource source);
 	/// <summary>LootLedger へ足して見た目を消す</summary>
 	/// <param name="p">拾う物</param>
 	void Collect(Piece& p);

@@ -3,6 +3,8 @@
 #include "Matrix4x4.h"
 #include "Material.h"  // SliceConstants
 
+namespace ArcanaEngine {
+
 // サンプラーモード値：
 //   0 = WRAP U  / WRAP V  （タイリング前提のテクスチャ）
 //   1 = WRAP U  / CLAMP V （Ring/Cylinder等、中心側で白いリングが出るのを防ぐ）
@@ -29,3 +31,5 @@ struct PrimitiveMaterial {
     // 切断（Shatterline の溶接線。Slice.hlsli）。HLSL の Material::slice と一致させること。既定は切断なし
     SliceConstants slice{};
 };
+
+} // namespace ArcanaEngine

@@ -14,6 +14,8 @@
 #include <vector>
 #include <iterator>
 
+using namespace ArcanaEngine;
+
 namespace {
 
 // 削除の確認ダイアログのボタンの幅 [px]

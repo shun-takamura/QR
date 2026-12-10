@@ -11,15 +11,19 @@
 #include <string>
 #include <vector>
 
-class GameSession;
+namespace ArcanaEngine {
+class InputActionMap;
 class Camera;
+class IImGuiEditable;
+class JsonValue;
+} // namespace ArcanaEngine
+
+class GameSession;
 class SplineCurveActor;
 class CameraRotKey;
 class RailCameraController;
 class RailAimController;
-class IImGuiEditable;
 class EnemyController;
-class JsonValue;
 struct PrefabDef;
 
 /// <summary>
@@ -47,14 +51,14 @@ public:
 	/// <param name="initialT">スプラインの始めの位置（0〜1）</param>
 	/// <param name="waveEntryIndex">Wave のエントリ番号</param>
 	/// <returns>出した敵。出せなければ nullptr</returns>
-	virtual IImGuiEditable* SpawnEnemyOnSpline(const std::string& prefabName,
+	virtual ArcanaEngine::IImGuiEditable* SpawnEnemyOnSpline(const std::string& prefabName,
 		SplineCurveActor* spline, float speed, bool removeAtEnd,
 		float initialT, int waveEntryIndex) = 0;
 	/// <summary>指定プレハブをスプラインなしで指定座標に直接スポーンする</summary>
 	/// <param name="prefabName">プレハブ名</param>
 	/// <param name="pos">置く位置（ワールド）</param>
 	/// <returns>出した実体。出せなければ nullptr</returns>
-	virtual IImGuiEditable* SpawnEnemyAt(const std::string& prefabName, const Vector3& pos) = 0;
+	virtual ArcanaEngine::IImGuiEditable* SpawnEnemyAt(const std::string& prefabName, const ArcanaEngine::Vector3& pos) = 0;
 	/// <summary>敵コントローラを登録する</summary>
 	/// <param name="ctrl">登録するコントローラ（所有権を移す）</param>
 	virtual void RegisterEnemyController(std::unique_ptr<EnemyController> ctrl) = 0;
@@ -65,34 +69,34 @@ public:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="player">自機</param>
 	/// <param name="stageTimeSec">ステージの経過時間 [秒]</param>
-	virtual void UpdateEnemyControllers(float dt, IImGuiEditable* player, float stageTimeSec) = 0;
+	virtual void UpdateEnemyControllers(float dt, ArcanaEngine::IImGuiEditable* player, float stageTimeSec) = 0;
 	/// <summary>HP が尽きた動的エンティティを死亡エフェクト付きで破棄する</summary>
 	virtual void SweepDeadEntities() = 0;
 	/// <summary>回避（ジャスト回避・分身カウンター）の状態を消す（Seek 用）</summary>
 	virtual void ResetDodgeState() = 0;
 	/// <summary>自機を取得</summary>
 	/// <returns>自機（いなければ nullptr）</returns>
-	virtual IImGuiEditable* GetPlayer() const = 0;
+	virtual ArcanaEngine::IImGuiEditable* GetPlayer() const = 0;
 	/// <summary>時間グループの倍率を取得</summary>
 	/// <param name="g">時間グループ</param>
 	/// <returns>倍率</returns>
-	virtual float GetTimeScale(TimeGroup g) const = 0;
+	virtual float GetTimeScale(ArcanaEngine::TimeGroup g) const = 0;
 	/// <summary>時間グループの倍率を変える</summary>
 	/// <param name="g">時間グループ</param>
 	/// <param name="scale">倍率</param>
-	virtual void SetTimeScale(TimeGroup g, float scale) = 0;
+	virtual void SetTimeScale(ArcanaEngine::TimeGroup g, float scale) = 0;
 
 	/// <summary>movingEnemies_ の中から (entity, waveEntryIndex) を列挙する（キー記録用）</summary>
 	/// <param name="fn">敵と Wave のエントリ番号を受け取る関数</param>
-	virtual void ForEachMovingEnemy(const std::function<void(IImGuiEditable* entity, int waveEntryIndex)>& fn) = 0;
+	virtual void ForEachMovingEnemy(const std::function<void(ArcanaEngine::IImGuiEditable* entity, int waveEntryIndex)>& fn) = 0;
 	/// <summary>カメラ相対（ScreenHover/Static）敵を movingEnemies_ へ登録する（spline=null/speed=0固定）</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="waveEntryIndex">Wave のエントリ番号</param>
-	virtual void RegisterStationaryMovingEnemy(IImGuiEditable* entity, int waveEntryIndex) = 0;
+	virtual void RegisterStationaryMovingEnemy(ArcanaEngine::IImGuiEditable* entity, int waveEntryIndex) = 0;
 	/// <summary>対応する movingEnemies_ エントリへコントローラを紐付ける</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="ctrl">その敵のコントローラ</param>
-	virtual void LinkEnemyController(IImGuiEditable* entity, EnemyController* ctrl) = 0;
+	virtual void LinkEnemyController(ArcanaEngine::IImGuiEditable* entity, EnemyController* ctrl) = 0;
 	/// <summary>waveEntryIndex_ が一致するコントローラへ退避を指示する</summary>
 	/// <param name="waveEntryIndex">Wave のエントリ番号</param>
 	virtual void TriggerRetreatForWaveEntry(int waveEntryIndex) = 0;
@@ -110,14 +114,14 @@ public:
 	/// </summary>
 	/// <param name="defaultPoints">無い時に作るスプラインの制御点</param>
 	/// <returns>走行スプライン</returns>
-	virtual SplineCurveActor* EnsureCameraPathSpline(const std::vector<Vector3>& defaultPoints) = 0;
+	virtual SplineCurveActor* EnsureCameraPathSpline(const std::vector<ArcanaEngine::Vector3>& defaultPoints) = 0;
 
 	/// <summary>Seek() 用：既存 STG エンティティ（弾/近接判定/敵/コントローラ）を一括破棄する</summary>
 	virtual void ClearWaveRuntimeState() = 0;
 
 	/// <summary>谷の障害物が崩れた部品（ObstacleDebris）・落とし物を消す。中身は GameScene::DestroyDynamicEntity</summary>
 	/// <param name="entity">消す実体</param>
-	virtual void DestroyEntity(IImGuiEditable* entity) = 0;
+	virtual void DestroyEntity(ArcanaEngine::IImGuiEditable* entity) = 0;
 };
 
 /// <summary>
@@ -133,7 +137,7 @@ public:
 	/// <summary>ホストとカメラを受け取り、障害物の崩れ・落とし物・レールカメラ・照準を用意する</summary>
 	/// <param name="host">レールが頼む操作の窓口（StagePlayScene）</param>
 	/// <param name="camera">レールで動かすシーンのカメラ</param>
-	void Initialize(IRailStageHost* host, Camera* camera);
+	void Initialize(IRailStageHost* host, ArcanaEngine::Camera* camera);
 
 	/// <summary>
 	/// レールカメラの走行スプラインをシーンから取り直す。
@@ -164,7 +168,7 @@ public:
 	/// <param name="scaledDt">スケール済みの経過時間 [秒]</param>
 	/// <param name="seekMaxSec">レールを終える経過秒 [秒]</param>
 	/// <returns>SeekMax に着いたら true</returns>
-	bool UpdateCamera(class InputActionMap* actions, float scaledDt, float seekMaxSec);
+	bool UpdateCamera(ArcanaEngine::InputActionMap* actions, float scaledDt, float seekMaxSec);
 
 	/// <summary>phase_==Rail のときだけ呼ぶ。Wave発火・敵コントローラ/移動更新・キル記録・障害物の崩れ・落とし物をまとめて行う</summary>
 	/// <param name="worldDt">世界の経過時間 [秒]</param>
@@ -182,7 +186,7 @@ public:
 	/// <summary>ステージ秒 sec のときのレール上のカメラ位置（揺れ・水面クランプ前の素の位置）</summary>
 	/// <param name="sec">ステージ経過秒</param>
 	/// <returns>カメラ位置（走行スプラインが無ければ原点）</returns>
-	Vector3 SampleCameraPathAtSec(float sec) const;
+	ArcanaEngine::Vector3 SampleCameraPathAtSec(float sec) const;
 	/// <summary>Wave で出すプレハブ名（prefab と child_prefab、重複なし）。ステージ開始時にモデルを先読みする用</summary>
 	/// <returns>プレハブ名の一覧</returns>
 	std::vector<std::string> CollectWavePrefabs() const;
@@ -192,10 +196,10 @@ public:
 	void OnImGuiTuning(bool& changed);
 	/// <summary>root["camera"]（速さ・水面クランプ・見下ろし角・向きキー）を読む（既存キー名を維持、データ非破壊）</summary>
 	/// <param name="root">ステージのチューニング JSON のルート</param>
-	void LoadFromJson(const JsonValue& root);
+	void LoadFromJson(const ArcanaEngine::JsonValue& root);
 	/// <summary>root["camera"] へ速さ・水面クランプ・見下ろし角・向きキーを書く</summary>
 	/// <param name="root">書き込み先のルート</param>
-	void SaveToJson(JsonValue& root) const;
+	void SaveToJson(ArcanaEngine::JsonValue& root) const;
 	/// <summary>カメラの欄（速さ・向きキー・水面の下限・低い仰角）のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -217,32 +221,32 @@ public:
 	/// <summary>カメラ相対のオフセットをワールド座標にする</summary>
 	/// <param name="off">カメラのローカルのオフセット</param>
 	/// <returns>ワールド座標（カメラが無ければ off のまま）</returns>
-	Vector3 CameraOffsetToWorld(const Vector3& off) const;
+	ArcanaEngine::Vector3 CameraOffsetToWorld(const ArcanaEngine::Vector3& off) const;
 	/// <summary>Wave の positions[] の各座標に敵を 1 体ずつ置く（位置はコントローラが固定する）</summary>
 	/// <param name="we">Wave のエントリ</param>
 	/// <param name="entryIndex">エントリの番号</param>
 	/// <param name="out">置いた敵を足す先</param>
-	void SpawnWaveAtPositions(const WaveEntry& we, int entryIndex, std::vector<IImGuiEditable*>& out);
+	void SpawnWaveAtPositions(const WaveEntry& we, int entryIndex, std::vector<ArcanaEngine::IImGuiEditable*>& out);
 	/// <summary>湧いた敵ごとに EnemyController を作ってコマンドを設定し、ホストに紐付ける</summary>
 	/// <param name="spawnedList">湧いた敵</param>
 	/// <param name="entryIndex">エントリの番号</param>
 	/// <param name="we">Wave のエントリ</param>
 	/// <param name="pdef">敵のプレハブ（無ければ null）</param>
-	void AttachWaveControllers(const std::vector<IImGuiEditable*>& spawnedList, int entryIndex, const WaveEntry& we,
+	void AttachWaveControllers(const std::vector<ArcanaEngine::IImGuiEditable*>& spawnedList, int entryIndex, const WaveEntry& we,
 		const PrefabDef* pdef);
 	/// <summary>ワールド座標をカメラ相対のオフセットにする（CameraOffsetToWorld の逆）</summary>
 	/// <param name="world">ワールド座標</param>
 	/// <returns>カメラのローカルのオフセット（カメラが無ければ world のまま）</returns>
-	Vector3 WorldToCameraOffset(const Vector3& world) const;
+	ArcanaEngine::Vector3 WorldToCameraOffset(const ArcanaEngine::Vector3& world) const;
 
 	/// <summary>谷の障害物が崩れた部品か（シーン JSON に保存しない）</summary>
 	/// <param name="entity">調べる実体</param>
 	/// <returns>崩れた部品なら true</returns>
-	bool IsObstacleDebris(const IImGuiEditable* entity) const;
+	bool IsObstacleDebris(const ArcanaEngine::IImGuiEditable* entity) const;
 	/// <summary>敵が落とした物か（シーン JSON に保存しない。22_ItemDrop.md）</summary>
 	/// <param name="entity">調べる実体</param>
 	/// <returns>落とし物なら true</returns>
-	bool IsLootDrop(const IImGuiEditable* entity) const;
+	bool IsLootDrop(const ArcanaEngine::IImGuiEditable* entity) const;
 	/// <summary>落ちている物を全部拾ったことにする（レールのフェーズを抜けるとき）</summary>
 	void CollectAllLoot();
 
@@ -252,40 +256,40 @@ private:
 	/// <param name="prefab">部品のプレハブ名</param>
 	/// <param name="pos">置く位置（ワールド座標）</param>
 	/// <returns>置いた部品。置けなければ nullptr</returns>
-	IImGuiEditable* SpawnDebrisPiece(const std::string& prefab, const Vector3& pos) override;
+	ArcanaEngine::IImGuiEditable* SpawnDebrisPiece(const std::string& prefab, const ArcanaEngine::Vector3& pos) override;
 	/// <summary>SpawnDebrisPiece で置いた部品を消す（ホストの DestroyEntity へ取り次ぐ）</summary>
 	/// <param name="entity">消す部品</param>
-	void DestroyDebrisPiece(IImGuiEditable* entity) override;
+	void DestroyDebrisPiece(ArcanaEngine::IImGuiEditable* entity) override;
 	// ILootDropsHost（同じく IRailStageHost へ取り次ぐ）
 	/// <summary>落とし物のプレハブを置く（当たり判定のない見た目だけ。ホストの SpawnEnemyAt へ取り次ぐ）</summary>
 	/// <param name="prefab">出すプレハブ名</param>
 	/// <param name="pos">出す位置（ワールド）</param>
 	/// <returns>出した実体。出せなければ nullptr</returns>
-	IImGuiEditable* SpawnLootPiece(const std::string& prefab, const Vector3& pos) override;
+	ArcanaEngine::IImGuiEditable* SpawnLootPiece(const std::string& prefab, const ArcanaEngine::Vector3& pos) override;
 	/// <summary>落とし物の実体を消す（ホストの DestroyEntity へ取り次ぐ）</summary>
 	/// <param name="entity">消す実体</param>
-	void DestroyLootPiece(IImGuiEditable* entity) override;
+	void DestroyLootPiece(ArcanaEngine::IImGuiEditable* entity) override;
 	/// <summary>自機の足元（落とし物を吸い寄せる先）</summary>
 	/// <param name="out">足元の位置の書き込み先</param>
 	/// <returns>自機がいなければ false</returns>
-	bool GetLootCollectPoint(Vector3& out) const override;
+	bool GetLootCollectPoint(ArcanaEngine::Vector3& out) const override;
 	/// <summary>シーンをまたいで残るプレイの状態を取得する（ホストの GetGameSession へ取り次ぐ）</summary>
 	/// <returns>プレイの状態</returns>
 	GameSession* GetGameSession() const override;
 
 	IRailStageHost* host_ = nullptr;
-	Camera* camera_ = nullptr;
+	ArcanaEngine::Camera* camera_ = nullptr;
 	// 走行スプライン。所有はシーン（dynamicSplines_）側で、ここは参照のみ。
 	// シーンのロードで作り直されるので RebindCameraPath() で貼り直す。
 	SplineCurveActor* cameraPath_ = nullptr;
 	// シーンに CameraPathSpline がまだ無いときの種。従来の直書き値と同じなので、
 	// シーン JSON が無くても以前と同じ挙動になる。
-	std::vector<Vector3> defaultCameraPoints_;
+	std::vector<ArcanaEngine::Vector3> defaultCameraPoints_;
 	std::vector<std::unique_ptr<CameraRotKey>> cameraRotKeys_;
 	std::unique_ptr<RailCameraController> railCamera_;
 	std::unique_ptr<RailAimController> railAim_;
 	bool aimAuthoring_ = false, prevAimAuthoring_ = false;
-	float prevTimeScales_[static_cast<int>(TimeGroup::Count)] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	float prevTimeScales_[static_cast<int>(ArcanaEngine::TimeGroup::Count)] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	float railCameraSpeed_ = 1.0f / 120.0f;
 
 	// 大河の上でカメラと自機を水面より下へ入れない（11_LowAltitudeFlight.md L4）。

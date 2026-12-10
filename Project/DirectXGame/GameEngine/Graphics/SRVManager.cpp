@@ -1,6 +1,8 @@
 #include "SRVManager.h"
 #include "Log.h"
 
+namespace ArcanaEngine {
+
 const uint32_t SRVManager::kMaxSRVCount = 512;
 
 uint32_t SRVManager::Allocate()
@@ -167,3 +169,5 @@ void SRVManager::SetGraphicsRootDescriptorTable(UINT RootParameterIndex, uint32_
 {
 	dxCore_->GetCommandList()->SetGraphicsRootDescriptorTable(RootParameterIndex, GetGPUDescriptorHandle(srvIndex));
 }
+
+} // namespace ArcanaEngine

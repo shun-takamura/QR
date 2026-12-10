@@ -15,6 +15,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 点滅の明るさの真ん中
 	constexpr float kBlinkMid = 0.75f;

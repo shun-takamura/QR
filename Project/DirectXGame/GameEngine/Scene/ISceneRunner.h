@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ArcanaEngine {
+
 // 前方宣言（すべてエンジン側のマネージャ）
 class SpriteManager;
 class Object3DManager;
@@ -41,3 +43,5 @@ public:
 	/// <summary>終了処理。</summary>
 	virtual void Finalize() = 0;
 };
+
+} // namespace ArcanaEngine

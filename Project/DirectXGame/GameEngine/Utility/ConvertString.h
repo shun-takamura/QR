@@ -3,6 +3,8 @@
 #include <format>
 #include <Windows.h>
 
+namespace ArcanaEngine {
+
 /// <summary>ワイド文字列（UTF-16）を UTF-8 の文字列にする</summary>
 /// <param name="str">ワイド文字列</param>
 /// <returns>UTF-8 の文字列（空なら空）</returns>
@@ -44,3 +46,5 @@ inline std::wstring ConvertString(const std::string& str)
 
     return result;
 }
+
+} // namespace ArcanaEngine

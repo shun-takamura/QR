@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	enum RootParam : UINT {
 		kRootTransform = 0, // VS b0
@@ -247,3 +249,5 @@ bool BeamShieldRenderer::EditAppearance(BeamShieldAppearance& a)
 #endif
 	return changed;
 }
+
+} // namespace ArcanaEngine

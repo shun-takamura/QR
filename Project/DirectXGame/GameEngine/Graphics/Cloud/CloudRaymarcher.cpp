@@ -23,6 +23,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// 形/マスクともこもこは 16 ビット無圧縮（gen_cloud_noise.py --unorm16 --recipe large_soft_smooth）。
 	// BC5/BC4（8 ビット相当）だと、谷でノイズの 1 段が数 m の段差に拡大されて等高線の縞になった
@@ -1025,3 +1027,5 @@ void CloudRaymarcher::DrawShaftAndVolumeTuning() {
 	ImGui::DragFloat("Volume Light Step [m]", &p.volumeLightStep, 0.5f, 0.1f, 500.0f);
 }
 #endif
+
+} // namespace ArcanaEngine

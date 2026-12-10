@@ -6,6 +6,8 @@
 #include "InputAction.h"
 #include <cassert>
 
+namespace ArcanaEngine {
+
 InputManager::InputManager() {
 }
 
@@ -84,3 +86,5 @@ void InputManager::Finalize() {
 	// DirectInputの解放（ComPtrなので自動解放されるが、デバイスの後に手放すよう明示的にリセット）
 	directInput_.Reset();
 }
+
+} // namespace ArcanaEngine

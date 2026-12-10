@@ -11,6 +11,8 @@
 #include <cmath>
 #include "MathUtility.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 新しいスプラインの既定の制御点の左右の広がり [m]
 	constexpr float kDefaultPointSideOffset = 3.0f;

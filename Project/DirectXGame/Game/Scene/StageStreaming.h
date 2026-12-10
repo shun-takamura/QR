@@ -2,7 +2,9 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// StageStreaming が StagePlayScene に頼むこと（GameScene のストリーミングの関数の窓口。11 番 L9）
@@ -61,10 +63,10 @@ public:
 
 	/// <summary>StagePlay.json の "streaming" からグループの時刻とプレハブを読む（JSON に無いグループは既定値のまま）</summary>
 	/// <param name="node">"streaming" のノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>全グループの時刻とプレハブを "streaming" のノードへ書く</summary>
 	/// <param name="node">書き込み先のノード（中身は作り直す）</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>グループの状態と時刻の調整・今作る/今捨てるボタン（Debug のみ中身あり）</summary>
 	/// <returns>値を書き換えたら true（呼ぶ側が保存する）</returns>
 	bool OnImGui();

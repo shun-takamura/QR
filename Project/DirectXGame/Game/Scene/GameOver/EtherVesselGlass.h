@@ -3,10 +3,12 @@
 #include <memory>
 #include <string>
 
+namespace ArcanaEngine {
 class DirectXCore;
 class SRVManager;
 class Camera;
 class LiquidGlassSphere;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// エーテルの器のガラスの球と中のエーテル（19_GameOverAndDifficulty.md §4・G5）。
@@ -25,7 +27,7 @@ public:
 	/// <summary>LiquidGlassSphere を作り、球の形（EtherVesselGeometry.json）と調整値を読む</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager);
 	/// <summary>球の中心・半径・傾きを反映して球を進める</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
 	void Update(float deltaTime);
@@ -34,15 +36,15 @@ public:
 	/// <summary>ガラスの球と中のエーテルを描く。不透明物（器のモデル）を描いた後に呼ぶ（ルートシグネチャを替える）</summary>
 	/// <param name="camera">描画に使うカメラ</param>
 	/// <param name="environmentCubemapPath">映り込みに使う環境マップのパス</param>
-	void Draw(const Camera& camera, const std::string& environmentCubemapPath);
+	void Draw(const ArcanaEngine::Camera& camera, const std::string& environmentCubemapPath);
 	/// <summary>発光パスで描く（シーンの DrawBloomSources から）</summary>
 	/// <param name="camera">描画に使うカメラ</param>
 	/// <param name="environmentCubemapPath">映り込みに使う環境マップのパス</param>
-	void DrawBloom(const Camera& camera, const std::string& environmentCubemapPath);
+	void DrawBloom(const ArcanaEngine::Camera& camera, const std::string& environmentCubemapPath);
 
 	/// <summary>器の原点（土台の脚の下）を設定する</summary>
 	/// <param name="origin">ワールド位置</param>
-	void SetOrigin(const Vector3& origin) { origin_ = origin; }
+	void SetOrigin(const ArcanaEngine::Vector3& origin) { origin_ = origin; }
 	/// <summary>量を設定する</summary>
 	/// <param name="amount">体積の割合 0〜1</param>
 	/// <param name="immediate">false なら少し遅れて寄る</param>
@@ -68,13 +70,13 @@ public:
 
 	/// <summary>球の中心を返す</summary>
 	/// <returns>ワールド位置</returns>
-	Vector3 GetSphereCenter() const;
+	ArcanaEngine::Vector3 GetSphereCenter() const;
 	/// <summary>球の半径を返す</summary>
 	/// <returns>半径 [m]</returns>
 	float GetSphereRadius() const { return sphereRadius_; }
 	/// <summary>描画を受け持つ LiquidGlassSphere を返す</summary>
 	/// <returns>球。Initialize 前は nullptr</returns>
-	LiquidGlassSphere* GetSphere() const { return sphere_.get(); }
+	ArcanaEngine::LiquidGlassSphere* GetSphere() const { return sphere_.get(); }
 
 	/// <summary>調整値を EtherVesselGlass.json から読む</summary>
 	/// <returns>読めたら true。ファイルが無い・読めなければ false</returns>
@@ -90,10 +92,10 @@ private:
 	/// <summary>難易度と倍率から光の強さを求めて球へ渡す</summary>
 	void ApplyGlow();
 
-	std::unique_ptr<LiquidGlassSphere> sphere_;
-	Vector3 origin_{};
+	std::unique_ptr<ArcanaEngine::LiquidGlassSphere> sphere_;
+	ArcanaEngine::Vector3 origin_{};
 	// G4 の EtherVesselGeometry.json の値（読めなければこの既定値）
-	Vector3 sphereCenter_{ 0.0f, 2.8591f, 0.0f };
+	ArcanaEngine::Vector3 sphereCenter_{ 0.0f, 2.8591f, 0.0f };
 	float sphereRadius_ = 0.28f;
 
 	float tilt_ = 0.0f;

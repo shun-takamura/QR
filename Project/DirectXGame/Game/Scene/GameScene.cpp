@@ -36,6 +36,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace ArcanaEngine;
+
 namespace {
 	/// <summary>カプセルの芯の線分の両端（ワールド）。軸は WorldData の Y 軸</summary>
 	/// <param name="w">コライダーのワールドの姿勢</param>

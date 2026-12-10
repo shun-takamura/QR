@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 
 /// <summary>
@@ -38,3 +40,5 @@ namespace TextureLoadBenchmark {
 	/// <returns>計測結果</returns>
 	LoadProfiler::BenchResult Run(DirectXCore* dxCore, const std::vector<std::string>& paths);
 }
+
+} // namespace ArcanaEngine

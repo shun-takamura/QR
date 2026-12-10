@@ -4,6 +4,8 @@
 #include <cassert>
 #include <filesystem>
 
+namespace ArcanaEngine {
+
 namespace AssimpModelReader {
 
 	unsigned int GetImportFlags() {
@@ -86,3 +88,5 @@ namespace AssimpModelReader {
 		}
 	}
 }
+
+} // namespace ArcanaEngine

@@ -24,6 +24,8 @@
 #include <vector>
 #include <algorithm>
 
+using namespace ArcanaEngine;
+
 namespace {
 
 // 名前・パスを編集する入力欄の文字バッファの大きさ [文字]

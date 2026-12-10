@@ -4,6 +4,8 @@
 #include "Json/JsonTuningIO.h"
 #include "Log.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// ボスの行動の選び方の調整値
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/BossAttack.json";

@@ -8,6 +8,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ResetParams で戻す縁の強さの既定値
 	constexpr float kDefaultEdgeStrength = 6.0f;
@@ -70,3 +73,5 @@ void OutlineDepthEffect::SetEdgeStrength(float v)
 {
 	edgeStrength_ = (v < 0.0f) ? 0.0f : v;
 }
+
+} // namespace ArcanaEngine

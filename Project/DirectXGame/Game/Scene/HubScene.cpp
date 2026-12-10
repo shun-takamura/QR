@@ -40,6 +40,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	enum HubItem : int {
 		kHubSortie = 0,   // 搭乗（必殺技の切り替えは後で足す。17 番 §0）

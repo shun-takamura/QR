@@ -11,6 +11,8 @@
 #include "Vector2.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 class FontAtlas;
@@ -235,3 +237,5 @@ private:
 	Vector2 transformCenter_{};
 	Vector2 transformScale_{ 1.0f, 1.0f };
 };
+
+} // namespace ArcanaEngine

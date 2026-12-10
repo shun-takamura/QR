@@ -4,6 +4,8 @@
 #include "Vector3.h"
 #include <string>
 
+namespace ArcanaEngine {
+
 class AnimatedObject3DInstance;
 
 /// <summary>
@@ -29,3 +31,5 @@ struct BoneSocket {
     /// <returns>ソケットのワールド座標</returns>
     Vector3 Position() const;
 };
+
+} // namespace ArcanaEngine

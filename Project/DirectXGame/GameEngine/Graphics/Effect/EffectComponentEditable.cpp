@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
     const char* MeshTypeNames[] = { "Plane", "Box", "Sphere", "Ring", "Cylinder", "Helix", "Beam", "Lightning", "Hemisphere", "Frame" };
     const char* BlendModeNames[] = { "None", "Normal", "Add", "Subtract", "Multiply", "Screen" };
@@ -1202,3 +1204,5 @@ void EffectComponentEditable::OnImGuiInspector() {
     }
 #endif
 }
+
+} // namespace ArcanaEngine

@@ -4,6 +4,8 @@
 #include "Matrix4x4.h"
 #include "MathUtility.h"
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class IImGuiEditable;
 class Camera;
@@ -105,3 +107,5 @@ private:
     static constexpr float kHandleThickness = 4.0f;     // 線の太さ
     static constexpr float kCenterRadius = 6.0f;        // 中央ハンドル（白円）の半径
 };
+
+} // namespace ArcanaEngine

@@ -16,6 +16,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 波を解く範囲の一辺（着地点のまわりのワールドの長さ）[m]
 	constexpr float kRippleSimSize = 14.0f;

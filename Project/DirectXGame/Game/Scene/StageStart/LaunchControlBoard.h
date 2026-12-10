@@ -2,10 +2,13 @@
 #include "Cockpit/CockpitScreenBoard.h"
 #include <string_view>
 
+namespace ArcanaEngine {
 class Object3DManager;
 class DirectXCore;
 class SRVManager;
 class JsonValue;
+} // namespace ArcanaEngine
+
 class LaunchChecklist;
 
 /// <summary>
@@ -40,7 +43,7 @@ public:
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void Initialize(Object3DManager* object3DManager, DirectXCore* dxCore, SRVManager* srvManager);
+	void Initialize(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager);
 
 	/// <summary>表示の状態を設定する</summary>
 	/// <param name="checklist">機体確認の判定（項目の表示に使う）</param>
@@ -56,10 +59,10 @@ public:
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "board"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 
@@ -84,7 +87,7 @@ private:
 	/// <param name="size">文字の大きさ</param>
 	/// <param name="textColor">文字の色（パッドの A/B/X/Y はボタンの色。null なら黄）</param>
 	/// <returns>枠の幅 [px]</returns>
-	float DrawKeyHint(std::string_view key, float x, float y, float size, const Vector4* textColor = nullptr);
+	float DrawKeyHint(std::string_view key, float x, float y, float size, const ArcanaEngine::Vector4* textColor = nullptr);
 	/// <summary>0. 給電ワイヤーの行（操作しない。黄の ON-LINE、切り離しで赤の PURGE）</summary>
 	void DrawCableRow();
 	/// <summary>1. 照準の行</summary>

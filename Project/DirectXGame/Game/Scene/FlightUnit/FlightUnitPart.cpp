@@ -22,6 +22,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// クールタイムの下限 [秒]（0 で割らないように）
 	constexpr float kMinCooldownSeconds = 1e-3f;

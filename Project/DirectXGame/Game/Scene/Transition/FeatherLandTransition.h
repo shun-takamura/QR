@@ -91,8 +91,8 @@ public:
 		float ambientSpread = 3.5f;      // 着地点からどこまでの範囲に落とすか（ワールドの長さ）
 
 		// 水面の見た目（FeatherWater.PS）
-		Vector3 waterColor = { 0.015f, 0.02f, 0.035f }; // 水の色
-		Vector3 skyColor = { 0.10f, 0.13f, 0.20f };     // 水面に映る空の色（斜めほど強く映る）
+		ArcanaEngine::Vector3 waterColor = { 0.015f, 0.02f, 0.035f }; // 水の色
+		ArcanaEngine::Vector3 skyColor = { 0.10f, 0.13f, 0.20f };     // 水面に映る空の色（斜めほど強く映る）
 		float specular = 0.8f;           // 照り返しの強さ
 		float fogDensity = 0.05f;        // 遠くの水面を暗闇へ溶かす
 		float waveNormalScale = 2.0f;    // 波の傾きを法線に足す倍率
@@ -197,10 +197,10 @@ public:
 
 	/// <summary>調整値を JSON から読む（Resources/Json/Tuning/Transition.json の GetName() の欄）</summary>
 	/// <param name="json">このトランジションの欄</param>
-	void LoadTuning(const JsonValue& json) override;
+	void LoadTuning(const ArcanaEngine::JsonValue& json) override;
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="json">書き込み先（このトランジションの欄）</param>
-	void SaveTuning(JsonValue& json) const override;
+	void SaveTuning(ArcanaEngine::JsonValue& json) const override;
 
 protected:
 	/// <summary>羽根・カメラ・水面の状態を最初に戻す</summary>
@@ -223,12 +223,12 @@ protected:
 private:
 	// 雨の羽根1枚の動き（見た目は FeatherRenderer::Feather に書き出す）
 	struct FallingFeather {
-		Vector3 origin;          // 揺れの中心（x）と今の高さ・奥行き
+		ArcanaEngine::Vector3 origin;          // 揺れの中心（x）と今の高さ・奥行き
 		float fallSpeed;
 		float swayPhase;
 		float swaySpeed;
 		float swayAmplitude;
-		Vector3 baseRotation;
+		ArcanaEngine::Vector3 baseRotation;
 		float spinSpeed;
 		float flutterPhase;
 		float baseBend;          // しなりの中心の反り
@@ -240,7 +240,7 @@ private:
 	// 大きい一枚
 	struct HeroFeather {
 		bool active = false;
-		Vector3 position{};
+		ArcanaEngine::Vector3 position{};
 		float baseX = 0.0f;      // 振れの中心
 		float swingPhase = 0.0f;
 		float flutterPhase = 0.0f;
@@ -252,8 +252,8 @@ private:
 	// FeatherWater.PS.hlsl の FeatherWaterParams と 1:1（208 バイト）
 	struct WaterParamsForGPU {
 		ScreenWaterSurface::ConstantsForGPU water;
-		Matrix4x4 inverseViewProjection;
-		Vector3 cameraPosition;
+		ArcanaEngine::Matrix4x4 inverseViewProjection;
+		ArcanaEngine::Vector3 cameraPosition;
 		float waterY;
 		float eyelidClosure;
 		float eyelidCurvature;
@@ -263,14 +263,14 @@ private:
 		float emerge;
 		float time;
 		float fogDensity;
-		Vector3 waterColor;
+		ArcanaEngine::Vector3 waterColor;
 		float specular;
-		Vector3 skyColor;
+		ArcanaEngine::Vector3 skyColor;
 		float waveNormalScale;
-		Vector2 emergeCenter;
+		ArcanaEngine::Vector2 emergeCenter;
 		float emergeRadialBias;
 		float emergeNoise;
-		Vector3 lightDirection;
+		ArcanaEngine::Vector3 lightDirection;
 		float emergeDistortion;
 	};
 
@@ -315,7 +315,7 @@ private:
 	/// <summary>ワールドの点を仮想カメラの画面へ投影する</summary>
 	/// <param name="world">ワールドの点</param>
 	/// <returns>画面 UV</returns>
-	Vector2 ProjectToScreen(const Vector3& world) const;
+	ArcanaEngine::Vector2 ProjectToScreen(const ArcanaEngine::Vector3& world) const;
 	/// <summary>羽根が仮想カメラの画面に映っているかを返す（羽根の大きさの分だけ画面の外まで見る）</summary>
 	/// <param name="feather">調べる羽根</param>
 	/// <returns>映っていれば true</returns>
@@ -341,14 +341,14 @@ private:
 	float time_ = 0.0f;
 
 	// カメラが追う高さ（なめらかに追いつく）
-	Vector3 followEye_{};
+	ArcanaEngine::Vector3 followEye_{};
 	// 振れの端を見つける（cos の符号が変わった所が端）
 	float previousSwingCos_ = 1.0f;
 	bool atSwingExtreme_ = false;
 	// 水面
 	float waterY_ = 0.0f;
 	bool waterPlaced_ = false;
-	Vector3 landingPoint_{};
+	ArcanaEngine::Vector3 landingPoint_{};
 	// 着地後の小さな波（浮いた羽根の上下・水面にぽつぽつ）
 	int bobPulsesLeft_ = 0;
 	float nextBobPulseTime_ = 0.0f;

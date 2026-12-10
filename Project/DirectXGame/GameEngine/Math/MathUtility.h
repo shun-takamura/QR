@@ -11,6 +11,8 @@
 #include "Transform.h"
 #include "TransformationMatrix.h"
 
+namespace ArcanaEngine {
+
 //===================================
 // 角度変換ヘルパー
 //   内部表現・保存はラジアンのまま。人間が触れるUI層でのみ度数⇔ラジアンを変換する。
@@ -685,3 +687,5 @@ inline T CubicBezierTangent(const T (&p)[4], float u) {
 inline Vector2 ScrollUv(Vector2 offset, Vector2 wind, float scale, float deltaTime) {
 	return { Wrap01(offset.x - wind.x / scale * deltaTime), Wrap01(offset.y - wind.y / scale * deltaTime) };
 }
+
+} // namespace ArcanaEngine

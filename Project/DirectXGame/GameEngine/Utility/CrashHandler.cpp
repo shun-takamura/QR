@@ -4,6 +4,8 @@
 #include <dbghelp.h>
 #include <cstdio>
 
+namespace ArcanaEngine {
+
 #pragma comment(lib, "dbghelp.lib")
 
 namespace {
@@ -150,3 +152,5 @@ namespace CrashHandler {
         g_dumpDir = dir;
     }
 }
+
+} // namespace ArcanaEngine

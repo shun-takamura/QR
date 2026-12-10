@@ -8,6 +8,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 void ColorInvertEffect::Initialize(
 	DirectXCore* dxCore,
 	ID3D12RootSignature* copyRootSignature,
@@ -60,3 +62,5 @@ void ColorInvertEffect::SetIntensity(float intensity)
 {
 	intensity_ = std::clamp(intensity, 0.0f, 1.0f);
 }
+
+} // namespace ArcanaEngine

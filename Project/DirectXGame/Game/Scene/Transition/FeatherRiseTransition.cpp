@@ -19,6 +19,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 定数バッファの大きさを 256 バイト単位にそろえるためのマスク
 	constexpr int kConstantBufferAlignMask = 255;

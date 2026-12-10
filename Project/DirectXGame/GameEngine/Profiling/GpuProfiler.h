@@ -5,12 +5,15 @@
 #include <cstdint>
 #include <wrl.h>
 
-// D3D12 型は前方宣言にとどめ、d3d12.h は .cpp 側にだけ含める（ヘッダを軽く保つ）
 struct ID3D12Device;
 struct ID3D12CommandQueue;
 struct ID3D12QueryHeap;
 struct ID3D12Resource;
 struct ID3D12GraphicsCommandList;
+
+namespace ArcanaEngine {
+
+// D3D12 型は前方宣言にとどめ、d3d12.h は .cpp 側にだけ含める（ヘッダを軽く保つ）
 
 /// <summary>
 /// GPU 区間時間を D3D12 タイムスタンプクエリで計測する（シングルトン）。
@@ -152,3 +155,5 @@ public:
 private:
     ID3D12GraphicsCommandList* commandList_;
 };
+
+} // namespace ArcanaEngine

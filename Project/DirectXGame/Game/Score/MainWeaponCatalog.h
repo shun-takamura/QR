@@ -26,17 +26,17 @@ struct MainWeaponDef {
 	// 右手のモデル。modelFile が空ならプレハブの weapon のまま
 	std::string modelDir;
 	std::string modelFile;
-	Vector3 gripTranslate{ 0.0f, 0.0f, 0.0f };
-	Vector3 gripRotate{ 0.0f, 0.0f, 0.0f };
-	Vector3 gripScale{ 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3 gripTranslate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 gripRotate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 gripScale{ 1.0f, 1.0f, 1.0f };
 	// 近接のときだけ出すビームの刃（BeamBladeRenderer）。位置・向きは武器のモデルのローカル（銃口が +Z）
 	// 銃口（弾・チャージビームを撃ち出す所）。武器のモデルのローカル。モデルがある武器だけ使う
-	Vector3 muzzleOffset{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 muzzleOffset{ 0.0f, 0.0f, 0.0f };
 	bool blade = false;
-	Vector3 bladeOffset{ 0.0f, 0.0f, 0.0f };
-	Vector3 bladeRotate{ 0.0f, 0.0f, 0.0f };
-	Vector3 bladeScale{ 1.0f, 1.0f, 1.0f };  // 刃全体の大きさ（形の値に掛ける）
-	BeamBladeAppearance bladeLook;
+	ArcanaEngine::Vector3 bladeOffset{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 bladeRotate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 bladeScale{ 1.0f, 1.0f, 1.0f };  // 刃全体の大きさ（形の値に掛ける）
+	ArcanaEngine::BeamBladeAppearance bladeLook;
 	int price = 0;            // 購入を入れるときのための予約（今は使わない）
 
 	/// <summary>チャージ段階に合う弾の倍率を取得する</summary>

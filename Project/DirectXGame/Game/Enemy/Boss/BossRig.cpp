@@ -18,6 +18,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 部位のプレハブ（[0] = 左、[1] = 右。左は右のモデルを左右反転したもの）
 	constexpr const char* kUpperArmPrefab[] = { "boss_upperarm_l", "boss_upperarm_r" };

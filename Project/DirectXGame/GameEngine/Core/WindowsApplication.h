@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include <cassert>
 
+namespace ArcanaEngine {
+
 class WindowsApplication{
 public:
 
@@ -113,3 +115,4 @@ private:
     WINDOWPLACEMENT windowedPlacement_{ sizeof(WINDOWPLACEMENT) };
 };
 
+} // namespace ArcanaEngine

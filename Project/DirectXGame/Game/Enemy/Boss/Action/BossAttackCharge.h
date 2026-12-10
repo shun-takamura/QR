@@ -50,13 +50,13 @@ public:
 			if (t > 1.0f) {
 				t = 1.0f;
 			}
-			const float e = Easing::SmoothStep01(t);
-			if (Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+			const float e = ArcanaEngine::Easing::SmoothStep01(t);
+			if (ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 				bp->x = startPos_.x + (goalPos_.x - startPos_.x) * e;
 				bp->z = startPos_.z + (goalPos_.z - startPos_.z) * e;
 			}
 			if (hitVolume_) {
-				if (Vector3* hp = hitVolume_->GetEditableTranslate()) {
+				if (ArcanaEngine::Vector3* hp = hitVolume_->GetEditableTranslate()) {
 					*hp = ResolveBossHitAnchor(ctx, params_.hitLocalOffset);
 				}
 			}
@@ -154,7 +154,7 @@ private:
 	float telegraphTime_ = 0.9f;
 	BossChargeParams params_; // 調整値（BossAttack.json の actions.Charge）
 
-	Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
-	Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };
-	IImGuiEditable* hitVolume_ = nullptr;
+	ArcanaEngine::Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::IImGuiEditable* hitVolume_ = nullptr;
 };

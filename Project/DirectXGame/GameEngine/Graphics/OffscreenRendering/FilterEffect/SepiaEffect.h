@@ -1,5 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
+
+namespace ArcanaEngine {
+
 class SepiaEffect : public BaseFilterEffect
 {
 public:
@@ -60,3 +63,5 @@ private:
     float sepiaColorB_ = 0.402f;
  
 };
+
+} // namespace ArcanaEngine

@@ -6,11 +6,13 @@
 #include <random>
 #include <string>
 
+namespace ArcanaEngine {
 class Camera;
 class DirectXCore;
 class IImGuiEditable;
 class Object3DManager;
 class SRVManager;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// GravityOrb がシーンに頼むことだけを並べた窓口（StagePlayScene が実装する）
@@ -20,7 +22,7 @@ public:
 	virtual ~IBossGravityOrbHost() = default;
 	/// <summary>自機を返す</summary>
 	/// <returns>自機。いなければ nullptr</returns>
-	virtual IImGuiEditable* GetGravityOrbPlayer() const = 0;
+	virtual ArcanaEngine::IImGuiEditable* GetGravityOrbPlayer() const = 0;
 	/// <summary>闘技場の地面の高さ（自機の足元の高さ）を返す</summary>
 	/// <returns>地面の高さ</returns>
 	virtual float GetGravityOrbGroundY() const = 0;
@@ -84,7 +86,7 @@ public:
 	};
 
 	/// <summary>岩を割って描画を用意し、調整値を読む（読み込み時に 1 回）</summary>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3DManager* object3DManager, IBossGravityOrbHost* host);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, ArcanaEngine::Object3DManager* object3DManager, IBossGravityOrbHost* host);
 	/// <summary>中断して GPU リソースを解放する</summary>
 	void Finalize();
 
@@ -93,7 +95,7 @@ public:
 	/// <param name="arenaCenter">アリーナの中心（ここへ浮いて、岩の円の中心にする）</param>
 	/// <param name="arenaRadius">アリーナの半径（岩をこの中へ収める。0 以下で制限なし）</param>
 	/// <returns>始められたら true（シーンの窓口が無ければ false）</returns>
-	bool Begin(const Vector3& bossPosition, const Vector3& arenaCenter, float arenaRadius);
+	bool Begin(const ArcanaEngine::Vector3& bossPosition, const ArcanaEngine::Vector3& arenaCenter, float arenaRadius);
 	/// <summary>途中でやめて、出している物を全部消す（リトライ・ボス戦を抜けたとき）</summary>
 	void Abort();
 
@@ -102,10 +104,10 @@ public:
 	void Update(float dt);
 	/// <summary>割れていない岩に重なった自機を押し出す（自機を動かした直後に呼ぶ）</summary>
 	/// <param name="playerPos">自機の足元の位置（押し出した位置を書き戻す）</param>
-	void ResolvePlayerCollision(Vector3& playerPos) const;
+	void ResolvePlayerCollision(ArcanaEngine::Vector3& playerPos) const;
 	/// <summary>岩を描く（3D の不透明物の描画の中で呼ぶ）</summary>
 	/// <param name="camera">カメラ</param>
-	void Draw(const Camera& camera);
+	void Draw(const ArcanaEngine::Camera& camera);
 	/// <summary>画面を覆う閃光を描く（スプライトの描画の中で呼ぶ）</summary>
 	void DrawOverlay(float screenW, float screenH) const;
 
@@ -117,7 +119,7 @@ public:
 	bool IsFinished() const { return phase_ == Phase::Done; }
 	/// <summary>今のボスの位置（攻撃のステートが毎フレーム書き込む）</summary>
 	/// <returns>ボスの位置</returns>
-	Vector3 GetBossPosition() const { return bossPosition_; }
+	ArcanaEngine::Vector3 GetBossPosition() const { return bossPosition_; }
 	/// <summary>今の段階</summary>
 	/// <returns>段階</returns>
 	Phase GetPhase() const { return phase_; }
@@ -153,16 +155,16 @@ private:
 	BossGravityRocks rocks_;
 	BossGravityOrbFx fx_;
 	// 岩の置き場所は当たり判定に効くので、種はゲーム用の乱数からもらう（同じシードなら同じ置き方）
-	std::mt19937 rng_{ RandomGenerator::GetInstance()->NextSeed() };
+	std::mt19937 rng_{ ArcanaEngine::RandomGenerator::GetInstance()->NextSeed() };
 
 	Phase phase_ = Phase::Idle;
 	float phaseTimer_ = 0.0f;
-	Vector3 center_{ 0.0f, 0.0f, 0.0f };  // 岩の円の中心・球の着弾地点（地面の高さ）
+	ArcanaEngine::Vector3 center_{ 0.0f, 0.0f, 0.0f };  // 岩の円の中心・球の着弾地点（地面の高さ）
 	float groundY_ = 0.0f;
-	Vector3 bossStart_{ 0.0f, 0.0f, 0.0f };
-	Vector3 bossPosition_{ 0.0f, 0.0f, 0.0f };
-	Vector3 orbStart_{ 0.0f, 0.0f, 0.0f };
-	Vector3 orbPosition_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 bossStart_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 bossPosition_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 orbStart_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 orbPosition_{ 0.0f, 0.0f, 0.0f };
 	float bobTime_ = 0.0f;
 	bool lastShielded_ = false;  // 最後の判定の結果（ImGui の確認用）
 	bool impactBurstDone_ = false;  // 着地の段階でモノクロ②・閃光を出したか

@@ -1,6 +1,8 @@
 #pragma once
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ビームの刃の見た目の調整値（JSON・ImGui で触る物）。長さは付ける行列の中（ローカル）の単位。
 /// 刃は根元（原点）から +Z へ伸び、幅は Y、厚みは X。断面は菱形（稜線の位置で両刃〜片刃）、先はとがる。
@@ -30,3 +32,5 @@ struct BeamBladeAppearance {
 	float extendTime = 0.08f;
 	float retractTime = 0.15f;
 };
+
+} // namespace ArcanaEngine

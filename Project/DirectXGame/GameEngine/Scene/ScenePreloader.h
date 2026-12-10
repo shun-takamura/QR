@@ -8,6 +8,8 @@
 #include <thread>
 #include <vector>
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 struct AnimatedMeshData;
 
@@ -167,3 +169,5 @@ private:
 	Manifest recorded_;
 	std::mutex recordMutex_;
 };
+
+} // namespace ArcanaEngine

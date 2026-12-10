@@ -3,6 +3,8 @@
 #include <cstddef>
 #include <string_view>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// enum と名前（JSON の保存名・ImGui の表示名）の対応を、名前の配列 1 つで引く。
 /// 0 から連番の enum に使う（配列の添字 = enum の値）。
@@ -40,3 +42,5 @@ namespace EnumNameTable {
 	}
 
 }
+
+} // namespace ArcanaEngine

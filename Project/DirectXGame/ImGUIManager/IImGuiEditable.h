@@ -5,6 +5,8 @@
 #include "Vector2.h"
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ImGuiで編集可能なオブジェクトのインターフェース（エンジン/エディタの関心のみ）。
 /// 生成/破棄時にライフサイクルフックが呼ばれ、ゲーム側が CollisionManager 登録や
@@ -115,3 +117,5 @@ private:
     static LifecycleHook s_onConstructed;
     static LifecycleHook s_onDestroyed;
 };
+
+} // namespace ArcanaEngine

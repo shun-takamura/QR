@@ -9,6 +9,7 @@
 #include "IImGuiEditable.h"
 #include "Components/EntityTag.h"
 
+namespace ArcanaEngine {
 class DirectXCore;
 class SRVManager;
 class Object3DManager;
@@ -18,6 +19,7 @@ class WaterSurface;
 class WaterReflection;
 class Object3DInstance;
 class AnimatedObject3DInstance;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 低空飛行フェーズの大河の水面（13_RiverWater.md）。WaterSurface を大河モードで持つ。
@@ -36,7 +38,7 @@ class AnimatedObject3DInstance;
 ///
 /// IImGuiEditable なので Hierarchy に出て、Inspector で調整できる（シーン JSON には保存しない。コードで生成する）。
 /// </summary>
-class RiverWater : public IImGuiEditable {
+class RiverWater : public ArcanaEngine::IImGuiEditable {
 public:
 	RiverWater();
 	/// <summary>まだ川のデータを読んでいる別スレッドがあれば、終わるまで待ってから破棄する</summary>
@@ -56,8 +58,8 @@ public:
 	/// <param name="srvManager">SRV の管理</param>
 	/// <param name="object3DManager">3D オブジェクトの共通描画設定</param>
 	/// <param name="cloudLayer">映り込む空に重ねる遠景の雲（null 可）</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3DManager* object3DManager,
-		const CloudLayer* cloudLayer);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, ArcanaEngine::Object3DManager* object3DManager,
+		const ArcanaEngine::CloudLayer* cloudLayer);
 
 	/// <summary>
 	/// Rail フェーズ中に毎フレーム呼ぶ。loadStartSec を過ぎたらロードを始め、CPU フェーズが終わっていれば仕上げる。
@@ -65,7 +67,7 @@ public:
 	/// <param name="stageSec">ステージ経過秒（RailStagePart::GetStageSeconds()）</param>
 	/// <param name="deltaTime">波の時間（World 時間）</param>
 	/// <param name="playerPosition">自機のワールド位置（航跡の波源。null なら航跡を立てない）</param>
-	void Update(float stageSec, float deltaTime, const Vector3* playerPosition);
+	void Update(float stageSec, float deltaTime, const ArcanaEngine::Vector3* playerPosition);
 
 	/// <summary>航跡の波のシミュレーションを進める。シーン描画の最初（シーン RT を貼る前）に呼ぶ</summary>
 	void DispatchSimulation();
@@ -85,9 +87,9 @@ public:
 	/// <param name="camera">描画に使うカメラ（水面で鏡映しにする）</param>
 	/// <param name="objects">シーンの Object3D。映すタグを持つ物だけを拾う</param>
 	/// <param name="animated">シーンのアニメーションするモデル（自機・敵など）。同じくタグで拾う</param>
-	void RenderReflection(const Camera& camera,
-		const std::vector<std::unique_ptr<Object3DInstance>>& objects,
-		const std::vector<std::unique_ptr<AnimatedObject3DInstance>>& animated);
+	void RenderReflection(const ArcanaEngine::Camera& camera,
+		const std::vector<std::unique_ptr<ArcanaEngine::Object3DInstance>>& objects,
+		const std::vector<std::unique_ptr<ArcanaEngine::AnimatedObject3DInstance>>& animated);
 
 	/// <summary>
 	/// 水面を描く（ロード済みで、カメラが水面より上にいる時だけ）。
@@ -95,7 +97,7 @@ public:
 	/// </summary>
 	/// <param name="camera">描画に使うカメラ</param>
 	/// <param name="skyCubemapPath">水面に映す空の cubemap のパス</param>
-	void Draw(const Camera& camera, const std::string& skyCubemapPath);
+	void Draw(const ArcanaEngine::Camera& camera, const std::string& skyCubemapPath);
 
 	/// <summary>川のデータを読み終えて描けるか</summary>
 	/// <returns>描けるなら true</returns>
@@ -131,7 +133,7 @@ private:
 	/// </summary>
 	/// <param name="playerPosition">自機のワールド位置（null なら航跡を切る）</param>
 	/// <param name="deltaTime">経過時間 [秒]</param>
-	void UpdateWake(const Vector3* playerPosition, float deltaTime);
+	void UpdateWake(const ArcanaEngine::Vector3* playerPosition, float deltaTime);
 	/// <summary>航跡の続きを切る（シーク・ワープの後に前の位置から線を引かない）。波も消す</summary>
 	void ResetWake();
 
@@ -155,8 +157,8 @@ private:
 	float dropletTarget_ = 0.0f; // このフレームの画面の水滴の濡れ具合の目標（＝波の強さ。UpdateWake が決める）
 	WakeTuning wake_;
 	bool wakeHasPrev_ = false;
-	Vector3 wakePrevPosition_{};
-	Vector3 wakeForward_{ 0.0f, 0.0f, 1.0f }; // 最後に分かった水平の進む向き
+	ArcanaEngine::Vector3 wakePrevPosition_{};
+	ArcanaEngine::Vector3 wakeForward_{ 0.0f, 0.0f, 1.0f }; // 最後に分かった水平の進む向き
 	// ImGui の確認用（最後のフレームの値）
 	float wakeLastHeight_ = 0.0f;
 	float wakeLastSpeed_ = 0.0f;
@@ -181,8 +183,8 @@ private:
 	template <class Self, class Params, class Visitor>
 	static void VisitTuning(Self& self, Params& p, const Visitor& v);
 
-	std::unique_ptr<WaterSurface> water_;
-	std::unique_ptr<WaterReflection> reflection_;
+	std::unique_ptr<ArcanaEngine::WaterSurface> water_;
+	std::unique_ptr<ArcanaEngine::WaterReflection> reflection_;
 	bool reflectionActive_ = false; // このフレームに反射 RT を描いたか
 
 	// 反射の調整値（13 番 §4.1）
@@ -193,14 +195,14 @@ private:
 	bool reflectTags_[static_cast<int>(EntityTag::Count)]{};
 
 	// 反射の確認用（Debug の ImGui だけ）。カメラの前方の水面近くにエフェクトを出す
-	Vector3 lastCameraPosition_{};
+	ArcanaEngine::Vector3 lastCameraPosition_{};
 	bool testEffectAuto_ = false;
 	float testEffectInterval_ = 1.5f;
 	float testEffectTimer_ = 0.0f;
 	float testEffectAhead_ = 80.0f;  // カメラから +Z 方向への距離 [m]
 	float testEffectHeight_ = 3.0f;  // 水面からの高さ [m]
 	// 最後に出した位置と結果（出ているか確かめる用。位置には一定時間、軸の線を出す）
-	Vector3 testEffectLastPosition_{};
+	ArcanaEngine::Vector3 testEffectLastPosition_{};
 	uint64_t testEffectLastHandle_ = 0;
 	float testEffectMarkerTimer_ = 0.0f;
 	/// <summary>反射の確認用に、カメラの前方の水面近くへテストのエフェクトを出す</summary>

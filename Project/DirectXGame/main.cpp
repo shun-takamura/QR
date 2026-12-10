@@ -5,6 +5,8 @@
 #include <Windows.h>
 #include <filesystem>
 
+using namespace ArcanaEngine;
+
 namespace {
     // 配布物で DLL をまとめて置くフォルダ（exe と同じ階層）
     constexpr const wchar_t* kDllDirName = L"bin";

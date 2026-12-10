@@ -6,11 +6,13 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class DirectXCore;
 class JsonValue;
 class Object3DManager;
 class SRVManager;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ボスの必殺技 GravityOrb の岩（鬼武者のかぐや姫の流れ）。
@@ -59,7 +61,7 @@ public:
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
 	/// <param name="object3DManager">フォグを借りる</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3DManager* object3DManager);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, ArcanaEngine::Object3DManager* object3DManager);
 	/// <summary>描画の GPU リソースを解放する</summary>
 	void Finalize();
 	/// <summary>今の調整値で岩を割り直す（モデル・破片の数を変えたとき）</summary>
@@ -70,7 +72,7 @@ public:
 	/// <param name="groundY">地面の高さ</param>
 	/// <param name="maxRadius">岩が出てよい中心からの半径（アリーナの半径。0 以下で制限なし）</param>
 	/// <param name="rng">乱数</param>
-	void Place(const Vector3& center, float groundY, float maxRadius, std::mt19937& rng);
+	void Place(const ArcanaEngine::Vector3& center, float groundY, float maxRadius, std::mt19937& rng);
 	/// <summary>岩を地面から浮かせ始める</summary>
 	/// <param name="duration">浮き切るまでの時間 [s]</param>
 	void BeginRise(float duration);
@@ -80,7 +82,7 @@ public:
 	void Drop();
 	/// <summary>閃光で盾以外の破片を外へ吹き飛ばして消す</summary>
 	/// <param name="origin">吹き飛ばしの中心（着弾地点）</param>
-	void Sweep(const Vector3& origin);
+	void Sweep(const ArcanaEngine::Vector3& origin);
 	/// <summary>盾の岩を崩して消す</summary>
 	void CrumbleShield();
 	/// <summary>全部消す（中断・終了）</summary>
@@ -91,7 +93,7 @@ public:
 	void Update(float dt);
 	/// <summary>岩と破片を描く（3D の描画の途中で呼ぶ）</summary>
 	/// <param name="camera">カメラ</param>
-	void Draw(const Camera& camera);
+	void Draw(const ArcanaEngine::Camera& camera);
 
 	/// <summary>岩がまだ残っているか</summary>
 	/// <returns>描く物があれば true</returns>
@@ -102,24 +104,24 @@ public:
 	/// <summary>盾の岩の位置を返す</summary>
 	/// <param name="out">盾の岩の中心の受け取り先</param>
 	/// <returns>盾の岩があれば true</returns>
-	bool GetShieldPosition(Vector3& out) const;
+	bool GetShieldPosition(ArcanaEngine::Vector3& out) const;
 
 	/// <summary>着弾地点から見て、プレイヤーが盾の岩の影からはみ出ていないか</summary>
 	/// <param name="blastOrigin">着弾地点</param>
 	/// <param name="playerPos">プレイヤーの足元の位置</param>
 	/// <returns>盾に守られていれば true</returns>
-	bool IsShielded(const Vector3& blastOrigin, const Vector3& playerPos) const;
+	bool IsShielded(const ArcanaEngine::Vector3& blastOrigin, const ArcanaEngine::Vector3& playerPos) const;
 	/// <summary>割れていない岩に重なっていたらプレイヤーを横へ押し出す</summary>
 	/// <param name="playerPos">プレイヤーの足元の位置（押し出した位置を書き戻す）</param>
 	/// <returns>押し出したら true</returns>
-	bool ResolvePlayerCollision(Vector3& playerPos) const;
+	bool ResolvePlayerCollision(ArcanaEngine::Vector3& playerPos) const;
 
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">"rocks" のノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">"rocks" のノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui</summary>
 	/// <param name="changed">値を変えたら true にする</param>
 	void OnImGui(bool& changed);
@@ -138,9 +140,9 @@ private:
 
 	// 1 個の破片の動き（ワールド）
 	struct FragmentState {
-		Vector3 position{ 0.0f, 0.0f, 0.0f };  // 重心のワールド位置
-		Vector3 velocity{ 0.0f, 0.0f, 0.0f };
-		Vector3 spinAxis{ 0.0f, 1.0f, 0.0f };  // 岩の空間の回転軸
+		ArcanaEngine::Vector3 position{ 0.0f, 0.0f, 0.0f };  // 重心のワールド位置
+		ArcanaEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 spinAxis{ 0.0f, 1.0f, 0.0f };  // 岩の空間の回転軸
 		float angle = 0.0f;
 		float spinSpeed = 0.0f;
 		float fadeDelay = -1.0f;               // 消え始めるまで [s]（負で消えない）
@@ -149,7 +151,7 @@ private:
 	};
 
 	struct Rock {
-		Vector3 position{ 0.0f, 0.0f, 0.0f };  // 岩の原点（ワールド）
+		ArcanaEngine::Vector3 position{ 0.0f, 0.0f, 0.0f };  // 岩の原点（ワールド）
 		float yaw = 0.0f;
 		float spinSpeed = 0.0f;
 		float buriedY = 0.0f;                  // 浮き始める前の高さ
@@ -162,13 +164,13 @@ private:
 		bool isShield = false;
 		bool broken = false;
 		RockState state = RockState::Buried;
-		Matrix4x4 brokenWorld{};               // 割れた瞬間の岩のワールド行列（破片の基準）
-		Matrix4x4 brokenWorldInverse{};
+		ArcanaEngine::Matrix4x4 brokenWorld{};               // 割れた瞬間の岩のワールド行列（破片の基準）
+		ArcanaEngine::Matrix4x4 brokenWorldInverse{};
 		std::vector<FragmentState> fragments;
-		std::vector<FracturedMeshRenderer::FragmentPose> poses;
+		std::vector<ArcanaEngine::FracturedMeshRenderer::FragmentPose> poses;
 	};
 
-	Matrix4x4 RockWorld(const Rock& rock) const;
+	ArcanaEngine::Matrix4x4 RockWorld(const Rock& rock) const;
 	/// <summary>岩を割って破片の動きを用意する</summary>
 	/// <param name="rock">割る岩</param>
 	/// <param name="speed">破片が中心から離れる速さ [m/s]</param>
@@ -180,15 +182,15 @@ private:
 	void WritePoses(Rock& rock);
 
 	Tuning tuning_;
-	FracturedMeshRenderer renderer_;
+	ArcanaEngine::FracturedMeshRenderer renderer_;
 	bool rendererReady_ = false;
-	std::vector<VoronoiFracture::Fragment> fragments_;  // 割れ方（全部の岩で共通）
+	std::vector<ArcanaEngine::VoronoiFracture::Fragment> fragments_;  // 割れ方（全部の岩で共通）
 	float meshMinY_ = -1.0f;        // モデルの一番低い所（岩の空間）
 	float meshMaxY_ = 1.0f;         // モデルの一番高い所
 	float meshHorizontal_ = 1.0f;   // モデルの横幅の半径（XZ）
 
 	std::vector<Rock> rocks_;
-	std::vector<FracturedMeshRenderer::RockDraw> drawList_;
+	std::vector<ArcanaEngine::FracturedMeshRenderer::RockDraw> drawList_;
 	float groundY_ = 0.0f;
 	float riseDuration_ = 1.0f;
 	bool gravityOn_ = false;

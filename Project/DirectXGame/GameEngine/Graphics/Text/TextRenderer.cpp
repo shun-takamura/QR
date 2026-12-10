@@ -13,6 +13,8 @@
 #include <cstring>
 #include <d3dcompiler.h>
 
+namespace ArcanaEngine {
+
 namespace {
 	// ルートシグネチャのルートパラメータの番号（CreateRootSignature と DrawLayer で同じ番号を使う）
 	enum RootParam : UINT {
@@ -434,3 +436,5 @@ void TextRenderer::FlushOffscreen()
 	}
 	DrawLayer(kLayerOffscreen, pipelineState_.Get(), offscreenWidth_, offscreenHeight_);
 }
+
+} // namespace ArcanaEngine

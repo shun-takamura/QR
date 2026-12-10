@@ -9,6 +9,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ResetParams で戻す既定値（深度の重み・縁の強さ・点滅の速さ [Hz]・点滅の暗い側の明るさ）
 	constexpr float kDefaultDepthWeight = 6.0f;
@@ -101,3 +104,5 @@ uint32_t MaskedOutlineEffect::GetMaskTextureSRVIndex() const
 {
 	return idMaskRT_ ? idMaskRT_->GetSRVIndex() : 0u;
 }
+
+} // namespace ArcanaEngine

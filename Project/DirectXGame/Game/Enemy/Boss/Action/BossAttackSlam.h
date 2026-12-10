@@ -27,7 +27,7 @@ public:
 		phase_ = Phase::Crouch;
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
-		if (const Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+		if (const ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 			baselineY_ = bp->y;
 		}
 	}
@@ -38,7 +38,7 @@ public:
 	void Tick(float dt, BossStateContext& ctx) override {
 		ctx.billboardToPlayer = true;
 		timer_ += dt;
-		Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr;
+		ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr;
 		if (!bp) { phase_ = Phase::Done; return; }
 
 		if (phase_ == Phase::Crouch) {
@@ -48,7 +48,7 @@ public:
 			if (t > 1.0f) {
 				t = 1.0f;
 			}
-			bp->y = baselineY_ - params_.crouchDepth * std::sin(kPi * 0.5f * t);
+			bp->y = baselineY_ - params_.crouchDepth * std::sin(ArcanaEngine::kPi * 0.5f * t);
 			if (t >= 1.0f) {
 				if (!BeginJump(ctx)) { bp->y = baselineY_; phase_ = Phase::Done; return; }
 				phase_ = Phase::Jump;
@@ -69,7 +69,7 @@ public:
 			bp->z = startPos_.z + (goalPos_.z - startPos_.z) * t;
 			// 沈んだ位置から跳び、元の高さに着地する放物線
 			const float base = (baselineY_ - params_.crouchDepth) + params_.crouchDepth * t;
-			bp->y = base + params_.jumpHeight * std::sin(kPi * t);
+			bp->y = base + params_.jumpHeight * std::sin(ArcanaEngine::kPi * t);
 			if (t >= 1.0f) {
 				bp->y = baselineY_;
 				FireShockwave(ctx, *bp);
@@ -92,7 +92,7 @@ public:
 	void OnExit(BossStateContext& ctx) override {
 		// 途中中断でも沈み込み/空中の高さを残さない
 		if (phase_ != Phase::Recover && phase_ != Phase::Done) {
-			if (Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+			if (ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 				bp->y = baselineY_;
 			}
 		}
@@ -149,7 +149,7 @@ private:
 		};
 		ClampToBossArena(ctx, goalPos_);
 		// 衝撃波はプレイヤーの胸の高さを水平に走らせる（地面すれすれ＝地上のプレイヤーに当たる高さ）
-		const Vector3* pp = ctx.player ? ctx.player->GetEditableTranslate() : nullptr;
+		const ArcanaEngine::Vector3* pp = ctx.player ? ctx.player->GetEditableTranslate() : nullptr;
 		shockwaveY_ = pp ? pp->y + params_.shockwaveHeight : baselineY_;
 		return true;
 	}
@@ -170,15 +170,15 @@ private:
 	/// <summary>着地点から自機の胸の高さを水平に広がる衝撃波リングを撃ち、音を鳴らす</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	/// <param name="landPos">着地点（ワールド）</param>
-	void FireShockwave(BossStateContext& ctx, const Vector3& landPos) {
+	void FireShockwave(BossStateContext& ctx, const ArcanaEngine::Vector3& landPos) {
 		if (!ctx.scene || waveBulletCount_ <= 0) {
 			return;
 		}
-		SoundManager::GetInstance()->Play2DSound("se_shockwave");
-		const Vector3 origin{ landPos.x, shockwaveY_, landPos.z };
-		const float step = kTwoPi / static_cast<float>(waveBulletCount_);
+		ArcanaEngine::SoundManager::GetInstance()->Play2DSound("se_shockwave");
+		const ArcanaEngine::Vector3 origin{ landPos.x, shockwaveY_, landPos.z };
+		const float step = ArcanaEngine::kTwoPi / static_cast<float>(waveBulletCount_);
 		for (int i = 0; i < waveBulletCount_; ++i) {
-			const Vector3 dir = BossDirFromYawPitch(step * static_cast<float>(i), 0.0f);
+			const ArcanaEngine::Vector3 dir = BossDirFromYawPitch(step * static_cast<float>(i), 0.0f);
 			ctx.scene->SpawnEnemyBullet(origin, dir, params_.shockwaveSpeed, -1.0f, "EnemyBullet", nullptr, 0.0f);
 		}
 	}
@@ -192,6 +192,6 @@ private:
 
 	float baselineY_ = 0.0f;
 	float shockwaveY_ = 0.0f;
-	Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
-	Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };
 };

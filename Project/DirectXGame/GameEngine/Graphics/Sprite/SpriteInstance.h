@@ -13,6 +13,8 @@
 #include "IImGuiEditable.h"
 #endif
 
+namespace ArcanaEngine {
+
 class SpriteManager;
 
 class SpriteInstance
@@ -193,3 +195,5 @@ public:
     /// <param name="filePath">テクスチャのパス（空や今と同じなら何もしない）</param>
     void SetTexture(const std::string& filePath);
 };
+
+} // namespace ArcanaEngine

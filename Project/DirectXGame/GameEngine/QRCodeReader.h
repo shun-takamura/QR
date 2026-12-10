@@ -3,6 +3,8 @@
 #include <vector>
 #include <cstdint>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// カメラの映像から QR コードを読み取る。
 /// シングルトンにする理由：カメラの映像を読む読み取り器を 1 つだけ持ち、結果をどこからでも見られるようにするため。
@@ -54,3 +56,5 @@ private:
     std::string qrCodeData_;
     bool hasDetected_ = false;
 };
+
+} // namespace ArcanaEngine

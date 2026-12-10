@@ -13,6 +13,8 @@
 // ComPtr
 #include <wrl.h>
 
+namespace ArcanaEngine {
+
 class KeyboardInput
 {
 public:
@@ -56,3 +58,4 @@ public:
 	bool TriggerKey(BYTE keyNum);
 };
 
+} // namespace ArcanaEngine

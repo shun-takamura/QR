@@ -1,6 +1,8 @@
 #include "LightningRuntime.h"
 #include "Primitive/PrimitivePipeline.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // フェードを始める寿命の半分がこれ以下ならフェードしない [秒]
     constexpr float kMinHalfLife = 0.0001f;
@@ -98,3 +100,5 @@ void LightningRuntime::Draw() {
         }
     }
 }
+
+} // namespace ArcanaEngine

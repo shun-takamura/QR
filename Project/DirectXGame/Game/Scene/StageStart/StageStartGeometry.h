@@ -34,13 +34,13 @@ struct StageStartGeometry {
 	float catapultRailStartZ = 10.0f;
 	float catapultTunnelEndZ = 160.0f;
 	float catapultExitLightZ = 161.0f;
-	std::array<Vector3, 2> clamps = { Vector3{ -3.0f, 0.0f, 1.2f }, Vector3{ 3.0f, 0.0f, 1.2f } };
+	std::array<ArcanaEngine::Vector3, 2> clamps = { ArcanaEngine::Vector3{ -3.0f, 0.0f, 1.2f }, ArcanaEngine::Vector3{ 3.0f, 0.0f, 1.2f } };
 	// 両脚の下の 2 本の溝（底にレールと給電の光の線。電磁カタパルトの雷はここに走らせる）
 	float railX[2] = { -3.0f, 3.0f };
 	float grooveHalfWidth = 0.6f;
 	float grooveDepth = 0.35f;
 	float liftGrooveStartZ = -1.6f;   // リフトの上の溝の始まり（足の後ろ）
-	std::array<Vector3, 2> cableAnchors = { Vector3{ 3.0f, 21.0f, -12.8f }, Vector3{ -3.0f, 21.0f, -12.8f } };
+	std::array<ArcanaEngine::Vector3, 2> cableAnchors = { ArcanaEngine::Vector3{ 3.0f, 21.0f, -12.8f }, ArcanaEngine::Vector3{ -3.0f, 21.0f, -12.8f } };
 	std::string neonMaterial = "Neon";
 	// 斜めの面のネオンの列（機体確認の後に機体の位置から射出口へ 1 列ずつ点け直す。F4）。z は列の中心。
 	// 空なら列に分かれていない古い書き出し（全部 neonMaterial で光る）
@@ -73,12 +73,12 @@ struct StageStartHandoff {
 	float sunScale = 1.0f;            // 外の光の倍率（縦穴の中で弱めた後の値）
 
 	// 切れ目で見え方をそろえるための値（StagePlay はこの値で最初のフレームを描く）
-	Vector3 eyeOffset = { 0.0f, 0.0f, 0.0f };   // 目の位置（機体の原点＝リフトの上面の中心から）
+	ArcanaEngine::Vector3 eyeOffset = { 0.0f, 0.0f, 0.0f };   // 目の位置（機体の原点＝リフトの上面の中心から）
 	float eyeYaw = 0.0f;              // [rad]
 	float eyePitch = 0.0f;            // [rad]
 	float fovY = 1.0472f;             // 縦の画角 [rad]
-	Vector3 sunDirection = { 0.0f, -1.0f, 0.0f };   // 平行光源（強さは縦穴の中で弱めた後の値）
-	Vector4 sunColor = { 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3 sunDirection = { 0.0f, -1.0f, 0.0f };   // 平行光源（強さは縦穴の中で弱めた後の値）
+	ArcanaEngine::Vector4 sunColor = { 1.0f, 1.0f, 1.0f, 1.0f };
 	float sunIntensity = 0.0f;
 	std::string iblPath;              // 縦穴で使っている IBL（HUB の神殿のもの）
 	bool skipToCloudTop = false;      // HUB の降下中にスキップした（StagePlay は雲の上から。白フェードで差し替える）

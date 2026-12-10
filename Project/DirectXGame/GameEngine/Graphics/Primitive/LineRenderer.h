@@ -6,6 +6,8 @@
 #include <wrl.h>
 #include <d3d12.h>
 
+namespace ArcanaEngine {
+
 class Camera;
 
 /// <summary>
@@ -91,3 +93,5 @@ private:
 
     PassState passes_[static_cast<int>(Pass::Count)];
 };
+
+} // namespace ArcanaEngine

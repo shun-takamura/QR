@@ -3,10 +3,12 @@
 #include <memory>
 #include <string>
 
+namespace ArcanaEngine {
 class SpriteManager;
 class SpriteInstance;
 class InputManager;
 class MoviePlayer;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// タイトルの放置デモ（展示用）。タイトルで一定時間（TitleDemo.json の idleSeconds）何も触らないと、
@@ -22,7 +24,7 @@ public:
 	/// <summary>TitleDemo.json を読み、動画の再生と黒い幕のスプライトを用意する</summary>
 	/// <param name="spriteManager">スプライトの管理</param>
 	/// <param name="input">入力（触ったかを見る）</param>
-	void Initialize(SpriteManager* spriteManager, InputManager* input);
+	void Initialize(ArcanaEngine::SpriteManager* spriteManager, ArcanaEngine::InputManager* input);
 	/// <summary>動画を止め、スプライトを解放する</summary>
 	void Finalize();
 
@@ -75,11 +77,11 @@ private:
 	/// <summary>動画のフレームが出たら全画面のスプライトを作る・合わせる</summary>
 	void UpdateMovieSprite();
 
-	SpriteManager* spriteManager_ = nullptr;
-	InputManager* input_ = nullptr;
-	std::unique_ptr<MoviePlayer> player_;
-	std::unique_ptr<SpriteInstance> blackSprite_;
-	std::unique_ptr<SpriteInstance> movieSprite_;
+	ArcanaEngine::SpriteManager* spriteManager_ = nullptr;
+	ArcanaEngine::InputManager* input_ = nullptr;
+	std::unique_ptr<ArcanaEngine::MoviePlayer> player_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> blackSprite_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> movieSprite_;
 
 	State state_ = State::Idle;
 	float idleTime_ = 0.0f;

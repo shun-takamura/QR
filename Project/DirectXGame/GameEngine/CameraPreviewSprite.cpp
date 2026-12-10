@@ -4,6 +4,8 @@
 #include "SpriteInstance.h"
 #include "SpriteManager.h"
 
+namespace ArcanaEngine {
+
 namespace {
 	// カメラのプレビューを出すスプライトの幅 [px]
 	constexpr float kPreviewWidth = 640.0f;
@@ -62,3 +64,5 @@ void CameraPreviewSprite::Draw()
 		sprite_->Draw();
 	}
 }
+
+} // namespace ArcanaEngine

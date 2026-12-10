@@ -2,6 +2,8 @@
 #include "BaseFilterEffect.h"
 #include "Matrix4x4.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// Depthベースのアウトラインエフェクト
 /// シーンの深度バッファをPrewittフィルタで畳み込み、シルエットエッジを抽出する
@@ -74,3 +76,5 @@ private:
 	Matrix4x4 projectionInverse_{};
 	float edgeStrength_ = 6.0f;
 };
+
+} // namespace ArcanaEngine

@@ -4,8 +4,11 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
 class Camera;
 class InputActionMap;
+} // namespace ArcanaEngine
+
 class StageStartSkip;
 
 /// <summary>
@@ -35,13 +38,13 @@ public:
 	/// <param name="bossCenter">ボスの体の中心</param>
 	/// <param name="playerPos">自機の足元（見上げるカメラはボスから自機の側に置く）</param>
 	/// <param name="groundY">床の高さ [m]（カメラを潜らせない）</param>
-	void Begin(const Vector3& bossCenter, const Vector3& playerPos, float groundY);
+	void Begin(const ArcanaEngine::Vector3& bossCenter, const ArcanaEngine::Vector3& playerPos, float groundY);
 	/// <summary>止めて Idle に戻す（溜まった知らせも捨てる）</summary>
 	void Reset();
 	/// <summary>時間を進め、咆哮と終わりの知らせを立てる</summary>
 	/// <param name="uiDt">実時間（UI 時間）の経過 [秒]</param>
 	/// <param name="actions">入力アクション（SkipIntro の長押しを読み、スキップの案内のキーを引く。nullptr なら飛ばせない）</param>
-	void Update(float uiDt, const InputActionMap* actions);
+	void Update(float uiDt, const ArcanaEngine::InputActionMap* actions);
 
 	/// <summary>再生中か</summary>
 	/// <returns>再生中なら true</returns>
@@ -63,7 +66,7 @@ public:
 	/// 呼ぶ時点でカメラにはボス戦の操作カメラの姿勢が入っている前提で、④ ではそこへ向けて補間する
 	/// </summary>
 	/// <param name="camera">上書きするカメラ</param>
-	void ApplyCamera(Camera& camera) const;
+	void ApplyCamera(ArcanaEngine::Camera& camera) const;
 	/// <summary>黒帯・白いフラッシュ・ボスの名前・スキップの表示を積む（TextRenderer。Flush は呼び出し側）</summary>
 	/// <param name="screenW">画面の幅 [px]</param>
 	/// <param name="screenH">画面の高さ [px]</param>
@@ -77,7 +80,7 @@ private:
 	/// <summary>この時刻の見上げるカメラの目と見る点</summary>
 	/// <param name="outEye">目の位置</param>
 	/// <param name="outLook">見る点</param>
-	void ComputeShot(Vector3& outEye, Vector3& outLook) const;
+	void ComputeShot(ArcanaEngine::Vector3& outEye, ArcanaEngine::Vector3& outLook) const;
 	/// <summary>④ の操作カメラへ戻す割合</summary>
 	/// <returns>0（見上げるカメラのまま）〜1（操作カメラ）</returns>
 	float ReturnBlend() const;
@@ -93,9 +96,9 @@ private:
 	bool  roarEvent_ = false;
 	bool  finishedEvent_ = false;
 
-	Vector3 bossCenter_{};
+	ArcanaEngine::Vector3 bossCenter_{};
 	float   groundY_ = 0.0f;
-	Vector3 shotDir_{ 0.0f, 0.0f, -1.0f }; // ボスから見上げるカメラへの水平の向き
+	ArcanaEngine::Vector3 shotDir_{ 0.0f, 0.0f, -1.0f }; // ボスから見上げるカメラへの水平の向き
 
 	std::unique_ptr<StageStartSkip> skip_;  // スタート演出と同じ長押しのスキップ（見た目・調整値も共通）
 
@@ -134,8 +137,8 @@ private:
 	float lineHeight_     = 4.0f;    // 名前の下の線の太さ [px]
 	float lineGap_        = 8.0f;    // 名前と線の間 [px]
 	float lineGrowTime_   = 0.5f;    // 線が伸び切るまで [秒]
-	Vector4 epithetColor_ = { 1.0f, 0.82f, 0.45f, 1.0f };
-	Vector4 nameColor_    = { 1.0f, 1.0f, 1.0f, 1.0f };
-	Vector4 outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
-	Vector4 lineColor_    = { 0.85f, 0.15f, 0.12f, 1.0f };
+	ArcanaEngine::Vector4 epithetColor_ = { 1.0f, 0.82f, 0.45f, 1.0f };
+	ArcanaEngine::Vector4 nameColor_    = { 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector4 lineColor_    = { 0.85f, 0.15f, 0.12f, 1.0f };
 };

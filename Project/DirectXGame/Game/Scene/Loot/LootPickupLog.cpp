@@ -7,6 +7,8 @@
 #include <cstdio>
 #include "Easing.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 数が増えたときの膨らみが 1 秒に減る量
 	constexpr float kBumpDecayPerSecond = 6.0f;

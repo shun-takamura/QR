@@ -2,6 +2,8 @@
 #include <vector>
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 // 質点1個（親への距離拘束つき）。Skeleton を一切知らない純粋な点。
 // 揺れもの・チェーン・カメラ追従ラグなど、何にでも流用できる粒度に保つ。
 struct VerletParticle {
@@ -44,3 +46,5 @@ public:
               const std::vector<SphereCollider>& colliders,
               float dt);
 };
+
+} // namespace ArcanaEngine

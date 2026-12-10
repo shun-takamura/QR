@@ -18,6 +18,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// バーコードの線どうしのすき間 [px]
 	constexpr float kBarcodeGap = 4.0f;

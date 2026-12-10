@@ -50,12 +50,12 @@ public:
 	/// <param name="attackPower">撃ったときの攻撃力（1 回のダメージ＝これ × damageScale）</param>
 	/// <param name="radiusScale">判定の太さに掛ける倍率（メイン武器の弾の大きさなど）</param>
 	/// <returns>ビームの番号（SetPose / IsActive に使う）</returns>
-	BeamId Fire(Kind kind, const Vector3& from, const Vector3& dir, int attackPower, float radiusScale = 1.0f);
+	BeamId Fire(Kind kind, const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir, int attackPower, float radiusScale = 1.0f);
 	/// <summary>根元と向きを付け直す（撃っている間、持ち主が毎フレーム呼ぶ）</summary>
 	/// <param name="id">ビームの番号</param>
 	/// <param name="from">根元（ワールド）</param>
 	/// <param name="dir">向き（ワールド。正規化済み）</param>
-	void SetPose(BeamId id, const Vector3& from, const Vector3& dir);
+	void SetPose(BeamId id, const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir);
 	/// <summary>撃っている途中かを返す</summary>
 	/// <param name="id">ビームの番号</param>
 	/// <returns>途中なら true</returns>
@@ -86,15 +86,15 @@ private:
 	struct Beam {
 		BeamId id = kInvalidBeam;
 		Kind kind = Kind::Charge1;
-		Vector3 from{ 0.0f, 0.0f, 0.0f };
-		Vector3 dir{ 0.0f, 0.0f, 1.0f };
+		ArcanaEngine::Vector3 from{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 dir{ 0.0f, 0.0f, 1.0f };
 		float timer = 0.0f;
 		int damage = 0;
 		float radiusScale = 1.0f;
 		uint64_t effectHandle = 0;
 		bool ending = false;
 		// ダメージの持ち主ごとの次に入れられるまでの時間（キーは比べるだけで中身を読まない）
-		std::unordered_map<IImGuiEditable*, float> cooldowns;
+		std::unordered_map<ArcanaEngine::IImGuiEditable*, float> cooldowns;
 	};
 
 	/// <summary>ビームを番号から探す</summary>

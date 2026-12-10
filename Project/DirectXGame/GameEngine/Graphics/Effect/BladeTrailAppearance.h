@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 刃の軌跡（BladeTrailRenderer）の見た目の調整値（JSON・ImGui で触る物）。
 /// 色は付けた刃の色を毎フレーム渡す（SetColors）ので、ここは形と濃さだけ
@@ -15,3 +17,5 @@ struct BladeTrailAppearance {
 	float fullSpeed = 14.0f;      // 刃先がこれより速く動いた所はいちばん濃い [m/秒]
 	float bloomScale = 0.8f;      // 発光 RT に出す倍率
 };
+
+} // namespace ArcanaEngine

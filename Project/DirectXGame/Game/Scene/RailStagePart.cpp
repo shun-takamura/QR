@@ -36,6 +36,8 @@
 #include "ImGuiInputString.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// ImGui で名前を打つ欄の文字数の上限
 	constexpr size_t kNameBufferSize = 128;
@@ -228,7 +230,7 @@ void RailStagePart::ReloadWaveNow() {
 	LogBuffer::GetInstance()->Add("Wave reloaded: " + wavePath_, LogBuffer::Level::Info);
 }
 
-bool RailStagePart::UpdateCamera(class InputActionMap* actions, float scaledDt, float seekMaxSec) {
+bool RailStagePart::UpdateCamera(InputActionMap* actions, float scaledDt, float seekMaxSec) {
 	PEPPER_SCOPE("RailStagePart::UpdateCamera");
 	(void)actions;
 	if (!host_) {

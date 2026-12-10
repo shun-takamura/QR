@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 精密射撃モード用の周辺ぼかしエフェクト。
 /// 画面中央(innerRadius 内)はくっきり、周辺ほどガウスぼかしが強くなる。
@@ -89,3 +91,5 @@ private:
     float maxBlurPx_ = 8.0f;
     float vignette_ = 0.5f;
 };
+
+} // namespace ArcanaEngine

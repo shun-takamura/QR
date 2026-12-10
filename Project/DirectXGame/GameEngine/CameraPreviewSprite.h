@@ -1,6 +1,8 @@
 #pragma once
 #include <memory>
 
+namespace ArcanaEngine {
+
 class SpriteManager;
 class SpriteInstance;
 
@@ -36,3 +38,5 @@ private:
 	SpriteManager* spriteManager_ = nullptr;
 	std::unique_ptr<SpriteInstance> sprite_;
 };
+
+} // namespace ArcanaEngine

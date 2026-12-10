@@ -5,6 +5,8 @@
 #include "Log.h"
 #include <cassert>
 
+namespace ArcanaEngine {
+
 namespace {
     // 静的サンプラーの数（s0 WRAP/WRAP・s1 WRAP/CLAMP・s2 CLAMP/CLAMP）
     constexpr int kStaticSamplerCount = 3;
@@ -511,3 +513,5 @@ void PrimitivePipeline::CreateBloomPassObjects() {
     hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&sliceBloomCapPipelineState_));
     assert(SUCCEEDED(hr));
 }
+
+} // namespace ArcanaEngine

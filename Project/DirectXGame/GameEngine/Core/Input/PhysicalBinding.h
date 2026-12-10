@@ -6,6 +6,8 @@
 
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 入力デバイス種別
 /// </summary>
@@ -137,3 +139,5 @@ namespace MouseCode {
 	inline constexpr uint32_t Middle = 2;
 	inline constexpr uint32_t Button4 = 3;
 }
+
+} // namespace ArcanaEngine

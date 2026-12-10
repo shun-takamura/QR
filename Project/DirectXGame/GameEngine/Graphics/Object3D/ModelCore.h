@@ -1,6 +1,8 @@
 #pragma once
 #include"DirectXCore.h"
 
+namespace ArcanaEngine {
+
 class ModelCore
 {
 	DirectXCore* dxCore_;
@@ -17,3 +19,4 @@ public:
 
 };
 
+} // namespace ArcanaEngine

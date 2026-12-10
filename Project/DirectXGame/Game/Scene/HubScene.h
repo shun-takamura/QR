@@ -11,9 +11,12 @@
 #include "Vector2.h"
 #include <memory>
 
+namespace ArcanaEngine {
 class Camera;
 class Skybox;
 class Object3DInstance;
+} // namespace ArcanaEngine
+
 class HubMechModel;
 class HubTemple;
 class HatchSign;
@@ -71,7 +74,7 @@ public:
 
 	/// <summary>今のカメラを取得</summary>
 	/// <returns>器の間の間は器の間のカメラ、ほかはシーンのカメラ</returns>
-	Camera* GetCamera() override;
+	ArcanaEngine::Camera* GetCamera() override;
 
 	/// <summary>発光を足すか（トランジションの上に光が乗らないよう、遷移中は出さない）</summary>
 	/// <returns>発光してよく、コクピットの灯りと表示板があれば true</returns>
@@ -173,7 +176,7 @@ private:
 	void EnterArrive();
 	/// <summary>UI の仮想解像度（メニュー・コンソールの配置用。描画解像度ではない）</summary>
 	/// <returns>UI の幅と高さ [px]</returns>
-	Vector2 GetScreenSize() const;
+	ArcanaEngine::Vector2 GetScreenSize() const;
 	/// <summary>発光（コクピットの部位・表示板・UI の文字）を出してよいか（トランジションの上に光が乗らないよう、遷移中は出さない）</summary>
 	/// <returns>トランジション中でなければ true</returns>
 	bool IsGlowAllowed() const;
@@ -181,8 +184,8 @@ private:
 	Entry entry_ = Entry::Temple;
 	State state_ = State::Waiting;
 
-	std::unique_ptr<Camera> camera_;
-	std::unique_ptr<Skybox> skybox_;
+	std::unique_ptr<ArcanaEngine::Camera> camera_;
+	std::unique_ptr<ArcanaEngine::Skybox> skybox_;
 	std::unique_ptr<HubMechModel> mech_;
 	HubBoardingSequence boarding_;
 	HubDisembarkSequence disembark_;
@@ -222,7 +225,7 @@ private:
 	bool loadoutDragging_ = false;     // UI の外でドラッグして機体を回している
 	int loadoutTab_ = 0;               // カメラを合わせているタブ
 	int loadoutSwapTab_ = 0;           // 付け替えのノイズをかける部分（替えたタブ）
-	Vector2 loadoutDragLast_{};
+	ArcanaEngine::Vector2 loadoutDragLast_{};
 	bool glitchOwned_ = false;         // ノイズを点けたのはこのシーン（ImGui で試している分は切らない）
 
 	// 調整値（Hub.json）

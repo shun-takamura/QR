@@ -2,6 +2,9 @@
 #include "Transform.h"
 #include <algorithm>
 #include <cmath>
+
+namespace ArcanaEngine {
+
 namespace {
     // Initialize で戻すピボットからの距離 [m]
     constexpr float kDefaultDistance = 10.0f;
@@ -75,3 +78,5 @@ void DebugCamera::Update() {
     projectionMatrix_ = MakePerspectiveFovMatrix(fovY_, aspectRatio_, nearClip_, effectiveFar);
     viewProjectionMatrix_ = Multiply(viewMatrix_, projectionMatrix_);
 }
+
+} // namespace ArcanaEngine

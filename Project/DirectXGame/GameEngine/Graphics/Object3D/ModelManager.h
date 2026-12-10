@@ -8,6 +8,8 @@
 #include"ModelInstance.h"
 #include"DirectXCore.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// モデル（.mesh / .mat）を読み込み、パスで引けるように持つ。
 /// シングルトンにする理由：読み込んだモデルをパスごとに共有し、同じモデルを二重に読み込まないため。
@@ -131,3 +133,4 @@ public:
 
 };
 
+} // namespace ArcanaEngine

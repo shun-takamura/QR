@@ -48,14 +48,14 @@ public:
 	/// <summary>左右の束の板のモデルを読み込む</summary>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
-	void InitializeModels(Object3DManager* object3DManager, DirectXCore* dxCore) override;
+	void InitializeModels(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore) override;
 	/// <summary>板の行列を作る（閉じた形と扇に開いた形の間を開き具合で補間する。右の束は左の鏡写し）</summary>
 	/// <param name="backpackWorld">バックパックのワールド行列</param>
-	void UpdateModels(const Matrix4x4& backpackWorld) override;
+	void UpdateModels(const ArcanaEngine::Matrix4x4& backpackWorld) override;
 	/// <summary>板を描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="idPass">true なら ID マスクへ描く</param>
-	void DrawModels(DirectXCore* dxCore, bool idPass) override;
+	void DrawModels(ArcanaEngine::DirectXCore* dxCore, bool idPass) override;
 
 	/// <summary>今の段階の移動速度の補正を返す</summary>
 	/// <returns>移動速度に掛ける倍率</returns>
@@ -69,13 +69,13 @@ public:
 
 	/// <summary>クールタイムのバーの色を返す</summary>
 	/// <returns>色（RGBA 0〜1）</returns>
-	Vector4 GetColor() const override { return color_; }
+	ArcanaEngine::Vector4 GetColor() const override { return color_; }
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">この系統の欄</param>
-	void LoadTuning(const JsonValue& node) override;
+	void LoadTuning(const ArcanaEngine::JsonValue& node) override;
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先（この系統の欄）</param>
-	void SaveTuning(JsonValue& node) const override;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const override;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -94,7 +94,7 @@ private:
 	float slowWorld_ = 0.35f;     // スロー中の World の倍率
 	float easeIn_ = 0.12f;        // 入りと抜けの時間（いきなり変えない）
 	float easeOut_ = 0.25f;
-	Vector4 color_{ 0.45f, 0.95f, 0.85f, 1.0f };
+	ArcanaEngine::Vector4 color_{ 0.45f, 0.95f, 0.85f, 1.0f };
 
 	bool active_ = false;
 	float timer_ = 0.0f;          // 経過
@@ -104,13 +104,13 @@ private:
 	static constexpr int kPlateCount = 3;
 	static constexpr int kGroupCount = 2;   // 0=自機の左, 1=右
 	struct Group {
-		std::array<std::unique_ptr<Object3DInstance>, kPlateCount> plates;
+		std::array<std::unique_ptr<ArcanaEngine::Object3DInstance>, kPlateCount> plates;
 		bool placed = false;
 	};
 	std::array<Group, kGroupCount> groups_;
-	Transform groupMounts_[kGroupCount];       // 束を付ける所（バックパックのローカル。+Z が後ろ、自機の左が +X。左右は別々）
-	Transform closedPlates_[kPlateCount];      // 閉じたときの板（束のローカル。原点＝板の上の端＝支点。右の束は鏡写し）
-	Transform openPlates_[kPlateCount];        // 開いたときの板
+	ArcanaEngine::Transform groupMounts_[kGroupCount];       // 束を付ける所（バックパックのローカル。+Z が後ろ、自機の左が +X。左右は別々）
+	ArcanaEngine::Transform closedPlates_[kPlateCount];      // 閉じたときの板（束のローカル。原点＝板の上の端＝支点。右の束は鏡写し）
+	ArcanaEngine::Transform openPlates_[kPlateCount];        // 開いたときの板
 	float openTime_ = 0.3f;
 	float closeTime_ = 0.4f;
 	float openness_ = 0.0f;       // 0＝閉じている、1＝開いている

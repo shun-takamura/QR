@@ -1,5 +1,7 @@
 #include "BlendModeDesc.h"
 
+namespace ArcanaEngine {
+
 namespace BlendModeDesc {
 
 	D3D12_BLEND_DESC Make(int mode) {
@@ -47,3 +49,5 @@ namespace BlendModeDesc {
 		return blend;
 	}
 }
+
+} // namespace ArcanaEngine

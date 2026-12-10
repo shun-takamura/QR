@@ -10,6 +10,8 @@
 #include <cstring>
 #include <unordered_map>
 
+namespace ArcanaEngine {
+
 namespace {
     // カメラとの水平距離がこれ未満なら Z+ を向ける（Y 軸ビルボード）
     constexpr float kMinHorizontalLength = 1e-5f;
@@ -800,3 +802,5 @@ void PrimitiveMesh::EnsureDistortionMaterial() {
     // 作ったフレームの描画から今の UV・強さで描く
     WriteDistortionMaterial();
 }
+
+} // namespace ArcanaEngine

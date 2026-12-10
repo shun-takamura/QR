@@ -7,6 +7,8 @@
 #include <cstdio>
 #endif
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// P.E.P.P.E.R. リアルタイム表示ウィンドウ（Unity プロファイラ風）。
 /// フレーム時間グラフ・区間テーブル(CPU/GPU)・カウンタ・メモリ/リソースゲージを表示する。
@@ -292,3 +294,5 @@ private:
     }
 #endif // USE_PEPPER
 };
+
+} // namespace ArcanaEngine

@@ -14,6 +14,8 @@
 #include "ImGuiInputString.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/PlayerBeam.json";
 	// 種類ごとの JSON のキー（PlayerBeamPart::Kind の順）

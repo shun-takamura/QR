@@ -23,13 +23,13 @@ struct ShieldDef {
 	std::string modelDir;
 	std::string modelFile;
 	std::string bone = "mixamorig:LeftHand";
-	Vector3 gripTranslate{ 0.0f, 0.0f, 0.0f };
-	Vector3 gripRotate{ 0.0f, 0.0f, 0.0f };
-	Vector3 gripScale{ 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3 gripTranslate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 gripRotate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 gripScale{ 1.0f, 1.0f, 1.0f };
 	// ビームシールド（モデルは発生装置だけで、本体は BeamShieldRenderer が描く）。beam が false なら出さない
 	bool beam = false;
-	Vector3 beamOffset{ 0.0f, 0.0f, 0.0f };   // 発生装置の位置（盾のモデルのローカル。板は XY 面、+Z が正面）
-	BeamShieldAppearance beamLook;
+	ArcanaEngine::Vector3 beamOffset{ 0.0f, 0.0f, 0.0f };   // 発生装置の位置（盾のモデルのローカル。板は XY 面、+Z が正面）
+	ArcanaEngine::BeamShieldAppearance beamLook;
 
 	/// <summary>軽減を掛けた被ダメージを求める（0 より大きいダメージは 1 未満にしない）</summary>
 	/// <param name="damage">元のダメージ</param>

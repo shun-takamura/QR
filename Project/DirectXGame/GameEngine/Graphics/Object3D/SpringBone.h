@@ -4,6 +4,8 @@
 #include <cstdint>
 #include "VerletSolver.h"
 
+namespace ArcanaEngine {
+
 // Graphics/Object3D/Skeleton.h
 struct Skeleton;
 
@@ -54,3 +56,5 @@ private:
     VerletSolver                solver_;
     bool                        initialized_ = false;
 };
+
+} // namespace ArcanaEngine

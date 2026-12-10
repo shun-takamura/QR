@@ -6,6 +6,8 @@
 #include <cassert>
 #include <dxcapi.h>
 
+namespace ArcanaEngine {
+
 LineRenderer* LineRenderer::GetInstance() {
     static LineRenderer instance;
     return &instance;
@@ -159,3 +161,5 @@ void LineRenderer::CreatePassResources(PassState& s) {
     s.viewProjectionResource = dxCore_->CreateBufferResource(sizeof(Matrix4x4));
     s.viewProjectionResource->Map(0, nullptr, reinterpret_cast<void**>(&s.viewProjectionData));
 }
+
+} // namespace ArcanaEngine

@@ -11,6 +11,8 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(
 
 #endif // USE_IMGUI
 
+namespace ArcanaEngine {
+
 LRESULT WindowsApplication::WindowProc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam){
 
 #ifdef USE_IMGUI
@@ -192,3 +194,5 @@ void WindowsApplication::SetFullscreen(bool fullscreen) {
 void WindowsApplication::Finalize(){
     CloseWindow(hwnd_);
 }
+
+} // namespace ArcanaEngine

@@ -20,23 +20,23 @@ namespace CatalogFile {
 	/// <returns>ファイルと一覧の配列があれば true</returns>
 	template <class Def, class VisitDef>
 	bool Load(const std::string& path, const char* listKey, std::vector<Def>& defs, std::string& defaultId, VisitDef&& visitDef) {
-		JsonValue root;
-		if (!JsonTuning::LoadFile(path, root)) {
+		ArcanaEngine::JsonValue root;
+		if (!ArcanaEngine::JsonTuning::LoadFile(path, root)) {
 			return false;
 		}
-		const JsonValue& list = root[listKey];
+		const ArcanaEngine::JsonValue& list = root[listKey];
 		if (!list.IsArray()) {
 			return false;
 		}
 
 		std::vector<Def> loaded;
 		for (size_t i = 0; i < list.Size(); ++i) {
-			const JsonValue& node = list[i];
+			const ArcanaEngine::JsonValue& node = list[i];
 			if (!node.IsObject()) {
 				continue;
 			}
 			Def def;
-			visitDef(def, JsonTuning::Reader(node));
+			visitDef(def, ArcanaEngine::JsonTuning::Reader(node));
 			if (def.id.empty()) {
 				continue;
 			}
@@ -73,11 +73,11 @@ namespace CatalogFile {
 	template <class Def, class VisitDef>
 	bool Save(const std::string& path, const char* comment, const char* listKey, const std::vector<Def>& defs,
 		const std::string& defaultId, VisitDef&& visitDef) {
-		JsonValue root = JsonValue::MakeObject();
-		root["_comment"] = JsonValue(std::string(comment));
-		root["default"] = JsonValue(defaultId);
-		JsonTuning::Writer(root).List(listKey, defs, visitDef);
-		return JsonTuning::SaveFile(path, root);
+		ArcanaEngine::JsonValue root = ArcanaEngine::JsonValue::MakeObject();
+		root["_comment"] = ArcanaEngine::JsonValue(std::string(comment));
+		root["default"] = ArcanaEngine::JsonValue(defaultId);
+		ArcanaEngine::JsonTuning::Writer(root).List(listKey, defs, visitDef);
+		return ArcanaEngine::JsonTuning::SaveFile(path, root);
 	}
 
 } // namespace CatalogFile

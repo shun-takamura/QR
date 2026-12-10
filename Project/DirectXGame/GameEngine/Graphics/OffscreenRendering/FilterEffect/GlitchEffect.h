@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 class RenderTexture;
 
 /// <summary>
@@ -123,3 +125,5 @@ private:
 	DirectXCore* dxCore_ = nullptr;
 	RenderTexture* idMaskRT_ = nullptr;  // PostEffect 所有
 };
+
+} // namespace ArcanaEngine

@@ -9,6 +9,8 @@
 #include <vector>
 #include <string>
 
+namespace ArcanaEngine {
+
 class Camera;
 class GPUParticleManager;
 
@@ -384,3 +386,5 @@ private:
     /// <returns>終わったら true</returns>
     bool AreAllComponentsDone() const;
 };
+
+} // namespace ArcanaEngine

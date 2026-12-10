@@ -10,6 +10,8 @@
 #include "MathUtility.h"
 #include "Easing.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 向きが決まらない時の向き（+Z）
 	constexpr Vector3 kNormalizeFallbackDir{ 0.0f, 0.0f, 1.0f };

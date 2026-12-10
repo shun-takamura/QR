@@ -4,6 +4,8 @@
 #include "Json/JsonVector.h"
 #include "Json/JsonWriter.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // カーブの隣り合う点の x の差がこれ以下なら補間せず左の点の値を使う
     constexpr float kMinCurveSpan = 1e-6f;
@@ -1062,3 +1064,5 @@ JsonValue MakeHelixParams(const PrimitiveGenerator::HelixParams& p) {
     o["endColor"]         = MakeVector4(p.endColor);
     return o;
 }
+
+} // namespace ArcanaEngine

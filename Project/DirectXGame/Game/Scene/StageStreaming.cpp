@@ -10,6 +10,8 @@
 #include <iterator>
 #include "imgui.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// ImGui：作り終えたグループの文字色 R
 	constexpr float kCreatedTextR = 0.4f;

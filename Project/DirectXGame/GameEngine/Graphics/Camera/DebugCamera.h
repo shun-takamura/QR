@@ -3,6 +3,8 @@
 #include "Matrix4x4.h"
 #include "MathUtility.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ピボット周りを Orbit / Pan / Zoom で操作するデバッグ用カメラ。
 /// 入力は host (ImGui ウィンドウ等) が読み取り、Orbit/Pan/Zoom メソッドで適用する。
@@ -110,3 +112,5 @@ private:
     Matrix4x4 viewProjectionMatrix_ = MakeIdentity4x4();
     Vector3   translate_            = { 0.0f, 0.0f, -10.0f };
 };
+
+} // namespace ArcanaEngine

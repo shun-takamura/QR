@@ -28,8 +28,8 @@ public:
 			return;
 		}
 
-		const Vector3* bp = ctx.boss->GetEditableTranslate();
-		const Vector3* pp = ctx.player->GetEditableTranslate();
+		const ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate();
+		const ArcanaEngine::Vector3* pp = ctx.player->GetEditableTranslate();
 		if (!bp || !pp) {
 			return;
 		}
@@ -38,7 +38,7 @@ public:
 		baselineY_ = bp->y;
 
 		// ボス→プレイヤー方向（XZ）へ、プレイヤーを飛び越した先の着地点を一度だけ確定する。
-		Vector3 d{ pp->x - bp->x, 0.0f, pp->z - bp->z };
+		ArcanaEngine::Vector3 d{ pp->x - bp->x, 0.0f, pp->z - bp->z };
 		const float len = std::sqrt(d.x * d.x + d.z * d.z);
 		if (len < kNearZeroLength) {
 			return;
@@ -66,14 +66,14 @@ public:
 		if (t >= 1.0f) {
 			t = 1.0f;
 		}
-		const float e = Easing::SmoothStep01(t);
+		const float e = ArcanaEngine::Easing::SmoothStep01(t);
 
-		Vector3* bp = ctx.boss->GetEditableTranslate();
+		ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate();
 		if (!bp) { finished_ = true; return; }
 
 		bp->x = startPos_.x + (goalPos_.x - startPos_.x) * e;
 		bp->z = startPos_.z + (goalPos_.z - startPos_.z) * e;
-		bp->y = baselineY_ + params_.jumpHeight * std::sin(kPi * t); // 放物線アーチ
+		bp->y = baselineY_ + params_.jumpHeight * std::sin(ArcanaEngine::kPi * t); // 放物線アーチ
 
 		if (t >= 1.0f) {
 			bp->x = goalPos_.x;
@@ -95,8 +95,8 @@ private:
 
 	BossJumpOverParams params_; // 調整値（BossAttack.json の actions.JumpOver）
 
-	Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
-	Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 startPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 goalPos_{ 0.0f, 0.0f, 0.0f };
 	float   baselineY_ = 0.0f;
 	float   timer_     = 0.0f;
 	bool    valid_      = false;

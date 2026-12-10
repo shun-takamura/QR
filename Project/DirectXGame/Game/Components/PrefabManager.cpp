@@ -12,6 +12,8 @@
 
 #include <filesystem>
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kPrefabDir = "Resources/Json/Prefabs";
 	// JSON に無いときのコライダー（OBB）の半分の大きさ

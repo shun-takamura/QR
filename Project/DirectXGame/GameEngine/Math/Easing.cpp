@@ -1,5 +1,7 @@
 #include "Easing.h"
 
+namespace ArcanaEngine {
+
 namespace Easing {
 
     float Linear(float t) {
@@ -21,3 +23,5 @@ namespace Easing {
     }
 
 }
+
+} // namespace ArcanaEngine

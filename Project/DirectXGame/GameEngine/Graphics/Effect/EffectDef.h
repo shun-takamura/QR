@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// エフェクト1コンポーネントの種別
 /// </summary>
@@ -519,3 +521,5 @@ namespace EffectDefIO {
     /// <returns>書き込めたら true、失敗時は false</returns>
     bool SaveToFile(const std::string& filePath, const EffectDef& def);
 }
+
+} // namespace ArcanaEngine

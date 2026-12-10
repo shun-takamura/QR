@@ -23,6 +23,8 @@
 #include "ImGuiManager.h"
 #endif
 
+using namespace ArcanaEngine;
+
 SceneManager* SceneManager::GetInstance() {
 	static SceneManager instance;
 	return &instance;

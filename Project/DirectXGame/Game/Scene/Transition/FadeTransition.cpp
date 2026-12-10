@@ -5,6 +5,8 @@
 #include "DirectXCore.h"
 #include <algorithm>
 
+using namespace ArcanaEngine;
+
 void FadeTransition::OnInitialize() {
 
 	// フェード用スプライト作成

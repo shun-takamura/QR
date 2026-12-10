@@ -1,6 +1,8 @@
 #pragma once
 #include <d3d12.h>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ブレンドモード別の D3D12_BLEND_DESC を作る。Object3D / Sprite / Particle / GPUParticle / Primitive で共通。
 /// 各クラスの BlendMode はこの Mode と同じ並びにしてある（各 .cpp の static_assert で確かめる）
@@ -23,3 +25,5 @@ namespace BlendModeDesc {
 	/// <returns>RenderTarget[0] を設定したブレンドの設定</returns>
 	D3D12_BLEND_DESC Make(int mode);
 }
+
+} // namespace ArcanaEngine

@@ -25,14 +25,14 @@ public:
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
 		if (ctx.scene) {
-			if (Camera* cam = ctx.scene->GetCamera()) {
+			if (ArcanaEngine::Camera* cam = ctx.scene->GetCamera()) {
 				cam->Shake(params_.shakeIntensity, params_.duration * params_.shakeDurationRate);
 			}
 		}
-		SoundManager::GetInstance()->Play2DSound("se_shockwave");
+		ArcanaEngine::SoundManager::GetInstance()->Play2DSound("se_shockwave");
 		if (ctx.boss) {
-			if (const Vector3* bp = ctx.boss->GetEditableTranslate()) {
-				if (auto* em = EffectManager::GetInstance()) {
+			if (const ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate()) {
+				if (auto* em = ArcanaEngine::EffectManager::GetInstance()) {
 					em->Play("Explosion_00", *bp);
 				}
 			}
@@ -47,7 +47,7 @@ public:
 		ctx.billboardToPlayer = true;
 		// 終わりに向けて点滅を半分まで弱める
 		const float fade = 1.0f - params_.blinkFadeRate * (std::min)(timer_ / params_.duration, 1.0f);
-		const float blink = 0.5f + 0.5f * std::cos(kTwoPi * params_.blinkHz * timer_);
+		const float blink = 0.5f + 0.5f * std::cos(ArcanaEngine::kTwoPi * params_.blinkHz * timer_);
 		ctx.tint = { 1.0f, 1.0f, 1.0f, blink * fade };
 	}
 

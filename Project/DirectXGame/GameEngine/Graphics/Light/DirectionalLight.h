@@ -2,6 +2,8 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 typedef struct DirectionalLight {
 	Vector4 color; // ライトの色
 	Vector3 direction; // ライトの向き
@@ -14,3 +16,5 @@ enum class LightingMode {
 	Lambert, // ランバート反射
 	HalfLambert // ハーフランバート
 };
+
+} // namespace ArcanaEngine

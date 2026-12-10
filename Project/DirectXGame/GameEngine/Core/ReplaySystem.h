@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 class InputManager;
 
 /// <summary>
@@ -99,3 +101,5 @@ private:
 
     bool active_ = false;
 };
+
+} // namespace ArcanaEngine

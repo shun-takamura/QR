@@ -7,6 +7,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
     // ResetParams で戻す既定値（強さ・暗くなり方の指数・広がりの倍率）
     constexpr float kDefaultIntensity = 0.5f;
@@ -88,3 +91,5 @@ void VignetteEffect::SetScale(float scale)
 {
     scale_ = std::clamp(scale, 1.0f, kMaxScale);
 }
+
+} // namespace ArcanaEngine

@@ -17,6 +17,8 @@
 #include <filesystem>
 #include "Easing.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/TitleDemo.json";
 	constexpr const char* kMovieTextureName = "##TitleDemoMovie##";

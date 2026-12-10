@@ -5,16 +5,19 @@
 #include "RenderTexture.h"
 #include "Config/KeyConfig.h"
 
+namespace ArcanaEngine {
 class GPUParticleManager;
-class GameSession;
 class ISceneRunner;
 class Scene;
+} // namespace ArcanaEngine
+
+class GameSession;
 
 /// <summary>
 /// ゲーム（ゲーム固有の処理）
 /// SceneManagerとSceneFactoryを使用してシーン管理を行う
 /// </summary>
-class Game : public Framework {
+class Game : public ArcanaEngine::Framework {
 public:
 	/// <summary>ウィンドウのタイトルバーに出す文字列。</summary>
 	/// <returns>ウィンドウのタイトル</returns>
@@ -22,7 +25,7 @@ public:
 
 	/// <summary>Framework にシーン駆動の実体（SceneManager）を渡す（依存性の逆転）。</summary>
 	/// <returns>SceneManager のインスタンス</returns>
-	ISceneRunner* GetSceneRunner() override;
+	ArcanaEngine::ISceneRunner* GetSceneRunner() override;
 
 	/// <summary>自分を GetInstance で返すインスタンスとして登録する</summary>
 	Game();
@@ -47,14 +50,14 @@ public:
 
 	/// <summary>ポストエフェクト（シーンを描く RenderTexture も持つ）を取得する</summary>
 	/// <returns>ポストエフェクト（初期化前は nullptr）</returns>
-	static PostEffect* GetPostEffect() { return postEffect_.get(); }
+	static ArcanaEngine::PostEffect* GetPostEffect() { return postEffect_.get(); }
 
 	/// <summary>
 	/// 全シーン共通の GPU パーティクル管理を取得する（EffectManager もこれを参照する）。
 	/// シーン側で個別に Initialize する必要はない
 	/// </summary>
 	/// <returns>GPU パーティクル管理（初期化前は nullptr）</returns>
-	static GPUParticleManager* GetGPUParticleManager() { return gpuParticleManager_.get(); }
+	static ArcanaEngine::GPUParticleManager* GetGPUParticleManager() { return gpuParticleManager_.get(); }
 
 	/// <summary>キーコンフィグのオプション（精密射撃モードの hold/toggle など）を取得する</summary>
 	/// <returns>オプション</returns>
@@ -99,10 +102,10 @@ private:
 	static constexpr int32_t kDefaultRenderHeight = 1080;
 
 	// ポストエフェクト（RenderTextureも内部で管理）
-	static std::unique_ptr<PostEffect> postEffect_;
+	static std::unique_ptr<ArcanaEngine::PostEffect> postEffect_;
 
 	// 全シーン共通の GPU パーティクル管理
-	static std::unique_ptr<GPUParticleManager> gpuParticleManager_;
+	static std::unique_ptr<ArcanaEngine::GPUParticleManager> gpuParticleManager_;
 
 	// キーコンフィグのオプション
 	KeyConfig::Options keyConfigOptions_;
@@ -120,7 +123,7 @@ private:
 	/// シーン切り替えの演出（墨・羽根）はシーンの絵の最前面に描くので、その間は UI を描かない（演出より手前に出さない）
 	/// </summary>
 	/// <param name="scene">今のシーン</param>
-	void RenderUIPass(Scene* scene);
+	void RenderUIPass(ArcanaEngine::Scene* scene);
 
 #ifdef _DEBUG
 	/// <summary>ビューポートに表示する、ポストエフェクト後の最終出力の RT を作る</summary>
@@ -134,9 +137,9 @@ private:
 
 	/// <summary>ポストエフェクト合成後に重ねる物を viewportRT に描く（Debug はビューポート表示用 RT へ出力するため）</summary>
 	/// <param name="scene">今のシーン</param>
-	void DrawOverlayOnViewportTexture(Scene* scene);
+	void DrawOverlayOnViewportTexture(ArcanaEngine::Scene* scene);
 
 	// Debug ビルド専用: ImGui ViewportWindow に表示する PostEffect 適用後の最終出力
-	std::unique_ptr<RenderTexture> viewportRenderTexture_;
+	std::unique_ptr<ArcanaEngine::RenderTexture> viewportRenderTexture_;
 #endif
 };

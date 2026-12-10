@@ -2,6 +2,8 @@
 
 #include "TimeGroup.h"
 
+namespace ArcanaEngine {
+
 class ITimeScaleProvider;
 
 /// <summary>
@@ -27,3 +29,5 @@ namespace EngineTime {
     float ScaledDeltaTime(TimeGroup g, float fallback);
 
 } // namespace EngineTime
+
+} // namespace ArcanaEngine

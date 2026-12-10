@@ -1,6 +1,8 @@
 #pragma once
 #include "IImGuiWindow.h"
 
+namespace ArcanaEngine {
+
 class EffectEditorWindow;
 class IEditorSelection;
 
@@ -27,3 +29,5 @@ private:
     IEditorSelection*   selection_ = nullptr;
     EffectEditorWindow* editor_ = nullptr;
 };
+
+} // namespace ArcanaEngine

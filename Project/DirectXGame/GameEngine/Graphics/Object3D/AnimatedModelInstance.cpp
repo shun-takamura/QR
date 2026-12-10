@@ -10,6 +10,8 @@
 #include "Object3DManager.h"
 #include "PepperMacros.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // マテリアルの既定値（光沢度・粗さ・視差のレイヤー数の下限と上限）
     constexpr float kDefaultShininess = 50.0f;
@@ -373,3 +375,5 @@ void AnimatedModelInstance::ReplaceAnimation(const std::string& animPath)
     animation_ = *clip;
     animationPath_ = animPath;
 }
+
+} // namespace ArcanaEngine

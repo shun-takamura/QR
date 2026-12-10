@@ -13,6 +13,8 @@
 #include "TransformationMatrix.h"
 #include <string>
 
+namespace ArcanaEngine {
+
 class CloudLayer;
 struct Material;
 
@@ -486,3 +488,5 @@ void ObjectSliceState::DrawSliced(ID3D12GraphicsCommandList* commandList, const 
     commandList->SetGraphicsRootConstantBufferView(slots.transformRoot, bodyTransform);
     manager.BindSliceDefault(commandList, slots.sliceRoot);
 }
+
+} // namespace ArcanaEngine

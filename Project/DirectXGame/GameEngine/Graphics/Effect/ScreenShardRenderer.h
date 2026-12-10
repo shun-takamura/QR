@@ -6,6 +6,8 @@
 #include "Vector2.h"
 #include "Matrix4x4.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 
@@ -105,3 +107,5 @@ private:
 	uint32_t cbStride_ = 0;
 	uint32_t maxCells_ = 0;
 };
+
+} // namespace ArcanaEngine

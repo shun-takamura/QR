@@ -3,6 +3,8 @@
 #include "CatalogFile.h"
 #include <cmath>
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Shield.json";
 	// 割合を百分率にする倍率

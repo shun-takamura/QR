@@ -8,6 +8,8 @@
 #include "CurveEditorWidget.h"    // EffectUI::DrawCurveEditor
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
     // 名前の無い回転キーの表示名を作る文字バッファの大きさ [文字]
     constexpr int kNameBufferSize = 32;

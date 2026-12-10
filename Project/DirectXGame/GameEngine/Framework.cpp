@@ -48,6 +48,8 @@
 #include "Profiling/LoadProfiler.h"
 #include "Profiling/TextureLoadBenchmark.h"
 
+namespace ArcanaEngine {
+
 namespace {
 	// コマンドラインの数字を読むときの基数（10 進数）
 	constexpr int kDecimalBase = 10;
@@ -720,3 +722,5 @@ void Framework::Finalize() {
 	// COM の上で動くので、それらを全部解放した後の一番最後に呼ぶ
 	CoUninitialize();
 }
+
+} // namespace ArcanaEngine

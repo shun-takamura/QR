@@ -11,6 +11,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 1 回の描画で描ける岩の数の上限（rockCount の上限も兼ねる）
 	constexpr int kMaxRocks = 12;

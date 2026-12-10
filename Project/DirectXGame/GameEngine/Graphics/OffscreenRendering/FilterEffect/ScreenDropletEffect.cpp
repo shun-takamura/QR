@@ -10,6 +10,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
     // これより薄くなったら水滴が見えないので、0 に落としてパスを飛ばす
     constexpr float kVisibleWetness = 1e-3f;
@@ -303,3 +305,5 @@ void ScreenDropletEffect::ResetParams() {
     sizeWetness_ = 0.0f;
     previewWetness_ = -1.0f;
 }
+
+} // namespace ArcanaEngine

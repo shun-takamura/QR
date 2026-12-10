@@ -34,13 +34,13 @@ public:
 	/// <param name="lifetime">徘徊する時間 [秒]（過ぎたら終わる）</param>
 	/// <param name="speed">移動の速さ [m/秒]</param>
 	/// <param name="drop">出てすぐの降り方（既定は降りない）</param>
-	WanderInScreenCommand(IImGuiEditable* carrier, float radius, float lifetime, float speed, const CarrierChildDrop& drop = {})
+	WanderInScreenCommand(ArcanaEngine::IImGuiEditable* carrier, float radius, float lifetime, float speed, const CarrierChildDrop& drop = {})
 		: carrier_(carrier), radius_(radius), lifetime_(lifetime), moveSpeed_(speed), drop_(drop) {}
 
 	/// <summary>スプライン追従を切り離し、最初の徘徊先を抽選する</summary>
 	/// <param name="entity">動かす敵（このコマンドでは使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void OnEnter([[maybe_unused]] IImGuiEditable* entity, EnemyContext& ctx) override {
+	void OnEnter([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		elapsed_ = 0.0f;
 		retargetCooldown_ = 0.0f;
 		targetOffset_ = PickRandomOffset();
@@ -56,7 +56,7 @@ public:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">子ドローン</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void Update(float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update(float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		elapsed_ += dt;
 		ctx.useFreeVelocity = false;
 		ctx.billboardToPlayer = true;
@@ -70,8 +70,8 @@ public:
 		// 出てすぐは運び屋の真下へ降りる（運び屋に付いていきながら、真下の点を下げていく）
 		if (elapsed_ < drop_.time && drop_.distance > 0.0f) {
 			if (entity && carrier_) {
-				Vector3* pos  = entity->GetEditableTranslate();
-				Vector3* cpos = carrier_->GetEditableTranslate();
+				ArcanaEngine::Vector3* pos  = entity->GetEditableTranslate();
+				ArcanaEngine::Vector3* cpos = carrier_->GetEditableTranslate();
 				if (pos && cpos) {
 					const float t = elapsed_ / drop_.time;
 					const float eased = 1.0f - (1.0f - t) * (1.0f - t); // 出た瞬間が速く、だんだん止まる
@@ -90,14 +90,14 @@ public:
 		if (!entity || !carrier_) {
 			return;
 		}
-		Vector3* pos    = entity->GetEditableTranslate();
-		Vector3* cpos   = carrier_->GetEditableTranslate();
+		ArcanaEngine::Vector3* pos    = entity->GetEditableTranslate();
+		ArcanaEngine::Vector3* cpos   = carrier_->GetEditableTranslate();
 		if (!pos || !cpos) {
 			return;
 		}
 
 		// 目標位置 = 運び屋の現在位置 + 抽選オフセット
-		const Vector3 target{
+		const ArcanaEngine::Vector3 target{
 			cpos->x + targetOffset_.x,
 			cpos->y + targetOffset_.y,
 			cpos->z + targetOffset_.z,
@@ -133,7 +133,7 @@ public:
 
 		// カメラから見て運び屋より奥へは行かせない（forward 方向にクランプ）
 		if (ctx.scene && ctx.scene->GetCamera()) {
-			const Vector3 camPos = ctx.scene->GetCamera()->GetTranslate();
+			const ArcanaEngine::Vector3 camPos = ctx.scene->GetCamera()->GetTranslate();
 			const float fx = cpos->x - camPos.x;
 			const float fy = cpos->y - camPos.y;
 			const float fz = cpos->z - camPos.z;
@@ -167,14 +167,14 @@ public:
 		// 射撃（徘徊と並行）: shoot_interval_sec [秒] ごとに予兆を出してから発射
 		// 画面外から撃たれると理不尽なので、画面内にいる時だけ（AttackNotice が見る）
 		if (ctx.player && notice_.Update(entity, ctx, true)) {
-			Vector3* ppos = ctx.player->GetEditableTranslate();
+			ArcanaEngine::Vector3* ppos = ctx.player->GetEditableTranslate();
 			if (ppos) {
-				Vector3 d{ ppos->x - pos->x, ppos->y - pos->y, ppos->z - pos->z };
+				ArcanaEngine::Vector3 d{ ppos->x - pos->x, ppos->y - pos->y, ppos->z - pos->z };
 				const float dlen = std::sqrt(d.x*d.x + d.y*d.y + d.z*d.z);
 				if (dlen > kNearZeroLength) {
 					d = { d.x / dlen, d.y / dlen, d.z / dlen };
 					ctx.scene->SpawnEnemyBullet(*pos, d, -1.0f, -1.0f, "EnemyBullet", ctx.player);
-					SoundManager::GetInstance()->Play2DSound(kFireSound);
+					ArcanaEngine::SoundManager::GetInstance()->Play2DSound(kFireSound);
 				}
 			}
 		}
@@ -183,7 +183,7 @@ public:
 	/// <summary>出している予兆を消す（徘徊が終わって逃げ出す時）</summary>
 	/// <param name="entity">敵（使わない）</param>
 	/// <param name="ctx">敵の入力（使わない）</param>
-	void OnExit([[maybe_unused]] IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
+	void OnExit([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
 		notice_.Cancel();
 	}
 
@@ -202,7 +202,7 @@ private:
 	static constexpr float kNearZeroLength = 0.01f;
 	// これより短いカメラからの距離では奥行きの制限をしない [m]
 	static constexpr float kMinCameraDistance = 1e-3f;
-	IImGuiEditable* carrier_ = nullptr;
+	ArcanaEngine::IImGuiEditable* carrier_ = nullptr;
 	float radius_     = 8.0f;
 	float lifetime_   = 10.0f;
 	float moveSpeed_  = 5.0f;
@@ -210,17 +210,17 @@ private:
 	float elapsed_    = 0.0f;
 	float retargetCooldown_ = 0.0f;
 	AttackNotice notice_;
-	Vector3 targetOffset_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 targetOffset_{ 0.0f, 0.0f, 0.0f };
 
 	/// <summary>中央乱数から [0,1) を引く（リプレイ決定性のため std::rand は使わない）</summary>
 	/// <returns>0 以上 1 未満の乱数</returns>
-	float Frand() { return RandomGenerator::GetInstance()->NextFloat01(); }
+	float Frand() { return ArcanaEngine::RandomGenerator::GetInstance()->NextFloat01(); }
 
 	/// <summary>運び屋からの徘徊先のオフセットを抽選する（XZ は半径 radius の円盤、Y は ±radius/2）</summary>
 	/// <returns>運び屋からのオフセット [m]</returns>
-	Vector3 PickRandomOffset() {
+	ArcanaEngine::Vector3 PickRandomOffset() {
 		// XZ 円盤 + Y 縦は半分の幅でランダム
-		const float angle = Frand() * kTwoPi;
+		const float angle = Frand() * ArcanaEngine::kTwoPi;
 		const float r = std::sqrt(Frand()) * radius_;
 		return {
 			std::cos(angle) * r,

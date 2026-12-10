@@ -20,7 +20,7 @@ public:
 	/// <summary>シーンへの窓口とカメラを受け取る</summary>
 	/// <param name="host">シーンへの窓口</param>
 	/// <param name="camera">カメラ</param>
-	void Initialize(IFlightUnitHost* host, Camera* camera) override;
+	void Initialize(IFlightUnitHost* host, ArcanaEngine::Camera* camera) override;
 	/// <summary>4 基をバックパックから離して輪を回らせ、撃ち始める（戻る途中なら今の離れ具合から出ていく）</summary>
 	/// <returns>出せたら true</returns>
 	bool Activate() override;
@@ -53,24 +53,24 @@ public:
 	/// <summary>ファンネル 4 基のモデルを読み込む</summary>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
-	void InitializeModels(Object3DManager* object3DManager, DirectXCore* dxCore) override;
+	void InitializeModels(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore) override;
 	/// <summary>ファンネルの行列を作る（付いている間はバックパックの上、離れている間は輪の上）</summary>
 	/// <param name="backpackWorld">バックパックのワールド行列</param>
-	void UpdateModels(const Matrix4x4& backpackWorld) override;
+	void UpdateModels(const ArcanaEngine::Matrix4x4& backpackWorld) override;
 	/// <summary>ファンネルを描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="idPass">true なら ID マスクへ描く</param>
-	void DrawModels(DirectXCore* dxCore, bool idPass) override;
+	void DrawModels(ArcanaEngine::DirectXCore* dxCore, bool idPass) override;
 
 	/// <summary>クールタイムのバーの色を返す</summary>
 	/// <returns>色（RGBA 0〜1）</returns>
-	Vector4 GetColor() const override { return color_; }
+	ArcanaEngine::Vector4 GetColor() const override { return color_; }
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">この系統の欄</param>
-	void LoadTuning(const JsonValue& node) override;
+	void LoadTuning(const ArcanaEngine::JsonValue& node) override;
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先（この系統の欄）</param>
-	void SaveTuning(JsonValue& node) const override;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const override;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -85,12 +85,12 @@ private:
 	static constexpr int kLargeCount = 2;
 
 	struct Funnel {
-		std::unique_ptr<Object3DInstance> model;
-		Transform mount{ { 1.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };   // バックパックのローカル
-		Vector3 aimDir{ 0.0f, 0.0f, 1.0f };      // 飛んでいる間の向き（ワールド）
-		Vector3 turretDir{ 0.0f, 0.0f, 1.0f };   // 付いている間の砲身の向き（ワールド。大だけレティクルへ向く）
-		Vector3 mountForward{ 0.0f, 0.0f, 1.0f };// 付けた所の前（ワールド。最後の UpdateModels）
-		Matrix4x4 world{};                       // 最後に作った行列
+		std::unique_ptr<ArcanaEngine::Object3DInstance> model;
+		ArcanaEngine::Transform mount{ { 1.0f, 1.0f, 1.0f }, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };   // バックパックのローカル
+		ArcanaEngine::Vector3 aimDir{ 0.0f, 0.0f, 1.0f };      // 飛んでいる間の向き（ワールド）
+		ArcanaEngine::Vector3 turretDir{ 0.0f, 0.0f, 1.0f };   // 付いている間の砲身の向き（ワールド。大だけレティクルへ向く）
+		ArcanaEngine::Vector3 mountForward{ 0.0f, 0.0f, 1.0f };// 付けた所の前（ワールド。最後の UpdateModels）
+		ArcanaEngine::Matrix4x4 world{};                       // 最後に作った行列
 		bool hasWorld = false;
 		float fireTimer = 0.0f;                  // 小：次に撃つまで / 大：ビームのクールタイム
 		uint32_t beamId = 0;                     // 大：撃っているビーム（0 なら撃っていない）
@@ -104,7 +104,7 @@ private:
 	/// <param name="i">ファンネルの番号 0〜1</param>
 	/// <param name="dir">向き（ワールド）</param>
 	/// <param name="damageScale">自機の攻撃力に掛ける倍率</param>
-	void FireLargeBeam(int i, const Vector3& dir, float damageScale);
+	void FireLargeBeam(int i, const ArcanaEngine::Vector3& dir, float damageScale);
 	/// <summary>離れたファンネルを輪の上で回して狙った敵を撃たせ、時間が来たら戻す</summary>
 	/// <param name="dt">実時間の経過 [秒]</param>
 	/// <param name="canAct">操作できるか</param>
@@ -112,18 +112,18 @@ private:
 	/// <summary>ファンネル i の輪の位置（自機のまわり。カメラの面に沿う）を求める</summary>
 	/// <param name="i">ファンネルの番号 0〜3</param>
 	/// <returns>ワールド座標</returns>
-	Vector3 FunnelHome(int i) const;
+	ArcanaEngine::Vector3 FunnelHome(int i) const;
 	/// <summary>ファンネル i が狙う敵を選ぶ（レティクルが重なっている敵を優先し、無ければ画面上の敵へ散らす）</summary>
 	/// <param name="i">ファンネルの番号 0〜3</param>
 	/// <returns>狙う敵。画面上に敵がいなければ nullptr</returns>
-	IImGuiEditable* PickFunnelTarget(int i);
+	ArcanaEngine::IImGuiEditable* PickFunnelTarget(int i);
 	/// <summary>ファンネルの離れ具合を返す</summary>
 	/// <returns>0＝バックパックに付いている 〜 1＝輪を回っている</returns>
 	float ReleaseRatio() const;
 	/// <summary>砲口（モデルのローカル +Z の先）のワールド位置を求める</summary>
 	/// <param name="f">ファンネル</param>
 	/// <returns>ワールド座標</returns>
-	Vector3 MuzzlePosition(const Funnel& f) const;
+	ArcanaEngine::Vector3 MuzzlePosition(const Funnel& f) const;
 
 	// ----- 常時：支援射撃（自機の射撃に合わせてファンネル大がビーム） -----
 	float largeBeamCooldown_[3]  = { 4.0f, 3.5f, 3.0f };   // ファンネル大 1 基のビームのクールタイム [秒]（常時・RB 共通）
@@ -142,7 +142,7 @@ private:
 	float funnelDeploy_ = 0.25f;      // バックパックから輪へ出ていく時間
 	float funnelReturn_ = 0.4f;       // 輪からバックパックへ戻る時間
 	float funnelAimTurnRate_ = 12.0f; // ファンネルの向きをレティクルへ寄せる速さ [1/秒]
-	Vector4 color_{ 1.0f, 0.55f, 0.25f, 1.0f };
+	ArcanaEngine::Vector4 color_{ 1.0f, 0.55f, 0.25f, 1.0f };
 
 	bool active_ = false;
 	bool returning_ = false;
@@ -151,6 +151,6 @@ private:
 	float spinAngle_ = 0.0f;
 	int passiveNext_ = 0;             // 次に撃つファンネル大
 	std::array<Funnel, kFunnelCount> funnels_;
-	std::vector<IImGuiEditable*> screenEnemies_;
+	std::vector<ArcanaEngine::IImGuiEditable*> screenEnemies_;
 	unsigned int pickSeed_ = 1;
 };

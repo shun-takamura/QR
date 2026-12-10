@@ -5,10 +5,12 @@
 #include <array>
 #include <memory>
 
+namespace ArcanaEngine {
 class SpriteManager;
 class SpriteInstance;
 class Camera;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ボス戦のロックオンの照準マーカー。ロックオン中はボスの画面上の位置に、中心を指す細い三角 4 つ（上下左右）と
@@ -23,13 +25,13 @@ public:
 
 	/// <summary>スプライトを用意する</summary>
 	/// <param name="spriteManager">スプライトの管理</param>
-	void Initialize(SpriteManager* spriteManager);
+	void Initialize(ArcanaEngine::SpriteManager* spriteManager);
 	/// <summary>ロックオンの状態を受けて、出る・消える動きと位置・回転を進める</summary>
 	/// <param name="dt">経過時間 [秒]（スローの影響を受けない UI の時間）</param>
 	/// <param name="lockOn">ロックオン中なら true</param>
 	/// <param name="targetWorld">ボスの中心（ワールド）。ボスがいなければ nullptr（音を鳴らさずに消す）</param>
 	/// <param name="camera">画面へ写すためのカメラ</param>
-	void Update(float dt, bool lockOn, const Vector3* targetWorld, const Camera* camera);
+	void Update(float dt, bool lockOn, const ArcanaEngine::Vector3* targetWorld, const ArcanaEngine::Camera* camera);
 	/// <summary>マーカーを描く（見えている時だけ）</summary>
 	void Draw();
 	/// <summary>表示を消して始めの状態に戻す（音は鳴らさない）</summary>
@@ -40,10 +42,10 @@ public:
 
 	/// <summary>調整値を JSON の欄から読む（無いキーは今の値のまま）</summary>
 	/// <param name="json">読み込み元の欄</param>
-	void LoadTuning(const JsonValue& json);
+	void LoadTuning(const ArcanaEngine::JsonValue& json);
 	/// <summary>調整値を JSON の欄へ書く</summary>
 	/// <param name="json">書き込み先の欄</param>
-	void SaveTuning(JsonValue& json) const;
+	void SaveTuning(ArcanaEngine::JsonValue& json) const;
 
 private:
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
@@ -53,16 +55,16 @@ private:
 	static void VisitTuning(Self& self, const Visitor& visitor);
 	static constexpr int kChevronCount = 4;
 
-	std::array<std::unique_ptr<SpriteInstance>, kChevronCount> chevrons_; // 中心を指す三角（上・右・下・左）
-	std::unique_ptr<SpriteInstance> core_;  // 中心の細い輪
-	std::unique_ptr<SpriteInstance> pip_;   // 輪の中の白い点（明滅しない）
+	std::array<std::unique_ptr<ArcanaEngine::SpriteInstance>, kChevronCount> chevrons_; // 中心を指す三角（上・右・下・左）
+	std::unique_ptr<ArcanaEngine::SpriteInstance> core_;  // 中心の細い輪
+	std::unique_ptr<ArcanaEngine::SpriteInstance> pip_;   // 輪の中の白い点（明滅しない）
 
 	bool    wasLockOn_  = false;  // 前のフレームのロックオン（切り替わりの検出）
 	bool    onScreen_   = false;  // ボスがカメラの前にあって写せたか
 	float   engageTime_ = -1.0f;  // ロックオンに入ってからの時間 [秒]（<0 は入っていない）
 	float   releaseTime_ = -1.0f; // ロックオンを外してからの時間 [秒]（<0 は外す動きをしていない）
 	float   spin_       = 0.0f;   // 三角の並びの回転 [rad]（入った直後だけ回って 0 で止まる）
-	Vector2 screenPos_  = { 0.0f, 0.0f };
+	ArcanaEngine::Vector2 screenPos_  = { 0.0f, 0.0f };
 
 	// 調整値
 	float   radiusPx_          = 72.0f;  // 中心から三角までの距離 [px]（距離によらず一定）
@@ -76,9 +78,9 @@ private:
 	float   releaseEndScale_   = 1.6f;   // 外した時の終わりの大きさ（倍）
 	float   corePulseSpeed_    = 6.0f;   // 中心の点の明滅の速さ [rad/秒]
 	float   corePulseDepth_    = 0.2f;   // 中心の輪の明滅の深さ（0 で明滅しない）
-	Vector4 chevronColor_      = { 1.0f, 0.85f, 0.2f, 1.0f };   // 三角：黄色
-	Vector4 coreColor_         = { 1.0f, 0.85f, 0.2f, 1.0f };   // 中心の輪：黄色
-	Vector4 pipColor_          = { 1.0f, 1.0f, 1.0f, 1.0f };    // 中心の点：白
+	ArcanaEngine::Vector4 chevronColor_      = { 1.0f, 0.85f, 0.2f, 1.0f };   // 三角：黄色
+	ArcanaEngine::Vector4 coreColor_         = { 1.0f, 0.85f, 0.2f, 1.0f };   // 中心の輪：黄色
+	ArcanaEngine::Vector4 pipColor_          = { 1.0f, 1.0f, 1.0f, 1.0f };    // 中心の点：白
 
 	/// <summary>ワールドの位置を UI の画面座標へ写す</summary>
 	/// <param name="world">写す位置</param>
@@ -86,7 +88,7 @@ private:
 	/// <param name="outPx">画面座標の書き込み先 [px]</param>
 	/// <param name="outClipW">クリップ空間の w（カメラからの奥行き）の書き込み先</param>
 	/// <returns>カメラの前にあれば true</returns>
-	static bool ProjectToScreen(const Vector3& world, const Camera* camera, Vector2& outPx, float& outClipW);
+	static bool ProjectToScreen(const ArcanaEngine::Vector3& world, const ArcanaEngine::Camera* camera, ArcanaEngine::Vector2& outPx, float& outClipW);
 	/// <summary>今の出る・消える動きから、大きさの倍率と不透明度を求める</summary>
 	/// <param name="outScale">大きさの倍率の書き込み先</param>
 	/// <param name="outAlpha">不透明度の書き込み先</param>

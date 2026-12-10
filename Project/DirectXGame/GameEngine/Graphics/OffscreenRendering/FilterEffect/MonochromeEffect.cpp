@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// 白黒の量がこれ以下なら通常の色とみなす（再生の終わりに自動で無効へ戻す判定）
 	constexpr float kColorEpsilon = 1e-3f;
@@ -537,3 +539,5 @@ void MonochromeEffect::ShowSequenceEditor()
 	ImGui::TextDisabled("%s", sequencesPath_.c_str());
 }
 #endif
+
+} // namespace ArcanaEngine

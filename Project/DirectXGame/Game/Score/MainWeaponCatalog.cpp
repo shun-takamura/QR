@@ -2,6 +2,8 @@
 
 #include "CatalogFile.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/MainWeapon.json";
 	constexpr const char* kComment = "20_Loadout.md §1 メイン武器（右手）。attackBonus はプレハブの攻撃力に足す（射撃・近接で分けない）。秒は実時間。"

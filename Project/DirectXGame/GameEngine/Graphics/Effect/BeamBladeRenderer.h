@@ -5,6 +5,8 @@
 #include "Vector3.h"
 #include "BeamBladeAppearance.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class Camera;
 
@@ -123,3 +125,5 @@ private:
 	bool active_ = false;
 	float extend_ = 0.0f; // 0..1（見た目の伸びはこれを smoothstep した物）
 };
+
+} // namespace ArcanaEngine

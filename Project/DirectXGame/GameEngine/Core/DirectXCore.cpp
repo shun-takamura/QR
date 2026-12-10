@@ -16,6 +16,8 @@
 #include <system_error>
 #include <vector>
 
+namespace ArcanaEngine {
+
 using Microsoft::WRL::ComPtr;
 
 void DirectXCore::Initialize(WindowsApplication* winApp) {
@@ -1134,3 +1136,5 @@ void DirectXCore::UpdateFixFPS(){
 
     lastFrameTime_ = now;
 }
+
+} // namespace ArcanaEngine

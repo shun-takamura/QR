@@ -2,6 +2,8 @@
 #include "BaseFilterEffect.h"
 #include <string>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// Dissolve（ディゾルブ）エフェクト
 /// マスクテクスチャの輝度が閾値以下のピクセルをdiscardし、
@@ -128,3 +130,5 @@ private:
 
 	DirectXCore* dxCore_ = nullptr;
 };
+
+} // namespace ArcanaEngine

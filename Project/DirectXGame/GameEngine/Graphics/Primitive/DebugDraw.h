@@ -5,6 +5,8 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// LineRenderer の上に張る薄いラッパー。
 /// 形状を毎フレ AddLine に展開して、LineRenderer::Draw() でまとめて描く。
@@ -84,3 +86,5 @@ namespace DebugDraw {
 		const Vector4& color, int samplesPerSegment = 16);
 
 } // namespace DebugDraw
+
+} // namespace ArcanaEngine

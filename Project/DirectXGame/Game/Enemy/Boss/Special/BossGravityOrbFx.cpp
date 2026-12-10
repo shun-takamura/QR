@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// デバッグ表示：エフェクトがある・無い時の文字の色（緑・赤）
 	constexpr ImVec4 kFoundColor{ 0.6f, 1.0f, 0.6f, 1.0f };

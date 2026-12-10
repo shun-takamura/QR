@@ -10,6 +10,8 @@
 #include <cstring>
 #include <string>
 
+namespace ArcanaEngine {
+
 // stb_truetype の型を .h に露出させたくないため pImpl 化
 struct FontAtlas::FontInfoStorage {
 	stbtt_fontinfo info{};
@@ -322,3 +324,5 @@ void FontAtlas::PreloadDefaultCharset([[maybe_unused]] ID3D12GraphicsCommandList
 	}
 	// cmd 経由の Flush は呼び出し側で行う（最初のフレームの TextRenderer::PreDraw 等）
 }
+
+} // namespace ArcanaEngine

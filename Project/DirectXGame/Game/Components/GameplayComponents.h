@@ -15,7 +15,9 @@
 #include "PrecisionParams.h"
 #include "WeaponParams.h"
 
+namespace ArcanaEngine {
 class IImGuiEditable;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 敵の部品の動きの状態（27_EnemyModels.md）。コマンド・敵の攻撃の Part が書き、EnemyRigPart が読んで部品を動かす
@@ -78,7 +80,7 @@ public:
 	/// </summary>
 	/// <param name="center">判定の中心（ワールド）</param>
 	/// <param name="axes">判定の 3 軸（要素数 3 の配列）</param>
-	void SetColliderPose(const Vector3& center, const Vector3 axes[3]) {
+	void SetColliderPose(const ArcanaEngine::Vector3& center, const ArcanaEngine::Vector3 axes[3]) {
 		hasColliderPose_ = true;
 		colliderPoseCenter_ = center;
 		for (int i = 0; i < kColliderPoseAxisCount; ++i) colliderPoseAxes_[i] = axes[i];
@@ -90,10 +92,10 @@ public:
 	bool HasColliderPose() const { return hasColliderPose_; }
 	/// <summary>上書きした判定の中心を取得する</summary>
 	/// <returns>判定の中心（ワールド）</returns>
-	const Vector3& GetColliderPoseCenter() const { return colliderPoseCenter_; }
+	const ArcanaEngine::Vector3& GetColliderPoseCenter() const { return colliderPoseCenter_; }
 	/// <summary>上書きした判定の 3 軸を取得する</summary>
 	/// <returns>要素数 3 の配列の先頭</returns>
-	const Vector3* GetColliderPoseAxes() const { return colliderPoseAxes_; }
+	const ArcanaEngine::Vector3* GetColliderPoseAxes() const { return colliderPoseAxes_; }
 
 	//==================== HP ====================
 	/// <summary>HP を取得する（読むだけ）</summary>
@@ -109,10 +111,10 @@ public:
 	/// 「1 発が同じ相手に当たるのは 1 回」の相手はこの持ち主で数える（Gameplay::DamageRootOf）
 	/// </summary>
 	/// <returns>持ち主。nullptr = 自分が持ち主</returns>
-	IImGuiEditable* GetDamageOwner() const { return damageOwner_; }
+	ArcanaEngine::IImGuiEditable* GetDamageOwner() const { return damageOwner_; }
 	/// <summary>ダメージの持ち主を設定する</summary>
 	/// <param name="owner">持ち主の本体（nullptr = 自分が持ち主）</param>
-	void SetDamageOwner(IImGuiEditable* owner) { damageOwner_ = owner; }
+	void SetDamageOwner(ArcanaEngine::IImGuiEditable* owner) { damageOwner_ = owner; }
 
 	//==================== DamageDealer ====================
 	/// <summary>与ダメージの設定を取得する（読むだけ）</summary>
@@ -255,10 +257,10 @@ private:
 	std::string streamGroup_;  // 空 = 区間ごとのストリーミングの対象でない
 	SphereCollider collider_{};
 	bool    hasColliderPose_ = false;
-	Vector3 colliderPoseCenter_{ 0.0f, 0.0f, 0.0f };
-	Vector3 colliderPoseAxes_[kColliderPoseAxisCount]{ { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
+	ArcanaEngine::Vector3 colliderPoseCenter_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 colliderPoseAxes_[kColliderPoseAxisCount]{ { 1.0f, 0.0f, 0.0f }, { 0.0f, 1.0f, 0.0f }, { 0.0f, 0.0f, 1.0f } };
 	HP hp_{};
-	IImGuiEditable* damageOwner_ = nullptr; // nullptr = 自分が持ち主
+	ArcanaEngine::IImGuiEditable* damageOwner_ = nullptr; // nullptr = 自分が持ち主
 	DamageDealer damageDealer_{};
 	BulletParams bulletParams_{};
 	MeleeParams meleeParams_{};

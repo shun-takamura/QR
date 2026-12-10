@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 class ColorInvertEffect : public BaseFilterEffect
 {
 public:
@@ -46,3 +48,5 @@ private:
 
 	float intensity_ = 1.0f;
 };
+
+} // namespace ArcanaEngine

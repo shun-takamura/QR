@@ -4,6 +4,8 @@
 #include "MathUtility.h"
 #include "Quaternion.h"
 
+namespace ArcanaEngine {
+
 Skeleton CreateSkeleton(const Node& rootNode) {
     Skeleton skeleton;
     skeleton.root = CreateJoint(rootNode, std::nullopt, skeleton.joints);
@@ -108,3 +110,5 @@ void ApplyAnimationBlended(Skeleton& skeleton,
         joint.transform.scale     = Lerp(va.scale,     vb.scale,     weight);
     }
 }
+
+} // namespace ArcanaEngine

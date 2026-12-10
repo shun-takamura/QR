@@ -20,6 +20,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// 反射 RT の解像度の倍率の下限
 	constexpr float kMinResolutionScale = 0.25f;
@@ -275,3 +277,5 @@ void WaterReflection::OnImGui()
 	ImGui::Text("Reflection targets: %u / %u", drawnCount_, static_cast<uint32_t>(targets_.size()));
 #endif
 }
+
+} // namespace ArcanaEngine

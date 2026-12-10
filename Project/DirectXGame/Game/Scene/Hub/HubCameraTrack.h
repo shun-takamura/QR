@@ -2,7 +2,9 @@
 #include "Vector3.h"
 #include <vector>
 
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// HUB の一人称のカメラのキー列（乗り込み HubBoardingSequence と降りる HubDisembarkSequence が使う）。
@@ -23,7 +25,7 @@ public:
 	/// <summary>カメラのキー。pitch は + で下を向く</summary>
 	struct Key {
 		float time = 0.0f;
-		Vector3 eye = { 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 eye = { 0.0f, 0.0f, 0.0f };
 		float yawDegrees = 0.0f;     // 0 = +Z（機体の正面の向き）。振り返りは 180 → 360 のように巻き戻さずに書く
 		float pitchDegrees = 0.0f;
 		Ease ease = Ease::Linear;
@@ -32,7 +34,7 @@ public:
 
 	/// <summary>ある時刻のカメラ</summary>
 	struct Sample {
-		Vector3 eye;          // 機体の原点からの相対
+		ArcanaEngine::Vector3 eye;          // 機体の原点からの相対
 		float yaw = 0.0f;     // ラジアン
 		float pitch = 0.0f;   // ラジアン
 	};
@@ -59,10 +61,10 @@ public:
 
 	/// <summary>node（オブジェクト）の "keys" / "bobAmplitude" / "stepsPerSecond" を読む（持ち主の調整値の中に置く）</summary>
 	/// <param name="node">読み込み元の JSON オブジェクト</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>node（オブジェクト）へ "keys" / "bobAmplitude" / "stepsPerSecond" を書く</summary>
 	/// <param name="node">書き込み先の JSON オブジェクト</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>

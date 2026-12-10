@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 割合を百分率にする倍率（デバッグ表示用）
 	constexpr float kPercentScale = 100.0f;

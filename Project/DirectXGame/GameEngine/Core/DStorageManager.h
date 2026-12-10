@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <string>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// DirectStorage 統合マネージャ。
 ///
@@ -150,3 +152,5 @@ private:
 	bool                                     enabled_     = true;
 	bool                                     inBatch_     = false;
 };
+
+} // namespace ArcanaEngine

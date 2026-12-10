@@ -11,6 +11,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 閉じた形で 3 枚の板を前後に重ねる間隔の初期値 [m]
 	constexpr float kPlateStackGap = 0.07f;

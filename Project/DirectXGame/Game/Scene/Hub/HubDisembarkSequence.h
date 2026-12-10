@@ -3,7 +3,9 @@
 #include "HubMechModel.h"
 #include "Vector3.h"
 
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 降りる（18_HubTransitions.md ②の IN）のタイムライン。逆再生にはしない（後ろ向きに歩くことになるため）。
@@ -18,7 +20,7 @@ class HubDisembarkSequence {
 public:
 	/// <summary>ある時刻の見え方</summary>
 	struct Pose {
-		Vector3 eye;          // 機体の原点からの相対
+		ArcanaEngine::Vector3 eye;          // 機体の原点からの相対
 		float yaw = 0.0f;     // ラジアン
 		float pitch = 0.0f;   // ラジアン
 		float hatchOpenRatio = 0.0f;  // 1 = 開いている、0 = 閉じ切り
@@ -61,10 +63,10 @@ public:
 
 	/// <summary>調整値（Hub.json の "disembark"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値とシークの ImGui を表示する</summary>
 	/// <param name="home">シークで最後のキーを待機の視点に合わせるために使う</param>
 	/// <param name="minLightScale">閉じ切りの外の光の倍率</param>

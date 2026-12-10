@@ -21,6 +21,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// ルートパラメータ番号
 	enum RootParam : UINT {
@@ -615,3 +617,5 @@ void WaterSurface::OnImGui()
 	ImGui::Combo("Debug View", &params_.debugView, views, IM_ARRAYSIZE(views));
 #endif
 }
+
+} // namespace ArcanaEngine

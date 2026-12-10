@@ -1,8 +1,10 @@
 #pragma once
 #include "Vector3.h"
 
+namespace ArcanaEngine {
 class Camera;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 雲の上の場面（16_StageStart.md S4、F6）：雲の上でゲームの自機を右上前方から見るカメラ → 自機の右側を回り込んで
@@ -35,26 +37,26 @@ public:
 	/// <param name="camera">レールのカメラ（書き換える）</param>
 	/// <param name="playerWorldPos">自機の位置（ワールド。注視点）</param>
 	/// <param name="deltaTime">経過 [秒]</param>
-	void Apply(Camera* camera, const Vector3& playerWorldPos, float deltaTime);
+	void Apply(ArcanaEngine::Camera* camera, const ArcanaEngine::Vector3& playerWorldPos, float deltaTime);
 	/// <summary>Apply の前のレールのカメラの姿勢へ戻す（レールのカメラで決める物＝敵の出現位置の間だけ）</summary>
 	/// <param name="camera">戻すカメラ</param>
-	void UseRailPose(Camera* camera) const;
+	void UseRailPose(ArcanaEngine::Camera* camera) const;
 	/// <summary>回り込みのカメラの姿勢へ戻す</summary>
 	/// <param name="camera">戻すカメラ</param>
-	void UseIntroPose(Camera* camera) const;
+	void UseIntroPose(ArcanaEngine::Camera* camera) const;
 	/// <summary>レールのカメラの向きを返す（自機をレールの前へ向ける）</summary>
 	/// <returns>回転 [ラジアン]</returns>
-	const Vector3& GetRailRotate() const { return railRotate_; }
+	const ArcanaEngine::Vector3& GetRailRotate() const { return railRotate_; }
 	/// <summary>雲の上に出てから羽根の展開を始めるまでの秒を返す</summary>
 	/// <returns>秒 [秒]</returns>
 	float GetWingDeployDelay() const { return wingDeployDelay_; }
 
 	/// <summary>調整値（StagePlay.json の "cloudTopIntro"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 
@@ -63,11 +65,11 @@ private:
 	bool applied_ = false;   // このフレームに上書きしたか（UseRailPose / UseIntroPose）
 	float elapsed_ = 0.0f;
 	// このフレームのレールのカメラと回り込みのカメラ
-	Vector3 railEye_ = { 0.0f, 0.0f, 0.0f };
-	Vector3 railRotate_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 railEye_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 railRotate_ = { 0.0f, 0.0f, 0.0f };
 	float railFovY_ = 0.45f;
-	Vector3 introEye_ = { 0.0f, 0.0f, 0.0f };
-	Vector3 introRotate_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 introEye_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 introRotate_ = { 0.0f, 0.0f, 0.0f };
 	float introFovY_ = 0.45f;
 
 	// 調整値。方位・仰角はレールのカメラの向きの空間で、自機（注視点）から見た角度（方位 0＝前、正＝右、180＝後ろ）

@@ -1,6 +1,9 @@
 #include "LightManager.h"
 #include "Object3DManager.h"
 #include "imgui.h"
+
+namespace ArcanaEngine {
+
 namespace {
     // 定数バッファの大きさを 256 バイト境界へ切り上げるためのマスク（256 - 1）
     constexpr int kConstantBufferAlignMask = 255;
@@ -344,3 +347,5 @@ void LightManager::OnImGui() {
 
 #endif // USE_IMGUI
 }
+
+} // namespace ArcanaEngine

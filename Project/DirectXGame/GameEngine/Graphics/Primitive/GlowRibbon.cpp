@@ -3,6 +3,8 @@
 #include "PrimitiveMesh.h"
 #include "MathUtility.h"
 
+namespace ArcanaEngine {
+
 namespace GlowRibbon {
 
     std::unique_ptr<PrimitiveMesh> CreateMesh(int ribbonCount, int pointsPerRibbon, std::vector<MeshVertex>& outVertices) {
@@ -49,3 +51,5 @@ namespace GlowRibbon {
         left.normal = core.normal = right.normal = view;
     }
 }
+
+} // namespace ArcanaEngine

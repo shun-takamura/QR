@@ -1,6 +1,8 @@
 #pragma once
 #include <algorithm>
 
+namespace ArcanaEngine {
+
 namespace Easing {
 
     // イージングの種類
@@ -119,3 +121,5 @@ namespace Easing {
     float Apply(Type type, float t);
 
 }
+
+} // namespace ArcanaEngine

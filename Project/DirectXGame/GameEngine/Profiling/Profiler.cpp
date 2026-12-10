@@ -6,6 +6,8 @@
 
 #include "SessionLogger.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // 1 秒のミリ秒数
     constexpr double kMsPerSecond = 1000.0;
@@ -347,3 +349,5 @@ void Profiler::FlushWindow() {
     windowFrames_ = 0;
     windowStartTicks_ = NowTicks();
 }
+
+} // namespace ArcanaEngine

@@ -12,6 +12,8 @@
 #include "ConvertString.h"
 #include "Vector3.h"
 
+namespace ArcanaEngine {
+
 #pragma comment(lib, "xaudio2.lib")
 #pragma comment(lib, "mfplat.lib")
 #pragma comment(lib, "Mfreadwrite.lib")
@@ -141,3 +143,5 @@ private:
     std::unordered_map<uint32_t, SoundEmitter3D>         emitters3D_;
     uint32_t nextHandle_ = 1;
 };
+
+} // namespace ArcanaEngine

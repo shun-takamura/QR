@@ -2,6 +2,8 @@
 #include <windows.h>
 #include <string>
 
+namespace ArcanaEngine {
+
 std::wstring ConvertStringClass::ConvertString(const std::string& str){
     if (str.empty()) {
         return std::wstring();
@@ -32,3 +34,5 @@ std::string ConvertStringClass::ConvertString(const std::wstring& str){
     return result;
     return std::string();
 }
+
+} // namespace ArcanaEngine

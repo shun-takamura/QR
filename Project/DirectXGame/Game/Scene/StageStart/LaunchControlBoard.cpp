@@ -17,6 +17,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	/// <summary>発進の表示板の細かい配置（板の座標 [px]）・文字の大きさ・点滅（StagePlay.json の stageStart.board.layout）</summary>
 	struct LaunchBoardLayout {

@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// JSON値クラス
 /// 7 つの型（Null/Bool/Int/Double/String/Array/Object）を保持できる動的型
@@ -226,3 +228,5 @@ private:
 	std::unique_ptr<Array> arrayValue_;
 	std::unique_ptr<Object> objectValue_;
 };
+
+} // namespace ArcanaEngine

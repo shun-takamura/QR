@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 時間の長さの下限 [秒]（0 で割らないように）
 	constexpr float kMinFadeSeconds = 1e-3f;

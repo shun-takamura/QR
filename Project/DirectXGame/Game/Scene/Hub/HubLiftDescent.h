@@ -5,10 +5,12 @@
 #include <memory>
 #include <vector>
 
+namespace ArcanaEngine {
 class Object3DInstance;
 class Object3DManager;
 class DirectXCore;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ③ の OUT：機体の足元の八角形のリフトで縦穴を降りる（16_StageStart.md §0・§2・§4.2、F2）。
@@ -29,7 +31,7 @@ public:
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="geometry">寸法（StageStartGeometry.json）</param>
-	void Initialize(Object3DManager* object3DManager, DirectXCore* dxCore, const StageStartGeometry& geometry);
+	void Initialize(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore, const StageStartGeometry& geometry);
 
 	/// <summary>降り始める（時刻 0 ＝ステージを決めた瞬間）</summary>
 	void Start();
@@ -83,23 +85,23 @@ public:
 
 	/// <summary>リフト・固定台・縦穴を描く（不透明物。Object3D の DrawSetting・BindLights の後）。縦穴は床に穴が開いている間だけ</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void Draw(DirectXCore* dxCore);
+	void Draw(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>発光パスで縦穴の光の帯と固定台のネオンを描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="bloomScale">発光 RT に書くときの倍率</param>
-	void DrawBloom(DirectXCore* dxCore, float bloomScale);
+	void DrawBloom(ArcanaEngine::DirectXCore* dxCore, float bloomScale);
 
 	/// <summary>固定台を返す（神殿の鏡の床に映すため。床の上に爪が出ている）</summary>
 	/// <param name="index">固定台の番号 0/1</param>
 	/// <returns>固定台。Initialize 前は nullptr</returns>
-	Object3DInstance* GetClamp(size_t index) const { return clamps_[index].get(); }
+	ArcanaEngine::Object3DInstance* GetClamp(size_t index) const { return clamps_[index].get(); }
 
 	/// <summary>調整値（Hub.json の "liftDescent"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値とシークの ImGui を表示する</summary>
 	void OnImGui();
 
@@ -117,10 +119,10 @@ private:
 
 	StageStartGeometry geometry_;
 
-	std::unique_ptr<Object3DInstance> lift_;
-	std::array<std::unique_ptr<Object3DInstance>, 2> clamps_;
-	std::unique_ptr<Object3DInstance> shaftTop_;
-	std::vector<std::unique_ptr<Object3DInstance>> shaftUnits_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> lift_;
+	std::array<std::unique_ptr<ArcanaEngine::Object3DInstance>, 2> clamps_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> shaftTop_;
+	std::vector<std::unique_ptr<ArcanaEngine::Object3DInstance>> shaftUnits_;
 	int shaftUnitCount_ = 0;   // このフレームに置いた単位の数（先頭から）
 
 	float time_ = 0.0f;
@@ -144,9 +146,9 @@ private:
 	float unitsAboveLift_ = 40.0f;        // リフトの上面からこの高さまで縦穴の単位を置く [m]
 	float releaseShakeIntensity_ = 0.04f;
 	float releaseShakeSeconds_ = 0.35f;
-	Vector3 bandEmissive_ = { 1.0f, 0.97f, 0.9f };   // 縦穴の光の帯（Light）
+	ArcanaEngine::Vector3 bandEmissive_ = { 1.0f, 0.97f, 0.9f };   // 縦穴の光の帯（Light）
 	float bandEmissiveScale_ = 3.0f;
-	Vector3 clampNeonColor_ = { 1.0f, 0.25f, 0.45f }; // 固定台のネオン（チェック未完了＝赤ピンク。F4 で緑へ）
+	ArcanaEngine::Vector3 clampNeonColor_ = { 1.0f, 0.25f, 0.45f }; // 固定台のネオン（チェック未完了＝赤ピンク。F4 で緑へ）
 	float clampNeonScale_ = 2.0f;
 	bool drawShaft_ = true;
 };

@@ -10,6 +10,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 待機の目の位置：足場の上から機体の胸を見る（機体の原点から）[m]
 	constexpr Vector3 kHomeEye = { 0.0f, 12.2f, 6.6f };

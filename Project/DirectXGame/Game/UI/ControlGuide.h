@@ -4,9 +4,12 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class InputActionMap;
-struct UIPointer;
 enum class InputDeviceKind : uint8_t;
+} // namespace ArcanaEngine
+
+struct UIPointer;
 
 /// <summary>
 /// ポーズ画面から開く操作ガイド（文字だけ・ページ送り）。文面は Resources/Json/UI/ControlGuide.json。
@@ -32,7 +35,7 @@ public:
 	/// <param name="actions">入力アクション（nullptr なら何もしない）</param>
 	/// <param name="pointer">マウスの状態（nullptr ならマウスは使わない。左クリックで次のページ）</param>
 	/// <returns>MenuConfirm / MenuCancel で閉じたら Closed。それ以外は None</returns>
-	Result Update(InputActionMap* actions, const UIPointer* pointer);
+	Result Update(ArcanaEngine::InputActionMap* actions, const UIPointer* pointer);
 	/// <summary>暗いパネルと今のページ（表・本文・ページ番号）を TextRenderer に積む（開いていなければ何もしない）</summary>
 	/// <param name="screenW">UI 座標の画面の幅</param>
 	/// <param name="screenH">UI 座標の画面の高さ</param>
@@ -59,12 +62,12 @@ private:
 	void TurnPage(int step);
 	/// <summary>表示を合わせる機器（最後に入力があった機器）を返す</summary>
 	/// <returns>入力アクションをまだ受け取っていなければ KeyboardMouse</returns>
-	InputDeviceKind GetDevice() const;
+	ArcanaEngine::InputDeviceKind GetDevice() const;
 
 	std::string title_ = "操作ガイド";
 	std::vector<std::string> columns_{ "動作", "キーボード・マウス", "ゲームパッド" };
 	std::vector<Page> pages_;
 	int pageIndex_ = 0;
 	bool open_ = false;
-	const InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
+	const ArcanaEngine::InputActionMap* actions_ = nullptr;   // 最後に Update で受け取った入力アクション（持ち主は InputManager）
 };

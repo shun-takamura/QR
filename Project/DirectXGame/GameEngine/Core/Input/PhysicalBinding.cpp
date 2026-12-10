@@ -7,6 +7,8 @@
 
 #include <array>
 
+namespace ArcanaEngine {
+
 namespace {
 
 	struct NameCodePair {
@@ -299,3 +301,5 @@ bool PhysicalBinding::IsKind(InputDeviceKind kind) const {
 		return false;
 	}
 }
+
+} // namespace ArcanaEngine

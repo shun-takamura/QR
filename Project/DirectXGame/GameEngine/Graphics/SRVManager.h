@@ -4,6 +4,8 @@
 #include <cassert>
 #include <queue>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class DirectXCore;
 
@@ -108,3 +110,4 @@ public:
 
 };
 
+} // namespace ArcanaEngine

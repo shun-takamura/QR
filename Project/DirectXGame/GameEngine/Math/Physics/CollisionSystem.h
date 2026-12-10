@@ -4,6 +4,8 @@
 
 #include "Collider.h"
 
+namespace ArcanaEngine {
+
 class IImGuiEditable;
 
 /// <summary>
@@ -112,3 +114,5 @@ private:
 
 	static CollisionHostHooks hostHooks_;
 };
+
+} // namespace ArcanaEngine

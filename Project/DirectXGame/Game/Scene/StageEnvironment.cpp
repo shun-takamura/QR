@@ -20,6 +20,8 @@
 #include "imgui.h"
 #include "Easing.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 
 	constexpr const char* kCloudNoisePath = "Resources/Textures/Cloud/cloud_noise.dds";

@@ -20,6 +20,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	enum RootParam : UINT {
 		kRootTransform = 0,    // VS b0
@@ -562,3 +564,5 @@ void LiquidGlassSphere::OnImGui()
 	}
 #endif
 }
+
+} // namespace ArcanaEngine
