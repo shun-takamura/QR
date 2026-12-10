@@ -34,19 +34,19 @@ void InputManager::Initialize(WindowsApplication* winApp) {
 	//==============================
 
 	// キーボード
-	keyboard_ = new KeyboardInput();
+	keyboard_ = std::make_unique<KeyboardInput>();
 	keyboard_->Initialize(winApp, directInput_.Get());
 
 	// マウス
-	mouse_ = new MouseInput();
+	mouse_ = std::make_unique<MouseInput>();
 	mouse_->Initialize(winApp, directInput_.Get());
 
 	// コントローラー（XInputなのでDirectInput不要）
-	controller_ = new ControllerInput(0);
+	controller_ = std::make_unique<ControllerInput>(0);
 
-	// 論理アクション層
-	actionMap_ = new InputActionMap();
-	actionMap_->SetDevices(keyboard_, mouse_, controller_);
+	// 論理アクション層（デバイスは借りるだけ）
+	actionMap_ = std::make_unique<InputActionMap>();
+	actionMap_->SetDevices(keyboard_.get(), mouse_.get(), controller_.get());
 }
 
 void InputManager::Update() {
@@ -73,25 +73,14 @@ void InputManager::Update() {
 }
 
 void InputManager::Finalize() {
-	if (actionMap_) {
-		delete actionMap_;
-		actionMap_ = nullptr;
-	}
+	// デバイスを借りているアクション層を先に解放する
+	actionMap_.reset();
 
-	// 各デバイスの解放
-	if (controller_) {
-		delete controller_;
-		controller_ = nullptr;
-	}
-	if (mouse_) {
-		delete mouse_;
-		mouse_ = nullptr;
-	}
-	if (keyboard_) {
-		delete keyboard_;
-		keyboard_ = nullptr;
-	}
+	// 各デバイスの解放（DirectInput より先に、作った時と逆の順で）
+	controller_.reset();
+	mouse_.reset();
+	keyboard_.reset();
 
-	// DirectInputの解放（ComPtrなので自動解放されるが明示的にリセット）
+	// DirectInputの解放（ComPtrなので自動解放されるが、デバイスの後に手放すよう明示的にリセット）
 	directInput_.Reset();
 }

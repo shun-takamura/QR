@@ -515,7 +515,7 @@ protected:
 	template <class T>
 	void DeferDelete(std::unique_ptr<T> object) {
 		if (object) {
-			deferredDeletes_.emplace_back(std::shared_ptr<T>(object.release()));
+			deferredDeletes_.emplace_back(std::shared_ptr<T>(std::move(object)));
 		}
 	}
 

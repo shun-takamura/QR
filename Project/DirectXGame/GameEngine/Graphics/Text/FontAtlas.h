@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -20,6 +21,12 @@ public:
 		float advance = 0.0f;                              // 次グリフへの進み（ピクセル）
 		bool  valid = false;
 	};
+
+	/// <summary>何もしない（中身を隠した FontInfoStorage を unique_ptr で持つため、.cpp で定義する）</summary>
+	FontAtlas();
+
+	/// <summary>フォント情報とアトラスを解放する（FontInfoStorage の中身が見える .cpp で定義する）</summary>
+	~FontAtlas();
 
 	/// <summary>
 	/// TTF を読み込んでフォントの寸法を求め、R8_UNORM のアトラステクスチャ（DEFAULT ヒープ）と SRV を作る
@@ -84,7 +91,7 @@ private:
 
 	std::vector<uint8_t> ttfData_; // TTF 全データ
 	struct FontInfoStorage;
-	FontInfoStorage* fontInfo_ = nullptr; // pImpl 風（stb_truetype 型を隠す）
+	std::unique_ptr<FontInfoStorage> fontInfo_; // pImpl 風（stb_truetype 型を隠す）
 
 	int pixelHeight_ = 32;
 	int atlasSize_ = 1024;

@@ -14,6 +14,7 @@
 2. [調整データの外部ファイル化](#2-調整データの外部ファイル化)
 3. [関数化](#3-関数化)
 4. [引数の const 参照](#4-引数の-const-参照)
+5. [new/delete 禁止](#5-newdelete-禁止)
 
 ---
 
@@ -333,3 +334,66 @@
   - 仮想関数の引数（`IBossState::OnEnter` の `BossStateContext&` など）。派生クラスで書き換えるので、基底の署名に合わせる。
   - 中身がまだ無い関数（`SpringBone::Update`・`VerletSolver::Step`）。中を作る時に書き換える引数。
   - `Visit` / `VisitTuning` の `Visitor&`・`Self&`。読む時は書き込み先になる。
+
+---
+
+## 5. new/delete 禁止
+
+### 決まり
+
+- **自分のコードに `new` / `delete`（`new[]` / `delete[]` も）を書かない。** メモリの持ち主はスマートポインタかコンテナにして、解放は持ち主が消える時に自動で行う。
+- **持ち主が 1 人なら `std::unique_ptr`、作る時は `std::make_unique`。** `std::unique_ptr<T>(new T)` や `reset(new T)` は書かない。
+- **何個も持つなら `std::vector`（`std::vector<std::unique_ptr<T>>`）。** 配列を `new[]` しない。
+- **`std::shared_ptr` は、持ち主が本当に何人もいる時だけ使う。** `unique_ptr` で足りる所を `shared_ptr` にしない。
+- **借りる側は生ポインタ（`get()` で取り出した物）か参照で受け、絶対に解放しない。** 生ポインタは「借りているだけ」という意味にする。
+- **所有権を渡す時は `std::move`。** `release()` で生ポインタにしてから別のスマートポインタへ入れ直さない（その間は持ち主がいない）。
+- **COM（DirectX・DXC・DirectInput など）は `Microsoft::WRL::ComPtr` で持つ。** `->Release()` を手で呼ばない。
+- **解放の順番に意味がある物は、`Finalize`・デストラクタで `reset()` / `Reset()` を並べて順番を書く。** メンバの並びの逆順に頼らない。
+
+### なぜ
+
+- 人は `delete` を忘れる。早く `return` する道・失敗した時の道が増えるほど、どこかで漏れる（実際に、`CompileShader` のエラーの blob は解放されていなかった）。
+- 生ポインタのメンバは、コピーされると 2 回 `delete` される。`unique_ptr` ならコピーがコンパイルで止まる。
+- 型を見れば持ち主が分かる。`unique_ptr` は持ち主、生ポインタは借りているだけ、`shared_ptr` は何人かで持つ。
+- `shared_ptr` は参照カウントを足し引きする分だけ遅く、持ち主もあいまいになる。
+
+### やり方
+
+1. **探す**
+   - `\bnew\b` と `\bdelete\b` を grep する（`= delete` は除く）。`externals/` と、提出用に書き出した写し（`tools/PortfolioPipeline/Generated/`）は見ない。
+   - 手で呼んでいる `->Release()` も探す（自作クラスの `Release()` 関数は別物なので除く）。
+2. **メンバの `new` → `unique_ptr`**
+   - `T* x_ = nullptr;` を `std::unique_ptr<T> x_;` にし、`new T(...)` を `std::make_unique<T>(...)` にする。
+   - Getter は `x_.get()` を返す。呼ぶ側は生ポインタのまま変えなくてよい。
+   - `delete x_; x_ = nullptr;` は `x_.reset();` にする。`if (x_)` の確かめは要らない。
+3. **前方宣言の型・pImpl**
+   - 中身の見えない型を `unique_ptr` で持つクラスは、コンストラクタとデストラクタを .h で宣言だけして、.cpp に `= default` で定義する。
+   - .h で `= default` にすると、そのクラスを作る・壊す .cpp のすべてで中身が要り、`can't delete an incomplete type` になる（コンストラクタも、例外で巻き戻す時に壊すので同じ）。
+4. **持ち主を変える**
+   - `unique_ptr` から `shared_ptr` へは `std::shared_ptr<T>(std::move(p))`。コンテナの要素なら `std::move(*it)`。
+   - 引数で受け取って持つ時は、`std::unique_ptr<T>` を値で受けて `std::move` でメンバにしまう（第 4 章）。
+5. **COM**
+   - ローカル変数も `ComPtr<T> x;` にし、作る関数には `&x`（または `IID_PPV_ARGS(&x)`）を渡す。最後の `->Release()` は消す。
+   - 呼び出し側へ返す時は `ComPtr<T>` で返し、受け取った側が `std::move` でしまう。`Attach` / `Detach` で生ポインタを渡し合わない。
+   - 共有している COM を受け取った時は、`ComPtr` に入れれば参照が 1 つ増え、解放で 1 つ減る。「自分で作ったか」の旗で解放を分けなくてよい。
+6. **解放の順番を残す**
+   - DirectX の終了処理や、ほかの物を借りている物は、`Finalize` で `reset()` を並べて順番を書く。並べ替えない。
+
+### このプロジェクトでの例
+
+- **メンバを `unique_ptr` に**：`InputManager` の `keyboard_`・`mouse_`・`controller_`・`actionMap_`。`Finalize` で「アクション層（デバイスを借りる）→ コントローラー → マウス → キーボード → DirectInput」の順に `reset()` する。
+- **pImpl**：`FontAtlas` の `fontInfo_`（stb_truetype の型を .h に出さない）。コンストラクタとデストラクタは `FontAtlas.cpp` で `= default`。
+- **前方宣言の型**：`Framework` の `unique_ptr<AbstractSceneFactory>`（コンストラクタとデストラクタは `Framework.cpp`）。
+- **`release()` をやめて `move`**：`Scene::DeferDelete` と `Remove…` 系（`deferredDeletes_` へ `std::shared_ptr<T>(std::move(*it))` で移す）。
+- **COM を `ComPtr` に**：`MouseInput` の `directInput_`・`mouse_`（`ownsDirectInput_` の旗を廃止）、`DirectXCore::CompileShader` / `LoadShaderBlobUncached`（`ComPtr<IDxcBlob>` で返し、`LoadShaderBlob` のキャッシュが `std::move` で持つ）。
+- **正当な `shared_ptr`**：`AnimatedMeshCache`（キャッシュと各モデルで同じメッシュを持つ）、`ScenePreloader`（別スレッドと受け渡す）、`SurfaceSnap`（別スレッドで作る三角形の格子）、`Scene::deferredDeletes_`（`shared_ptr<void>` で型を消して後回しに壊す）。
+
+### 対象外
+
+- **標準ライブラリの中**：`std::make_unique` / `std::make_shared` が中で `new` / `delete` するのはよい（自分のコードではない）。
+- **自作のメモリアロケーターの中身**（作る時は、その中だけ `new` / `delete` を使ってよい）。
+- **`get()` で生ポインタを取り出して貸すこと。** 借りた側は解放しない。
+- **外部の API が解放のしかたを決めている物**：`CommandLineToArgvW` の `LocalFree`（`Framework.cpp`・`Game.cpp`・`StagePlayScene.cpp`）、Media Foundation の `CoTaskMemFree`（`CameraCapture.cpp`・`SoundManager.cpp`）。`MFEnumDeviceSources` が返す `IMFActivate*` の配列も、決まりどおり要素を 1 つずつ `Release` してから配列を `CoTaskMemFree` する（`CameraCapture.cpp`）。
+- **`externals/` の外部ライブラリ**（DirectXTex・ImGui・DXC など）の中。
+- **永続マッピング**：`ID3D12Resource` を `Map` したまま `Unmap` しないのは、D3D12 で認められたやり方なので直さない。
+- **自作クラスの `Release()` という名前の関数**（`JustDodgeCameraPart::Release`・`SpriteManager::Release` など）。COM の `Release` ではない。

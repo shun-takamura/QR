@@ -600,7 +600,7 @@ IDxcBlob* DirectXCore::LoadShaderBlob(const std::wstring& hlslPath, const wchar_
     }
 
     const auto start = std::chrono::steady_clock::now();
-    IDxcBlob* blob = LoadShaderBlobUncached(hlslPath, profile);
+    Microsoft::WRL::ComPtr<IDxcBlob> blob = LoadShaderBlobUncached(hlslPath, profile);
     shaderStats_.loadMs += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     ++shaderStats_.loadCount;
 
@@ -608,21 +608,21 @@ IDxcBlob* DirectXCore::LoadShaderBlob(const std::wstring& hlslPath, const wchar_
         return nullptr;
     }
 
-    // 取得した参照はキャッシュへ移す（今までどおり呼び出し側は Release しない）。
+    // 取得した参照はキャッシュへ移す（持ち主はキャッシュ。呼び出し側は借りるだけで Release しない）。
     // 作り直したときの古い blob は、呼び出し側が持ち続けているかもしれないので手放さずに退避する
     ShaderCacheEntry& entry = shaderCache_[key];
     if (entry.blob) {
         retiredShaderBlobs_.push_back(std::move(entry.blob));
     }
-    entry.blob.Attach(blob);
+    entry.blob = std::move(blob);
     entry.hlslTime = hlslTime;
-    return blob;
+    return entry.blob.Get();
 }
 
-IDxcBlob* DirectXCore::LoadShaderBlobUncached(const std::wstring& hlslPath, const wchar_t* profile)
+Microsoft::WRL::ComPtr<IDxcBlob> DirectXCore::LoadShaderBlobUncached(const std::wstring& hlslPath, const wchar_t* profile)
 {
     // 事前コンパイル済み .cso を読む。無ければ空の blob を返す
-    auto tryLoadCso = [this](const std::wstring& hlsl) -> IDxcBlob* {
+    auto tryLoadCso = [this](const std::wstring& hlsl) -> Microsoft::WRL::ComPtr<IDxcBlob> {
         const std::wstring csoPath = ToCompiledShaderPath(hlsl);
         if (csoPath.empty()) {
             return nullptr;
@@ -645,10 +645,13 @@ IDxcBlob* DirectXCore::LoadShaderBlobUncached(const std::wstring& hlslPath, cons
         }
 
         // DXC のブロブとして包むことで、呼び出し側は .hlsl 経路と同じ扱いができる
-        IDxcBlobEncoding* blob = nullptr;
+        Microsoft::WRL::ComPtr<IDxcBlobEncoding> blob;
         HRESULT hr = dxcUtils_->CreateBlob(
             data.data(), static_cast<UINT32>(data.size()), DXC_CP_ACP, &blob);
-        return SUCCEEDED(hr) ? blob : nullptr;
+        if (FAILED(hr)) {
+            return nullptr;
+        }
+        return blob;
     };
 
     const bool hasHlsl = std::filesystem::exists(hlslPath);
@@ -660,12 +663,12 @@ IDxcBlob* DirectXCore::LoadShaderBlobUncached(const std::wstring& hlslPath, cons
         return CompileShader(hlslPath, profile);
     }
     // .hlsl が無い＝シェーダソースを含まない配布物を使っている。.cso で動かす
-    if (IDxcBlob* blob = tryLoadCso(hlslPath)) {
+    if (Microsoft::WRL::ComPtr<IDxcBlob> blob = tryLoadCso(hlslPath); blob) {
         return blob;
     }
 #else
     // Release / Development は .cso を優先する（起動時のコンパイル待ちを無くす）
-    if (IDxcBlob* blob = tryLoadCso(hlslPath)) {
+    if (Microsoft::WRL::ComPtr<IDxcBlob> blob = tryLoadCso(hlslPath); blob) {
         return blob;
     }
     // .cso が用意されていない構成でも、ソースがあれば動くようフォールバックする。
@@ -685,7 +688,7 @@ IDxcBlob* DirectXCore::LoadShaderBlobUncached(const std::wstring& hlslPath, cons
     FatalShaderError(L"シェーダが見つかりません（.hlsl も .cso も無い）", hlslPath, E_FAIL);
 }
 
-IDxcBlob* DirectXCore::CompileShader(const std::wstring& filePath, const wchar_t* profile)
+Microsoft::WRL::ComPtr<IDxcBlob> DirectXCore::CompileShader(const std::wstring& filePath, const wchar_t* profile)
 {
     //=========================
    // 1.hlslファイルを読み込む
@@ -694,7 +697,7 @@ IDxcBlob* DirectXCore::CompileShader(const std::wstring& filePath, const wchar_t
     Log(ConvertString(std::format(L"Begin CompileShader,path:{},profile:{}\n", filePath, profile)));
 
     // hlslファイルを読み込む
-    IDxcBlobEncoding* shaderSource = nullptr;
+    Microsoft::WRL::ComPtr<IDxcBlobEncoding> shaderSource;
     HRESULT hr = dxcUtils_->LoadFile(filePath.c_str(), nullptr, &shaderSource);
 
     // 読めなかったら止める。
@@ -724,7 +727,7 @@ IDxcBlob* DirectXCore::CompileShader(const std::wstring& filePath, const wchar_t
     };
 
     // 実際にShaderをコンパイル
-    IDxcResult* shaderResult = nullptr;
+    Microsoft::WRL::ComPtr<IDxcResult> shaderResult;
     hr = dxcCompiler_->Compile(
         &shaderSourceBuffer,        // 読み込んだファイル
         arguments,                  // コンパイルオプション
@@ -740,7 +743,7 @@ IDxcBlob* DirectXCore::CompileShader(const std::wstring& filePath, const wchar_t
     // 警告、エラーが出ていないか確認
     //=============================
     // 警告、エラーが出たらログに出力し停止
-    IDxcBlobUtf8* shaderError = nullptr;
+    Microsoft::WRL::ComPtr<IDxcBlobUtf8> shaderError;
     shaderResult->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&shaderError), nullptr);
     if (shaderError != nullptr && shaderError->GetStringLength() != 0) {
 
@@ -755,18 +758,14 @@ IDxcBlob* DirectXCore::CompileShader(const std::wstring& filePath, const wchar_t
     // Compile結果を受け取って返す
     //==============================
     // コンパイル結果から実行用のバイナリ部分を取得
-    IDxcBlob* shaderBlob = nullptr;
+    Microsoft::WRL::ComPtr<IDxcBlob> shaderBlob;
     hr = shaderResult->GetOutput(DXC_OUT_OBJECT, IID_PPV_ARGS(&shaderBlob), nullptr);
     assert(SUCCEEDED(hr));
 
     // 成功したログを出力
     Log(ConvertString(std::format(L"Compile Succeeded, path{},profile:{}\n", filePath, profile)));
 
-    // 使用済みリソースの解放
-    shaderSource->Release();
-    shaderResult->Release();
-
-    // 実行用のバイナリを返却
+    // 実行用のバイナリを返却（読み込んだソース・コンパイル結果・エラーの blob は ComPtr が関数の終わりで解放する）
     return shaderBlob;
 
 }

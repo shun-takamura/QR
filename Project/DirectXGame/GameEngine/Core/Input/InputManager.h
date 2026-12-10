@@ -11,6 +11,8 @@
 // ComPtr
 #include <wrl.h>
 
+#include <memory>
+
 // 前方宣言
 class WindowsApplication;
 class KeyboardInput;
@@ -50,19 +52,19 @@ public:
 
 	/// <summary>キーボード入力</summary>
 	/// <returns>キーボード（Initialize 前・Finalize 後は nullptr）</returns>
-	KeyboardInput* GetKeyboard() const { return keyboard_; }
+	KeyboardInput* GetKeyboard() const { return keyboard_.get(); }
 
 	/// <summary>マウス入力</summary>
 	/// <returns>マウス（Initialize 前・Finalize 後は nullptr）</returns>
-	MouseInput* GetMouse() const { return mouse_; }
+	MouseInput* GetMouse() const { return mouse_.get(); }
 
 	/// <summary>コントローラー入力</summary>
 	/// <returns>コントローラー（Initialize 前・Finalize 後は nullptr）</returns>
-	ControllerInput* GetController() const { return controller_; }
+	ControllerInput* GetController() const { return controller_.get(); }
 
 	/// <summary>論理アクションマップ（キーコンフィグ経由のゲーム入力の問い合わせ先）</summary>
 	/// <returns>アクションマップ（Initialize 前・Finalize 後は nullptr）</returns>
-	InputActionMap* GetActionMap() const { return actionMap_; }
+	InputActionMap* GetActionMap() const { return actionMap_.get(); }
 
 	//====================
 	// DirectInputの取得（内部用）
@@ -78,11 +80,11 @@ private:
 	// DirectInput（1つだけ作成して共有）
 	ComPtr<IDirectInput8> directInput_ = nullptr;
 
-	// 各入力デバイス
-	KeyboardInput* keyboard_ = nullptr;
-	MouseInput* mouse_ = nullptr;
-	ControllerInput* controller_ = nullptr;
+	// 各入力デバイス（持ち主は InputManager。ほかへは Get～ で生ポインタを貸す）
+	std::unique_ptr<KeyboardInput> keyboard_;
+	std::unique_ptr<MouseInput> mouse_;
+	std::unique_ptr<ControllerInput> controller_;
 
-	// 論理アクション層（キーコンフィグ経由のゲーム入力）
-	InputActionMap* actionMap_ = nullptr;
+	// 論理アクション層（キーコンフィグ経由のゲーム入力。デバイスを借りるので、デバイスより先に解放する）
+	std::unique_ptr<InputActionMap> actionMap_;
 };

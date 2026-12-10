@@ -19,18 +19,14 @@ MouseInput::MouseInput() {
 MouseInput::~MouseInput() {
 	ReleaseCursorClip();
 
-	// マウスデバイスの解放
+	// マウスデバイスの解放（DirectInput より先に手放す）
 	if (mouse_) {
 		mouse_->Unacquire();
-		mouse_->Release();
-		mouse_ = nullptr;
 	}
+	mouse_.Reset();
 
-	// DirectInputの解放（自分で作成した場合のみ）
-	if (ownsDirectInput_ && directInput_) {
-		directInput_->Release();
-		directInput_ = nullptr;
-	}
+	// DirectInputの参照を手放す（共有している時は参照が 1 つ減るだけで、持ち主の分は残る）
+	directInput_.Reset();
 }
 
 void MouseInput::Initialize(WindowsApplication* winApp, IDirectInput8* directInput) {
@@ -49,11 +45,9 @@ void MouseInput::Initialize(WindowsApplication* winApp, IDirectInput8* directInp
 			nullptr
 		);
 		assert(SUCCEEDED(hr));
-		ownsDirectInput_ = true;
 	} else {
-		// 渡されたDirectInputを使用
+		// 渡されたDirectInputを使用（ComPtr に入れると参照が 1 つ増え、解放で 1 つ減る）
 		directInput_ = directInput;
-		ownsDirectInput_ = false;
 	}
 
 	// マウスデバイスの生成

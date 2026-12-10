@@ -340,8 +340,8 @@ public:
 	/// </summary>
 	/// <param name="filePath">.hlsl のパス</param>
 	/// <param name="profile">vs_6_0 / ps_6_0 / cs_6_0 など</param>
-	/// <returns>コンパイル結果（所有権は呼び出し側）</returns>
-	IDxcBlob* CompileShader(const std::wstring& filePath, const wchar_t* profile);
+	/// <returns>コンパイル結果</returns>
+	Microsoft::WRL::ComPtr<IDxcBlob> CompileShader(const std::wstring& filePath, const wchar_t* profile);
 
 	/// <summary>記述子ヒープを作る（失敗は assert）</summary>
 	/// <param name="device">作るデバイス</param>
@@ -359,8 +359,8 @@ private:
 	/// <summary>キャッシュを通さずにシェーダのバイナリを得る（Debug は .hlsl 優先、それ以外は .cso 優先）</summary>
 	/// <param name="hlslPath">.hlsl のパス</param>
 	/// <param name="profile">vs_6_0 / ps_6_0 / cs_6_0 など</param>
-	/// <returns>シェーダのバイナリ（所有権は呼び出し側。.cso を DXC で包めなかった時は nullptr）</returns>
-	IDxcBlob* LoadShaderBlobUncached(const std::wstring& hlslPath, const wchar_t* profile);
+	/// <returns>シェーダのバイナリ（.cso を DXC で包めなかった時は空）</returns>
+	Microsoft::WRL::ComPtr<IDxcBlob> LoadShaderBlobUncached(const std::wstring& hlslPath, const wchar_t* profile);
 
 	/// <summary>DXGI ファクトリを作る</summary>
 	void CreateFactory();

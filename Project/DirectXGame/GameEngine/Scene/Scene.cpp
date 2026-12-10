@@ -409,7 +409,7 @@ void Scene::RemoveDynamicObject(const std::string& name) {
 	auto it = std::find_if(object3DInstances_.begin(), object3DInstances_.end(),
 		[&name](const std::unique_ptr<Object3DInstance>& o) { return o->GetName() == name; });
 	if (it != object3DInstances_.end()) {
-		deferredDeletes_.emplace_back(std::shared_ptr<Object3DInstance>(it->release()));
+		deferredDeletes_.emplace_back(std::shared_ptr<Object3DInstance>(std::move(*it)));
 		object3DInstances_.erase(it);
 	}
 }
@@ -434,7 +434,7 @@ void Scene::RemoveDynamicSprite(const std::string& name) {
 	auto it = std::find_if(dynamicSprites_.begin(), dynamicSprites_.end(),
 		[&name](const std::unique_ptr<SpriteInstance>& s) { return s->GetName() == name; });
 	if (it != dynamicSprites_.end()) {
-		deferredDeletes_.emplace_back(std::shared_ptr<SpriteInstance>(it->release()));
+		deferredDeletes_.emplace_back(std::shared_ptr<SpriteInstance>(std::move(*it)));
 		dynamicSprites_.erase(it);
 	}
 }
@@ -460,7 +460,7 @@ void Scene::RemoveDynamicAnimated(const std::string& name) {
 	auto it = std::find_if(dynamicAnimated_.begin(), dynamicAnimated_.end(),
 		[&name](const std::unique_ptr<AnimatedObject3DInstance>& a) { return a->GetName() == name; });
 	if (it != dynamicAnimated_.end()) {
-		deferredDeletes_.emplace_back(std::shared_ptr<AnimatedObject3DInstance>(it->release()));
+		deferredDeletes_.emplace_back(std::shared_ptr<AnimatedObject3DInstance>(std::move(*it)));
 		dynamicAnimated_.erase(it);
 	}
 }
@@ -492,7 +492,7 @@ bool Scene::ReleaseDynamicEntity(IImGuiEditable* e) {
 		auto it = std::find_if(dynamicPrimitives_.begin(), dynamicPrimitives_.end(),
 			[e](const std::unique_ptr<PrimitiveInstance>& p) { return p.get() == e; });
 		if (it != dynamicPrimitives_.end()) {
-			deferredDeletes_.emplace_back(std::shared_ptr<PrimitiveInstance>(it->release()));
+			deferredDeletes_.emplace_back(std::shared_ptr<PrimitiveInstance>(std::move(*it)));
 			dynamicPrimitives_.erase(it);
 			return true;
 		}
@@ -502,7 +502,7 @@ bool Scene::ReleaseDynamicEntity(IImGuiEditable* e) {
 		auto it = std::find_if(object3DInstances_.begin(), object3DInstances_.end(),
 			[e](const std::unique_ptr<Object3DInstance>& p) { return p.get() == e; });
 		if (it != object3DInstances_.end()) {
-			deferredDeletes_.emplace_back(std::shared_ptr<Object3DInstance>(it->release()));
+			deferredDeletes_.emplace_back(std::shared_ptr<Object3DInstance>(std::move(*it)));
 			object3DInstances_.erase(it);
 			return true;
 		}
@@ -512,7 +512,7 @@ bool Scene::ReleaseDynamicEntity(IImGuiEditable* e) {
 		auto it = std::find_if(dynamicAnimated_.begin(), dynamicAnimated_.end(),
 			[e](const std::unique_ptr<AnimatedObject3DInstance>& p) { return p.get() == e; });
 		if (it != dynamicAnimated_.end()) {
-			deferredDeletes_.emplace_back(std::shared_ptr<AnimatedObject3DInstance>(it->release()));
+			deferredDeletes_.emplace_back(std::shared_ptr<AnimatedObject3DInstance>(std::move(*it)));
 			dynamicAnimated_.erase(it);
 			return true;
 		}
@@ -573,7 +573,7 @@ void Scene::RemoveDynamicPrimitive(const std::string& name) {
 		[&name](const std::unique_ptr<PrimitiveInstance>& p) { return p->GetName() == name; });
 	if (it != dynamicPrimitives_.end()) {
 		// GPU 使用中対策で 1 フレーム遅延破棄
-		deferredDeletes_.emplace_back(std::shared_ptr<PrimitiveInstance>(it->release()));
+		deferredDeletes_.emplace_back(std::shared_ptr<PrimitiveInstance>(std::move(*it)));
 		dynamicPrimitives_.erase(it);
 	}
 }
