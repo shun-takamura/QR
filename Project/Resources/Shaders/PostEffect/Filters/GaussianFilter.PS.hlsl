@@ -1,4 +1,5 @@
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -14,11 +15,9 @@ cbuffer GaussianParams : register(b0)
     float sigma;
 };
 
-static const float PI = 3.14159265;
-
 float gauss(float x, float y, float sigma){
     float exponent = -(x * x + y * y) * rcp(2.0f * sigma * sigma);
-    float denominator = 2.0f * PI * sigma * sigma;
+    float denominator = 2.0f * kPi * sigma * sigma;
     return exp(exponent) * rcp(denominator);
 }
 

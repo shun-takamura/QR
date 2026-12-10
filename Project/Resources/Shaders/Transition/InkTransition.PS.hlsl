@@ -7,6 +7,30 @@
 #include "ScreenWater.hlsli"
 #include "InkShape.hlsli"
 
+// 時間で暗くしきる覆い具合
+static const float kToneDarkEnd = 0.9f;
+// 最後に全面を黒へ寄せ始める覆い具合
+static const float kFullCoverStart = 0.85f;
+// 墨の濃さから黒への寄り方・画面を覆う強さ
+static const float kInkDarkScale = 1.5f;
+static const float kInkCoverScale = 1.4f;
+// 雫の影：光と逆へずれる量・大きさ（最後の半径の倍率と、高い所で足す分）・ぼかし（最小と、高い所で足す分）・出きるまで
+static const float kShadowOffset = 0.06f;
+static const float kShadowRadiusScale = 1.5f;
+static const float kShadowRadiusGrow = 0.04f;
+static const float kShadowSoftMin = 0.01f;
+static const float kShadowSoftGrow = 0.05f;
+static const float kShadowFadeIn = 0.4f;
+// 雫のぼかし：落ち始め（最初の半径の倍率）と最後
+static const float kDropStartBlurScale = 0.6f;
+static const float kDropEndBlur = 0.002f;
+// 雫が出きるまで
+static const float kDropFadeIn = 0.25f;
+// 雫の照り：光の側へずれる量・大きさ（半径に対する割合）・明るさ
+static const float kGlintOffset = 0.45f;
+static const float kGlintRadius = 0.3f;
+static const float kGlintStrength = 0.8f;
+
 cbuffer InkParams : register(b0)
 {
     ScreenWaterParams gWater; // ScreenWaterSurface::ConstantsForGPU（32 バイト）
@@ -71,17 +95,17 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     toneParams.scale = gToneScale;
     toneParams.minTone = gToneMin;
     toneParams.depthDarken = gToneDepth;
-    toneParams.timeDarken = smoothstep(gToneDarkStart, 0.9f, gCoverage);
+    toneParams.timeDarken = smoothstep(gToneDarkStart, kToneDarkEnd, gCoverage);
 
     const float2 shape = InkShape(shapeParams, fromDrop, world);
     float ink = shape.x * InkTone(toneParams, world, shape.y, flow);
     // 最後は必ず全面黒へ（筋の隙間や角が残らないように）
-    ink = lerp(ink, 1.0f, smoothstep(0.85f, 1.0f, gCoverage));
+    ink = lerp(ink, 1.0f, smoothstep(kFullCoverStart, 1.0f, gCoverage));
     ink *= gFade;
 
     // 薄い所は青みのある墨色、濃い所は黒
-    const float3 inkColor = lerp(gThinColor, 0.0f.xxx, saturate(ink * 1.5f - 0.5f));
-    float3 color = lerp(scene.rgb, inkColor, saturate(ink * 1.4f));
+    const float3 inkColor = lerp(gThinColor, 0.0f.xxx, saturate(ink * kInkDarkScale - 0.5f));
+    float3 color = lerp(scene.rgb, inkColor, saturate(ink * kInkCoverScale));
 
     // 着水前：水面に落ちる雫の影（光と反対側から、着水点へ寄りながら締まる）
     const float2 toDrop = ToWidthSpace(gWater, uv) - ToWidthSpace(gWater, gDropCenter);
@@ -91,17 +115,17 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     if (gDropPhase >= 0.0f)
     {
         const float fall = gDropPhase * gDropPhase; // 落ちるほど速く近づく
-        const float2 shadowCenter = -gWater.lightDirection * (1.0f - fall) * 0.06f;
-        const float shadowRadius = gDropEndRadius * 1.5f + (1.0f - fall) * 0.04f;
-        const float shadowSoft = 0.01f + (1.0f - fall) * 0.05f;
+        const float2 shadowCenter = -gWater.lightDirection * (1.0f - fall) * kShadowOffset;
+        const float shadowRadius = gDropEndRadius * kShadowRadiusScale + (1.0f - fall) * kShadowRadiusGrow;
+        const float shadowSoft = kShadowSoftMin + (1.0f - fall) * kShadowSoftGrow;
         const float shadow = (1.0f - smoothstep(shadowRadius - shadowSoft, shadowRadius + shadowSoft, length(toDrop - shadowCenter)))
-                           * gShadowStrength * smoothstep(0.0f, 0.4f, gDropPhase);
+                           * gShadowStrength * smoothstep(0.0f, kShadowFadeIn, gDropPhase);
         color *= 1.0f - shadow;
 
         dropRadius = lerp(gDropStartRadius, gDropEndRadius, fall);
-        dropBlur = lerp(gDropStartRadius * 0.6f, 0.002f, fall);
+        dropBlur = lerp(gDropStartRadius * kDropStartBlurScale, kDropEndBlur, fall);
         dropAlpha = (1.0f - smoothstep(dropRadius - dropBlur, dropRadius + dropBlur, length(toDrop)))
-                  * smoothstep(0.0f, 0.25f, gDropPhase);
+                  * smoothstep(0.0f, kDropFadeIn, gDropPhase);
     }
 
     color = ApplyRippleHighlight(gWater, color, slope);
@@ -109,8 +133,8 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     // 雫は水面より上（空中）にあるので屈折も明暗も受けない。光の来る側に小さな照り
     if (dropAlpha > 0.0f)
     {
-        const float2 glintCenter = gWater.lightDirection * dropRadius * 0.45f;
-        const float glint = (1.0f - smoothstep(0.0f, dropRadius * 0.3f + dropBlur, length(toDrop - glintCenter))) * 0.8f;
+        const float2 glintCenter = gWater.lightDirection * dropRadius * kGlintOffset;
+        const float glint = (1.0f - smoothstep(0.0f, dropRadius * kGlintRadius + dropBlur, length(toDrop - glintCenter))) * kGlintStrength;
         color = lerp(color, glint.xxx, dropAlpha);
     }
 

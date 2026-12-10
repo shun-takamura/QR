@@ -7,6 +7,7 @@
 // RT は sRGB なので、入力は線形の色。明るさの計算は知覚上の値で行い、書き出す前に線形へ戻す。
 
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -38,8 +39,8 @@ cbuffer MonochromeParams : register(b0)
     float padding;
 };
 
-// BT.709 の輝度の重み
-static const float3 kLuminanceWeight = float3(0.2125f, 0.7154f, 0.0721f);
+// 輪郭を拾う畳み込みの大きさ（3x3）
+static const int kKernelSize = 3;
 // 線形 ⇔ 知覚上の明るさの変換に使うガンマ
 static const float kGamma = 2.2f;
 // 2 値の境目のぼかし幅（ジャギーを出さない最小限）
@@ -63,8 +64,8 @@ static const float2 kNoiseOctaveOffset = float2(17.3f, 41.7f);
 // 2 次元の位置から 0〜1 の疑似乱数を作る
 float Hash21(float2 p)
 {
-    p = frac(p * float2(123.34f, 456.21f));
-    p += dot(p, p + 45.32f);
+    p = frac(p * kHash2Scale);
+    p += dot(p, p + kHash2Offset);
     return frac(p.x * p.y);
 }
 
@@ -73,7 +74,7 @@ float ValueNoise(float2 p)
 {
     float2 i = floor(p);
     float2 f = frac(p);
-    float2 u = f * f * (3.0f - 2.0f * f);
+    float2 u = SmoothCurve01(f);
     float a = Hash21(i);
     float b = Hash21(i + float2(1.0f, 0.0f));
     float c = Hash21(i + float2(0.0f, 1.0f));
@@ -105,11 +106,11 @@ float DepthEdge(float2 uv, float2 texel)
     float centerZ = LinearDepth(centerNdc);
 
     float silhouette = 0.0f;
-    float invZ[3][3];
+    float invZ[kKernelSize][kKernelSize];
     [unroll]
-    for (int x = 0; x < 3; ++x) {
+    for (int x = 0; x < kKernelSize; ++x) {
         [unroll]
-        for (int y = 0; y < 3; ++y) {
+        for (int y = 0; y < kKernelSize; ++y) {
             float2 offset = float2((float) (x - 1), (float) (y - 1)) * texel * edgeWidth;
             float ndc = gDepthTexture.SampleLevel(gSamplerPoint, uv + offset, 0.0f);
             if (ndc >= kSkyDepth) {
@@ -142,7 +143,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     float4 color = gTexture.Sample(gSamplerLinear, input.texcoord);
 
     // 1. 知覚上の明るさにして、コントラストで明暗を強調する
-    float luminance = dot(color.rgb, kLuminanceWeight);
+    float luminance = dot(color.rgb, kLuminanceWeights);
     float perceptual = pow(saturate(luminance), 1.0f / kGamma);
     float gray = saturate((perceptual - midpoint) * contrast + midpoint);
 

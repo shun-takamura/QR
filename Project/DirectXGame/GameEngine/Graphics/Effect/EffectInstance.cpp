@@ -54,10 +54,10 @@ namespace {
     constexpr float kRibbonCenterV = 0.5f;
     constexpr float kRibbonEdgeV1 = 1.0f;
     // 帯の向きが決まらないときに横へ広げる基準の上方向
-    const Vector3 kRibbonFallbackUp = { 0.0f, 1.0f, 0.0f };
-    const Vector3 kRibbonFallbackSide = { 1.0f, 0.0f, 0.0f };
+    constexpr Vector3 kRibbonFallbackUp = { 0.0f, 1.0f, 0.0f };
+    constexpr Vector3 kRibbonFallbackSide = { 1.0f, 0.0f, 0.0f };
     // ビームの前（エフェクトのローカル +Z）
-    const Vector3 kBeamForward = { 0.0f, 0.0f, 1.0f };
+    constexpr Vector3 kBeamForward = { 0.0f, 0.0f, 1.0f };
     // ビームの区切りの寄せ方の下限（0 以下だと全部の点が先に寄る）
     constexpr float kMinSegmentPower = 0.1f;
 

@@ -21,15 +21,18 @@ cbuffer OutlineDepthParams : register(b0)
     float3 _padding;
 };
 
+// 輪郭を拾う畳み込みの大きさ（3x3）
+static const int kKernelSize = 3;
+
 // Prewittの横方向カーネル（3x3、合計0）
-static const float kPrewittHorizontalKernel[3][3] =
+static const float kPrewittHorizontalKernel[kKernelSize][kKernelSize] =
 {
     { -1.0f / 6.0f, 0.0f, 1.0f / 6.0f },
     { -1.0f / 6.0f, 0.0f, 1.0f / 6.0f },
     { -1.0f / 6.0f, 0.0f, 1.0f / 6.0f },
 };
 
-static const float kPrewittVerticalKernel[3][3] =
+static const float kPrewittVerticalKernel[kKernelSize][kKernelSize] =
 {
     { -1.0f / 6.0f, -1.0f / 6.0f, -1.0f / 6.0f },
     { 0.0f, 0.0f, 0.0f },
@@ -37,7 +40,7 @@ static const float kPrewittVerticalKernel[3][3] =
 };
 
 // 3x3カーネル分のオフセット（テクセル単位）
-static const float2 kIndex3x3[3][3] =
+static const float2 kIndex3x3[kKernelSize][kKernelSize] =
 {
     { float2(-1.0f, -1.0f), float2(0.0f, -1.0f), float2(1.0f, -1.0f) },
     { float2(-1.0f, 0.0f), float2(0.0f, 0.0f), float2(1.0f, 0.0f) },
@@ -54,10 +57,10 @@ PixelShaderOutput main(VertexShaderOutput input)
     float2 difference = float2(0.0f, 0.0f);
 
     [unroll]
-    for (int x = 0; x < 3; ++x)
+    for (int x = 0; x < kKernelSize; ++x)
     {
         [unroll]
-        for (int y = 0; y < 3; ++y)
+        for (int y = 0; y < kKernelSize; ++y)
         {
             float2 texcoord = input.texcoord + kIndex3x3[x][y] * uvStepSize;
 

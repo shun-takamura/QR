@@ -1,6 +1,8 @@
 #ifndef CLOUD_RAYMARCH_HLSLI
 #define CLOUD_RAYMARCH_HLSLI
 
+#include "../Common/ShaderMath.hlsli"
+
 // 雲海のレイマーチ（9_CloudRendering.md フェーズ3）。C++ は CloudRaymarcher。
 // 見た目は tools/Python で CPU 版（同じ式）を描いて詰めた。式を変えたら CPU 版と見比べる。
 //
@@ -33,6 +35,132 @@ static const int kShaftPointMax = 16;
 static const float kErosionContrast = 4.6f;
 // もこもこの陰影の強さの基準にするノイズの値（preview_cloud_raymarch.py の MOKO_NOISE_REF と同じ）
 static const float kMokoNoiseRef = 0.65f;
+
+//===================================
+// 形
+//===================================
+// 縦穴の壁の厚みの何倍までを壁の中とみなすか
+static const float kShaftWallReach = 1.5f;
+// 縦穴の壁のなじませ幅の下限 [m]
+static const float kMinShaftWallBlend = 1e-3f;
+// 穴の天井・床のノイズを雲海の形とずらす量
+static const float2 kCeilingNoiseOffset = float2(777.0f, 333.0f);
+static const float2 kFloorNoiseOffset = float2(-555.0f, 999.0f);
+// 空の色を読む向きの高さの下限（地平線の下を読まない）
+static const float kSkyMinElevation = 0.02f;
+// 侵食のノイズ 2 オクターブの重みと、2 段目の細かさ
+static const float kErosionOctave1Weight = 0.65f;
+static const float kErosionOctave2Weight = 0.35f;
+static const float kErosionOctave2Scale = 2.7f;
+// 雲海の上面：細かいノイズを形のノイズとずらす量
+static const float2 kHvDetailNoiseOffset = float2(0.517f, 0.263f);
+// 雲海の上面：ゆがみの 2 軸目のノイズをずらす量
+static const float kHvWarpNoiseOffset = 31.7f;
+// ノイズのテクスチャの大きさ [テクセル]（2D の形・3D の形・3D の細部）
+static const float kNoiseTextureSize = 512.0f;
+static const float kShape3DTextureSize = 128.0f;
+static const float kDetail3DTextureSize = 32.0f;
+// 3D ノイズの fBm の重み（2〜4 段目）
+static const float3 kFbmWeights = float3(0.625f, 0.25f, 0.125f);
+// ボリュームの高さの曲げ方（1 より小さいほど上まで濃い）
+static const float kVolHeightCurve = 0.7f;
+// これより濃い所は細部で削らない
+static const float kVolSolidDensity = 0.999f;
+// 細部で削るのをやめる距離 [m]
+static const float kDetailFadeDistance = 6000.0f;
+// 上の方ほど細部で削らない割合
+static const float kDetailTopFade = 0.6f;
+
+//===================================
+// 歩き方
+//===================================
+// 太陽側の遮りを調べる点の数
+static const int kOcclusionSampleCount = 3;
+// 歩幅を決める縮み方の下限（0 に近い所で遠くへ飛ばない）
+static const float kMinShrinkRate = 0.02f;
+// 雲海の上面：太陽側の濃さを積む点の数（gHvLightSteps の要素の数）
+static const int kHvLightStepCount = 4;
+// 当たった所を二分探索で詰める時に戻る距離 [m] と回数
+static const float kRefineBackDistance = 200.0f;
+static const int kRefineIterations = 8;
+// 雲海の上面：これより濃い点の色を最後の色として覚える
+static const float kHvColorDensity = 0.05f;
+// 雲海の上面：これより透けなくなったら歩くのをやめる
+static const float kHvOpaqueTransmittance = 0.02f;
+// 雲海の上面：最後の色と平均の色を混ぜきる不透明度
+static const float kHvMeanColorBlend = 0.01f;
+// ミップの 2 段目を読む混ぜ具合の下限
+static const float kMinMipBlend = 0.01f;
+// 1 歩で最低これだけ下りる [m]（浅い角度では層の中を水平に長く進むので、距離だけで歩幅を決めると歩数が足りなかった）
+static const float kMinDropPerStep = 1.2f;
+// 下りる速さの下限（水平に近い向きで歩幅が無限にならない）
+static const float kMinDescent = 0.03f;
+// 歩き始めを散らす黄金比の小数部
+static const float kGoldenRatioFraction = 0.61803399f;
+// これより濃ければ中身がある所とみなす
+static const float kVolMinDensity = 0.002f;
+// 何も無い所が続いた時に歩幅を広げていく量
+static const float kEmptyRunStep = 0.25f;
+// これより透けなくなったら歩くのをやめる
+static const float kOpaqueTransmittance = 0.01f;
+// 歩数を使い切った時、これより濃く積めていれば平均の色で残りを埋める
+static const float kMinFillAlpha = 0.02f;
+// マスクを読む距離 [m]（9km 周期なので画素の中ではほぼ一定）
+static const float kMaskSampleDistance = 1000.0f;
+// 前の歩の隙間がまだ無い（kFarSentinel のまま）とみなす大きさ
+static const float kUnsetGapThreshold = 1e8f;
+
+//===================================
+// 光
+//===================================
+// 後方散乱の g と、前方散乱へ混ぜる割合
+static const float kBackScatterG = -0.25f;
+static const float kBackScatterWeight = 0.25f;
+// 太陽側の 2 点の歩幅の単位（ふくらみの大きさ ÷ この値）
+static const float kVolLightStepDivisor = 80.0f;
+// 太陽側の 2 点の距離（歩幅の単位の何倍）
+static const float kVolLightNearStep = 8.0f;
+static const float kVolLightFarStep = 28.0f;
+// 雲海の大きな影：太陽側の 2 点の距離 [m] と重み
+static const float kMacroShadowNearDistance = 90.0f;
+static const float kMacroShadowNearWeight = 60.0f;
+static const float kMacroShadowFarDistance = 220.0f;
+static const float kMacroShadowFarWeight = 130.0f;
+// 多重散乱の近似の段の数と、段ごとに透過を強める割合
+static const int kMultiScatterOctaves = 3;
+static const float kMultiScatterExtinctionDecay = 0.35f;
+// Powder（薄い所が暗くなる）の効き方
+static const float kPowderStrength = 60.0f;
+// 空の光の届き方：上面からの深さで減る速さ
+static const float kSkyVisibilityFalloff = 1.5f;
+// 空の光が届かない所の影の色の明るさ
+static const float kAmbientShadowScale = 0.6f;
+// 太陽側を調べる距離の揺らぎ（最小と幅）と、それを散らすハッシュの係数
+static const float kLightJitterMin = 0.75f;
+static const float kLightJitterRange = 0.5f;
+static const float kLightJitterHashScale = 7.31f;
+static const float kLightJitterHashOffset = 0.37f;
+// 太陽の方を見た時のまぶしさの鋭さ
+static const float kSunGlowPower = 8.0f;
+
+//===================================
+// 確認用の表示（ImGui「Cloud Debug View」）の番号
+//===================================
+static const int kDebugViewOff = 0;
+static const int kDebugViewNormal = 1;               // 法線
+static const int kDebugViewSunFacing = 2;            // 法線の当たり
+static const int kDebugViewSunOcclusion = 3;         // 太陽側の遮り
+static const int kDebugViewValleyAo = 4;             // 谷の暗さ
+static const int kDebugViewHitDistance = 5;          // 当たった距離
+static const int kDebugViewHitHeight = 6;            // 当たった高さ
+static const int kDebugViewSurfaceLight = 7;         // 陰影の合計
+static const int kDebugViewSunTransmittance = 8;     // 太陽側の透過率
+static const int kDebugViewSkyLight = 9;             // 空の光だけ
+static const int kDebugViewDepth = 10;               // 代表の距離
+// 確認用の縞の間隔 [m]（距離・高さ・代表の距離）
+static const float kDebugDistanceStripe = 25.0f;
+static const float kDebugHeightStripe = 5.0f;
+static const float kDebugDepthStripe = 40.0f;
 
 // C++ の CloudRaymarcher::ConstantsForGPU と 1:1（16 バイト単位で並べてある）
 cbuffer CloudRaymarchParams : register(b0)
@@ -140,7 +268,7 @@ static bool sUseGrad = false;
 void SetFootprint(float3 dir, float t)
 {
     const float2 h = dir.xz;
-    const float2 fwd = h / max(length(h), 1e-4f);
+    const float2 fwd = h / max(length(h), kEpsilon);
     sFootprintA = float2(-fwd.y, fwd.x) * (t * gPixelAngle);
     sFootprintB = fwd * (t * gPixelAngle / max(abs(dir.y), gGrazingMin));
     sUseGrad = gAnisoEnabled != 0;
@@ -192,8 +320,8 @@ float CloudCoverage(float2 xz, float distance)
 // 3D の勾配ノイズ（B' の縁の侵食用）。テクスチャを増やさないよう計算で作る
 float3 Hash33(float3 p)
 {
-    p = frac(p * float3(0.1031f, 0.1030f, 0.0973f));
-    p += dot(p, p.yxz + 33.33f);
+    p = frac(p * kHash3Scale);
+    p += dot(p, p.yxz + kHash3Offset);
     return frac((p.xxy + p.yxx) * p.zyx) * 2.0f - 1.0f;
 }
 
@@ -201,7 +329,7 @@ float GradientNoise3D(float3 p)
 {
     const float3 i = floor(p);
     const float3 f = frac(p);
-    const float3 u = f * f * (3.0f - 2.0f * f);
+    const float3 u = SmoothCurve01(f);
     float n = 0.0f;
     [unroll] for (int z = 0; z < 2; ++z)
     [unroll] for (int y = 0; y < 2; ++y)
@@ -221,13 +349,13 @@ float GradientNoise3D(float3 p)
 // 降下の線（折れ線）までの距離と最近点
 float ShaftClosest(float3 p, out float3 closest)
 {
-    float best = 1e9f;
+    float best = kFarSentinel;
     closest = p;
     [loop] for (int i = 0; i + 1 < gShaftCount; ++i)
     {
         const float3 a = gShaftPoints[i].xyz;
         const float3 ab = gShaftPoints[i + 1].xyz - a;
-        const float t = saturate(dot(p - a, ab) / max(dot(ab, ab), 1e-3f));
+        const float t = saturate(dot(p - a, ab) / max(dot(ab, ab), kEpsilonLoose));
         const float3 c = a + ab * t;
         const float d = length(p - c);
         if (d < best)
@@ -248,7 +376,7 @@ float ShaftDistance(float3 p)
 // 上面の高さ H = 最高点 − 深さ × 補正値 / ノイズ（ノイズ × 濃さ = 補正値 の所。穴は含まない）
 float SurfaceHeight(float2 xz, float distance)
 {
-    const float noise = max(CloudNoise(xz, distance), 1e-3f);
+    const float noise = max(CloudNoise(xz, distance), kEpsilonLoose);
     return gTop - min(gSeaDepth * CloudCoverage(xz, distance) / noise, gSeaDepth);
 }
 
@@ -256,13 +384,13 @@ float SurfaceHeight(float2 xz, float distance)
 bool InHoleRegion(float3 p, out float3 closest, out float d)
 {
     closest = p;
-    d = 1e9f;
+    d = kFarSentinel;
     if (gShaftCount < 2 || any(p < gShaftMin) || any(p > gShaftMax))
     {
         return false;
     }
     d = ShaftClosest(p, closest);
-    return d < gShaftRadius + gShaftWallDepth * 1.5f;
+    return d < gShaftRadius + gShaftWallDepth * kShaftWallReach;
 }
 
 // 穴の外側の雲（> 0 で雲）。壁・天井・床をそれぞれ雲海の式で作り、どれかが雲なら雲
@@ -272,17 +400,17 @@ float HoleOver(float3 p, float distance, float3 closest, float d)
     const float kd = distance * k;
     // 壁：ノイズは壁に沿った座標で引く。ZY 面と XY 面を壁の向きで混ぜる（角度で巻くと継ぎ目が出る）
     const float2 outward = abs((p - closest).xz);
-    const float2 blend = outward / max(outward.x + outward.y, 1e-3f);
+    const float2 blend = outward / max(outward.x + outward.y, kEpsilonLoose);
     const float wallNoise = CloudNoise(float2(p.z, p.y) * k, kd) * blend.x + CloudNoise(float2(p.x, p.y) * k, kd) * blend.y;
     const float wallOver = (wallNoise * saturate((d - gShaftRadius) / gShaftWallDepth) - gCoverage) * gSharpness;
     // 天井：その場所の上面から gCapTop 下。上ほど濃い（ノイズは場所をずらして上面と別の模様に）
     const float ceiling = SurfaceHeight(p.xz, distance) - gCapTop;
-    const float ceilNoise = CloudNoise(p.xz * k + float2(777.0f, 333.0f), kd);
+    const float ceilNoise = CloudNoise(p.xz * k + kCeilingNoiseOffset, kd);
     const float ceilOver = (ceilNoise * saturate((p.y - ceiling) / gCapDepth) - gCoverage) * gSharpness;
     // 床：下面から gCapBottom 上より下は詰まった雲、こぶはその上へ gFloorDepth で盛り上がる。床は抜ける時に白くなる区間なので天井より薄くする。
     // （床の高さから下へ濃くする形だと、ふたが gCapDepth より薄い時に濃さが足りず、床が隙間だらけで地形が透けた）
     const float floorY = gBottom + gCapBottom;
-    const float floorNoise = CloudNoise(p.xz * k + float2(-555.0f, 999.0f), kd);
+    const float floorNoise = CloudNoise(p.xz * k + kFloorNoiseOffset, kd);
     const float floorOver = (floorNoise * saturate((floorY + gFloorDepth - p.y) / gFloorDepth) - gCoverage) * gSharpness;
     return max(wallOver, max(ceilOver, floorOver));
 }
@@ -312,13 +440,13 @@ float CloudOver(float3 p, float distance)
 float PhaseHG(float cosTheta, float g)
 {
     const float g2 = g * g;
-    return (1.0f - g2) / pow(max(1.0f + g2 - 2.0f * g * cosTheta, 1e-4f), 1.5f);
+    return (1.0f - g2) / pow(max(1.0f + g2 - 2.0f * g * cosTheta, kHenyeyGreensteinMinDenominator), kHenyeyGreensteinPower);
 }
 
 // 雲の層 [gBottom, gTop] とレイの交わる区間。無ければ false
 bool IntersectSlab(float3 origin, float3 dir, out float tEnter, out float tExit)
 {
-    const float dy = (abs(dir.y) < 1e-5f) ? 1e-5f : dir.y;
+    const float dy = (abs(dir.y) < kEpsilonFine) ? kEpsilonFine : dir.y;
     const float tA = (gTop - origin.y) / dy;
     const float tB = (gBottom - origin.y) / dy;
     tEnter = max(min(tA, tB), 0.0f);
@@ -333,7 +461,7 @@ bool IntersectSlab(float3 origin, float3 dir, out float tEnter, out float tExit)
 // 水平線の空の色。雲海を見るレイは下向きなので、そのまま引くと cubemap の下半分（青）を拾って雲が水色に染まる
 float3 HorizonSky(float3 dir)
 {
-    return gSkyCube.SampleLevel(gLinearClampSampler, normalize(float3(dir.x, max(dir.y, 0.02f), dir.z)), 0).rgb;
+    return gSkyCube.SampleLevel(gLinearClampSampler, normalize(float3(dir.x, max(dir.y, kSkyMinElevation), dir.z)), 0).rgb;
 }
 
 // 空気遠近と遠くのフェード。color は線形、alpha は被覆率。
@@ -361,7 +489,7 @@ SurfaceFrame GetSurfaceFrame(float3 p, float distance)
 
     // 上面：高さ場 H = 最高点 − 深さ × 補正値 / ノイズ。法線は焼いた傾き（gShapeGrad / gMokoGrad）から作る。
     // 高さを差分して取ると、バイリニアの折れ目と BC4 の量子化の段差を拾って等高線のような縞が出た
-    const float n0 = max(CloudNoise(p.xz, distance), 1e-3f);
+    const float n0 = max(CloudNoise(p.xz, distance), kEpsilonLoose);
     const float coverage = CloudCoverage(p.xz, distance);
     const float fade = DetailFade(distance);
     // 形の傾きは gShapeGradLodBias 段粗く読む（5 オクターブの細かい成分が、谷で増幅されて縞を強めた）
@@ -381,7 +509,7 @@ SurfaceFrame GetSurfaceFrame(float3 p, float distance)
     // 谷：こぶの高さの範囲（ノイズ 1 〜 gNoiseFloor の面の高さ）の中で低いほど暗い。
     // 止まった点の高さではなくその場所の上面の高さで決める（遠くはレイが面の少し上で止まり、止まる高さが段々に変わる）
     const float depthMin = gSeaDepth * coverage;
-    const float depthMax = gSeaDepth * coverage / max(gNoiseFloor, 1e-3f);
+    const float depthMax = gSeaDepth * coverage / max(gNoiseFloor, kEpsilonLoose);
     const float surfaceY = min(p.y, SurfaceHeight(p.xz, distance));
     const float valley = saturate((gTop - surfaceY - depthMin) / max(depthMax - depthMin, 1.0f));
     float ao = 1.0f - gValley * pow(valley, gValleyPow);
@@ -394,13 +522,13 @@ SurfaceFrame GetSurfaceFrame(float3 p, float distance)
     {
         // 天井より下だけ（上面まで穴の陰影にすると、穴の真上だけ上面の色が周りと違って見えた）
         const float belowCeiling = saturate((SurfaceHeight(p.xz, distance) - gCapTop * 0.5f - p.y) / max(gCapTop * 0.5f, 1.0f));
-        f.wall = saturate((gShaftRadius + gShaftWallDepth * 1.5f - d) / max(gShaftWallBlend, 1e-3f)) * belowCeiling;
+        f.wall = saturate((gShaftRadius + gShaftWallDepth * kShaftWallReach - d) / max(gShaftWallBlend, kMinShaftWallBlend)) * belowCeiling;
         const float h = gNormalEps * 0.5f;
         const float3 grad = float3(
             CloudOver(p + float3(h, 0.0f, 0.0f), distance) - CloudOver(p - float3(h, 0.0f, 0.0f), distance),
             CloudOver(p + float3(0.0f, h, 0.0f), distance) - CloudOver(p - float3(0.0f, h, 0.0f), distance),
             CloudOver(p + float3(0.0f, 0.0f, h), distance) - CloudOver(p - float3(0.0f, 0.0f, h), distance));
-        normal = lerp(normal, -grad / max(length(grad), 1e-6f), f.wall);
+        normal = lerp(normal, -grad / max(length(grad), kEpsilonTiny), f.wall);
         // 穴の中の深さ（天井 → 床で 0 → 1）。深いほど空が見えず暗い。床が太陽で白く浮かないように
         const float holeDepth = saturate((SurfaceHeight(p.xz, distance) - gCapTop - p.y) / max(SurfaceHeight(p.xz, distance) - gCapTop - gBottom - gCapBottom, 1.0f));
         ao = lerp(ao, 1.0f - gShaftDarkness * sqrt(holeDepth), f.wall);
@@ -426,7 +554,7 @@ float OcclusionHeight(float2 xz, float distance)
     const float fade = DetailFade(distance);
     const float large = SampleRG(gNoise, xz * gShapeTiling + gShapeOffset, gShapeTiling, distance,
         fade * gDetailFadeLod + max(gShapeLodBias, kOcclusionLodBias)).r;
-    const float noise = max(lerp(gNoiseFloor, 1.0f, large), 1e-3f);
+    const float noise = max(lerp(gNoiseFloor, 1.0f, large), kEpsilonLoose);
     return gTop - min(gSeaDepth * CloudCoverage(xz, distance) / noise, gSeaDepth);
 }
 
@@ -439,12 +567,12 @@ float SurfaceOcclusion(float3 p, float distance, SurfaceFrame f)
     // 出発点も同じ粗い高さに置く（細かい起伏の上下で判定がぶれないように）
     const float3 base = float3(p.x, OcclusionHeight(p.xz, distance), p.z);
     float occ = 0.0f;
-    [unroll] for (int i = 1; i <= 3; ++i)
+    [unroll] for (int i = 1; i <= kOcclusionSampleCount; ++i)
     {
         const float3 q = base + gSunDirection * (gLightStep * i);
         occ += saturate((OcclusionHeight(q.xz, distance) - q.y) / gOcclusionSoft);
     }
-    occ *= 1.0f / 3.0f;
+    occ *= 1.0f / kOcclusionSampleCount;
     [branch]
     if (f.wall > 0.0f)
     {
@@ -473,14 +601,14 @@ void RefineSurfaceHit(float3 origin, float3 dir, float grazing, float prevT, flo
 {
     [unroll] for (int k = 0; k < 2; ++k)
     {
-        const float rate = (prevGap - gap) / max(t - prevT, 1e-3f); // 1m 進むごとに縮む高さの差
-        if (prevGap > 1e8f || rate <= 0.0f)
+        const float rate = (prevGap - gap) / max(t - prevT, kEpsilonLoose); // 1m 進むごとに縮む高さの差
+        if (prevGap > kUnsetGapThreshold || rate <= 0.0f)
         {
             return;
         }
         prevT = t;
         prevGap = gap;
-        t += gap / max(rate, 0.02f); // 縮み方がほぼ 0 の所で遠くへ飛ばない上限（0.5m の差で 25m）
+        t += gap / max(rate, kMinShrinkRate); // 縮み方がほぼ 0 の所で遠くへ飛ばない上限（0.5m の差で 25m）
         const float3 p = origin + dir * t;
         sFadeDistance = t;
         SetFootprint(dir, t);
@@ -490,12 +618,12 @@ void RefineSurfaceHit(float3 origin, float3 dir, float grazing, float prevT, flo
 
 bool TraceSurface(float3 origin, float3 dir, float tStart, float tEnd, inout float t)
 {
-    const float descent = max(-dir.y, 1e-4f) + gTraceSlope;
+    const float descent = max(-dir.y, kEpsilon) + gTraceSlope;
     // 浅い角度ほど粗いミップ（|dir.y|^gGrazingPower で割る）。1 乗だと浅い角度の細かい凹凸が画素より細くなり、縞・点線に見えた
     const float grazing = pow(max(abs(dir.y), gGrazingMin), gGrazingPower);
     t = tStart;
     float prevT = tStart;
-    float prevGap = 1e9f;
+    float prevGap = kFarSentinel;
     [loop] for (int i = 0; i < gSteps; ++i)
     {
         const float3 p = origin + dir * t;
@@ -521,7 +649,7 @@ bool TraceSurface(float3 origin, float3 dir, float tStart, float tEnd, inout flo
 // 前の点（over < 0）と今の点（over > 0）の間で over = 0 になる位置を線形補間（歩幅の縞を消す）
 float CrossingT(float prevT, float prevOver, float t, float over)
 {
-    return lerp(prevT, t, saturate(prevOver / min(prevOver - over, -1e-6f)));
+    return lerp(prevT, t, saturate(prevOver / min(prevOver - over, -kEpsilonTiny)));
 }
 
 // 等比で歩いて透明度が 0 を超える最初の点を探す（雲の層の中・縦穴の底へ向かうレイ用）
@@ -571,7 +699,7 @@ float HvHeightNoise(float2 xz, float distance, float lodBias)
     // 大小とも同じ「雲の座標」（風で流れた量を引いた位置）で引く。UV のずれを共有すると大小が違う速さで流れて形が変わり続けた
     const float2 c = xz - gHvWind;
     const float large = gNoise.SampleLevel(gWrapSampler, c * gHvShapeTiling, NoiseLod(distance, gHvShapeTiling) + lodBias).r;
-    const float small = gNoise.SampleLevel(gWrapSampler, c * gHvDetailTiling + float2(0.517f, 0.263f),
+    const float small = gNoise.SampleLevel(gWrapSampler, c * gHvDetailTiling + kHvDetailNoiseOffset,
         NoiseLod(distance, gHvDetailTiling) + lodBias).r;
     const float n = lerp(large, small, gHvDetailWeight);
     return saturate(0.5f + (n - 0.5f) * gHvDetailContrast);
@@ -581,15 +709,15 @@ float HvHeightNoise(float2 xz, float distance, float lodBias)
 float HvTop(float2 xz, float distance, float lodBias)
 {
     const float n = HvHeightNoise(xz, distance, lodBias);
-    const float x = saturate((n - gHvFloorLow) / max(1.0f - gHvFloorLow, 1e-3f));
-    const float bump = x * x * (3.0f - 2.0f * x);
+    const float x = saturate((n - gHvFloorLow) / max(1.0f - gHvFloorLow, kEpsilonLoose));
+    const float bump = SmoothCurve01(x);
     return gTop - gHvRelief * (1.0f - pow(bump, gHvBumpPower));
 }
 
 // 0..1 に広げた 3D ノイズ（勾配ノイズ 2 オクターブは 0.41〜0.59 に固まるので kErosionContrast 倍）
 float HvNoise3D(float3 q)
 {
-    return saturate((GradientNoise3D(q) * 0.65f + GradientNoise3D(q * 2.7f) * 0.35f - 0.5f) * kErosionContrast + 0.5f);
+    return saturate((GradientNoise3D(q) * kErosionOctave1Weight + GradientNoise3D(q * kErosionOctave2Scale) * kErosionOctave2Weight - 0.5f) * kErosionContrast + 0.5f);
 }
 
 // 綿の層の濃さ 0..1
@@ -604,7 +732,7 @@ float HvDensity(float3 p, float distance)
     if (ramp > 0.0f)
     {
         const float3 w = cloudP * gHvWarpTiling;
-        xz += (float2(GradientNoise3D(w), GradientNoise3D(w + 31.7f)) - 0.5f) * 2.0f * gHvWarp * ramp;
+        xz += (float2(GradientNoise3D(w), GradientNoise3D(w + kHvWarpNoiseOffset)) - 0.5f) * 2.0f * gHvWarp * ramp;
     }
     const float depth = (HvTop(xz, distance, 0.0f) - p.y) / gHvFluff;
     return saturate(depth + (HvNoise3D(cloudP * gHvErosionTiling) - 0.5f) * gHvErosion);
@@ -616,7 +744,7 @@ float3 HvLight(float3 p, float distance, float density)
     // 太陽側へ 4 点、濃さを積む（自分の厚みも、隣の塊が落とす影もこれで入る）
     float od = 0.0f;
     float prev = 0.0f;
-    [unroll] for (int i = 0; i < 4; ++i)
+    [unroll] for (int i = 0; i < kHvLightStepCount; ++i)
     {
         const float s = gHvLightSteps[i];
         od += HvDensity(p + gSunDirection * s, distance) * (s - prev);
@@ -638,7 +766,7 @@ float3 HvLight(float3 p, float distance, float density)
 // 上面に当たるまで：面との高さの差 /（下向きの傾き＋最大傾斜）だけ進む。突き抜けた分は 2 分探索で戻す
 bool HvTrace(float3 origin, float3 dir, float tStart, float tEnd, out float t)
 {
-    const float descent = max(-dir.y, 1e-4f) + gTraceSlope;
+    const float descent = max(-dir.y, kEpsilon) + gTraceSlope;
     t = tStart;
     bool hit = false;
     [loop] for (int i = 0; i < gSteps; ++i)
@@ -660,9 +788,9 @@ bool HvTrace(float3 origin, float3 dir, float tStart, float tEnd, out float t)
     {
         return true; // 歩数を使い切った（地平線付近）。最後の点で止める
     }
-    float lo = max(t - 200.0f, tStart);
+    float lo = max(t - kRefineBackDistance, tStart);
     float hi = t;
-    [unroll] for (int j = 0; j < 8; ++j)
+    [unroll] for (int j = 0; j < kRefineIterations; ++j)
     {
         const float mid = 0.5f * (lo + hi);
         const float3 q = origin + dir * mid;
@@ -707,13 +835,13 @@ float4 MarchHeightVolume(float3 origin, float3 dir, float tStart, float tEnd)
             }
             const float a = 1.0f - exp(-gHvExtinction * density * dt);
             const float3 c = HvLight(p, t, density);
-            if (density > 0.05f)
+            if (density > kHvColorDensity)
             {
                 lastColor = c;
             }
             color += trans * a * c;
             trans *= 1.0f - a;
-            if (trans < 0.02f)
+            if (trans < kHvOpaqueTransmittance)
             {
                 break;
             }
@@ -722,7 +850,7 @@ float4 MarchHeightVolume(float3 origin, float3 dir, float tStart, float tEnd)
         const float3 q = origin + dir * tNext;
         endInside = q.y < HvTop(q.xz, tNext, 0.0f) - gHvFluff * 0.5f;
         // 中身の詰まった所で終わったか、もう透けない所は終わり。空中に出たら次の上面まで歩き直す
-        if (endInside || trans < 0.02f || tNext >= tEnd)
+        if (endInside || trans < kHvOpaqueTransmittance || tNext >= tEnd)
         {
             break;
         }
@@ -733,8 +861,8 @@ float4 MarchHeightVolume(float3 origin, float3 dir, float tStart, float tEnd)
     if (firstHit >= 0.0f && endInside && trans > 0.0f)
     {
         const float acc = 1.0f - trans;
-        const float3 meanColor = color / max(acc, 1e-4f);
-        color += trans * lerp(lastColor, meanColor, saturate(acc / 0.01f));
+        const float3 meanColor = color / max(acc, kEpsilon);
+        color += trans * lerp(lastColor, meanColor, saturate(acc / kHvMeanColorBlend));
         trans = 0.0f;
     }
 
@@ -766,7 +894,7 @@ static float sLightJitter = 1.0f; // 太陽側の点の距離の揺らし（0.75
 
 float Remap(float v, float lo, float hi, float newLo, float newHi)
 {
-    return newLo + (v - lo) / max(hi - lo, 1e-5f) * (newHi - newLo);
+    return newLo + (v - lo) / max(hi - lo, kEpsilonFine) * (newHi - newLo);
 }
 
 // テクセルの間をなめらかにつなぐ読み方（1 回の読みのまま、補間の重みを smoothstep にする）。
@@ -777,7 +905,7 @@ float3 SmoothUvw(float3 uvw, float size)
     const float3 x = uvw * size - 0.5f;
     const float3 i = floor(x);
     float3 f = x - i;
-    f = f * f * (3.0f - 2.0f * f);
+    f = SmoothCurve01(f);
     return (i + f + 0.5f) / size;
 }
 
@@ -787,7 +915,7 @@ float4 SampleSmooth3D(Texture3D<float4> tex, float3 uvw, float lod, float size)
     const float4 a = tex.SampleLevel(gWrapSampler, SmoothUvw(uvw, size * exp2(-l0)), l0);
     const float blend = lod - l0;
     [branch]
-    if (blend > 0.01f)
+    if (blend > kMinMipBlend)
     {
         const float4 b = tex.SampleLevel(gWrapSampler, SmoothUvw(uvw, size * exp2(-l0 - 1.0f)), l0 + 1.0f);
         return lerp(a, b, blend);
@@ -801,7 +929,7 @@ float SampleSmooth2DR(Texture2D<float2> tex, float2 uv, float lod, float size)
     const float a = tex.SampleLevel(gWrapSampler, SmoothUvw(float3(uv, 0.0f), size * exp2(-l0)).xy, l0).r;
     const float blend = lod - l0;
     [branch]
-    if (blend > 0.01f)
+    if (blend > kMinMipBlend)
     {
         const float b = tex.SampleLevel(gWrapSampler, SmoothUvw(float3(uv, 0.0f), size * exp2(-l0 - 1.0f)).xy, l0 + 1.0f).r;
         return lerp(a, b, blend);
@@ -815,7 +943,7 @@ static float sCoverage = -1.0f;
 // なめらかな上面の高さ（大きい形を gShapeLodBias 段粗く ＋ マスク）
 float SeaTop(float2 xz, float distance)
 {
-    const float large = SampleSmooth2DR(gNoise, xz * gShapeTiling + gShapeOffset, NoiseLod(distance, gShapeTiling) + gShapeLodBias, 512.0f);
+    const float large = SampleSmooth2DR(gNoise, xz * gShapeTiling + gShapeOffset, NoiseLod(distance, gShapeTiling) + gShapeLodBias, kNoiseTextureSize);
     const float noise = lerp(gNoiseFloor, 1.0f, large);
     float coverage = sCoverage;
     if (coverage < 0.0f)
@@ -844,22 +972,22 @@ float VolDensity(float3 p, float top, float distance, bool detail)
     }
     // 縦は引き伸ばして読む（縦の変化が細かいと、高さの勾配で決まる雲の面が段々の棚になり、浅い角度で横縞に見えた）
     const float3 q = (p + gVolWind) * float3(1.0f, 1.0f / gVolVerticalStretch, 1.0f) * gVolShapeTiling;
-    const float4 n = SampleSmooth3D(gShape3D, q, VolLod(distance, gVolShapeTiling, 128.0f), 128.0f);
-    const float fbm = n.g * 0.625f + n.b * 0.25f + n.a * 0.125f;
+    const float4 n = SampleSmooth3D(gShape3D, q, VolLod(distance, gVolShapeTiling, kShape3DTextureSize), kShape3DTextureSize);
+    const float fbm = n.g * kFbmWeights.x + n.b * kFbmWeights.y + n.a * kFbmWeights.z;
     float shape = saturate(Remap(n.r, fbm - 1.0f, 1.0f, 0.0f, 1.0f));
     // 上ほど濃い値だけ残す（こぶの頭が丸く盛り上がる）。Nubis と同じく remap の後に被覆率を掛け戻す＝ shape − (1 − h)。
     // remap だけ（÷h）だと上の方でノイズの小さな差が何倍にも拡大され、テクセルの境目が層状の段（等高線の縞）に見えた
-    const float hh = pow(h, 0.7f);
+    const float hh = pow(h, kVolHeightCurve);
     float density = saturate((shape - (1.0f - hh)) * gVolDensityGain);
     [branch]
-    if (detail && density > 0.0f && density < 0.999f)
+    if (detail && density > 0.0f && density < kVolSolidDensity)
     {
         const float3 dq = (p + gVolWind) * gVolDetailTiling;
-        const float3 d = SampleSmooth3D(gDetail3D, dq, VolLod(distance, gVolDetailTiling, 32.0f), 32.0f).rgb;
-        const float dfbm = d.r * 0.625f + d.g * 0.25f + d.b * 0.125f;
+        const float3 d = SampleSmooth3D(gDetail3D, dq, VolLod(distance, gVolDetailTiling, kDetail3DTextureSize), kDetail3DTextureSize).rgb;
+        const float dfbm = d.r * kFbmWeights.x + d.g * kFbmWeights.y + d.b * kFbmWeights.z;
         // 塊の境目（Worley の外側）を削る＝丸いこぶが残る。遠くは細部が画素より細かいので弱める
-        const float far = saturate(distance / 6000.0f);
-        const float erode = (1.0f - dfbm) * gVolErosion * (1.0f - far) * (1.0f - h * 0.6f);
+        const float far = saturate(distance / kDetailFadeDistance);
+        const float erode = (1.0f - dfbm) * gVolErosion * (1.0f - far) * (1.0f - h * kDetailTopFade);
         density = saturate(Remap(density, erode, 1.0f, 0.0f, 1.0f));
     }
     // 層より深い所は詰まった雲（中が抜けない）
@@ -880,28 +1008,28 @@ float VolDensity(float3 p, float top, float distance, bool detail)
 // 半分は等方（太陽を背にして見ても日の当たる頭が白い。HG だけだと前方以外が暗く、雲全体が灰色に沈んだ）
 float PhaseDual(float cosTheta, float g)
 {
-    return lerp(1.0f, lerp(PhaseHG(cosTheta, g), PhaseHG(cosTheta, -0.25f), 0.25f), 0.5f);
+    return lerp(1.0f, lerp(PhaseHG(cosTheta, g), PhaseHG(cosTheta, kBackScatterG), kBackScatterWeight), 0.5f);
 }
 
 // その点の光（乗算済みではない色）
 float3 VolLight(float3 p, float density, float top, float distance, float cosTheta)
 {
     // 太陽側の 2 点：自分の塊の厚み（3D の濃さ、細部なし）
-    const float k = gVolFluff / 80.0f * sLightJitter;
+    const float k = gVolFluff / kVolLightStepDivisor * sLightJitter;
     float tau = 0.0f;
     {
-        const float3 q1 = p + gSunDirection * (8.0f * k);
-        tau += VolDensity(q1, top, distance, false) * (8.0f * k);
-        const float3 q2 = p + gSunDirection * (28.0f * k);
-        tau += VolDensity(q2, top, distance, false) * (20.0f * k);
+        const float3 q1 = p + gSunDirection * (kVolLightNearStep * k);
+        tau += VolDensity(q1, top, distance, false) * (kVolLightNearStep * k);
+        const float3 q2 = p + gSunDirection * (kVolLightFarStep * k);
+        tau += VolDensity(q2, top, distance, false) * ((kVolLightFarStep - kVolLightNearStep) * k);
     }
     // 太陽側の 2 点：隣の大きな塊の影（上面より下は詰まっている扱い）
     float tauMacro = 0.0f;
     {
-        const float3 q3 = p + gSunDirection * (90.0f * sLightJitter);
-        tauMacro += saturate((SeaTop(q3.xz, distance) - q3.y) / gVolFluff) * 60.0f;
-        const float3 q4 = p + gSunDirection * (220.0f * sLightJitter);
-        tauMacro += saturate((SeaTop(q4.xz, distance) - q4.y) / gVolFluff) * 130.0f;
+        const float3 q3 = p + gSunDirection * (kMacroShadowNearDistance * sLightJitter);
+        tauMacro += saturate((SeaTop(q3.xz, distance) - q3.y) / gVolFluff) * kMacroShadowNearWeight;
+        const float3 q4 = p + gSunDirection * (kMacroShadowFarDistance * sLightJitter);
+        tauMacro += saturate((SeaTop(q4.xz, distance) - q4.y) / gVolFluff) * kMacroShadowFarWeight;
     }
     const float od = (tau * gVolLightSigma + tauMacro * gVolMacroShadow) * gVolExtinction;
 
@@ -910,37 +1038,37 @@ float3 VolLight(float3 p, float density, float top, float distance, float cosThe
     float a = 1.0f;
     float b = 1.0f;
     float c = 1.0f;
-    [unroll] for (int i = 0; i < 3; ++i)
+    [unroll] for (int i = 0; i < kMultiScatterOctaves; ++i)
     {
         sun += a * PhaseDual(cosTheta, gVolPhaseG * c) * exp(-od * b);
         a *= gVolMultiScatter; // 2 段目以降の強さ（小さいほど影が締まる）
-        b *= 0.35f;
+        b *= kMultiScatterExtinctionDecay;
         c *= 0.5f;
     }
     // Powder：薄い所（縁）は中まで光が回らず暗い
-    const float powder = lerp(1.0f, 1.0f - exp(-density * gVolExtinction * 60.0f), gVolPowder);
+    const float powder = lerp(1.0f, 1.0f - exp(-density * gVolExtinction * kPowderStrength), gVolPowder);
 
     // 上からの空の光：こぶの頭ほど明るく、上面から深いほど暗い。上（太陽側）に雲が被さっている所（こぶの間の谷・張り出しの下）も暗い
     const float s = top - p.y + gVolFluff * 0.5f;
-    const float skyVis = exp(-max(s, 0.0f) / gVolFluff * 1.5f) * exp(-tau * gVolExtinction * 0.5f);
-    const float3 ambient = lerp(gShadowColor * 0.6f, gVolSkyAmbient, skyVis) * gVolAmbientScale;
+    const float skyVis = exp(-max(s, 0.0f) / gVolFluff * kSkyVisibilityFalloff) * exp(-tau * gVolExtinction * 0.5f);
+    const float3 ambient = lerp(gShadowColor * kAmbientShadowScale, gVolSkyAmbient, skyVis) * gVolAmbientScale;
     // 確認用の表示（ImGui「Cloud Debug View」）：8 = 太陽側の透過率 / 9 = 空の光だけ
-    if (gDebugView == 8) return exp(-od).xxx;
-    if (gDebugView == 9) return ambient;
+    if (gDebugView == kDebugViewSunTransmittance) return exp(-od).xxx;
+    if (gDebugView == kDebugViewSkyLight) return ambient;
     return gLitColor * (sun * powder * gVolSunScale) + ambient;
 }
 
 // rgb = 乗算済みの色, a = 被覆率。sCloudDepth に代表の距離を書く
 float4 MarchSeaVolume(float3 origin, float3 dir, float tStart, float tEnd, float jitter)
 {
-    const float descent = max(-dir.y, 1e-4f) + gTraceSlope;
+    const float descent = max(-dir.y, kEpsilon) + gTraceSlope;
     const float rise = gVolFluff * 0.5f;
     const float cosTheta = dot(dir, gSunDirection);
     sCloudDepth = gMaxDistance;
-    sLightJitter = 0.75f + 0.5f * frac(jitter * 7.31f + 0.37f);
+    sLightJitter = kLightJitterMin + kLightJitterRange * frac(jitter * kLightJitterHashScale + kLightJitterHashOffset);
     // マスクはこの画素の 1 km 先あたりで 1 回だけ読む（9km 周期なので画素の中ではほぼ一定）
     {
-        const float3 pm = origin + dir * min(tStart + 1000.0f, tEnd);
+        const float3 pm = origin + dir * min(tStart + kMaskSampleDistance, tEnd);
         const float mask = gNoise.SampleLevel(gWrapSampler, pm.xz * gMaskTiling + gMaskOffset, NoiseLod(tStart, gMaskTiling)).g;
         sCoverage = gCoverage - (mask - 0.5f) * gMaskStrength;
     }
@@ -979,9 +1107,7 @@ float4 MarchSeaVolume(float3 origin, float3 dir, float tStart, float tEnd, float
     float trans = 1.0f;
     float depthSum = 0.0f;
     float weightSum = 0.0f;
-    // 1 歩で最低これだけ [m] 下りる（浅い角度では層の中を水平に長く進むので、距離だけで歩幅を決めると歩数が足りなかった）
-    const float minDrop = 1.2f;
-    const float dropStep = minDrop / max(-dir.y, 0.03f);
+    const float dropStep = kMinDropPerStep / max(-dir.y, kMinDescent);
     t += max(max(gVolStepMin, t * gVolStepGrowth), dropStep) * jitter;
     bool exhausted = true;
     float emptyRun = 0.0f;
@@ -1002,13 +1128,13 @@ float4 MarchSeaVolume(float3 origin, float3 dir, float tStart, float tEnd, float
         {
             // こぶの上の空中：次のこぶの頭まで飛ばし、着いた所でまた揺らす（揺らさないと着く位置が毎フレーム同じになり、
             // こぶの頭の等高線に沿った縞が残った）
-            t += gap / descent + ds * frac(jitter + float(j) * 0.61803399f);
+            t += gap / descent + ds * frac(jitter + float(j) * kGoldenRatioFraction);
             continue;
         }
         const float density = VolDensity(p, top, t, true);
-        emptyRun = (density > 0.002f) ? 0.0f : min(emptyRun + 0.25f, 1.0f);
+        emptyRun = (density > kVolMinDensity) ? 0.0f : min(emptyRun + kEmptyRunStep, 1.0f);
         [branch]
-        if (density > 0.002f)
+        if (density > kVolMinDensity)
         {
             const float sigma = gVolExtinction * density;
             const float a = 1.0f - exp(-sigma * ds);
@@ -1017,7 +1143,7 @@ float4 MarchSeaVolume(float3 origin, float3 dir, float tStart, float tEnd, float
             depthSum += trans * a * t;
             weightSum += trans * a;
             trans *= 1.0f - a;
-            if (trans < 0.01f)
+            if (trans < kOpaqueTransmittance)
             {
                 exhausted = false;
                 break;
@@ -1030,23 +1156,23 @@ float4 MarchSeaVolume(float3 origin, float3 dir, float tStart, float tEnd, float
     // 何も積んでいなければ水平線の色。不透明物で止まった分は透かす
     const float3 horizon = HorizonSky(dir);
     float alpha = 1.0f - trans;
-    if (exhausted || trans < 0.01f)
+    if (exhausted || trans < kOpaqueTransmittance)
     {
-        const float3 fill = (alpha > 0.02f) ? color / alpha : horizon;
+        const float3 fill = (alpha > kMinFillAlpha) ? color / alpha : horizon;
         color += trans * fill;
         alpha = 1.0f;
     }
-    sCloudDepth = (weightSum > 1e-4f) ? depthSum / weightSum : min(t, gMaxDistance);
+    sCloudDepth = (weightSum > kEpsilon) ? depthSum / weightSum : min(t, gMaxDistance);
     // 確認用の表示：10 = 代表の距離（40m ごとの縞）
-    if (gDebugView == 10)
+    if (gDebugView == kDebugViewDepth)
     {
-        return float4(frac(sCloudDepth / 40.0f).xxx, 1.0f);
+        return float4(frac(sCloudDepth / kDebugDepthStripe).xxx, 1.0f);
     }
     const float haze = saturate((sCloudDepth - gHazeStart) / max(gHazeEnd - gHazeStart, 1.0f)) * gHazeMax;
     const float fade = saturate((sCloudDepth - gFadeStart) / max(gFadeEnd - gFadeStart, 1.0f));
     color = lerp(color, horizon * alpha, max(haze, fade));
     // 呼び出し側（MarchSurface の約束）は乗算済みでない色
-    return float4(alpha > 1e-4f ? color / alpha : color, alpha);
+    return float4(alpha > kEpsilon ? color / alpha : color, alpha);
 }
 
 float4 MarchSurface(float3 origin, float3 dir, float tStart, float tEnd, float jitter)
@@ -1109,16 +1235,16 @@ float4 MarchSurface(float3 origin, float3 dir, float tStart, float tEnd, float j
 
     // 確認用の表示（ImGui「StagePlay Tuning」→「Cloud Debug View」）。縞がどの項目から出ているかを見分ける
     [branch]
-    if (gDebugView != 0)
+    if (gDebugView != kDebugViewOff)
     {
         float3 v = float3(1.0f, 0.0f, 1.0f);
-        if (gDebugView == 1)       v = frame.normal * 0.5f + 0.5f;                                                   // 法線
-        else if (gDebugView == 2)  v = saturate(dot(frame.normal, gSunDirection) * (1.0f - gWrap) + gWrap).xxx;      // 法線の当たり
-        else if (gDebugView == 3)  v = (1.0f - SurfaceOcclusion(p, shadeDistance, frame)).xxx;                       // 太陽側の遮り（白＝遮りなし）
-        else if (gDebugView == 4)  v = frame.ao.xxx;                                                                 // 谷の暗さ
-        else if (gDebugView == 5)  v = frac(t / 25.0f).xxx;                                                          // 当たった距離（25m ごとの縞）
-        else if (gDebugView == 6)  v = frac((gTop - p.y) / 5.0f).xxx;                                                // 当たった高さ（5m ごとの縞）
-        else if (gDebugView == 7)  v = SurfaceLight(p, shadeDistance, frame).xxx;                                    // 陰影の合計
+        if (gDebugView == kDebugViewNormal)              v = frame.normal * 0.5f + 0.5f;                                                   // 法線
+        else if (gDebugView == kDebugViewSunFacing)      v = saturate(dot(frame.normal, gSunDirection) * (1.0f - gWrap) + gWrap).xxx;      // 法線の当たり
+        else if (gDebugView == kDebugViewSunOcclusion)   v = (1.0f - SurfaceOcclusion(p, shadeDistance, frame)).xxx;                       // 太陽側の遮り（白＝遮りなし）
+        else if (gDebugView == kDebugViewValleyAo)       v = frame.ao.xxx;                                                                 // 谷の暗さ
+        else if (gDebugView == kDebugViewHitDistance)    v = frac(t / kDebugDistanceStripe).xxx;                                                          // 当たった距離（25m ごとの縞）
+        else if (gDebugView == kDebugViewHitHeight)      v = frac((gTop - p.y) / kDebugHeightStripe).xxx;                                                // 当たった高さ（5m ごとの縞）
+        else if (gDebugView == kDebugViewSurfaceLight)   v = SurfaceLight(p, shadeDistance, frame).xxx;                                    // 陰影の合計
         return float4(v, 1.0f);
     }
 
@@ -1127,9 +1253,9 @@ float4 MarchSurface(float3 origin, float3 dir, float tStart, float tEnd, float j
 
     // 縁のリム（太陽の方を見ると前方散乱で光る）
     const float cosSun = dot(dir, gSunDirection);
-    const float edge = 4.0f * alpha * (1.0f - alpha);
+    const float edge = kParabolaPeakScale * alpha * (1.0f - alpha);
     color += gRimColor * edge * gRimIntensity * PhaseHG(cosSun, gRimG) * light;
-    color += gLitColor * pow(saturate(cosSun), 8.0f) * gSunGlow * light;
+    color += gLitColor * pow(saturate(cosSun), kSunGlowPower) * gSunGlow * light;
 
     return ApplyDistance(color, alpha, dir, t);
 }
@@ -1149,7 +1275,7 @@ float VolumeDensity(float3 p, float distance)
     // 3D ノイズが gErosion を超える所だけを塊にする（塊と隙間がはっきり分かれる＝もわもわ）。
     // 中身から一律に引くだけだと、何層も積み上げるうちに平均されて模様の無い灰色のもやになった
     const float3 q = p * gErosionScale + gErosionWind * gTime;
-    const float noise = saturate((GradientNoise3D(q) * 0.65f + GradientNoise3D(q * 2.7f) * 0.35f - 0.5f) * kErosionContrast + 0.5f);
+    const float noise = saturate((GradientNoise3D(q) * kErosionOctave1Weight + GradientNoise3D(q * kErosionOctave2Scale) * kErosionOctave2Weight - 0.5f) * kErosionContrast + 0.5f);
     return base * saturate((noise - gErosion) * gErosionSharp);
 }
 
@@ -1190,13 +1316,13 @@ float4 MarchVolume(float3 origin, float3 dir, float tStart, float tEnd, float ji
         const float absorb = 1.0f - exp(-density * gExtinction * dt);
         color += transmittance * absorb * lit;
         transmittance *= 1.0f - absorb;
-        if (transmittance < 0.01f)
+        if (transmittance < kOpaqueTransmittance)
         {
             break;
         }
     }
     const float alpha = 1.0f - transmittance;
-    const float4 faded = ApplyDistance(alpha > 1e-4f ? color / alpha : color, alpha, dir, tStart);
+    const float4 faded = ApplyDistance(alpha > kEpsilon ? color / alpha : color, alpha, dir, tStart);
     return float4(faded.rgb * faded.a, faded.a);
 }
 

@@ -60,7 +60,7 @@ namespace {
 
 	// G4 の器（EtherVesselGeometry.json）に合わせた既定の道：球の下 → 台座の中央の柱 → 支柱の柱（半径約 0.033）→ 歯車の中へ。
 	// 高さは器の原点から。歯車・天板の中に入った所は深度で隠れる
-	const Vector2 kDefaultProfile[] = {
+	constexpr Vector2 kDefaultProfile[] = {
 		{ 2.56f, 0.025f }, { 1.97f, 0.036f }, { 1.58f, 0.040f }, { 1.16f, 0.060f },
 	};
 }

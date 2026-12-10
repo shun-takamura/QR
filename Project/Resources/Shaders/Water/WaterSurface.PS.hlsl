@@ -1,4 +1,5 @@
 #include "WaterSurface.hlsli"
+#include "../Common/ShaderMath.hlsli"
 
 // 浅い水面。反射（映す物＋空）と、水底の床の透過をフレネルで混ぜる。
 // 水面は板1枚なので頂点は動かさず、さざ波は法線だけを揺らす（反射方向・反射 RT の UV・屈折・フレネルに効く）。
@@ -130,12 +131,44 @@ struct PixelShaderOutput
     float4 color : SV_TARGET0;
 };
 
-static const float kPi = 3.14159265f;
+// 確認用の表示（gDebugView）の番号
+static const int kDebugViewComposite = 0;  // 合成
+static const int kDebugViewFloor = 1;      // 床のみ
+static const int kDebugViewReflection = 2; // 反射のみ
+static const int kDebugViewFresnel = 3;    // フレネル
+static const int kDebugViewNormal = 4;     // 法線
+// quintic の補間 6t^5 − 15t^4 + 10t^3 の係数と、その微分 30t^2(t − 1)^2 の係数
+static const float kQuinticA = 6.0f;
+static const float kQuinticB = 15.0f;
+static const float kQuinticC = 10.0f;
+static const float kQuinticDerivative = 30.0f;
+// 1 波長が 2px 以下で 0、6px 以上で 1 にする傾き（1 / (6 − 2)）
+static const float kAntiAliasFadeSlope = 0.25f;
+// 同心円の波：間隔の下限 [s]
+static const float kMinRingInterval = 0.05f;
+// 同心円の波：束ごとの乱数の種（掛ける数, 足す数）。出る時刻・強さ・波長・出ない
+static const float2 kRingTimingSeed = float2(1.37f, 0.11f);
+static const float2 kRingAmplitudeSeed = float2(2.71f, 0.37f);
+static const float2 kRingWavelengthSeed = float2(3.97f, 0.73f);
+static const float2 kRingSkipSeed = float2(5.23f, 0.91f);
+// 波のシミュレーションの最短の波長 [テクセル]（遠くでこれが 1 ピクセルに入るとちらつく）
+static const float kSimShortestWaveTexels = 6.0f;
+// 揺らぎのノイズ：2 段目の細かさ、流れる向き（1 段目・2 段目）、2 段目の速さ
+static const float kNoiseOctave2Scale = 2.13f;
+static const float2 kNoiseFlowDirection1 = float2(0.8f, 0.6f);
+static const float2 kNoiseFlowDirection2 = float2(-0.5f, 0.87f);
+static const float kNoiseOctave2Speed = 1.3f;
+// 1 / √2（面取りの斜めの辺までの距離）
+static const float kInvSqrt2 = 0.70710678f;
+// 映り込みを読む向きの高さの下限（水平線より下の cubemap の地面側を拾わない）
+static const float kReflectMinElevation = 0.02f;
+// 光が床へ届く角度の cos の下限（浅い角度で水中を通る長さが無限にならない）
+static const float kMinLightCos = 0.1f;
 
 float Hash21(float2 p)
 {
-    p = frac(p * float2(123.34f, 456.21f));
-    p += dot(p, p + 45.32f);
+    p = frac(p * kHash2Scale);
+    p += dot(p, p + kHash2Offset);
     return frac(p.x * p.y);
 }
 
@@ -144,8 +177,8 @@ float3 ValueNoiseWithDerivative(float2 p)
 {
     const float2 i = floor(p);
     const float2 f = frac(p);
-    const float2 u = f * f * f * (f * (f * 6.0f - 15.0f) + 10.0f); // quintic
-    const float2 du = 30.0f * f * f * (f * (f - 2.0f) + 1.0f);
+    const float2 u = f * f * f * (f * (f * kQuinticA - kQuinticB) + kQuinticC);
+    const float2 du = kQuinticDerivative * f * f * (f * (f - 2.0f) + 1.0f);
 
     const float a = Hash21(i);
     const float b = Hash21(i + float2(1.0f, 0.0f));
@@ -163,12 +196,12 @@ float3 ValueNoiseWithDerivative(float2 p)
 // 1波長が 2px 以下で 0、6px 以上で 1。
 float AntiAliasFade(float featureSize, float footprint)
 {
-    return saturate(featureSize / max(footprint, 1e-4f) * 0.25f - 0.5f);
+    return saturate(featureSize / max(footprint, kEpsilon) * kAntiAliasFadeSlope - 0.5f);
 }
 
 float Hash11(float x)
 {
-    return frac(sin(x * 127.1f) * 43758.5453f);
+    return frac(sin(x * kSinHashDirectionAlt.x) * kSinHashScale);
 }
 
 #define MAX_RING_PACKETS 16
@@ -178,10 +211,10 @@ float Hash11(float x)
 float RingPacketSlope(float r, float age, float amplitude, float wavelength, float packetLength, float footprint)
 {
     const float k = 2.0f * kPi / wavelength;
-    const float halfLength = max(packetLength * wavelength * 0.5f, 1e-3f);
+    const float halfLength = max(packetLength * wavelength * 0.5f, kEpsilonLoose);
     const float d = r - (age * gRingSpeed - halfLength);
     const float envelope = exp(-(d * d) / (halfLength * halfLength));
-    if (envelope < 1e-3f)
+    if (envelope < kEpsilonLoose)
     {
         return 0.0f;
     }
@@ -213,7 +246,7 @@ float2 EmittedRingsGradient(float2 xz, float footprint)
         const float2 toPoint = xz - ring.center;
         const float r = length(toPoint);
         const float slope = RingPacketSlope(r, age, ring.amplitude, ring.wavelength, ring.packetLength, footprint);
-        gradient += toPoint / max(r, 1e-4f) * (slope * RingDistanceFade(r, ring.maxRadius, ring.wavelength));
+        gradient += toPoint / max(r, kEpsilon) * (slope * RingDistanceFade(r, ring.maxRadius, ring.wavelength));
     }
     return gradient;
 }
@@ -229,10 +262,10 @@ float2 RingPacketsGradient(float2 xz, float footprint)
 
     const float2 toPoint = xz - gRippleCenter;
     const float r = length(toPoint);
-    const float2 radial = toPoint / max(r, 1e-4f);
+    const float2 radial = toPoint / max(r, kEpsilon);
 
-    const float interval = max(gRingInterval, 0.05f);
-    const float spacing = max(gRingSpeed * interval, 1e-3f);
+    const float interval = max(gRingInterval, kMinRingInterval);
+    const float spacing = max(gRingSpeed * interval, kEpsilonLoose);
     const int packetCount = min(MAX_RING_PACKETS, (int) ceil(gRingMaxRadius / spacing) + 1);
     const float newest = floor(gTime / interval);
 
@@ -243,10 +276,10 @@ float2 RingPacketsGradient(float2 xz, float footprint)
     for (int i = 0; i < packetCount; ++i)
     {
         const float id = newest - i;
-        const float hTiming = Hash11(id * 1.37f + 0.11f);
-        const float hAmplitude = Hash11(id * 2.71f + 0.37f);
-        const float hWavelength = Hash11(id * 3.97f + 0.73f);
-        const float hSkip = Hash11(id * 5.23f + 0.91f);
+        const float hTiming = Hash11(id * kRingTimingSeed.x + kRingTimingSeed.y);
+        const float hAmplitude = Hash11(id * kRingAmplitudeSeed.x + kRingAmplitudeSeed.y);
+        const float hWavelength = Hash11(id * kRingWavelengthSeed.x + kRingWavelengthSeed.y);
+        const float hSkip = Hash11(id * kRingSkipSeed.x + kRingSkipSeed.y);
 
         // ばらつきが大きいほど「出ない回」も増やし、間隔を空ける（最大で半分）
         if (hSkip < gRingJitter * 0.5f)
@@ -288,7 +321,7 @@ float2 WaveGradient(float2 xz, float footprint)
             const float hz = gRippleHeight.SampleLevel(gClampSampler, uv + dv, 0).r - gRippleHeight.SampleLevel(gClampSampler, uv - dv, 0).r;
             const float texelWorld = gSimSize * gSimTexel;
             // 遠くで 1 ピクセルに何テクセルも入るとちらつくので弱める（数テクセル＝おおよその最短波長）
-            const float fade = AntiAliasFade(texelWorld * 6.0f, footprint);
+            const float fade = AntiAliasFade(texelWorld * kSimShortestWaveTexels, footprint);
             float2 simGradient = float2(hx, hz) / (2.0f * texelWorld) * (gSimNormalScale * fade);
             // 深いへこみで法線が傾きすぎると、反射が空の一色になって平らな板に見える
             const float slope = length(simGradient);
@@ -303,9 +336,9 @@ float2 WaveGradient(float2 xz, float footprint)
     // ----- 揺らぎ：ノイズ2オクターブを別方向に流す -----
     {
         const float s1 = gNoiseScale;
-        const float s2 = gNoiseScale * 2.13f;
-        const float2 flow1 = float2(0.8f, 0.6f) * gNoiseSpeed * gTime;
-        const float2 flow2 = float2(-0.5f, 0.87f) * gNoiseSpeed * 1.3f * gTime;
+        const float s2 = gNoiseScale * kNoiseOctave2Scale;
+        const float2 flow1 = kNoiseFlowDirection1 * gNoiseSpeed * gTime;
+        const float2 flow2 = kNoiseFlowDirection2 * gNoiseSpeed * kNoiseOctave2Speed * gTime;
         const float3 n1 = ValueNoiseWithDerivative((xz + flow1) * s1);
         const float3 n2 = ValueNoiseWithDerivative((xz + flow2) * s2);
         const float fade1 = AntiAliasFade(1.0f / s1, footprint);
@@ -324,13 +357,13 @@ float2 FloorParallaxUV(float2 uv, float3 viewTS)
     const float2 dy = ddy(uv);
     const float layers = lerp(gFloorParallaxMaxLayers, gFloorParallaxMinLayers, saturate(viewTS.z));
     const float layerDepth = 1.0f / layers;
-    const float2 deltaUV = viewTS.xy / max(viewTS.z, 0.1f) * gFloorParallaxDepth / layers;
+    const float2 deltaUV = viewTS.xy / max(viewTS.z, kParallaxMinViewZ) * gFloorParallaxDepth / layers;
 
     float2 currentUV = uv;
     float currentDepth = 0.0f;
     float mapDepth = 1.0f - gFloorHeightMap.SampleGrad(gSampler, currentUV, dx, dy).r;
     [loop]
-    for (int i = 0; i < 64 && currentDepth < mapDepth; ++i)
+    for (int i = 0; i < kParallaxMaxSteps && currentDepth < mapDepth; ++i)
     {
         currentUV -= deltaUV;
         mapDepth = 1.0f - gFloorHeightMap.SampleGrad(gSampler, currentUV, dx, dy).r;
@@ -340,7 +373,7 @@ float2 FloorParallaxUV(float2 uv, float3 viewTS)
     const float2 prevUV = currentUV + deltaUV;
     const float after = mapDepth - currentDepth;
     const float before = (1.0f - gFloorHeightMap.SampleGrad(gSampler, prevUV, dx, dy).r) - (currentDepth - layerDepth);
-    const float w = after / (after - before + 1e-5f);
+    const float w = after / (after - before + kEpsilonFine);
     return lerp(currentUV, prevUV, saturate(w));
 }
 
@@ -357,7 +390,7 @@ PixelShaderOutput main(WaterVertexOutput input)
     {
         const float2 p = abs(xz - gHoleCenter);
         const float sdf = max(max(p.x - gHoleHalfWidth, p.y - gHoleHalfWidth),
-                              (p.x + p.y - (2.0f * gHoleHalfWidth - gHoleChamfer)) * 0.70710678f);
+                              (p.x + p.y - (2.0f * gHoleHalfWidth - gHoleChamfer)) * kInvSqrt2);
         if (sdf < 0.0f)
         {
             discard;
@@ -401,14 +434,14 @@ PixelShaderOutput main(WaterVertexOutput input)
 
     // ===== フレネル（Schlick） =====
     const float cosTheta = saturate(dot(-viewDir, normal));
-    const float fresnel = gFresnelF0 + (1.0f - gFresnelF0) * pow(1.0f - cosTheta, 5.0f);
+    const float fresnel = gFresnelF0 + (1.0f - gFresnelF0) * pow(1.0f - cosTheta, kSchlickPower);
 
     // ===== 反射 =====
     // 空は無限遠なので反射ベクトルで cubemap を引けば正確。近くの物は反射 RT から。
     // 水面上の点は鏡像にしても動かないので、反射を作った視点の VP で投影すれば RT 上の位置になる
     float3 reflectDir = reflect(viewDir, normal);
     // 浅い角度で波に揺らされて水平線より下を向くと cubemap の地面側を拾うので、上半球に留める
-    reflectDir.y = max(reflectDir.y, 0.02f);
+    reflectDir.y = max(reflectDir.y, kReflectMinElevation);
     reflectDir = normalize(reflectDir);
     float3 sky = gSkyTexture.Sample(gSampler, reflectDir).rgb;
     // 雲は空と同じ関数で、水面の点から反射方向へ評価する（鏡像カメラから飛ばすレイと同じ直線なので空側とずれない）。
@@ -451,7 +484,7 @@ PixelShaderOutput main(WaterVertexOutput input)
         const float sunShadow = CalcShadowFactor(input.worldPosition, up, input.position.xy);
         const float3 incoming = gDirectionalLight.color.rgb * gDirectionalLight.intensity
             * saturate(lightDirection.y) * sunShadow + gAmbient;
-        const float deepness = saturate(riverDepth / max(gRiverDeepDepth, 1e-3f));
+        const float deepness = saturate(riverDepth / max(gRiverDeepDepth, kEpsilonLoose));
         const float3 body = lerp(gRiverShallowColor.rgb, gRiverDeepColor.rgb, deepness) * incoming;
 
         // 視線が水の中を通る長さ（真上からなら水深、斜めほど長い）で透け具合を決める
@@ -460,18 +493,18 @@ PixelShaderOutput main(WaterVertexOutput input)
         float alpha = 1.0f - transmittance * (1.0f - fresnel);
         const float3 premultiplied = body * (1.0f - transmittance) * (1.0f - fresnel) + reflection * fresnel;
 
-        if (gDebugView >= 1 && gDebugView <= 4)
+        if (gDebugView >= kDebugViewFloor && gDebugView <= kDebugViewNormal)
         {
             float3 debugColor = body;
-            if (gDebugView == 2)
+            if (gDebugView == kDebugViewReflection)
             {
                 debugColor = reflection;
             }
-            else if (gDebugView == 3)
+            else if (gDebugView == kDebugViewFresnel)
             {
                 debugColor = fresnel.xxx;
             }
-            else if (gDebugView == 4)
+            else if (gDebugView == kDebugViewNormal)
             {
                 debugColor = normal * 0.5f + 0.5f;
             }
@@ -480,10 +513,10 @@ PixelShaderOutput main(WaterVertexOutput input)
         }
 
         // フォグは乗算前の色に掛ける（下の地形はフォグ済みなので、そのまま重ねて釣り合う）
-        float3 straight = premultiplied / max(alpha, 1e-4f);
+        float3 straight = premultiplied / max(alpha, kEpsilon);
         straight = ApplyFog(straight, input.worldPosition, gCameraPosition);
         // 水際は反射ごと薄くして、discard の境目を線にしない
-        alpha *= saturate((riverDepth - gRiverDepthThreshold) / max(gRiverShoreFade, 1e-4f));
+        alpha *= saturate((riverDepth - gRiverDepthThreshold) / max(gRiverShoreFade, kEpsilon));
         output.color = float4(straight * alpha, alpha);
         return output;
     }
@@ -491,7 +524,7 @@ PixelShaderOutput main(WaterVertexOutput input)
     // ===== 透過（水底の床） =====
     // 屈折したレイが水底（水面 - depth）に当たる位置の床を見る。波で屈折方向が揺れて床も揺らぐ
     const float3 refractDir = refract(viewDir, normal, 1.0f / gIor);
-    const float viewTravel = gDepth / max(-refractDir.y, 1e-3f);
+    const float viewTravel = gDepth / max(-refractDir.y, kEpsilonLoose);
     const float3 floorPosition = input.worldPosition + refractDir * viewTravel;
 
     // 床の UV（視差で、屈折したレイが凹凸に当たる所までずらす）
@@ -521,25 +554,25 @@ PixelShaderOutput main(WaterVertexOutput input)
     const float3 floorLit = albedo * incoming;
 
     // 光が水中を通る長さ（光源→床＋床→水面）。長いほど水の色に寄る
-    const float lightTravel = gDepth / max(NdotL, 0.1f);
+    const float lightTravel = gDepth / max(NdotL, kMinLightCos);
     const float3 transmittance = exp(-gAbsorption * (viewTravel + lightTravel));
     const float3 refraction = floorLit * transmittance + gWaterColor.rgb * incoming * (1.0f - transmittance);
 
     float3 color = lerp(refraction, reflection, fresnel);
 
-    if (gDebugView == 1)
+    if (gDebugView == kDebugViewFloor)
     {
         color = refraction;
     }
-    else if (gDebugView == 2)
+    else if (gDebugView == kDebugViewReflection)
     {
         color = reflection;
     }
-    else if (gDebugView == 3)
+    else if (gDebugView == kDebugViewFresnel)
     {
         color = fresnel.xxx;
     }
-    else if (gDebugView == 4)
+    else if (gDebugView == kDebugViewNormal)
     {
         color = normal * 0.5f + 0.5f;
     }

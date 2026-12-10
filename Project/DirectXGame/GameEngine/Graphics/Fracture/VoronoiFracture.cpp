@@ -29,7 +29,27 @@ namespace {
 	// 岩の体積を包む箱の体積のこの割合と見積もる（種点の平均の間隔を出すため）
 	constexpr float kApproxFillRatio = 0.5f;
 	// 中か外かを調べるレイの向き（辺や頂点にちょうど当たりにくい半端な向き）
-	const Vector3 kInsideRayDir = { 0.99987f, 0.01370f, 0.00710f };
+	constexpr Vector3 kInsideRayDir = { 0.99987f, 0.01370f, 0.00710f };
+	// 輪・多角形として扱える点の数の下限
+	constexpr uint32_t kMinPolygonVertexCount = kTriangleVertexCount;
+	// 三角形を平面で切った後の多角形の頂点の数の上限（4 角形）
+	constexpr int kMaxClippedVertexCount = 4;
+	// 格子のキーで 1 軸に使うビットの数（3 軸で 63 ビット）
+	constexpr uint64_t kKeyAxisBits = 21;
+	// 法線の x 成分がこれより小さければ x 軸を、大きければ y 軸を補助の軸にする（平行に近い軸を避ける）
+	constexpr float kHelperAxisSwitch = 0.9f;
+	// 耳刈りの繰り返しの上限（頂点の数の 2 乗）に足す余裕
+	constexpr size_t kEarClipGuardMargin = 8;
+	// 6 倍の体積がこれ以下なら、体積 0 とみなす
+	constexpr float kMinSixVolume = 1e-12f;
+	// 四面体の頂点の数（符号付き四面体の重心を出す）
+	constexpr float kTetraVertexCount = 4.0f;
+	// 3 つのベクトルの三重積（平行六面体の体積）を四面体の体積に直す数
+	constexpr float kSixVolumeDivisor = 6.0f;
+	// メッシュの大きさの下限（大きさに比例する距離が 0 にならないように）
+	constexpr float kMinExtent = 1e-6f;
+	// 補間した法線がこれより短ければ、端の法線をそのまま使う
+	constexpr float kMinNormalLength = 1e-8f;
 
 	struct ClipVertex {
 		Vector3 p;
@@ -37,7 +57,7 @@ namespace {
 		float interior;
 	};
 	struct Triangle {
-		ClipVertex v[3];
+		ClipVertex v[kTriangleVertexCount];
 	};
 	// 切り口の線分（三角形の巡る向きで exit → entry）
 	struct Segment {
@@ -75,7 +95,7 @@ namespace {
 		r.p = Add(a->p, Scale(Subtract(b->p, a->p), t));
 		const Vector3 n = Add(Scale(a->n, 1.0f - t), Scale(b->n, t));
 		const float len = Length(n);
-		r.n = len > 1e-8f ? Scale(n, 1.0f / len) : a->n;
+		r.n = len > kMinNormalLength ? Scale(n, 1.0f / len) : a->n;
 		r.interior = a->interior + (b->interior - a->interior) * t;
 		return r;
 	}
@@ -86,10 +106,10 @@ namespace {
 		out.clear();
 		segments.clear();
 		for (const Triangle& tri : in) {
-			float s[3];
-			bool outside[3];
-			int outsideCount = 0;
-			for (int k = 0; k < 3; ++k) {
+			float s[kTriangleVertexCount];
+			bool outside[kTriangleVertexCount];
+			uint32_t outsideCount = 0;
+			for (uint32_t k = 0; k < kTriangleVertexCount; ++k) {
 				s[k] = Dot(n, tri.v[k].p) - d;
 				outside[k] = s[k] > eps;
 				outsideCount += outside[k] ? 1 : 0;
@@ -98,17 +118,17 @@ namespace {
 				out.push_back(tri);
 				continue;
 			}
-			if (outsideCount == 3) {
+			if (outsideCount == kTriangleVertexCount) {
 				continue;
 			}
 
 			// 内側の頂点と交点を巡る順に並べる（最大 4 角形）
-			ClipVertex poly[4];
+			ClipVertex poly[kMaxClippedVertexCount];
 			int count = 0;
 			ClipVertex exitPoint{};
 			ClipVertex entryPoint{};
-			for (int k = 0; k < 3; ++k) {
-				const int k1 = (k + 1) % 3;
+			for (uint32_t k = 0; k < kTriangleVertexCount; ++k) {
+				const uint32_t k1 = (k + 1) % kTriangleVertexCount;
 				if (!outside[k]) {
 					poly[count++] = tri.v[k];
 				}
@@ -155,8 +175,8 @@ namespace {
 	private:
 		int Cell(float v) const { return static_cast<int>(std::floor(v * inv_)); }
 		static uint64_t Key(int x, int y, int z) {
-			constexpr uint64_t kMask = 0x1FFFFF;
-			return ((static_cast<uint64_t>(x) & kMask) << 42) | ((static_cast<uint64_t>(y) & kMask) << 21) |
+			constexpr uint64_t kMask = (uint64_t{ 1 } << kKeyAxisBits) - 1;
+			return ((static_cast<uint64_t>(x) & kMask) << (kKeyAxisBits * 2)) | ((static_cast<uint64_t>(y) & kMask) << kKeyAxisBits) |
 				(static_cast<uint64_t>(z) & kMask);
 		}
 		float inv_;
@@ -204,7 +224,7 @@ namespace {
 			Vector3 cur = segments[i].b;
 			bool closed = false;
 			for (size_t guard = 0; guard <= segments.size(); ++guard) {
-				if (loop.size() >= 3 && LengthSquared(Subtract(cur, loop.front())) <= weldSq) {
+				if (loop.size() >= kMinPolygonVertexCount && LengthSquared(Subtract(cur, loop.front())) <= weldSq) {
 					closed = true;
 					break;
 				}
@@ -242,7 +262,7 @@ namespace {
 						best = static_cast<int>(k);
 					}
 				}
-				if (chain.size() >= 3 && selfSq <= joinSq && (best < 0 || selfSq <= bestSq)) {
+				if (chain.size() >= kMinPolygonVertexCount && selfSq <= joinSq && (best < 0 || selfSq <= bestSq)) {
 					closed = true;
 					break;
 				}
@@ -256,7 +276,7 @@ namespace {
 				++failures;
 			}
 			// 閉じなくても 3 点以上あれば塞ぐ（穴が開いたままより目立たない）
-			if (chain.size() >= 3) {
+			if (chain.size() >= kMinPolygonVertexCount) {
 				loops.push_back(std::move(chain));
 			}
 		}
@@ -274,7 +294,7 @@ namespace {
 	/// <summary>切り口の輪を耳刈り法で三角形にして out へ足す（法線は外向き＝+n、断面の印付き）</summary>
 	void TriangulateCap(const std::vector<Vector3>& loop, const Vector3& n, float windingSign, float weld,
 		std::vector<Triangle>& out) {
-		const Vector3 helper = std::fabs(n.x) < 0.9f ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
+		const Vector3 helper = std::fabs(n.x) < kHelperAxisSwitch ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
 		const Vector3 u = Normalize(Cross(helper, n));
 		const Vector3 w = Cross(n, u);
 
@@ -288,7 +308,7 @@ namespace {
 			pts.push_back(p);
 		}
 		while (pts.size() >= 2 && LengthSquared(Subtract(pts.front(), pts.back())) <= weld * weld) pts.pop_back();
-		if (pts.size() < 3) {
+		if (pts.size() < kMinPolygonVertexCount) {
 			return;
 		}
 
@@ -298,7 +318,7 @@ namespace {
 		const float areaEps = weld * weld;
 		std::vector<int> idx(pts.size());
 		std::iota(idx.begin(), idx.end(), 0);
-		for (size_t i = 0; i < idx.size() && idx.size() > 3;) {
+		for (size_t i = 0; i < idx.size() && idx.size() > kTriangleVertexCount;) {
 			const size_t m = idx.size();
 			const Point2& a = p2[idx[(i + m - 1) % m]];
 			const Point2& b = p2[idx[i]];
@@ -310,7 +330,7 @@ namespace {
 			}
 			++i;
 		}
-		if (idx.size() < 3) {
+		if (idx.size() < kTriangleVertexCount) {
 			return;
 		}
 
@@ -336,8 +356,8 @@ namespace {
 			out.push_back({ { a, b, c } });
 		};
 
-		size_t guard = idx.size() * idx.size() + 8;
-		while (idx.size() > 3 && guard-- > 0) {
+		size_t guard = idx.size() * idx.size() + kEarClipGuardMargin;
+		while (idx.size() > kTriangleVertexCount && guard-- > 0) {
 			const size_t m = idx.size();
 			bool clipped = false;
 			for (size_t i = 0; i < m; ++i) {
@@ -372,7 +392,7 @@ namespace {
 				idx.clear();
 			}
 		}
-		if (idx.size() == 3) {
+		if (idx.size() == kTriangleVertexCount) {
 			emit(idx[0], idx[1], idx[2]);
 		}
 	}
@@ -477,10 +497,10 @@ bool VoronoiFracture::LoadSourceMesh(const std::string& filePath, SourceMesh& ou
 		}
 		for (uint32_t f = 0; f < mesh->mNumFaces; ++f) {
 			const aiFace& face = mesh->mFaces[f];
-			if (face.mNumIndices != 3) {
+			if (face.mNumIndices != kTriangleVertexCount) {
 				continue;
 			}
-			for (uint32_t k = 0; k < 3; ++k) out.indices.push_back(base + face.mIndices[k]);
+			for (uint32_t k = 0; k < kTriangleVertexCount; ++k) out.indices.push_back(base + face.mIndices[k]);
 		}
 	}
 	return !out.indices.empty();
@@ -489,18 +509,18 @@ bool VoronoiFracture::LoadSourceMesh(const std::string& filePath, SourceMesh& ou
 VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Settings& settings) {
 	const auto startTime = std::chrono::steady_clock::now();
 	Result result;
-	if (mesh.indices.size() < 3 || mesh.positions.empty()) {
+	if (mesh.indices.size() < kTriangleVertexCount || mesh.positions.empty()) {
 		return result;
 	}
 
 	const bool hasNormals = mesh.normals.size() == mesh.positions.size();
 	std::vector<Triangle> source;
-	source.reserve(mesh.indices.size() / 3);
+	source.reserve(mesh.indices.size() / kTriangleVertexCount);
 	Vector3 bmin{ std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max() };
 	Vector3 bmax{ -bmin.x, -bmin.y, -bmin.z };
-	for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+	for (size_t i = 0; i + (kTriangleVertexCount - 1) < mesh.indices.size(); i += kTriangleVertexCount) {
 		Triangle t;
-		for (int k = 0; k < 3; ++k) {
+		for (uint32_t k = 0; k < kTriangleVertexCount; ++k) {
 			const uint32_t index = mesh.indices[i + k];
 			t.v[k].p = mesh.positions[index];
 			t.v[k].n = hasNormals ? mesh.normals[index] : Vector3{ 0.0f, 0.0f, 0.0f };
@@ -515,7 +535,7 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 		source.push_back(t);
 	}
 
-	const float extent = (std::max)(Length(Subtract(bmax, bmin)), 1e-6f);
+	const float extent = (std::max)(Length(Subtract(bmax, bmin)), kMinExtent);
 	const float planeEps = extent * kPlaneEpsilonRatio;
 	const float weld = extent * kWeldDistanceRatio;
 	const float joinDistance = extent * kJoinDistanceRatio;
@@ -572,7 +592,8 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 				continue;
 			}
 			// これより遠い種点の二等分面はもう破片に届かない（近い順に並べてある）
-			if (len * len * 0.25f > radiusSq) {
+			const float halfLen = len * 0.5f;
+			if (halfLen * halfLen > radiusSq) {
 				break;
 			}
 
@@ -613,11 +634,11 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 			mean = Add(mean, Add(Add(t.v[0].p, t.v[1].p), t.v[2].p));
 		}
 		Fragment fragment;
-		if (std::fabs(sixVolume) > 1e-12f) {
-			fragment.center = Scale(weighted, 1.0f / (4.0f * sixVolume));
-			fragment.volume = std::fabs(sixVolume) / 6.0f;
+		if (std::fabs(sixVolume) > kMinSixVolume) {
+			fragment.center = Scale(weighted, 1.0f / (kTetraVertexCount * sixVolume));
+			fragment.volume = std::fabs(sixVolume) / kSixVolumeDivisor;
 		} else {
-			fragment.center = Scale(mean, 1.0f / (3.0f * static_cast<float>(piece.size())));
+			fragment.center = Scale(mean, 1.0f / (static_cast<float>(kTriangleVertexCount) * static_cast<float>(piece.size())));
 		}
 		for (const Triangle& t : piece) {
 			for (const ClipVertex& v : t.v) {

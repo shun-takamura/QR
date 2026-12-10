@@ -1,5 +1,9 @@
 #include "Particle.hlsli"
 
+// ディゾルブの時間（寿命の割合）がこれより小さい・大きい時は、その区間が無いものとみなす
+static const float kDissolveMinTime = 0.0001f;
+static const float kDissolveMaxTime = 0.9999f;
+
 // GPUParticle 専用 PS。旧 ParticleManager と共有の Particle.PS.hlsl は温存し、
 // こちらにだけ「粒子ごとの寿命でディゾルブ」を実装する。
 
@@ -56,12 +60,12 @@ PixelShaderOutput main(VertexShaderOutput input)
         // 粒子の寿命比率(0..1)から、In(出現:1→0) と Out(消滅:0→1) を max 合成して閾値を作る。
         float lifeR = saturate(input.dissolveLife);
         float th = 0.0f;
-        if (gDissolve.inEnable != 0 && gDissolve.inEnd > 0.0001f)
+        if (gDissolve.inEnable != 0 && gDissolve.inEnd > kDissolveMinTime)
         {
             float inTh = (lifeR >= gDissolve.inEnd) ? 0.0f : (1.0f - lifeR / gDissolve.inEnd);
             th = max(th, inTh);
         }
-        if (gDissolve.outEnable != 0 && gDissolve.outStart < 0.9999f)
+        if (gDissolve.outEnable != 0 && gDissolve.outStart < kDissolveMaxTime)
         {
             float outTh = (lifeR <= gDissolve.outStart) ? 0.0f
                         : (lifeR - gDissolve.outStart) / (1.0f - gDissolve.outStart);
@@ -75,7 +79,7 @@ PixelShaderOutput main(VertexShaderOutput input)
             discard;
         }
         // アウトライン：閾値のすぐ外側を発光色で塗る（進行中＝0<th<1のときのみ）
-        if (gDissolve.edgeEnable != 0 && th > 0.0001f && th < 1.0f &&
+        if (gDissolve.edgeEnable != 0 && th > kDissolveMinTime && th < 1.0f &&
             mask < th + gDissolve.edgeWidth)
         {
             output.color = gDissolve.edgeColor;

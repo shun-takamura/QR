@@ -1,6 +1,7 @@
 #pragma once
 #include <cmath>
 #include "MathUtility.h"
+#include "Easing.h"
 #include "Enemy/Boss/IBossState.h"
 #include "IImGuiEditable.h"
 
@@ -65,7 +66,7 @@ public:
 		if (t >= 1.0f) {
 			t = 1.0f;
 		}
-		const float e = t * t * (3.0f - 2.0f * t); // smoothstep
+		const float e = Easing::SmoothStep01(t);
 
 		Vector3* bp = ctx.boss->GetEditableTranslate();
 		if (!bp) { finished_ = true; return; }

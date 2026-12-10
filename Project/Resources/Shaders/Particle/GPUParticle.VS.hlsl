@@ -1,4 +1,5 @@
 #include "Particle.hlsli"
+#include "../Common/ShaderMath.hlsli"
 
 // GPU Particle: Particle情報をVSで読み出してWorldMatrixを構築する
 
@@ -50,7 +51,7 @@ VertexShaderOutput main(VertexShaderInput input, uint instanceId : SV_InstanceID
         float fx = gPerView.cameraPosition.x - particle.translate.x;
         float fz = gPerView.cameraPosition.z - particle.translate.z;
         float len = sqrt(fx * fx + fz * fz);
-        if (len < 1e-5f) { fx = 0.0f; fz = 1.0f; }
+        if (len < kEpsilonFine) { fx = 0.0f; fz = 1.0f; }
         else             { fx /= len; fz /= len; }
         // forward=(fx,0,fz)、up=(0,1,0)、right=(fz,0,-fx)
         worldMatrix = float4x4(

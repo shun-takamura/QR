@@ -3,8 +3,24 @@
 // 形は ゆがみ（渦）→ 筋（指のように伸びる所）→ 縁のちぎれ の順に作る。ノイズは画面に固定
 // （墨が広がりながら水の流れの中へ入っていく見え方）。長さは「画面の幅 = 1」。
 
+#include "../Common/ShaderMath.hlsli"
+
 #ifndef INK_SHAPE_HLSLI
 #define INK_SHAPE_HLSLI
+
+// ゆがみの 2 軸目・筋のノイズをずらす量
+static const float2 kInkWarpNoiseOffset = float2(0.37f, 0.71f);
+static const float2 kInkTendrilNoiseOffset = float2(0.13f, 0.29f);
+// 濃淡：大きな斑（ずらす量・流れる速さ・重み）と小さな斑（細かさ・ずらす量・重み）
+static const float2 kToneLargeOffset = float2(0.51f, 0.17f);
+static const float kToneLargeFlow = 0.7f;
+static const float kToneLargeWeight = 0.65f;
+static const float kToneSmallScale = 2.3f;
+static const float2 kToneSmallOffset = float2(0.83f, 0.42f);
+static const float kToneSmallWeight = 0.35f;
+// 濃淡を 0..1 に広げる範囲
+static const float kToneRangeStart = 0.25f;
+static const float kToneRangeEnd = 0.75f;
 
 Texture2D<float2> gNoise : register(t2);
 SamplerState gWrapSampler : register(s1);
@@ -44,18 +60,18 @@ float2 InkShape(InkShapeParams ink, float2 p, float2 world)
     {
         return float2(0.0f, 0.0f);
     }
-    const float radius = max(ink.radius, 1e-4f);
+    const float radius = max(ink.radius, kEpsilon);
 
     // ゆがみ：低周波のノイズ 2 本で位置をずらす。量は半径に比例（広がるほど大きく渦を巻く）
     const float2 warp = float2(
         InkNoise(world * ink.warpScale + float2(ink.flow, 0.0f)).g,
-        InkNoise(world * ink.warpScale + float2(0.37f, 0.71f) - float2(0.0f, ink.flow)).g) * 2.0f - 1.0f;
+        InkNoise(world * ink.warpScale + kInkWarpNoiseOffset - float2(0.0f, ink.flow)).g) * 2.0f - 1.0f;
     const float2 q = p + warp * ink.warpAmount * radius;
     const float r = length(q);
-    const float2 dir = q / max(r, 1e-5f);
+    const float2 dir = q / max(r, kEpsilonFine);
 
     // 筋：向きごとのノイズで半径を伸び縮みさせる（単位円の上で引くので角度の継ぎ目が出ない）
-    const float tendril = InkNoise(dir * ink.tendrilFreq + float2(0.13f, 0.29f) + ink.flow * 0.5f).r;
+    const float tendril = InkNoise(dir * ink.tendrilFreq + kInkTendrilNoiseOffset + ink.flow * 0.5f).r;
     const float edgeRadius = radius * (1.0f + ink.tendrilAmount * (tendril - 0.5f));
 
     // 芯からの深さ：1 以上が濃い芯、0 が縁
@@ -71,9 +87,9 @@ float2 InkShape(InkShapeParams ink, float2 p, float2 world)
 // 芯の深い所（先に墨が届いた所）と timeDarken で真っ黒が増える
 float InkTone(InkToneParams tone, float2 world, float depth, float flow)
 {
-    const float large = InkNoise(world * tone.scale + float2(0.51f, 0.17f) + flow * 0.7f).g;
-    const float small = InkNoise(world * tone.scale * 2.3f + float2(0.83f, 0.42f) - flow).r;
-    const float t = smoothstep(0.25f, 0.75f, large * 0.65f + small * 0.35f);
+    const float large = InkNoise(world * tone.scale + kToneLargeOffset + flow * kToneLargeFlow).g;
+    const float small = InkNoise(world * tone.scale * kToneSmallScale + kToneSmallOffset - flow).r;
+    const float t = smoothstep(kToneRangeStart, kToneRangeEnd, large * kToneLargeWeight + small * kToneSmallWeight);
     const float baseTone = lerp(tone.minTone, 1.0f, t);
 
     const float darkByDepth = saturate((depth - 1.0f) * tone.depthDarken);

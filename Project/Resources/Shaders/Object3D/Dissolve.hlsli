@@ -5,10 +5,49 @@
 // マスクはテクスチャを使わず「ワールドの高さ（0..1）」と「ワールド座標の 3D ノイズ」を混ぜて作る。
 // ワールド座標基準なので、別メッシュの部位（扉の枠と扉板）や水面の映り込み（反射パスも同じ PS）でも模様がつながる。
 
+#include "../Common/ShaderMath.hlsli"
+
+// Material::dissolveEnable の値（C++ の Material.h と同じ）
+static const int kDissolveOff = 0;
+static const int kDissolveWorld = 1;        // ワールドの高さ＋3D ノイズ（既定のディゾルブ）
+static const int kDissolveHexScreen = 2;    // 画面座標の六角形が中心から晴れる
+static const int kDissolveSphereHole = 3;   // 点からの距離：半径の内側が消える
+static const int kDissolveSphereGrow = 4;   // 点からの距離：半径の内側だけが見える
+static const int kDissolveHexHole = 5;      // ワールドの六角形：中心から順にマスごと消える
+static const int kDissolveRise = 6;         // 高さの面：面より下が消える
+static const int kDissolveBlockScreen = 7;  // 画面座標のブロックノイズで現れる・消える
+
+// ゆらぎのノイズ 2 オクターブの重みと、2 段目の細かさ・ずらす量
+static const float kDissolveNoiseOctave1Weight = 0.65f;
+static const float kDissolveNoiseOctave2Weight = 0.35f;
+static const float kDissolveNoiseOctave2Scale = 2.03f;
+static const float kDissolveNoiseOctave2Offset = 17.1f;
+
+// 六角形のマスを並べる周期（1, √3）
+static const float2 kHexTilePeriod = float2(1.0f, 1.7320508f);
+// fmod が負にならないよう座標を正へずらす量 [マス]
+static const float kHexPositiveShift = 1000.0f;
+// マスごとのばらつきのハッシュの種（画面・ワールド）
+static const float kHexScreenJitterSeed = 3.7f;
+static const float kHexWorldJitterSeed = 5.3f;
+// 画面の六角形：reveal=0 で何も晴れず、reveal=1 で全部晴れるように前へ広げる幅（帯の幅の何倍）
+static const float kHexRevealOvershoot = 4.0f;
+static const float kHexRevealLead = 3.0f;
+// マスの縁の波が帯の先へ広がる長さ（帯の幅の何倍）
+static const float kHexOutlineWaveBands = 3.0f;
+// マスの縁を光らせ始める中心からの遠さ（縁は 0.5）
+static const float kHexOutlineStart = 0.42f;
+// マスの間のすき間：塗りを抜き始める・抜ききる中心からの遠さ
+static const float kHexInnerFadeStart = 0.40f;
+static const float kHexInnerFadeEnd = 0.44f;
+// マスの縁の明るさ：基準と、塗りの濃さで足す分
+static const float kHexOutlineBase = 0.3f;
+static const float kHexOutlineFillGain = 0.7f;
+
 float DissolveHash(float3 p)
 {
-    p = frac(p * 0.3183099f + 0.1f);
-    p *= 17.0f;
+    p = frac(p * kValueHashScale + kValueHashOffset);
+    p *= kValueHashMultiplier;
     return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
 
@@ -17,7 +56,7 @@ float DissolveValueNoise(float3 x)
 {
     float3 i = floor(x);
     float3 f = frac(x);
-    f = f * f * (3.0f - 2.0f * f);
+    f = SmoothCurve01(f);
     return lerp(
         lerp(lerp(DissolveHash(i + float3(0, 0, 0)), DissolveHash(i + float3(1, 0, 0)), f.x),
              lerp(DissolveHash(i + float3(0, 1, 0)), DissolveHash(i + float3(1, 1, 0)), f.x), f.y),
@@ -30,14 +69,14 @@ float DissolveValueNoise(float3 x)
 float DissolveClip(float3 worldPosition, float progress, float edgeWidth,
     float heightMin, float heightMax, float noiseScale, float noiseWeight)
 {
-    float range = max(heightMax - heightMin, 1e-4f);
+    float range = max(heightMax - heightMin, kEpsilon);
     float height = saturate((worldPosition.y - heightMin) / range);
     float3 p = worldPosition * noiseScale;
-    float noise = DissolveValueNoise(p) * 0.65f + DissolveValueNoise(p * 2.03f + 17.1f) * 0.35f;
+    float noise = DissolveValueNoise(p) * kDissolveNoiseOctave1Weight + DissolveValueNoise(p * kDissolveNoiseOctave2Scale + kDissolveNoiseOctave2Offset) * kDissolveNoiseOctave2Weight;
     float mask = lerp(height, noise, noiseWeight);
 
     // progress=0 で全部消え、1 で発光帯も含めて全部見えるよう、閾値を帯の幅ぶん広げる
-    float width = max(edgeWidth, 1e-4f);
+    float width = max(edgeWidth, kEpsilon);
     float threshold = progress * (1.0f + width);
     if (mask >= threshold)
     {
@@ -56,23 +95,23 @@ float DissolveClip(float3 worldPosition, float progress, float edgeWidth,
 float DissolveHexScreen(float2 screenPosition, float reveal, float cellSize, float2 center,
     float band, float jitter)
 {
-    const float2 s = float2(1.0f, 1.7320508f);
+    const float2 s = kHexTilePeriod;
     const float2 h = s * 0.5f;
-    float2 p = screenPosition / max(cellSize, 1.0f) + 1000.0f;   // fmod が負にならないよう正へずらす
+    float2 p = screenPosition / max(cellSize, 1.0f) + kHexPositiveShift;   // fmod が負にならないよう正へずらす
     float2 a = fmod(p, s) - h;
     float2 b = fmod(p - h, s) - h;
     float2 local = (dot(a, a) < dot(b, b)) ? a : b;
     float2 cellId = p - local;
 
     // マスの中心が画面の中心からどれだけ遠いか（0..1。画面の角で 1）
-    float2 cellCenter = (cellId - 1000.0f) * cellSize;
+    float2 cellCenter = (cellId - kHexPositiveShift) * cellSize;
     float maxDist = max(length(center), 1.0f);
     float dist = length(cellCenter - center) / maxDist;
-    dist += (DissolveHash(float3(cellId, 3.7f)) - 0.5f) * jitter;
+    dist += (DissolveHash(float3(cellId, kHexScreenJitterSeed)) - 0.5f) * jitter;
 
     // 晴れる位置を帯の幅（とばらつき）ぶん広げ、reveal=0 で何も晴れず・何も光らず、reveal=1 で全部晴れるようにする
-    float width = max(band, 1e-4f);
-    float front = reveal * (1.0f + width * 4.0f + jitter) - width * 3.0f;
+    float width = max(band, kEpsilon);
+    float front = reveal * (1.0f + width * kHexRevealOvershoot + jitter) - width * kHexRevealLead;
     if (dist < front - width)
     {
         discard;
@@ -84,11 +123,11 @@ float DissolveHexScreen(float2 screenPosition, float reveal, float cellSize, flo
     // 六角形の縁（マスの外周）は帯の先へ波のように広がり、だんだん薄くなる（マスの形を見せる）
     float2 q = abs(local);
     float hexDist = max(dot(q, normalize(s)), q.x);   // 中心 0、縁 0.5
-    float outline = smoothstep(0.42f, 0.5f, hexDist);
-    float wave = saturate(1.0f - (dist - front) / (width * 3.0f));
+    float outline = smoothstep(kHexOutlineStart, 0.5f, hexDist);
+    float wave = saturate(1.0f - (dist - front) / (width * kHexOutlineWaveBands));
     // マスの間のすき間（縁の外側）は塗りを抜いて、六角形が並んで見えるようにする
-    float inner = 1.0f - smoothstep(0.40f, 0.44f, hexDist);
-    float glow = fill * inner + outline * wave * (0.3f + 0.7f * fill);
+    float inner = 1.0f - smoothstep(kHexInnerFadeStart, kHexInnerFadeEnd, hexDist);
+    float glow = fill * inner + outline * wave * (kHexOutlineBase + kHexOutlineFillGain * fill);
     return saturate(glow);
 }
 
@@ -102,7 +141,7 @@ float DissolveHexScreen(float2 screenPosition, float reveal, float cellSize, flo
 float DissolveSphere(float3 worldPosition, float3 center, float radius, float stretchY, float edgeWidth,
     float noiseScale, float noiseAmplitude, bool grow)
 {
-    float width = max(edgeWidth, 1e-4f);
+    float width = max(edgeWidth, kEpsilon);
     if (radius <= 0.0f)
     {
         if (grow)
@@ -112,9 +151,9 @@ float DissolveSphere(float3 worldPosition, float3 center, float radius, float st
         return 0.0f;
     }
     float3 d = worldPosition - center;
-    d.y /= max(stretchY, 1e-3f);
+    d.y /= max(stretchY, kEpsilonLoose);
     float3 p = worldPosition * noiseScale;
-    float noise = DissolveValueNoise(p) * 0.65f + DissolveValueNoise(p * 2.03f + 17.1f) * 0.35f;
+    float noise = DissolveValueNoise(p) * kDissolveNoiseOctave1Weight + DissolveValueNoise(p * kDissolveNoiseOctave2Scale + kDissolveNoiseOctave2Offset) * kDissolveNoiseOctave2Weight;
     float dist = length(d) + (noise - 0.5f) * 2.0f * noiseAmplitude;
     // 残る側への距離（負なら消える）
     float inside = grow ? (radius - dist) : (dist - radius);
@@ -144,19 +183,19 @@ float DissolveHexWorld(float3 worldPosition, float3 center, float radius, float 
     {
         return 0.0f;
     }
-    const float2 s = float2(1.0f, 1.7320508f);
+    const float2 s = kHexTilePeriod;
     const float2 h = s * 0.5f;
-    float2 p = worldPosition.xy / max(cellSize, 1e-3f) + 1000.0f;   // fmod が負にならないよう正へずらす
+    float2 p = worldPosition.xy / max(cellSize, kEpsilonLoose) + kHexPositiveShift;   // fmod が負にならないよう正へずらす
     float2 a = fmod(p, s) - h;
     float2 b = fmod(p - h, s) - h;
     float2 local = (dot(a, a) < dot(b, b)) ? a : b;
     float2 cellId = p - local;
 
-    float2 d = (cellId - 1000.0f) * cellSize - center.xy;
-    d.y /= max(stretchY, 1e-3f);
-    float dist = length(d) + (DissolveHash(float3(cellId, 5.3f)) - 0.5f) * jitter;
+    float2 d = (cellId - kHexPositiveShift) * cellSize - center.xy;
+    d.y /= max(stretchY, kEpsilonLoose);
+    float dist = length(d) + (DissolveHash(float3(cellId, kHexWorldJitterSeed)) - 0.5f) * jitter;
 
-    float width = max(band, 1e-4f);
+    float width = max(band, kEpsilon);
     float front = radius;
     if (dist < front - width)
     {
@@ -166,10 +205,10 @@ float DissolveHexWorld(float3 worldPosition, float3 center, float radius, float 
     float fill = 1.0f - t;
     float2 q = abs(local);
     float hexDist = max(dot(q, normalize(s)), q.x);   // 中心 0、縁 0.5
-    float outline = smoothstep(0.42f, 0.5f, hexDist);
-    float wave = saturate(1.0f - (dist - front) / (width * 3.0f));
-    float inner = 1.0f - smoothstep(0.40f, 0.44f, hexDist);
-    float glow = fill * inner + outline * wave * (0.3f + 0.7f * fill);
+    float outline = smoothstep(kHexOutlineStart, 0.5f, hexDist);
+    float wave = saturate(1.0f - (dist - front) / (width * kHexOutlineWaveBands));
+    float inner = 1.0f - smoothstep(kHexInnerFadeStart, kHexInnerFadeEnd, hexDist);
+    float glow = fill * inner + outline * wave * (kHexOutlineBase + kHexOutlineFillGain * fill);
     // 開き始め（広がりが帯の幅より小さい間）に光を立ち上げる
     return saturate(glow) * saturate(radius / width);
 }
@@ -181,9 +220,9 @@ float DissolveHexWorld(float3 worldPosition, float3 center, float radius, float 
 //   noiseScale / noiseAmplitude : 縁のゆらぎの細かさ [1/m] と振れ幅 [m]
 float DissolveRise(float3 worldPosition, float height, float edgeWidth, float noiseScale, float noiseAmplitude)
 {
-    float width = max(edgeWidth, 1e-4f);
+    float width = max(edgeWidth, kEpsilon);
     float3 p = worldPosition * noiseScale;
-    float noise = DissolveValueNoise(p) * 0.65f + DissolveValueNoise(p * 2.03f + 17.1f) * 0.35f;
+    float noise = DissolveValueNoise(p) * kDissolveNoiseOctave1Weight + DissolveValueNoise(p * kDissolveNoiseOctave2Scale + kDissolveNoiseOctave2Offset) * kDissolveNoiseOctave2Weight;
     // 面からの高さ（負なら消える）
     float above = worldPosition.y + (noise - 0.5f) * 2.0f * noiseAmplitude - height;
     if (above < 0.0f)
@@ -206,6 +245,11 @@ float DissolveRise(float3 worldPosition, float height, float edgeWidth, float no
 static const float kBlockFlickerRate = 24.0f;   // 色を選び直す回数 [回/秒]
 static const float kBlockDarkRedScale = 0.35f;  // 暗い赤 = 赤 × これ
 static const float kBlockBlackShare = 0.4f;     // 黒になる割合（残りを赤と暗い赤で半分ずつ）
+static const float2 kBlockStretchSeed = float2(3.7f, 1.3f);  // 行ごとの横の長さのハッシュの種
+static const float2 kBlockShiftSeed = float2(9.1f, 4.2f);    // 行ごとのずれのハッシュの種
+static const float kBlockRevealSeed = 7.7f;    // 四角ごとの乱数のハッシュの種
+static const float kBlockTickStride = 13.0f;   // ちらつきの回ごとに列をずらす量
+static const float kBlockColorSeed = 2.9f;     // 色を選ぶハッシュの種
 float DissolveBlockScreen(float2 screenPosition, float reveal, float blockHeight, float maxStretch,
     float band, float time, float3 red, out float3 outColor)
 {
@@ -213,22 +257,22 @@ float DissolveBlockScreen(float2 screenPosition, float reveal, float blockHeight
     float h = max(blockHeight, 1.0f);
     float row = floor(screenPosition.y / h);
     // 行ごとの横の長さとずれ
-    float stretch = lerp(1.0f, max(maxStretch, 1.0f), DissolveHash(float3(row, 3.7f, 1.3f)));
+    float stretch = lerp(1.0f, max(maxStretch, 1.0f), DissolveHash(float3(row, kBlockStretchSeed)));
     float w = h * stretch;
-    float shift = DissolveHash(float3(row, 9.1f, 4.2f)) * w;
+    float shift = DissolveHash(float3(row, kBlockShiftSeed)) * w;
     float col = floor((screenPosition.x + shift) / w);
-    float r = DissolveHash(float3(col, row, 7.7f));
+    float r = DissolveHash(float3(col, row, kBlockRevealSeed));
     if (r < reveal)
     {
         return 0.0f;
     }
-    if (r >= reveal + max(band, 1e-4f))
+    if (r >= reveal + max(band, kEpsilon))
     {
         discard;
     }
     // ちらつき：一定間隔ごとに色を選び直す
     float tick = floor(time * kBlockFlickerRate);
-    float pick = DissolveHash(float3(col + tick * 13.0f, row, 2.9f));
+    float pick = DissolveHash(float3(col + tick * kBlockTickStride, row, kBlockColorSeed));
     float redShare = (1.0f - kBlockBlackShare) * 0.5f;
     if (pick < kBlockBlackShare)
     {
@@ -266,37 +310,37 @@ static float3 sDissolveBlockColor = float3(0.0f, 0.0f, 0.0f);
 //   dissolveEdgeWidth = ノイズの四角の幅 / dissolveNoiseWeight = ちらつきの時刻 [秒] / dissolveEdgeColor = 赤
 float ApplyDissolve(float3 worldPosition, float2 screenPosition)
 {
-    if (gMaterial.dissolveEnable == 0)
+    if (gMaterial.dissolveEnable == kDissolveOff)
     {
         return 0.0f;
     }
-    if (gMaterial.dissolveEnable == 2)
+    if (gMaterial.dissolveEnable == kDissolveHexScreen)
     {
         return DissolveHexScreen(screenPosition, 1.0f - gMaterial.dissolveProgress, gMaterial.dissolveNoiseScale,
             float2(gMaterial.dissolveHeightMin, gMaterial.dissolveHeightMax),
             gMaterial.dissolveEdgeWidth, gMaterial.dissolveNoiseWeight);
     }
-    if (gMaterial.dissolveEnable == 3 || gMaterial.dissolveEnable == 4)
+    if (gMaterial.dissolveEnable == kDissolveSphereHole || gMaterial.dissolveEnable == kDissolveSphereGrow)
     {
         return DissolveSphere(worldPosition,
             float3(gMaterial.dissolveHeightMin, gMaterial.dissolveHeightMax, gMaterial.dissolvePadding),
             gMaterial.dissolveProgress, gMaterial.dissolvePadding2, gMaterial.dissolveEdgeWidth,
-            gMaterial.dissolveNoiseScale, gMaterial.dissolveNoiseWeight, gMaterial.dissolveEnable == 4);
+            gMaterial.dissolveNoiseScale, gMaterial.dissolveNoiseWeight, gMaterial.dissolveEnable == kDissolveSphereGrow);
     }
-    if (gMaterial.dissolveEnable == 5)
+    if (gMaterial.dissolveEnable == kDissolveHexHole)
     {
         return DissolveHexWorld(worldPosition,
             float3(gMaterial.dissolveHeightMin, gMaterial.dissolveHeightMax, gMaterial.dissolvePadding),
             gMaterial.dissolveProgress, gMaterial.dissolvePadding2, gMaterial.dissolveEdgeWidth,
             gMaterial.dissolveNoiseScale, gMaterial.dissolveNoiseWeight);
     }
-    if (gMaterial.dissolveEnable == 7)
+    if (gMaterial.dissolveEnable == kDissolveBlockScreen)
     {
         return DissolveBlockScreen(screenPosition, gMaterial.dissolveProgress, gMaterial.dissolveNoiseScale,
             gMaterial.dissolvePadding, gMaterial.dissolveEdgeWidth, gMaterial.dissolveNoiseWeight,
             gMaterial.dissolveEdgeColor, sDissolveBlockColor);
     }
-    if (gMaterial.dissolveEnable == 6)
+    if (gMaterial.dissolveEnable == kDissolveRise)
     {
         return DissolveRise(worldPosition, gMaterial.dissolveProgress, gMaterial.dissolveEdgeWidth,
             gMaterial.dissolveNoiseScale, gMaterial.dissolveNoiseWeight);
@@ -310,7 +354,7 @@ float ApplyDissolve(float3 worldPosition, float2 screenPosition)
 float3 ApplyDissolveEdge(float3 color, float edge)
 {
     // ブロックノイズは四角ごとに色が違う（黒・赤・暗い赤）
-    if (gMaterial.dissolveEnable == 7)
+    if (gMaterial.dissolveEnable == kDissolveBlockScreen)
     {
         return lerp(color, sDissolveBlockColor, edge);
     }

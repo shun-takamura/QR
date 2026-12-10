@@ -166,10 +166,10 @@ void StripeTransition::UpdateStripePositions() {
 
 	// 斜めに掃く量。もとは 1600x900 で目視調整した固定値だったので、
 	// その比率のまま画面サイズに追従させる。
-	const float kSweepXRatio  = 600.0f / kDesignScreenWidth;  // 開始 X のオフセット
-	const float kTravelYRatio = 870.0f / kDesignScreenHeight;   // はけるときの Y 移動量
-	const float kEnterYRatio  = 200.0f / kDesignScreenHeight;   // 入りの Y 助走
-	const float kBaseY        = -50.0f / kDesignScreenHeight;   // 覆っている状態の Y
+	constexpr float kSweepXRatio  = 600.0f / kDesignScreenWidth;  // 開始 X のオフセット
+	constexpr float kTravelYRatio = 870.0f / kDesignScreenHeight;   // はけるときの Y 移動量
+	constexpr float kEnterYRatio  = 200.0f / kDesignScreenHeight;   // 入りの Y 助走
+	constexpr float kBaseY        = -50.0f / kDesignScreenHeight;   // 覆っている状態の Y
 
 	const float sweepX  = GetScreenWidth()  * kSweepXRatio;
 	const float travelY = GetScreenHeight() * kTravelYRatio;

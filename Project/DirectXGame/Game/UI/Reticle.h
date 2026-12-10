@@ -183,8 +183,11 @@ public:
 	float GetOuterRotationSpeed() const { return outerRotationSpeed_; }
 
 private:
+	// 外側パーツの枚数（4 方向）
+	static constexpr int kOuterPartCount = 4;
+
 	std::unique_ptr<SpriteInstance> sprite_;
-	std::array<std::unique_ptr<SpriteInstance>, 4> outerParticles_;
+	std::array<std::unique_ptr<SpriteInstance>, kOuterPartCount> outerParticles_;
 	Vector2 position_{ 0.0f, 0.0f };  // クライアント領域内（pixels）
 	float stickSpeed_ = 1200.0f;       // 右スティック最大時の 1 秒あたり移動ピクセル
 	float sizePx_ = 44.0f;             // 通常時の表示サイズ（正方形）。大きいと敵が見えにくいので小さめ

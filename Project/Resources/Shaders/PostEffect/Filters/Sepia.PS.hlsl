@@ -2,6 +2,7 @@
 // セピア調専用のピクセルシェーダー
 
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 // ピクセルシェーダー出力構造体
 struct PixelShaderOutput
@@ -29,7 +30,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     float4 color = gTexture.Sample(gSampler, input.texcoord);
 
     // BT.709方式でグレースケール値を計算
-    float grayscaleValue = dot(color.rgb, float3(0.2125f, 0.7154f, 0.0721f));
+    float grayscaleValue = dot(color.rgb, kLuminanceWeights);
 
     // セピア色を適用
     float3 sepiaColor = float3(sepiaColorR, sepiaColorG, sepiaColorB);

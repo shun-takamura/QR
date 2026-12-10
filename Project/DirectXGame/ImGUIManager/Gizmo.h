@@ -2,6 +2,7 @@
 #include "imgui.h"
 #include "Vector3.h"
 #include "Matrix4x4.h"
+#include "MathUtility.h"
 
 // 前方宣言
 class IImGuiEditable;
@@ -54,8 +55,8 @@ private:
     // 原点と 3 軸の先端のスクリーン座標
     struct ScreenAxes {
         ImVec2 origin{};
-        ImVec2 axisEnd[3]{};
-        bool visible[3] = { false, false, false };  // 軸の先端がカメラの前にあるか
+        ImVec2 axisEnd[kAxisCount]{};
+        bool visible[kAxisCount] = { false, false, false };  // 軸の先端がカメラの前にあるか
     };
     /// <summary>マウスが乗っているハンドルを探す（中央の白円が最優先）</summary>
     /// <param name="mousePos">マウスの位置</param>

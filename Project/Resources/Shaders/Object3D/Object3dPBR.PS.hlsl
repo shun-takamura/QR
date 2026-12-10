@@ -1,4 +1,5 @@
 ﻿#include "Object3d.hlsli"
+#include "../Common/ShaderMath.hlsli"
 
 // PBR（Cook-Torrance, メタリック/ラフネス方式）。環境マップ反射は入れない（IBL はフェーズ3）。
 // 影は平行光源の直接光のみに掛ける（Object3d.PS と同じ取り決め）。
@@ -80,14 +81,14 @@ float2 ParallaxOcclusionUV(float2 uv, float3 viewTS)
     const float layers = lerp(gMaterial.parallaxMaxLayers, gMaterial.parallaxMinLayers, saturate(viewTS.z));
     const float layerDepth = 1.0f / layers;
     // 1 段ごとの UV のずれ。真横に近い視線で発散しないよう z の下限を置く
-    const float2 shift = viewTS.xy / max(viewTS.z, 0.1f) * gMaterial.parallaxDepth;
+    const float2 shift = viewTS.xy / max(viewTS.z, kParallaxMinViewZ) * gMaterial.parallaxDepth;
     const float2 deltaUV = shift / layers;
 
     float2 currentUV = uv;
     float currentDepth = 0.0f;
     float mapDepth = 1.0f - gHeightMap.SampleGrad(gSampler, currentUV, dx, dy).r;
     [loop]
-    for (int i = 0; i < 64 && currentDepth < mapDepth; ++i)
+    for (int i = 0; i < kParallaxMaxSteps && currentDepth < mapDepth; ++i)
     {
         currentUV -= deltaUV;
         mapDepth = 1.0f - gHeightMap.SampleGrad(gSampler, currentUV, dx, dy).r;
@@ -98,7 +99,7 @@ float2 ParallaxOcclusionUV(float2 uv, float3 viewTS)
     const float2 prevUV = currentUV + deltaUV;
     const float after = mapDepth - currentDepth;
     const float before = (1.0f - gHeightMap.SampleGrad(gSampler, prevUV, dx, dy).r) - (currentDepth - layerDepth);
-    const float w = after / (after - before + 1e-5f);
+    const float w = after / (after - before + kEpsilonFine);
     return lerp(currentUV, prevUV, saturate(w));
 }
 
@@ -138,7 +139,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 
     float3 albedo = gMaterial.color.rgb * textureColor.rgb;
     float metallic = saturate(gMaterial.metallic);
-    float roughness = clamp(gMaterial.roughness, 0.04f, 1.0f);
+    float roughness = clamp(gMaterial.roughness, kMinRoughness, 1.0f);
 
     // 平行光源の影係数（平行光源の直接光のみに掛ける）
     float shadow = CalcShadowFactor(input.worldPosition, N, input.position.xy);

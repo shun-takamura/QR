@@ -70,8 +70,6 @@ namespace {
 	constexpr float kMinVectorLength = 1e-5f;
 	// 割れが画面の端まで届く距離に足す余裕（倍率）
 	constexpr float kBreakDistMargin = 1.02f;
-	// 三角形 1 つの頂点の数
-	constexpr int kVertsPerTriangle = 3;
 	// 破片の寿命の下限 [秒]
 	constexpr float kMinBreakLifeSeconds = 1e-3f;
 	// Voronoi のセルの数の上限
@@ -1389,7 +1387,7 @@ void ShatterlinePart::BuildCellMeshesAndUpload() {
 		cellRuntime_[ci].breakDist = order.DistanceOf(cell.centroidUV);
 
 		ScreenShardRenderer::CellMesh mesh;
-		mesh.verts.reserve(m * kVertsPerTriangle);
+		mesh.verts.reserve(m * kTriangleVertexCount);
 		auto push = [&](const Vector3& w, Vector2 uv) {
 			ScreenShardRenderer::Vertex v;
 			v.pos[0] = w.x - cW.x; v.pos[1] = w.y - cW.y; v.pos[2] = w.z - cW.z; // 重心ローカル
@@ -1634,7 +1632,7 @@ void ShatterlinePart::BuildCells() {
 
 	for (int i = 0; i < n; ++i) {
 		std::vector<Vector2> poly(rect, rect + kRectCornerCount);
-		for (int j = 0; j < n && poly.size() >= kVertsPerTriangle; ++j) {
+		for (int j = 0; j < n && poly.size() >= kTriangleVertexCount; ++j) {
 			if (j == i) {
 				continue;
 			}
@@ -1645,7 +1643,7 @@ void ShatterlinePart::BuildCells() {
 			const Vector2 mid{ (seeds[i].x + seeds[j].x) * 0.5f, (seeds[i].y + seeds[j].y) * 0.5f };
 			clipHalfPlane(poly, mid, dir);
 		}
-		if (poly.size() < kVertsPerTriangle) {
+		if (poly.size() < kTriangleVertexCount) {
 			continue;
 		}
 

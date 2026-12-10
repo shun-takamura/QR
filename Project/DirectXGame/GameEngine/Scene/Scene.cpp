@@ -163,8 +163,9 @@ void Scene::SetUseDebugCamera(bool enabled) {
 		// 通常カメラと同じ回転規約(MakeAffineMatrix)で純粋回転行列を作りポーズ継承
 		Transform poseTf{ { 1.0f, 1.0f, 1.0f }, sceneCameraSnapshot_.rotate, { 0.0f, 0.0f, 0.0f } };
 		Matrix4x4 rot = MakeAffineMatrix(poseTf);   // 並進0なので回転のみ
-		const float orbitDist = 10.0f;               // 周回中心を視線の10先に（手応えの好みで調整可）
-		debugCamera_->SetPose(sceneCameraSnapshot_.translate, rot, orbitDist);
+		// 周回の中心を視線の先のこの距離に置く
+		constexpr float kOrbitDistance = 10.0f;
+		debugCamera_->SetPose(sceneCameraSnapshot_.translate, rot, kOrbitDistance);
 	} else {
 		// シーンカメラのtransformを復元してUpdateさせる
 		sc->SetTranslate(sceneCameraSnapshot_.translate);
@@ -189,21 +190,22 @@ void Scene::UpdateDebugCameraIfActive() {
 	bool acceptInput = vp && vp->IsHovered();
 	if (acceptInput) {
 		ImGuiIO& io = ImGui::GetIO();
-		const float orbitSpeed = 0.005f;
-		const float panSpeed   = 0.01f;
-		const float zoomSpeed  = 1.0f;
+		// マウスの移動量 1 ピクセルあたりの回り方・ずらし方、ホイール 1 目盛りあたりの寄り方
+		constexpr float kOrbitSpeed = 0.005f;
+		constexpr float kPanSpeed   = 0.01f;
+		constexpr float kZoomSpeed  = 1.0f;
 		// ギズモのハンドルをドラッグ中はカメラ回転を抑止する
 		const bool gizmoDragging = ImGuiManager::GetInstance()->GetGizmo().IsDragging();
 		if (!gizmoDragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)) {
 			ImVec2 d = io.MouseDelta;
-			debugCamera_->Orbit(d.x * orbitSpeed, d.y * orbitSpeed);
+			debugCamera_->Orbit(d.x * kOrbitSpeed, d.y * kOrbitSpeed);
 		}
 		if (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f)) {
 			ImVec2 d = io.MouseDelta;
-			debugCamera_->Pan(-d.x * panSpeed, d.y * panSpeed);
+			debugCamera_->Pan(-d.x * kPanSpeed, d.y * kPanSpeed);
 		}
 		if (io.MouseWheel != 0.0f) {
-			debugCamera_->Zoom(-io.MouseWheel * zoomSpeed);
+			debugCamera_->Zoom(-io.MouseWheel * kZoomSpeed);
 		}
 	}
 #endif
@@ -269,24 +271,25 @@ void Scene::DrawSceneCameraGizmo() {
 	}
 	Vector3 apex = sceneCameraSnapshot_.translate;
 
-	const Vector4 colFrustum = { 1.0f, 0.7f, 0.2f, 1.0f };
-	const Vector4 colUp      = { 0.3f, 1.0f, 0.3f, 1.0f };
+	// 視錐台の線の色（橙）と、上向きを示す三角の色（緑）
+	constexpr Vector4 kFrustumColor = { 1.0f, 0.7f, 0.2f, 1.0f };
+	constexpr Vector4 kUpColor      = { 0.3f, 1.0f, 0.3f, 1.0f };
 
 	// 近平面の四角形
 	for (int i = 0; i < kFrustumCornerCount; ++i) {
-		lr->AddLine(nearWorld[i], nearWorld[(i + 1) % kFrustumCornerCount], colFrustum);
+		lr->AddLine(nearWorld[i], nearWorld[(i + 1) % kFrustumCornerCount], kFrustumColor);
 	}
 	// 遠平面の四角形
 	for (int i = 0; i < kFrustumCornerCount; ++i) {
-		lr->AddLine(farWorld[i], farWorld[(i + 1) % kFrustumCornerCount], colFrustum);
+		lr->AddLine(farWorld[i], farWorld[(i + 1) % kFrustumCornerCount], kFrustumColor);
 	}
 	// 近⇔遠を接続
 	for (int i = 0; i < kFrustumCornerCount; ++i) {
-		lr->AddLine(nearWorld[i], farWorld[i], colFrustum);
+		lr->AddLine(nearWorld[i], farWorld[i], kFrustumColor);
 	}
 	// カメラ位置から近平面の四隅へ
 	for (int i = 0; i < kFrustumCornerCount; ++i) {
-		lr->AddLine(apex, nearWorld[i], colFrustum);
+		lr->AddLine(apex, nearWorld[i], kFrustumColor);
 	}
 	// 上方向マーカー（近平面上辺の中央から少し上に三角形を作る）
 	Vector3 topMid = {
@@ -295,9 +298,9 @@ void Scene::DrawSceneCameraGizmo() {
 		(nearWorld[2].z + nearWorld[3].z) * 0.5f,
 	};
 	Vector3 upTip = toWorld({ 0.0f, nh * kUpMarkerHeightScale, nz });
-	lr->AddLine(nearWorld[3], upTip, colUp);
-	lr->AddLine(nearWorld[2], upTip, colUp);
-	lr->AddLine(topMid, upTip, colUp);
+	lr->AddLine(nearWorld[3], upTip, kUpColor);
+	lr->AddLine(nearWorld[2], upTip, kUpColor);
+	lr->AddLine(topMid, upTip, kUpColor);
 }
 
 void Scene::ProcessAsyncLoads()

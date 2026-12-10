@@ -15,8 +15,6 @@ Reticle::~Reticle() = default;
 #include <array>
 
 namespace {
-	// 外側パーツの枚数（4 方向）
-	constexpr int kOuterPartCount = 4;
 	// 1 回転・半回転 [度]
 	constexpr float kFullTurnDegrees = 360.0f;
 	constexpr float kHalfTurnDegrees = 180.0f;

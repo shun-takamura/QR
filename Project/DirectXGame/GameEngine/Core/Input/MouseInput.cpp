@@ -174,10 +174,10 @@ void MouseInput::ApplyReplay(LONG dx, LONG dy, LONG wheel, int btnMask) {
 	currentState_.lX = dx;
 	currentState_.lY = dy;
 	currentState_.lZ = wheel;
-	currentState_.rgbButtons[0] = (btnMask & (1 << 0)) ? kButtonPressedBit : 0;
-	currentState_.rgbButtons[1] = (btnMask & (1 << 1)) ? kButtonPressedBit : 0;
-	currentState_.rgbButtons[2] = (btnMask & (1 << 2)) ? kButtonPressedBit : 0;
-	currentState_.rgbButtons[3] = (btnMask & (1 << 3)) ? kButtonPressedBit : 0;
+	// ボタンマスクの i ビット目が、ボタン i（Button の値）の押下
+	for (int i = 0; i < kButtonCount; ++i) {
+		currentState_.rgbButtons[i] = (btnMask & (1 << i)) ? kButtonPressedBit : 0;
+	}
 	// screen/client 座標は記録していないので据え置き。
 }
 

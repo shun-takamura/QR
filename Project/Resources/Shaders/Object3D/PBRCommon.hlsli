@@ -6,7 +6,14 @@
 #define MAX_POINT_LIGHTS 8
 #define MAX_SPOT_LIGHTS 8
 
-static const float PI = 3.14159265f;
+#include "../Common/ShaderMath.hlsli"
+
+// Schlick-GGX の幾何減衰で、直接光の k を (粗さ + 1)^2 から出す時の割る数（UE4 の式）
+static const float kSchlickGgxDivisor = 8.0f;
+// Cook-Torrance の分母の 4（4 (N·V)(N·L)）
+static const float kCookTorranceDenominatorScale = 4.0f;
+// 鏡面反射の分母が 0 にならない下限
+static const float kMinSpecularDenominator = 1e-4f;
 
 struct DirectionalLight
 {
@@ -90,14 +97,14 @@ float DistributionGGX(float3 N, float3 H, float roughness)
     float a2 = a * a;
     float NdotH = saturate(dot(N, H));
     float d = NdotH * NdotH * (a2 - 1.0f) + 1.0f;
-    return a2 / max(PI * d * d, 1e-6f);
+    return a2 / max(kPi * d * d, kEpsilonTiny);
 }
 
 // 幾何減衰（Smith, 直接光用 k）
 float GeometrySchlickGGX(float NdotX, float roughness)
 {
     float r = roughness + 1.0f;
-    float k = (r * r) / 8.0f;
+    float k = (r * r) / kSchlickGgxDivisor;
     return NdotX / (NdotX * (1.0f - k) + k);
 }
 
@@ -110,7 +117,7 @@ float GeometrySmith(float3 N, float3 V, float3 L, float roughness)
 // フレネル（Schlick 近似）
 float3 FresnelSchlick(float cosTheta, float3 F0)
 {
-    return F0 + (1.0f - F0) * pow(saturate(1.0f - cosTheta), 5.0f);
+    return F0 + (1.0f - F0) * pow(saturate(1.0f - cosTheta), kSchlickPower);
 }
 
 // roughness を考慮したフレネル（IBL の環境光用）。粗い面ほどグレージング反射を弱める
@@ -118,7 +125,7 @@ float3 FresnelSchlickRoughness(float cosTheta, float3 F0, float roughness)
 {
     float oneMinusR = 1.0f - roughness;
     float3 r = max(float3(oneMinusR, oneMinusR, oneMinusR), F0);
-    return F0 + (r - F0) * pow(saturate(1.0f - cosTheta), 5.0f);
+    return F0 + (r - F0) * pow(saturate(1.0f - cosTheta), kSchlickPower);
 }
 
 // 1ライト分の寄与（radiance = 光色 * 強度 * 減衰）
@@ -126,19 +133,19 @@ float3 PBRLight(float3 N, float3 V, float3 L, float3 radiance,
                 float3 albedo, float metallic, float roughness)
 {
     float3 H = normalize(V + L);
-    float3 F0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metallic);
+    float3 F0 = lerp(float3(kDielectricF0, kDielectricF0, kDielectricF0), albedo, metallic);
 
     float D = DistributionGGX(N, H, roughness);
     float G = GeometrySmith(N, V, L, roughness);
     float3 F = FresnelSchlick(saturate(dot(H, V)), F0);
 
     float3 numerator = D * G * F;
-    float denom = 4.0f * saturate(dot(N, V)) * saturate(dot(N, L)) + 1e-4f;
+    float denom = kCookTorranceDenominatorScale * saturate(dot(N, V)) * saturate(dot(N, L)) + kMinSpecularDenominator;
     float3 specular = numerator / denom;
 
     // 金属は拡散しない。kd は反射しなかった分の拡散寄与
     float3 kd = (1.0f - F) * (1.0f - metallic);
-    float3 diffuse = kd * albedo / PI;
+    float3 diffuse = kd * albedo / kPi;
 
     float NdotL = saturate(dot(N, L));
     return (diffuse + specular) * radiance * NdotL;
@@ -186,7 +193,7 @@ float3 PBRDirectLighting(float3 N, float3 V, float3 worldPosition,
 float3 PBRAmbient(float3 N, float3 V, float3 albedo, float metallic, float roughness,
                   out float3 R, out float3 Fr)
 {
-    float3 F0 = lerp(float3(0.04f, 0.04f, 0.04f), albedo, metallic);
+    float3 F0 = lerp(float3(kDielectricF0, kDielectricF0, kDielectricF0), albedo, metallic);
     float NdotV = saturate(dot(N, V));
     Fr = FresnelSchlickRoughness(NdotV, F0, roughness);
     float3 kdIBL = (1.0f - Fr) * (1.0f - metallic); // 金属は拡散しない

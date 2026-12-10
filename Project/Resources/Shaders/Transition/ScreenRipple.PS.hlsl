@@ -7,6 +7,16 @@
 #include "ScreenWater.hlsli"
 #include "InkShape.hlsli"   // InkNoise（cloud_noise.dds、t2 / s1）
 
+// 塗りの濃淡の流れ（左上へ＝風の向き）[/秒]
+static const float2 kFillFlow = float2(0.3f, -0.2f);
+// 塗りの濃淡：2 オクターブの重みと、2 段目の細かさ
+static const float kFluffOctave1Weight = 0.6f;
+static const float kFluffOctave2Weight = 0.4f;
+static const float kFluffOctave2Scale = 2.7f;
+// 塗りの明るさ（濃い所・薄い所。羽根の白に近い）
+static const float kFillDarkTone = 0.82f;
+static const float kFillLightTone = 0.97f;
+
 cbuffer ScreenRippleParams : register(b0)
 {
     ScreenWaterParams gWater;   // ScreenWaterSurface::ConstantsForGPU（32 バイト）
@@ -26,9 +36,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     if (gFill > 0.0f)
     {
         // 羽根の白に近い明るさで、ふわふわした濃淡（左上へ流す＝風の向き）
-        const float2 p = ToWidthSpace(gWater, uv) * gFillNoiseScale + float2(gTime * 0.3f, -gTime * 0.2f);
-        const float fluff = InkNoise(p).r * 0.6f + InkNoise(p * 2.7f + 0.5f).r * 0.4f;
-        const float3 fillColor = lerp(0.82f, 0.97f, fluff).xxx;
+        const float2 p = ToWidthSpace(gWater, uv) * gFillNoiseScale + float2(gTime * kFillFlow.x, gTime * kFillFlow.y);
+        const float fluff = InkNoise(p).r * kFluffOctave1Weight + InkNoise(p * kFluffOctave2Scale + 0.5f).r * kFluffOctave2Weight;
+        const float3 fillColor = lerp(kFillDarkTone, kFillLightTone, fluff).xxx;
         color = lerp(color, fillColor, saturate(gFill));
     }
     return float4(color, scene.a);

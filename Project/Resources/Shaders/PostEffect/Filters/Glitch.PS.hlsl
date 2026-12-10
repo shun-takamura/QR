@@ -5,6 +5,7 @@
 // outline 用 root signature（color t0 + aux t1 + cbuffer b0 + linear s0 + point s1）を共用。
 
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -32,9 +33,30 @@ cbuffer GlitchParams : register(b0)
     float tintStrength;  // ずれた所を紫・緑に染める強さ
 };
 
+// 細かい帯・太い帯の本数（bandCount に対する倍率）
+static const float kFineBandScale = 2.3f;
+static const float kWideBandScale = 0.7f;
+// 帯がずれる割合（細かい帯は chance のこの倍。太い帯は 0.5 倍）
+static const float kFineBandChanceScale = 0.6f;
+// 帯・ブロックごとの乱数を変えるハッシュの種
+static const float kWideBandPhaseSeed = 3.1f;
+static const float kWideBandSeedOffset = 91.7f;
+static const float kWideBandSeedScale = 1.37f;
+static const float kFineShiftSeedOffset = 17.3f;
+static const float kWideShiftSeedOffset = 5.9f;
+static const float kBlockSeedScale = 0.731f;
+static const float kBlockShiftSeedScale = 1.91f;
+// ずれていない所の色ずれの強さ（ずれた所に対する割合）
+static const float kStillSplitScale = 0.35f;
+// ずれた所を染める色（紫・緑）と、明るさの倍率・足す量
+static const float3 kTintPurple = float3(0.85f, 0.3f, 1.0f);
+static const float3 kTintGreen = float3(0.3f, 1.0f, 0.5f);
+static const float kTintBrightness = 1.6f;
+static const float kTintAdd = 0.06f;
+
 float Hash21(float2 p)
 {
-    return frac(sin(dot(p, float2(127.1f, 311.7f))) * 43758.5453f);
+    return frac(sin(dot(p, kSinHashDirectionAlt)) * kSinHashScale);
 }
 
 uint MaskAt(float2 uv, uint2 size)
@@ -66,23 +88,23 @@ PixelShaderOutput main(VertexShaderOutput input)
     float2 dir = normalize(float2(1.0f, bandSlope));
     float2 nrm = float2(-dir.y, dir.x);
     float across = dot(p, nrm) / sqrt(aspect * aspect + 1.0f);
-    float bandFine = floor(across * bandCount * 2.3f);
-    float bandWide = floor(across * bandCount * 0.7f + Hash21(float2(seed, 3.1f)));
+    float bandFine = floor(across * bandCount * kFineBandScale);
+    float bandWide = floor(across * bandCount * kWideBandScale + Hash21(float2(seed, kWideBandPhaseSeed)));
     float chance = bandChance * intensity;
     float rFine = Hash21(float2(bandFine, seed));
-    float rWide = Hash21(float2(bandWide + 91.7f, seed * 1.37f));
-    bool fineActive = rFine < chance * 0.6f;
+    float rWide = Hash21(float2(bandWide + kWideBandSeedOffset, seed * kWideBandSeedScale));
+    bool fineActive = rFine < chance * kFineBandChanceScale;
     bool wideActive = rWide < chance * 0.5f;
     bool bandActive = fineActive || wideActive;
-    float rShift = fineActive ? Hash21(float2(bandFine + 17.3f, seed)) : Hash21(float2(bandWide + 5.9f, seed));
+    float rShift = fineActive ? Hash21(float2(bandFine + kFineShiftSeedOffset, seed)) : Hash21(float2(bandWide + kWideShiftSeedOffset, seed));
     float shift = bandActive ? (rShift * 2.0f - 1.0f) * maxShift * intensity : 0.0f;
     float2 offset = ToUV(dir, shift * aspect);
 
     // ブロック：四角いマスごとに横へずらす
     float2 cell = floor(uv * float2(size) / blockSize);
-    bool blockActive = Hash21(cell + seed * 0.731f) < blockChance * intensity;
+    bool blockActive = Hash21(cell + seed * kBlockSeedScale) < blockChance * intensity;
     if (blockActive) {
-        offset.x += (Hash21(cell * 1.91f + seed) * 2.0f - 1.0f) * maxShift * intensity;
+        offset.x += (Hash21(cell * kBlockShiftSeedScale + seed) * 2.0f - 1.0f) * maxShift * intensity;
     }
 
     float2 src = uv + offset;
@@ -97,7 +119,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 
     // 色ずれ：帯の向きに R と B を逆へ。ずれた所は強く、ほかは弱く
     bool moved = bandActive || blockActive;
-    float split = rgbSplit * intensity * (moved ? 1.0f : 0.35f);
+    float split = rgbSplit * intensity * (moved ? 1.0f : kStillSplitScale);
     float2 splitUV = ToUV(dir, split * aspect);
     float3 color;
     color.r = gTexture.Sample(gSampler, src + splitUV).r;
@@ -106,8 +128,8 @@ PixelShaderOutput main(VertexShaderOutput input)
 
     // ずれた所を紫か緑に染める
     if (moved) {
-        float3 tint = (rShift > 0.5f) ? float3(0.85f, 0.3f, 1.0f) : float3(0.3f, 1.0f, 0.5f);
-        color = lerp(color, color * tint * 1.6f + tint * 0.06f, tintStrength * intensity);
+        float3 tint = (rShift > 0.5f) ? kTintPurple : kTintGreen;
+        color = lerp(color, color * tint * kTintBrightness + tint * kTintAdd, tintStrength * intensity);
     }
 
     output.color = float4(color, original.a);

@@ -9,7 +9,13 @@
 #define BLOCKER_SAMPLES 24    // ブロッカー探索のサンプル数
 #define PCF_SAMPLES 32        // 影フィルタのサンプル数
 #define GOLDEN_ANGLE 2.39996323f
-#define TWO_PI 6.2831853f
+
+#include "../Common/ShaderMath.hlsli"
+
+// カスケードの端で次の段へ影を薄く渡す幅（シャドウマップの UV）
+static const float kCascadeEdgeFadeBand = 0.1f;
+// 半影のぼかしの最小 [テクセル]
+static const float kMinBlurTexels = 1.5f;
 
 cbuffer ShadowBuffer : register(b5)
 {
@@ -31,8 +37,8 @@ SamplerState gShadowPointSampler : register(s2);      // 生深度読み（ブ�
 // 画面座標からサンプル回転角を作る（Interleaved Gradient Noise）。固定パターンをノイズ化。
 float ShadowRotationAngle(float2 screenPos)
 {
-    float ign = frac(52.9829189f * frac(dot(screenPos, float2(0.06711056f, 0.00583715f))));
-    return ign * TWO_PI;
+    float ign = frac(kIgnScale * frac(dot(screenPos, kIgnDirection)));
+    return ign * kTwoPi;
 }
 
 // Vogel ディスクの i 番目のオフセット（単位円内・面積均等）。半径は 0..~1。
@@ -101,15 +107,14 @@ float ShadowSampleCascade(float3 offsetPos, int cascade, float rotAngle, out flo
     // UV境界への近さ（端から band 以内をブレンド帯にする）
     float2 dist2 = min(uv, 1.0f - uv);
     float edge = min(dist2.x, dist2.y);
-    const float band = 0.1f;
-    edgeFade = saturate(edge / band);
+    edgeFade = saturate(edge / kCascadeEdgeFadeBand);
 
     float current = proj.z - gShadowBias;
 
     // 距離で変化する PCSS。ボケ半径 = (受光点と遮蔽物の深度差) × Softness。
     // 接地点(深度差≒0)は minBlur で硬く、離れるほど深度差が増えて柔らかくなる。
     // MaxBlur はサンプル数の都合の頭打ち（Vogel化で大きめでも崩れにくい）。
-    float minBlur = 1.5f / SHADOW_MAP_SIZE;
+    float minBlur = kMinBlurTexels / SHADOW_MAP_SIZE;
     float maxBlur = max(gShadowMaxBlur, minBlur);
     float searchRadius = maxBlur; // ブロッカー探索は上限範囲で
 

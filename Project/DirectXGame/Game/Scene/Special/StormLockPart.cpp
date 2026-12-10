@@ -25,6 +25,8 @@
 #include <random>
 
 namespace {
+	// ロックオンの線の 3 つの角度（パターンA：90°/210°/330°。120° ずつずらす）[rad]
+	constexpr float kLockOnLineBaseAngles[] = { 0.5f * kPi, 7.0f / 6.0f * kPi, 11.0f / 6.0f * kPi };
 	// 全部ロックし終えて溜め始める時の音
 	constexpr const char* kChargeSound = "se_player_thunder_charge";
 	// ロックオンの線の数
@@ -705,7 +707,6 @@ void StormLockPart::UpdateLockonTargetVisuals(LockonTarget& t, float localTime) 
 	const bool  lineVisible = (localTime >= 0.0f && localTime < lineLife);
 
 	// 3 つの角度（パターンA: 90°/210°/330°、パターンB: 270°/30°/150°）
-	const float baseAngles[3] = { 0.5f * kPi, 7.0f / 6.0f * kPi, 11.0f / 6.0f * kPi };
 	const float patternOffset = (t.patternIndex == 1) ? kPi : 0.0f; // パターンBは180°回転
 
 	// カメラ基底（線・リングの向き計算用）
@@ -731,7 +732,7 @@ void StormLockPart::UpdateLockonTargetVisuals(LockonTarget& t, float localTime) 
 			t.lines[i]->SetScale({ 0.0f, 0.0f, 1.0f });
 			continue;
 		}
-		const float angle = baseAngles[i] + patternOffset;
+		const float angle = kLockOnLineBaseAngles[i] + patternOffset;
 		const Vector3 dir = {
 			std::cos(angle) * camRight.x + std::sin(angle) * camUp.x,
 			std::cos(angle) * camRight.y + std::sin(angle) * camUp.y,

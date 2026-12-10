@@ -5,10 +5,20 @@
 #include "CloudRaymarch.hlsli"
 #include "../PostEffect/Common/PostProcess.hlsli"
 
+// PCG ハッシュの係数（画素とフレームを混ぜる重み・LCG の掛け算と足し算・出力の混ぜ方）
+static const uint3 kJitterSeedWeights = uint3(1973u, 9277u, 26699u);
+static const uint kPcgMultiplier = 747796405u;
+static const uint kPcgIncrement = 2891336453u;
+static const uint kPcgOutputMultiplier = 277803737u;
+// 32 ビットの整数を 0..1 にする倍率（1 / 2^32）
+static const float kUintToUnit = 1.0f / 4294967296.0f;
+// これより透けていない時は奥の雲の表面を歩かない
+static const float kOpaqueAlpha = 0.99f;
+
 // 画面座標の小さな揺らぎ（Interleaved Gradient Noise）。歩幅の縞を細かいざらつきに変える
 float InterleavedGradientNoise(float2 pixel)
 {
-    return frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+    return frac(kIgnScale * frac(dot(pixel, kIgnDirection)));
 }
 
 struct CloudOutput
@@ -28,11 +38,11 @@ CloudOutput Output(float4 color)
 // 画素とフレームから 0..1 の乱数（PCG）。時間方向に平均すると偏りなく消える（IGN ＋黄金比は模様が残って細い横線に見えた）
 float HashJitter(uint2 pixel, uint frame)
 {
-    uint v = pixel.x * 1973u + pixel.y * 9277u + frame * 26699u;
-    v = v * 747796405u + 2891336453u;
-    v = ((v >> ((v >> 28u) + 4u)) ^ v) * 277803737u;
+    uint v = pixel.x * kJitterSeedWeights.x + pixel.y * kJitterSeedWeights.y + frame * kJitterSeedWeights.z;
+    v = v * kPcgMultiplier + kPcgIncrement;
+    v = ((v >> ((v >> 28u) + 4u)) ^ v) * kPcgOutputMultiplier;
     v = (v >> 22u) ^ v;
-    return float(v) * (1.0f / 4294967296.0f);
+    return float(v) * kUintToUnit;
 }
 
 CloudOutput main(VertexShaderOutput input)
@@ -86,7 +96,7 @@ CloudOutput main(VertexShaderOutput input)
         result = MarchVolume(gEye, dir, tEnter, tVolumeEnd, jitter, tSurface);
     }
     [branch]
-    if (result.a < 0.99f)
+    if (result.a < kOpaqueAlpha)
     {
         const float4 surface = MarchSurface(gEye, dir, tSurface, tExit, jitter);
         result.rgb += (1.0f - result.a) * surface.rgb * surface.a;

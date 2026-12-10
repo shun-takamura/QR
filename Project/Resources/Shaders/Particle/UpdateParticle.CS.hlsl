@@ -1,5 +1,7 @@
 // GPU Particle: Particleの位置・寿命・色を毎フレーム更新するCS（FreeList版）
 
+#include "../Common/ShaderMath.hlsli"
+
 struct Particle
 {
     float3 translate;
@@ -23,6 +25,11 @@ struct PerFrame
 
 static const uint kMaxParticles = 1024;
 static const uint kMaxGradientKeys = 8;
+// 移動カーブ LUT のサンプルの数（float4[8]）と最後の番号
+static const int kMotionLutSampleCount = 32;
+static const int kMotionLutLastIndex = kMotionLutSampleCount - 1;
+// 色相回転の軸＝輝度軸 (1,1,1) / √3
+static const float3 kHueAxis = float3(0.57735026f, 0.57735026f, 0.57735026f);
 
 // 多色グラデーション（Fixed カラーモードで keyCount>=2 のとき有効）
 // 旧 pad を Hue 回転（生存中のシームレス色変化）に転用（CB サイズ不変）。
@@ -39,15 +46,14 @@ struct ParticleGradient
 // 色相回転：輝度軸(1,1,1)まわりに RGB を ang ラジアン回す（彩度/明度を保ったまま色相だけ変える）。
 float3 HueRotate(float3 c, float ang)
 {
-    const float3 k = float3(0.57735026f, 0.57735026f, 0.57735026f); // 1/sqrt(3)
     float cosA = cos(ang);
-    return c * cosA + cross(k, c) * sin(ang) + k * dot(k, c) * (1.0f - cosA);
+    return c * cosA + cross(kHueAxis, c) * sin(ang) + kHueAxis * dot(kHueAxis, c) * (1.0f - cosA);
 }
 
 // particleIndex から 0..1 の擬似乱数（位相ばらし用）
 float Hash01(uint i)
 {
-    return frac(sin((float) i * 12.9898f) * 43758.5453f);
+    return frac(sin((float) i * kSinHashDirection.x) * kSinHashScale);
 }
 
 // 周回（orbit）：粒子を center まわりに2軸で回す。spin=帯上を流れる(法線軸) / tumble=帯自体の回転(別軸)。
@@ -87,7 +93,7 @@ float4 QMul(float4 a, float4 b)
 float3 RotateAxis(float3 v, float3 axis, float ang)
 {
     float l = length(axis);
-    if (l < 1e-5f) return v;
+    if (l < kEpsilonFine) return v;
     float3 k = axis / l;
     float c = cos(ang);
     float s = sin(ang);
@@ -121,9 +127,9 @@ float4 EvalGradient(float t)
 float SampleMotionLUT(float t)
 {
     t = saturate(t);
-    float f = t * 31.0f;
+    float f = t * kMotionLutLastIndex;
     int i = (int) floor(f);
-    if (i >= 31) return gOrbit.motionLUT[7].w;
+    if (i >= kMotionLutLastIndex) return gOrbit.motionLUT[kMotionLutLastIndex >> 2][kMotionLutLastIndex & 3];
     float fr = f - (float) i;
     int j = i + 1;
     float a = gOrbit.motionLUT[i >> 2][i & 3];
@@ -134,7 +140,7 @@ float SampleMotionLUT(float t)
 // 周回半径の倍率（生成時の円=1）。0 にすると比率が戻せなくなるので下限を持たせる。
 float OrbitRadiusScale(float t)
 {
-    return max(lerp(1.0f, gOrbit.radiusEndRatio, SampleMotionLUT(t)), 1e-3f);
+    return max(lerp(1.0f, gOrbit.radiusEndRatio, SampleMotionLUT(t)), kEpsilonLoose);
 }
 
 [numthreads(1024, 1, 1)]
@@ -187,7 +193,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
             // 3D姿勢：角速度ベクトルをクオータニオン積分（ジンバルロックなし）
             float3 w = gParticles[particleIndex].angularVel;
             float wl = length(w);
-            if (wl > 1e-6f)
+            if (wl > kEpsilonTiny)
             {
                 float ang = wl * gPerFrame.deltaTime;
                 float h = ang * 0.5f;
@@ -213,8 +219,8 @@ void main(uint3 DTid : SV_DispatchThreadID)
             // Hue 回転（生存中のシームレス色変化）。位相を粒子ごとにばらしてパッと変わらないようにする。
             if (gGradient.hueEnable > 0.5f)
             {
-                float phase = (gGradient.hueRandomPhase > 0.5f) ? (Hash01(particleIndex) * 6.2831853f) : 0.0f;
-                float ang = gGradient.hueSpeed * 6.2831853f * gParticles[particleIndex].currentTime + phase;
+                float phase = (gGradient.hueRandomPhase > 0.5f) ? (Hash01(particleIndex) * kTwoPi) : 0.0f;
+                float ang = gGradient.hueSpeed * kTwoPi * gParticles[particleIndex].currentTime + phase;
                 col.rgb = HueRotate(col.rgb, ang);
             }
             gParticles[particleIndex].color = col;

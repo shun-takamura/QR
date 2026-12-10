@@ -37,6 +37,8 @@
 #endif
 
 namespace {
+	// ImGui で名前を打つ欄の文字数の上限
+	constexpr size_t kNameBufferSize = 128;
 	// World のフレーム時間がこれ以下ならゲームが止まっているとみなす [秒]
 	constexpr float kFrozenDeltaTime = 0.0001f;
 	// レールの進む速さがこれ以下なら 0 とみなす（0 割りを避ける）
@@ -1036,7 +1038,7 @@ void RailStagePart::DrawSelectedWaveEntry(float nowSec, float totalSec, bool& ch
 	WaveEntry& we = currentWave_.entries[waveSelectedEntry_];
 	ImGui::SeparatorText("Selected Entry");
 
-	ImGuiInput::InputString<128>("Prefab", we.prefab);
+	ImGuiInput::InputString<kNameBufferSize>("Prefab", we.prefab);
 
 	const char* kEnemyTypes[] = { "Drone", "Carrier", "Rusher", "Turret", "CreateBall" };
 	int etIdx = 0;

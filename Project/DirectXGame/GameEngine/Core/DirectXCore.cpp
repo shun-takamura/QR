@@ -1126,7 +1126,7 @@ void DirectXCore::UpdateFixFPS(){
         deltaTime_ = elapsed.count() / kMicrosecondsPerSecond;
 
         // デルタタイムの上限を設定（処理落ち時の暴走防止）
-        const float kMaxDeltaTime = 0.1f; // 最大0.1秒（10FPS相当）
+        constexpr float kMaxDeltaTime = 0.1f; // 最大0.1秒（10FPS相当）
         if (deltaTime_ > kMaxDeltaTime) {
             deltaTime_ = kMaxDeltaTime;
         }

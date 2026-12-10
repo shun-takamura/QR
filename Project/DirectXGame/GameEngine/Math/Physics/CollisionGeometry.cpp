@@ -36,12 +36,12 @@ bool TryGetWorldData(IImGuiEditable* e, const Collider& c, WorldData& out) {
 }
 
 Vector3 ClosestPointOnOBB(const Vector3& p, const Vector3& obbCenter,
-	const Vector3 axes[3], const Vector3& halfExtents)
+	const Vector3 axes[kAxisCount], const Vector3& halfExtents)
 {
 	Vector3 d = Subtract(p, obbCenter);
 	Vector3 result = obbCenter;
-	const float halfArr[3] = { halfExtents.x, halfExtents.y, halfExtents.z };
-	for (int i = 0; i < 3; ++i) {
+	const float halfArr[kAxisCount] = { halfExtents.x, halfExtents.y, halfExtents.z };
+	for (int i = 0; i < kAxisCount; ++i) {
 		float dist = Dot(d, axes[i]);
 		dist = std::clamp(dist, -halfArr[i], halfArr[i]);
 		result = Add(result, Scale(axes[i], dist));
@@ -69,18 +69,18 @@ float SegmentSegmentDistSq(
 	float a = Dot(d1, d1);
 	float e = Dot(d2, d2);
 	float f = Dot(d2, r);
-	const float eps = 1e-6f;
+	constexpr float kEps = 1e-6f;
 	float s = 0.0f, t = 0.0f;
 
-	if (a <= eps && e <= eps) {
+	if (a <= kEps && e <= kEps) {
 		Vector3 dd = Subtract(p1, p2);
 		return Dot(dd, dd);
 	}
-	if (a <= eps) {
+	if (a <= kEps) {
 		t = std::clamp(f / e, 0.0f, 1.0f);
 	} else {
 		float c = Dot(d1, r);
-		if (e <= eps) {
+		if (e <= kEps) {
 			s = std::clamp(-c / a, 0.0f, 1.0f);
 			t = 0.0f;
 		} else {
@@ -107,7 +107,7 @@ bool TestSphereSphere(const Vector3& ca, float ra, const Vector3& cb, float rb) 
 }
 
 bool TestSphereOBB(const Vector3& sc, float sr,
-	const Vector3& oc, const Vector3 axes[3], const Vector3& he)
+	const Vector3& oc, const Vector3 axes[kAxisCount], const Vector3& he)
 {
 	Vector3 q = ClosestPointOnOBB(sc, oc, axes, he);
 	Vector3 d = Subtract(sc, q);
@@ -115,7 +115,7 @@ bool TestSphereOBB(const Vector3& sc, float sr,
 }
 
 bool TestSphereCapsule(const Vector3& sc, float sr,
-	const Vector3& cc, const Vector3 axes[3], float h, float cr)
+	const Vector3& cc, const Vector3 axes[kAxisCount], float h, float cr)
 {
 	float half = 0.5f * h;
 	Vector3 a = Add(cc, Scale(axes[1], +half));
@@ -127,8 +127,8 @@ bool TestSphereCapsule(const Vector3& sc, float sr,
 }
 
 bool TestCapsuleCapsule(
-	const Vector3& cA, const Vector3 axA[3], float hA, float rA,
-	const Vector3& cB, const Vector3 axB[3], float hB, float rB)
+	const Vector3& cA, const Vector3 axA[kAxisCount], float hA, float rA,
+	const Vector3& cB, const Vector3 axB[kAxisCount], float hB, float rB)
 {
 	float halfA = 0.5f * hA;
 	float halfB = 0.5f * hB;
@@ -141,29 +141,29 @@ bool TestCapsuleCapsule(
 	return distSq <= sum * sum;
 }
 
-bool TestOBBOBB(const Vector3& cA, const Vector3 axA[3], const Vector3& heA,
-	const Vector3& cB, const Vector3 axB[3], const Vector3& heB)
+bool TestOBBOBB(const Vector3& cA, const Vector3 axA[kAxisCount], const Vector3& heA,
+	const Vector3& cB, const Vector3 axB[kAxisCount], const Vector3& heB)
 {
-	const float eps = 1e-6f;
-	float R[3][3];
-	float AbsR[3][3];
-	for (int i = 0; i < 3; ++i) {
-		for (int j = 0; j < 3; ++j) {
+	constexpr float kEps = 1e-6f;
+	float R[kAxisCount][kAxisCount];
+	float AbsR[kAxisCount][kAxisCount];
+	for (int i = 0; i < kAxisCount; ++i) {
+		for (int j = 0; j < kAxisCount; ++j) {
 			R[i][j] = Dot(axA[i], axB[j]);
-			AbsR[i][j] = std::fabs(R[i][j]) + eps;
+			AbsR[i][j] = std::fabs(R[i][j]) + kEps;
 		}
 	}
 	Vector3 tWorld = Subtract(cB, cA);
-	float t[3] = {
+	float t[kAxisCount] = {
 		Dot(tWorld, axA[0]),
 		Dot(tWorld, axA[1]),
 		Dot(tWorld, axA[2])
 	};
-	const float aE[3] = { heA.x, heA.y, heA.z };
-	const float bE[3] = { heB.x, heB.y, heB.z };
+	const float aE[kAxisCount] = { heA.x, heA.y, heA.z };
+	const float bE[kAxisCount] = { heB.x, heB.y, heB.z };
 
 	// L = A axes
-	for (int i = 0; i < 3; ++i) {
+	for (int i = 0; i < kAxisCount; ++i) {
 		float ra = aE[i];
 		float rb = bE[0] * AbsR[i][0] + bE[1] * AbsR[i][1] + bE[2] * AbsR[i][2];
 		if (std::fabs(t[i]) > ra + rb) {
@@ -171,7 +171,7 @@ bool TestOBBOBB(const Vector3& cA, const Vector3 axA[3], const Vector3& heA,
 		}
 	}
 	// L = B axes
-	for (int j = 0; j < 3; ++j) {
+	for (int j = 0; j < kAxisCount; ++j) {
 		float ra = aE[0] * AbsR[0][j] + aE[1] * AbsR[1][j] + aE[2] * AbsR[2][j];
 		float rb = bE[j];
 		if (std::fabs(t[0] * R[0][j] + t[1] * R[1][j] + t[2] * R[2][j]) > ra + rb) {
@@ -230,8 +230,8 @@ bool TestOBBOBB(const Vector3& cA, const Vector3 axA[3], const Vector3& heA,
 }
 
 bool TestOBBCapsule(
-	const Vector3& oc, const Vector3 oax[3], const Vector3& he,
-	const Vector3& cc, const Vector3 cax[3], float h, float cr)
+	const Vector3& oc, const Vector3 oax[kAxisCount], const Vector3& he,
+	const Vector3& cc, const Vector3 cax[kAxisCount], float h, float cr)
 {
 	float half = 0.5f * h;
 	Vector3 a = Add(cc, Scale(cax[1], +half));

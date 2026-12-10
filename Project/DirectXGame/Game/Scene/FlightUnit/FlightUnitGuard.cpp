@@ -67,14 +67,14 @@ namespace {
 FlightUnitGuard::FlightUnitGuard() {
 	// 初期値（ImGui で合わせて FlightUnit.json に保存する）。
 	// パーツはユニットのローカル（+Z が表、上が +Y、自機から見て右が -X）。モデルは展開図の並びで回転なしにそろえてある
-	const Vector3 one{ 1.0f, 1.0f, 1.0f };
-	openParts_[0] = { one, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };
-	openParts_[1] = { one, { 0.0f, 0.0f, 0.0f }, kOpenUpperPartOffset };
-	openParts_[2] = { one, { 0.0f, 0.0f, 0.0f }, kOpenLowerPartOffset };
+	constexpr Vector3 kUnitScale{ 1.0f, 1.0f, 1.0f };
+	openParts_[0] = { kUnitScale, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };
+	openParts_[1] = { kUnitScale, { 0.0f, 0.0f, 0.0f }, kOpenUpperPartOffset };
+	openParts_[2] = { kUnitScale, { 0.0f, 0.0f, 0.0f }, kOpenLowerPartOffset };
 	// 閉じた形：横のパーツを縦に起こして Main の裏へ寄せる
 	closedParts_[0] = openParts_[0];
-	closedParts_[1] = { one, kClosedUpperPartRotate, kClosedUpperPartOffset };
-	closedParts_[2] = { one, kClosedLowerPartRotate, kClosedLowerPartOffset };
+	closedParts_[1] = { kUnitScale, kClosedUpperPartRotate, kClosedUpperPartOffset };
+	closedParts_[2] = { kUnitScale, kClosedLowerPartRotate, kClosedLowerPartOffset };
 	// 背中：自機の左（バックパックのローカルで +X）・右の肩の後ろ。上を外へ倒して V 字に（右の初期値は左の鏡写し）
 	stowMounts_[0] = { kStowScale, kStowRotate, kStowOffset };
 	stowMounts_[1] = MirroredX(stowMounts_[0]);

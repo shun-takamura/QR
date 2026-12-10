@@ -3,6 +3,7 @@
 // intensityで元の色とのブレンド具合を調整可能
 
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -26,7 +27,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     float4 color = gTexture.Sample(gSampler, input.texcoord);
 
     // BT.709方式でグレースケール値を計算
-    float value = dot(color.rgb, float3(0.2125f, 0.7154f, 0.0721f));
+    float value = dot(color.rgb, kLuminanceWeights);
     float3 grayscale = float3(value, value, value);
 
     // 元の色とグレースケールをブレンド

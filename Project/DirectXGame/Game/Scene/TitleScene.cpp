@@ -78,15 +78,17 @@ namespace {
 	constexpr float kPressBlinkSpeed = 3.0f;
 	// 「PRESS ANY BUTTON」の縦の位置（画面の高さに対する割合）
 	constexpr float kPressLabelHeightRatio = 0.72f;
+	// 「PRESS ANY BUTTON」の文字の大きさ
+	constexpr float kPressLabelScale = 1.2f;
 	// 雲なしの昼の青空（tools/BlenderPipeline/gen_title_sky.py で生成。太陽の円盤は描いていない）
 	constexpr const char* kTitleSkyboxPath = "Resources/Cubemaps/title_clear_sky.dds";
 	// 映り込み（PBR の IBL）専用。地平線より下を石っぽい暖色にしてあり、カメラより低い所の金が
 	// 明るい水色を映して白っぽくなるのを防ぐ（gen_title_sky.py --ibl）。背景・水面は通常版を使う
 	constexpr const char* kTitleIblPath = "Resources/Cubemaps/title_clear_sky_ibl.dds";
 	// 空の太陽の向きから求めた光の進む向き（cubemap 上の太陽は仰角 55°、方向 (-0.191, 0.815, -0.547)）
-	const Vector3 kSunLightDirection = { 0.191f, -0.815f, 0.547f };
+	constexpr Vector3 kSunLightDirection = { 0.191f, -0.815f, 0.547f };
 	// 日差しは少し暖色にして、空の青い環境光で白い大理石が青く染まるのを打ち消す
-	const Vector4 kSunLightColor = { 1.0f, 0.96f, 0.9f, 1.0f };
+	constexpr Vector4 kSunLightColor = { 1.0f, 0.96f, 0.9f, 1.0f };
 
 	// 水底の床：石畳（ベースカラー・法線マップ・ハイトマップ。1 枚 3m 四方）。
 	// 凹凸は高さ -0.013〜+0.0068m（Assets/Textures/MaskTexture/Terrain/Flagstone_Height.json）
@@ -111,8 +113,8 @@ namespace {
 	// 扉（tools/BlenderPipeline/gen_title_door.py で生成）。枠の原点は台座の底面の中央で、正面が +Z。
 	// 扉板の蝶番の軸（枠のローカル）。左右は正面から見た向き（エンジンの +X が正面から見て左）
 	constexpr const char* kDoorModelDir = "Resources/Models/TitleDoor";
-	const Vector3 kDoorHingeL = { 0.9f, 0.0f, -0.2f };
-	const Vector3 kDoorHingeR = { -0.9f, 0.0f, -0.2f };
+	constexpr Vector3 kDoorHingeL = { 0.9f, 0.0f, -0.2f };
+	constexpr Vector3 kDoorHingeR = { -0.9f, 0.0f, -0.2f };
 	// 扉の線画（gen_title_door.py --export-lines）。並びは doorLines_ と同じ 枠 / 左 / 右
 	constexpr const char* kDoorLineMeshes[] = { "door_frame_lines.mesh", "door_leaf_L_lines.mesh", "door_leaf_R_lines.mesh" };
 	// MaskedOutline は ID==1 の物を colorFire で縁取る
@@ -1142,9 +1144,8 @@ void TitleScene::DrawTexts() {
 		// ゆっくり明滅させて「押せる」ことを伝える
 		const float blink = kPressBlinkMinAlpha + kPressBlinkAlphaRange * (0.5f + 0.5f * std::sin((elapsed_ - introDuration_) * kPressBlinkSpeed));
 		const char* label = "PRESS ANY BUTTON";
-		const float scale = 1.2f;
-		const float w = tr->MeasureWidth(label, scale);
-		tr->DrawText(label, { (screenW - w) * 0.5f, screenH * kPressLabelHeightRatio }, scale,
+		const float w = tr->MeasureWidth(label, kPressLabelScale);
+		tr->DrawText(label, { (screenW - w) * 0.5f, screenH * kPressLabelHeightRatio }, kPressLabelScale,
 			{ 1.0f, 1.0f, 1.0f, blink }, kTextOutlineThickness, { 0.0f, 0.0f, 0.0f, blink });
 	}
 

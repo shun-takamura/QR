@@ -1121,7 +1121,7 @@ void StageStartPart::DrawStateControls() {
 	}
 	{
 		int start = static_cast<int>(debugStart_);
-		if (ImGui::Combo("Debug Start (no HUB)", &start, kDebugStartNames, 3)) {
+		if (ImGui::Combo("Debug Start (no HUB)", &start, kDebugStartNames, static_cast<int>(std::size(kDebugStartNames)))) {
 			debugStart_ = static_cast<DebugStart>(start);
 		}
 	}

@@ -135,7 +135,7 @@ namespace {
 	constexpr float kFontPixelHeight = 32.0f;
 	// 所持エーテルの表示の上限（今は無限の扱い。2026-10-27 ユーザーのスケッチ）
 	constexpr int kHandDisplayMax = 99999;
-	const Vector4 kEtherUiColor{ 0.55f, 0.85f, 1.0f, 1.0f };
+	constexpr Vector4 kEtherUiColor{ 0.55f, 0.85f, 1.0f, 1.0f };
 
 	using JsonTuning::ReadFloat;
 	using JsonTuning::WriteFloat;

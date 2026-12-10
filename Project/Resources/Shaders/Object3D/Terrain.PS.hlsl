@@ -1,4 +1,5 @@
 #include "Object3d.hlsli"
+#include "../Common/ShaderMath.hlsli"
 
 // 地形（.mat v5 / shadingModel = 2）。設計書: Documents/Tasks/12_TerrainRendering.md §3
 //   t0 = スプラットマップ（R = 草 / G = 土・砂 / B = 岩 / A = 濡れ。メッシュの UV で引く）
@@ -90,6 +91,13 @@ static const float3 kDryTint = float3(1.28f, 1.12f, 0.62f);
 static const float kDryHeightMin = 25.0f;
 static const float kDryHeightMax = 110.0f;
 static const float kDryStrength = 0.55f;
+// 枯れ色の決め方：高さと大きな斑の重み
+static const float kDryHeightWeight = 0.6f;
+static const float kDryMacroWeight = 0.4f;
+// スプラットの重みが小さい層を消していく速さ
+static const float kSplatFadeScale = 8.0f;
+// 濡れた所の粗さの倍率
+static const float kWetRoughnessScale = 0.55f;
 
 struct LayerSample
 {
@@ -138,7 +146,7 @@ void SamplePlane(float2 uv, float slice, out float4 color, out float3 normalTS)
 LayerSample SampleTriplanarLayer(float3 worldPos, float3 geomN, float slice, float tile, float sharpness)
 {
     float3 blend = pow(abs(geomN), sharpness);
-    blend /= max(blend.x + blend.y + blend.z, 1e-5f);
+    blend /= max(blend.x + blend.y + blend.z, kEpsilonFine);
 
     const float3 axisSign = sign(geomN);
     float2 uvX = worldPos.zy / tile;
@@ -178,7 +186,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     const float3 V = normalize(gCamera.worldPosition - P);
 
     const float4 splat = gSplat.Sample(gSampler, input.texcoord);
-    float3 w = splat.rgb / max(splat.r + splat.g + splat.b, 1e-4f);
+    float3 w = splat.rgb / max(splat.r + splat.g + splat.b, kEpsilon);
 
     const float3 tile = gMaterial.terrainTile.xyz;
     LayerSample layers[3];
@@ -190,17 +198,17 @@ PixelShaderOutput main(VertexShaderOutput input)
     const float macro = gLayerColor.Sample(gLayerSampler, float3(P.xz / kMacroMeters, kLayerDirt)).a;
 
     // 草の枯れ色（高い所ほど、斑の明るい所ほど）
-    const float dry = saturate((P.y - kDryHeightMin) / (kDryHeightMax - kDryHeightMin)) * 0.6f + macro * 0.4f;
+    const float dry = saturate((P.y - kDryHeightMin) / (kDryHeightMax - kDryHeightMin)) * kDryHeightWeight + macro * kDryMacroWeight;
     layers[0].albedo *= lerp(float3(1.0f, 1.0f, 1.0f), kDryTint, dry * kDryStrength);
 
     // 高さブレンド：重み＋層の高さが一番高い層から blendWidth の範囲だけを混ぜる。
     // 線形に混ぜると境界がぼやけるので、石の間から草が生えるような噛み合わせにする
     const float3 h = float3(layers[0].height, layers[1].height, layers[2].height);
     const float3 hw = h + w;
-    const float blendWidth = max(gMaterial.terrainTile.w, 1e-3f);
+    const float blendWidth = max(gMaterial.terrainTile.w, kEpsilonLoose);
     const float top = max(max(hw.x, hw.y), hw.z) - blendWidth;
-    float3 b = max(hw - top, 0.0f) * saturate(w * 8.0f);   // スプラットが 0 の層は出さない
-    b /= max(b.x + b.y + b.z, 1e-5f);
+    float3 b = max(hw - top, 0.0f) * saturate(w * kSplatFadeScale);   // スプラットが 0 の層は出さない
+    b /= max(b.x + b.y + b.z, kEpsilonFine);
 
     float3 albedo = layers[0].albedo * b.x + layers[1].albedo * b.y + layers[2].albedo * b.z;
     float3 N = normalize(layers[0].normal * b.x + layers[1].normal * b.y + layers[2].normal * b.z);
@@ -221,8 +229,8 @@ PixelShaderOutput main(VertexShaderOutput input)
     // 水際は濡れて暗く、少し艶が出る
     const float wet = splat.a;
     albedo *= 1.0f - gMaterial.terrainParams.y * wet;
-    roughness = lerp(roughness, roughness * 0.55f, wet);
-    roughness = clamp(roughness, 0.04f, 1.0f);
+    roughness = lerp(roughness, roughness * kWetRoughnessScale, wet);
+    roughness = clamp(roughness, kMinRoughness, 1.0f);
 
     albedo *= gMaterial.color.rgb;
 

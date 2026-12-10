@@ -2,6 +2,15 @@
 #include "../Object3D/Fog.hlsli"
 #define DISSOLVE_NO_MATERIAL
 #include "../Object3D/Dissolve.hlsli"
+#include "../Common/ShaderMath.hlsli"
+
+// 三平面投影の軸の重みの鋭さ（大きいほど境目が狭い）
+static const float kTriplanarSharpness = 4.0f;
+// これより見えていれば消え際の縁を出さない
+static const float kFullyVisible = 0.999f;
+// ハイライトの鋭さと強さ
+static const float kSpecularPower = 24.0f;
+static const float kSpecularStrength = 0.08f;
 
 struct DirectionalLight
 {
@@ -40,8 +49,8 @@ float3 UnpackNormal(float4 texel)
 void SampleTriplanar(Texture2D<float4> baseTex, Texture2D<float4> normalTex, float3 p, float3 n,
     out float3 albedo, out float3 normal)
 {
-    float3 w = pow(abs(n), 4.0f);
-    w /= max(w.x + w.y + w.z, 1e-5f);
+    float3 w = pow(abs(n), kTriplanarSharpness);
+    w /= max(w.x + w.y + w.z, kEpsilonFine);
 
     float2 uvX = p.zy;
     float2 uvY = p.xz;
@@ -63,7 +72,7 @@ void SampleTriplanar(Texture2D<float4> baseTex, Texture2D<float4> normalTex, flo
 PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFace)
 {
     float edge = 0.0f;
-    if (input.visibility < 0.999f)
+    if (input.visibility < kFullyVisible)
     {
         // 模様は岩の空間に貼り付けるので、破片が飛んでも溶け方の模様が流れない
         edge = DissolveClip(input.rockPosition * input.textureScale, input.visibility, gDissolveEdgeWidth,
@@ -101,7 +110,7 @@ PixelShaderOutput main(VertexShaderOutput input, bool isFrontFace : SV_IsFrontFa
     float3 V = normalize(gCameraPosition - input.worldPosition);
     float ndl = saturate(dot(N, L));
     float3 H = normalize(L + V);
-    float spec = pow(saturate(dot(N, H)), 24.0f) * 0.08f;
+    float spec = pow(saturate(dot(N, H)), kSpecularPower) * kSpecularStrength;
 
     float3 lightColor = gDirectionalLight.color.rgb * gDirectionalLight.intensity;
     float3 color = albedo * (gAmbient + lightColor * ndl) + lightColor * spec;

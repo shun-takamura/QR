@@ -254,6 +254,8 @@ namespace {
 	constexpr float kConfirmNoteOffsetY = 70.0f;
 	// 確認の注意書きの灰色の明るさ
 	constexpr float kConfirmNoteGray = 0.85f;
+	// 確認の画面の注意書きの文字の大きさ
+	constexpr float kConfirmNoteScale = 0.9f;
 	// フレーム時間をこの fps の 1 フレームまでに切り詰める（ロード直後に飛ばないように）
 	constexpr float kMinDeltaTimeFps = 30.0f;
 	// World のフレーム時間がこれ以下ならゲームが止まっているとみなす [秒]
@@ -264,10 +266,14 @@ namespace {
 	constexpr float kSquaredEpsilon = 1e-6f;
 	// Debug：銃口の印（十字）の大きさ [m]
 	constexpr float kMuzzleDebugCrossSize = 0.15f;
+	// 銃口のデバッグの印の色（緑）
+	constexpr Vector4 kMuzzleDebugColor = { 0.2f, 1.0f, 0.3f, 1.0f };
 	// 近接派生中のクリップのマージン（実質制限なし）
 	constexpr float kMeleeClipMarginFree = 10.0f;
 	// 今の位置を含むマージンに足す余裕・押し戻す先をマージンより内側にする量（NDC）
 	constexpr float kClipMarginSlack = 0.05f;
+	// 画面の外へ出た自機を内側へ押し戻す速さ [画面の比/秒]
+	constexpr float kClipPushBackSpeed = 30.0f;
 	// 画面端の判定で、動かない軸の NDC の計算の誤差として見逃す量
 	constexpr float kClipNdcTolerance = 1e-4f;
 	// カメラの上方向の Y がこれより大きいときだけ床まで持ち上げる
@@ -849,8 +855,8 @@ void StagePlayScene::ApplyJustDodgeMeleeCamera(const Vector3& playerWorldPos)
 	if (flen < kTinyEpsilon) { fwd = { 0.0f, 0.0f, 1.0f }; flen = 1.0f; }
 	fwd.x /= flen; fwd.y /= flen; fwd.z /= flen;
 
-	const Vector3 worldUp{ 0.0f, 1.0f, 0.0f };
-	Vector3 rgt = Cross(worldUp, fwd);
+	constexpr Vector3 kWorldUp{ 0.0f, 1.0f, 0.0f };
+	Vector3 rgt = Cross(kWorldUp, fwd);
 	float rlen = Length(rgt);
 	if (rlen < kTinyEpsilon) { rgt = { 1.0f, 0.0f, 0.0f }; rlen = 1.0f; }
 	rgt.x /= rlen; rgt.y /= rlen; rgt.z /= rlen;
@@ -1852,9 +1858,9 @@ void StagePlayScene::ComputeAimBasis(Vector3& right, Vector3& up, Vector3& forwa
 	if (flen < kBasisEpsilon) { fwd = { 0.0f, 0.0f, 1.0f }; flen = 1.0f; }
 	fwd.x /= flen; fwd.y /= flen; fwd.z /= flen;
 
-	// 右 = worldUp × 前
-	const Vector3 worldUp{ 0.0f, 1.0f, 0.0f };
-	Vector3 rgt = Cross(worldUp, fwd);
+	// 右 = kWorldUp × 前
+	constexpr Vector3 kWorldUp{ 0.0f, 1.0f, 0.0f };
+	Vector3 rgt = Cross(kWorldUp, fwd);
 	float rlen = Length(rgt);
 	if (rlen < kBasisEpsilon) { rgt = { 1.0f, 0.0f, 0.0f }; rlen = 1.0f; } // 前が真上/真下のときの保険
 	rgt.x /= rlen; rgt.y /= rlen; rgt.z /= rlen;
@@ -4051,8 +4057,8 @@ void StagePlayScene::DrawPauseMenu() {
 		controlGuide_.Draw(screenW, screenH);
 		return;
 	}
-	const Vector4 white{ 1.0f, 1.0f, 1.0f, 1.0f };
-	const Vector4 black{ 0.0f, 0.0f, 0.0f, 1.0f };
+	constexpr Vector4 kWhite{ 1.0f, 1.0f, 1.0f, 1.0f };
+	constexpr Vector4 kBlack{ 0.0f, 0.0f, 0.0f, 1.0f };
 
 	const char* heading = "PAUSE";
 	if (pauseView_ == PauseView::ConfirmStageSelect) {
@@ -4063,14 +4069,13 @@ void StagePlayScene::DrawPauseMenu() {
 	}
 	const float headingScale = (pauseView_ == PauseView::Main) ? kPauseHeadingScale : kConfirmHeadingScale;
 	const float headingW = tr->MeasureWidth(heading, headingScale);
-	tr->DrawText(heading, { (screenW - headingW) * 0.5f, screenH * kPauseHeadingHeightRatio }, headingScale, white, kPauseHeadingOutline, black);
+	tr->DrawText(heading, { (screenW - headingW) * 0.5f, screenH * kPauseHeadingHeightRatio }, headingScale, kWhite, kPauseHeadingOutline, kBlack);
 
 	if (pauseView_ != PauseView::Main) {
 		const char* note = "現在の進行状況は失われます";
-		const float noteScale = 0.9f;
-		const float noteW = tr->MeasureWidth(note, noteScale);
-		tr->DrawText(note, { (screenW - noteW) * 0.5f, screenH * kPauseHeadingHeightRatio + kConfirmNoteOffsetY }, noteScale,
-			{ kConfirmNoteGray, kConfirmNoteGray, kConfirmNoteGray, 1.0f }, kTextOutline, black);
+		const float noteW = tr->MeasureWidth(note, kConfirmNoteScale);
+		tr->DrawText(note, { (screenW - noteW) * 0.5f, screenH * kPauseHeadingHeightRatio + kConfirmNoteOffsetY }, kConfirmNoteScale,
+			{ kConfirmNoteGray, kConfirmNoteGray, kConfirmNoteGray, 1.0f }, kTextOutline, kBlack);
 	}
 
 	pauseMenu_.SetPosition({ screenW * 0.5f, screenH * kPauseMenuHeightRatio });
@@ -4983,7 +4988,7 @@ void StagePlayScene::MoveRailPlayerInsideScreen(float dt) {
 	const Matrix4x4& vp = camera_->GetViewProjectionMatrix();
 	// プレイヤーの回転＝カメラ回転前提でコライダーの軸を構築
 	const Matrix4x4 camRot = MakeCameraRotateMatrix(camera_->GetRotate());
-	const Vector3 axes[3] = {
+	const Vector3 axes[kAxisCount] = {
 		{ camRot.m[0][0], camRot.m[0][1], camRot.m[0][2] },
 		{ camRot.m[1][0], camRot.m[1][1], camRot.m[1][2] },
 		{ camRot.m[2][0], camRot.m[2][1], camRot.m[2][2] },
@@ -5118,7 +5123,7 @@ void StagePlayScene::PushRailPlayerBackAfterDodge(float dt) {
 		{ playerLocalOffset_.x + playerInputOffset_.x,
 		  playerLocalOffset_.y + playerInputOffset_.y, playerLocalOffset_.z }, camera_->GetWorldMatrix());
 	const Matrix4x4 rot = MakeCameraRotateMatrix(camera_->GetRotate());
-	const Vector3 axes[3] = {
+	const Vector3 axes[kAxisCount] = {
 		{ rot.m[0][0], rot.m[0][1], rot.m[0][2] },
 		{ rot.m[1][0], rot.m[1][1], rot.m[1][2] },
 		{ rot.m[2][0], rot.m[2][1], rot.m[2][2] },
@@ -5141,12 +5146,11 @@ void StagePlayScene::PushRailPlayerBackAfterDodge(float dt) {
 	const bool outX = maxAbsX > xTgt;
 	const bool outY = maxAbsY > yTgt;
 	if (outX || outY) {
-		const float pushSpeed = 30.0f;
 		if (outX) {
-			playerInputOffset_.x += ((playerInputOffset_.x > 0.0f) ? -1.0f : 1.0f) * pushSpeed * dt;
+			playerInputOffset_.x += ((playerInputOffset_.x > 0.0f) ? -1.0f : 1.0f) * kClipPushBackSpeed * dt;
 		}
 		if (outY) {
-			playerInputOffset_.y += ((playerInputOffset_.y > 0.0f) ? -1.0f : 1.0f) * pushSpeed * dt;
+			playerInputOffset_.y += ((playerInputOffset_.y > 0.0f) ? -1.0f : 1.0f) * kClipPushBackSpeed * dt;
 		}
 		playerVelocity_ = { 0.0f, 0.0f };
 	} else {
@@ -5323,7 +5327,7 @@ void StagePlayScene::UpdatePlayerAttachments() {
 			weaponMuzzle_ = TransformMatrix(mw->muzzleOffset, world);
 			hasWeaponMuzzle_ = true;
 #ifdef _DEBUG
-			DebugDraw::Cross(weaponMuzzle_, kMuzzleDebugCrossSize, { 0.2f, 1.0f, 0.3f, 1.0f });
+			DebugDraw::Cross(weaponMuzzle_, kMuzzleDebugCrossSize, kMuzzleDebugColor);
 #endif
 		}
 		// ビームの刃：近接の発生〜後隙とコンボの受付の間だけ伸びる（刃の位置・向きは武器のモデルのローカル）
@@ -6950,28 +6954,28 @@ void StagePlayScene::ApplyInvincibilityBlink(PlayerInvincibility inv) {
 	// 色のコマは発光を足して色を付ける（色を掛ける作りだと、青い自機の新モデルに赤を掛けてもほぼ黒になり、
 	// 被弾が白のコマ＝自機の青だけに見えた。2026-10-19 実機）。半透明は今まで通り色の α
 	const float blinkFreq = damageBlinkFrequency_;
-	const Vector3 noGlow = { 0.0f, 0.0f, 0.0f };
+	constexpr Vector3 kNoGlow = { 0.0f, 0.0f, 0.0f };
 	if (IsPlayerDying()) {
 		// 死亡演出の間は点滅させない（エーテルの光は ApplyPlayerLook が足す）
-		playerBlinkGlow_ = noGlow;
+		playerBlinkGlow_ = kNoGlow;
 	} else if (inv.just) {
 		// ジャスト回避中は無敵だが点滅させない（ソリッド表示）
 		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, 1.0f });
-		playerBlinkGlow_ = noGlow;
+		playerBlinkGlow_ = kNoGlow;
 	} else if (inv.dodge) {
 		// 回避（〜ジャスト窓〜回避無敵）：水色／素の点滅
 		float phase = std::fmod(dodgeTimer_ * blinkFreq, 1.0f);
 		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, damageBlinkAlpha_ });
-		playerBlinkGlow_ = phase < 0.5f ? noGlow : dodgeBlinkEmissive_;
+		playerBlinkGlow_ = phase < 0.5f ? kNoGlow : dodgeBlinkEmissive_;
 	} else if (inv.damage) {
 		// 被弾無敵：赤／素の点滅
 		float phase = std::fmod(playerInvincibilityTimer_ * blinkFreq, 1.0f);
 		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, damageBlinkAlpha_ });
-		playerBlinkGlow_ = phase < 0.5f ? noGlow : damageBlinkEmissive_;
+		playerBlinkGlow_ = phase < 0.5f ? kNoGlow : damageBlinkEmissive_;
 	} else if (wasInvincible_) {
 		// 無敵終了直後に通常色へ戻す（1度だけ）
 		player_->SetMaterialColor({ 1.0f, 1.0f, 1.0f, 1.0f });
-		playerBlinkGlow_ = noGlow;
+		playerBlinkGlow_ = kNoGlow;
 	}
 	wasInvincible_ = invincible;
 }
@@ -7866,7 +7870,7 @@ void StagePlayScene::UpdatePlayerColliderPose() {
 	const bool leaning = (phase_ == Phase::Rail) && chargeStage1Triggered_;
 	const float a = leaning ? DegToRad(moveStateLeanDeg_) : 0.0f;
 	const float c = std::cos(a), s = std::sin(a);
-	const Vector3 axes[3] = {
+	const Vector3 axes[kAxisCount] = {
 		right,
 		{ up.x * c + fwd.x * s, up.y * c + fwd.y * s, up.z * c + fwd.z * s },
 		{ fwd.x * c - up.x * s, fwd.y * c - up.y * s, fwd.z * c - up.z * s } };

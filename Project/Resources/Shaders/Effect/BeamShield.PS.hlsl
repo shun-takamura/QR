@@ -7,6 +7,8 @@
 //   透け ：発生装置の近く・それを囲む小さな六角形・縁の帯は不透明に近く、その間は透ける
 // 出力は乗算済み α（本体）／発光 RT へは光る分だけ（bloomPass）。
 
+#include "../Common/ShaderMath.hlsli"
+
 cbuffer BeamShieldParams : register(b0)
 {
     float gHalfWidth;
@@ -56,12 +58,32 @@ struct PixelShaderInput
     float2 local : TEXCOORD0;
 };
 
-static const float kPi = 3.14159265f;
+// 縁の揺らぎ：2 オクターブの重みと、2 段目の細かさ・速さ・ずらす量
+static const float kEdgeOctave1Weight = 0.65f;
+static const float kEdgeOctave2Weight = 0.35f;
+static const float kEdgeOctave2Frequency = 3.0f;
+static const float kEdgeOctave2Speed = 1.7f;
+static const float kEdgeOctave2Offset = 17.0f;
+// 太い筋：細かい筋に対する本数の割合・強さ・速さ・ずらす量・鋭さの倍率
+static const float kWideStreakCountRatio = 0.37f;
+static const float kWideStreakStrength = 0.7f;
+static const float kWideStreakSpeed = 0.6f;
+static const float kWideStreakOffset = 31.0f;
+static const float kWideStreakSharpnessScale = 2.0f;
+// 集中線を弱める所：根元（出始め・出きり）と縁（消え始め）
+static const float kStreakFadeInStart = 0.08f;
+static const float kStreakFadeInEnd = 0.35f;
+static const float kStreakFadeOutStart = 0.85f;
+// 内側の六角形の縁の幅（外側の縁に対する割合）
+static const float kInnerEdgeWidthRatio = 0.6f;
+// 発光 RT に出す明るさ：透ける所の基準と、芯・縁・筋で足す分
+static const float kBloomBase = 0.25f;
+static const float kBloomHotGain = 0.75f;
 
 float Hash21(float2 p)
 {
-    p = frac(p * float2(123.34f, 456.21f));
-    p += dot(p, p + 45.32f);
+    p = frac(p * kHash2Scale);
+    p += dot(p, p + kHash2Offset);
     return frac(p.x * p.y);
 }
 
@@ -70,7 +92,7 @@ float PeriodicNoise(float x, float y, float period)
 {
     float2 i = floor(float2(x, y));
     float2 f = frac(float2(x, y));
-    float2 u = f * f * (3.0f - 2.0f * f);
+    float2 u = SmoothCurve01(f);
     float x0 = fmod(i.x, period);
     float x1 = fmod(i.x + 1.0f, period);
     float a = Hash21(float2(x0, i.y));
@@ -113,33 +135,33 @@ float4 main(PixelShaderInput input) : SV_TARGET
     // ----- 縁：角度のノイズで出し入れ（2 オクターブ。被弾の瞬間は大きく揺らす） -----
     float edgePeriod = max(1.0f, round(gEdgeNoiseFreq));
     float edgeT = gTime * gEdgeNoiseSpeed;
-    float edgeNoise = PeriodicNoise(angle01 * edgePeriod, edgeT, edgePeriod) * 0.65f
-                    + PeriodicNoise(angle01 * edgePeriod * 3.0f, edgeT * 1.7f + 17.0f, edgePeriod * 3.0f) * 0.35f;
+    float edgeNoise = PeriodicNoise(angle01 * edgePeriod, edgeT, edgePeriod) * kEdgeOctave1Weight
+                    + PeriodicNoise(angle01 * edgePeriod * kEdgeOctave2Frequency, edgeT * kEdgeOctave2Speed + kEdgeOctave2Offset, edgePeriod * kEdgeOctave2Frequency) * kEdgeOctave2Weight;
     float edgeAmp = gEdgeNoiseAmp * (1.0f + gFlash * gFlashEdgeNoise);
     float d = ShapeDistance(p, 1.0f) - (edgeNoise - 0.5f) * 2.0f * edgeAmp;
     // 発生装置を囲む小さな六角形（同じ形を縮めた物。縁は同じノイズで少しだけ揺らす）
     float dInner = ShapeDistance(p, gInnerScale) - (edgeNoise - 0.5f) * 2.0f * gEdgeNoiseAmp * gInnerScale;
 
-    float aa = max(fwidth(d), 1e-5f);
+    float aa = max(fwidth(d), kEpsilonFine);
     float inside = 1.0f - smoothstep(-aa, aa, d);
     if (inside <= 0.0f) discard;
 
     // 発生装置（0）から縁（1）までのどこにいるか
-    float t = saturate(r / max(r - d, 1e-4f));
+    float t = saturate(r / max(r - d, kEpsilon));
 
     // ----- 集中線：角度のノイズを鋭くした放射状の筋。根元の集まる所と縁では弱める -----
     float streakPeriod = max(1.0f, round(gStreakCount));
     float streakT = gTime * gStreakSpeed;
     // 細かい筋と、まばらな太い筋の 2 層
-    float streakPeriod2 = max(1.0f, round(gStreakCount * 0.37f));
+    float streakPeriod2 = max(1.0f, round(gStreakCount * kWideStreakCountRatio));
     float streak = max(pow(PeriodicNoise(angle01 * streakPeriod, streakT, streakPeriod), gStreakSharpness),
-        0.7f * pow(PeriodicNoise(angle01 * streakPeriod2, streakT * 0.6f + 31.0f, streakPeriod2), gStreakSharpness * 2.0f));
-    streak = streak * smoothstep(0.08f, 0.35f, t) * (1.0f - smoothstep(0.85f, 1.0f, t));
+        kWideStreakStrength * pow(PeriodicNoise(angle01 * streakPeriod2, streakT * kWideStreakSpeed + kWideStreakOffset, streakPeriod2), gStreakSharpness * kWideStreakSharpnessScale));
+    streak = streak * smoothstep(kStreakFadeInStart, kStreakFadeInEnd, t) * (1.0f - smoothstep(kStreakFadeOutStart, 1.0f, t));
 
     // ----- 透け：芯と縁の帯は不透明に近く、間は透ける -----
-    float core = exp(-(r * r) / max(gCoreRadius * gCoreRadius, 1e-5f));
-    float rim = 1.0f - smoothstep(0.0f, max(gEdgeWidth, 1e-4f), -d);
-    rim = max(rim, gInnerAlpha * (1.0f - smoothstep(0.0f, max(gEdgeWidth * 0.6f, 1e-4f), abs(dInner))));
+    float core = exp(-(r * r) / max(gCoreRadius * gCoreRadius, kEpsilonFine));
+    float rim = 1.0f - smoothstep(0.0f, max(gEdgeWidth, kEpsilon), -d);
+    rim = max(rim, gInnerAlpha * (1.0f - smoothstep(0.0f, max(gEdgeWidth * kInnerEdgeWidthRatio, kEpsilon), abs(dInner))));
     float alpha = max(max(core * gCoreAlpha, rim * gEdgeAlpha), gMidAlpha + streak * gStreakIntensity * 0.5f);
     alpha = saturate(alpha) * inside;
 
@@ -151,7 +173,7 @@ float4 main(PixelShaderInput input) : SV_TARGET
     if (gBloomPass != 0)
     {
         // 光る分だけ（芯・縁・筋が強く、透ける所は少し）
-        return float4(emissive * (0.25f + 0.75f * max(hot, streak)) * gBloomScale, 0.0f);
+        return float4(emissive * (kBloomBase + kBloomHotGain * max(hot, streak)) * gBloomScale, 0.0f);
     }
     return float4(emissive, alpha);
 }

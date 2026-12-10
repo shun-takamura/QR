@@ -691,7 +691,7 @@ namespace {
             // Start/End は常に両端(0/1)。ここで足すのは「その間に挿入する中間キー」。
             ImGui::Spacing();
             ImGui::TextDisabled("中間キー（Start→End の間に挿入。1個足すと3色グラデ）");
-            const size_t kMaxMidKeys = 6; // Start/End と合わせて最大8キー
+            constexpr size_t kMaxMidKeys = 6; // Start/End と合わせて最大8キー
             int removeIdx = -1;
             for (size_t k = 0; k < c.colorKeys.size(); ++k) {
                 ImGui::PushID(static_cast<int>(k));

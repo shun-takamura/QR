@@ -55,11 +55,11 @@ namespace {
 FlightUnitAssault::FlightUnitAssault() {
 	// 付ける所の初期値（バックパックのローカル。バックパックは装甲の面＝+Z を後ろへ向けて背負うので、前は -Z。
 	// ファンネルの前（+Z）を自機の前へ向けるため Y を 180°）。ImGui で合わせて FlightUnit.json に保存する
-	const Vector3 front{ 0.0f, kPi, 0.0f };
-	funnels_[0].mount = { kUpperFunnelScale, front, { -kUpperFunnelOffsetX, kUpperFunnelOffsetY, 0.0f } };
-	funnels_[1].mount = { kUpperFunnelScale, front, { kUpperFunnelOffsetX, kUpperFunnelOffsetY, 0.0f } };
-	funnels_[2].mount = { kLowerFunnelScale, front, { -kLowerFunnelOffsetX, -kLowerFunnelOffsetY, 0.0f } };
-	funnels_[3].mount = { kLowerFunnelScale, front, { kLowerFunnelOffsetX, -kLowerFunnelOffsetY, 0.0f } };
+	constexpr Vector3 kFrontRotate{ 0.0f, kPi, 0.0f };
+	funnels_[0].mount = { kUpperFunnelScale, kFrontRotate, { -kUpperFunnelOffsetX, kUpperFunnelOffsetY, 0.0f } };
+	funnels_[1].mount = { kUpperFunnelScale, kFrontRotate, { kUpperFunnelOffsetX, kUpperFunnelOffsetY, 0.0f } };
+	funnels_[2].mount = { kLowerFunnelScale, kFrontRotate, { -kLowerFunnelOffsetX, -kLowerFunnelOffsetY, 0.0f } };
+	funnels_[3].mount = { kLowerFunnelScale, kFrontRotate, { kLowerFunnelOffsetX, -kLowerFunnelOffsetY, 0.0f } };
 }
 
 FlightUnitAssault::~FlightUnitAssault() = default;

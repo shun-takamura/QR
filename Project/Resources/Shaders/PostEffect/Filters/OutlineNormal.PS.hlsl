@@ -23,14 +23,20 @@ cbuffer OutlineNormalParams : register(b0)
     float normalThreshold;
 };
 
-static const float kPrewittHorizontalKernel[3][3] =
+// 輪郭を拾う畳み込みの大きさ（3x3）
+static const int kKernelSize = 3;
+// 法線を中心差分で求めるため、畳み込みの外側に 1 画素ずつ足して読む深度の範囲（5x5）と、その中心の番号
+static const int kSampleGridSize = kKernelSize + 2;
+static const int kSampleGridCenter = kSampleGridSize / 2;
+
+static const float kPrewittHorizontalKernel[kKernelSize][kKernelSize] =
 {
     { -1.0f / 6.0f, 0.0f, 1.0f / 6.0f },
     { -1.0f / 6.0f, 0.0f, 1.0f / 6.0f },
     { -1.0f / 6.0f, 0.0f, 1.0f / 6.0f },
 };
 
-static const float kPrewittVerticalKernel[3][3] =
+static const float kPrewittVerticalKernel[kKernelSize][kKernelSize] =
 {
     { -1.0f / 6.0f, -1.0f / 6.0f, -1.0f / 6.0f },
     { 0.0f, 0.0f, 0.0f },
@@ -54,15 +60,15 @@ PixelShaderOutput main(VertexShaderOutput input)
 
     // 5x5の深度を読み、view空間位置を復元する
     // 中央3x3セルの法線をそれぞれ中心差分で計算するため、外側1ピクセル分余分にサンプルする
-    float3 viewPos[5][5];
+    float3 viewPos[kSampleGridSize][kSampleGridSize];
 
     [unroll]
-    for (int xx = 0; xx < 5; ++xx)
+    for (int xx = 0; xx < kSampleGridSize; ++xx)
     {
         [unroll]
-        for (int yy = 0; yy < 5; ++yy)
+        for (int yy = 0; yy < kSampleGridSize; ++yy)
         {
-            float2 offset = float2((float) (xx - 2), (float) (yy - 2));
+            float2 offset = float2((float) (xx - kSampleGridCenter), (float) (yy - kSampleGridCenter));
             float2 uv = input.texcoord + offset * uvStepSize;
             float ndcDepth = gDepthTexture.Sample(gSamplerPoint, uv);
             viewPos[xx][yy] = ReconstructViewPos(uv, ndcDepth);
@@ -70,12 +76,12 @@ PixelShaderOutput main(VertexShaderOutput input)
     }
 
     // 内側3x3セルそれぞれで、view空間法線を中心差分で計算する
-    float3 normals[3][3];
+    float3 normals[kKernelSize][kKernelSize];
     [unroll]
-    for (int x = 0; x < 3; ++x)
+    for (int x = 0; x < kKernelSize; ++x)
     {
         [unroll]
-        for (int y = 0; y < 3; ++y)
+        for (int y = 0; y < kKernelSize; ++y)
         {
             int sx = x + 1; // viewPos上のインデックス（中央が[2][2]）
             int sy = y + 1;
@@ -92,10 +98,10 @@ PixelShaderOutput main(VertexShaderOutput input)
     float3 normalDiffV = float3(0.0f, 0.0f, 0.0f);
 
     [unroll]
-    for (int kx = 0; kx < 3; ++kx)
+    for (int kx = 0; kx < kKernelSize; ++kx)
     {
         [unroll]
-        for (int ky = 0; ky < 3; ++ky)
+        for (int ky = 0; ky < kKernelSize; ++ky)
         {
             float kH = kPrewittHorizontalKernel[kx][ky];
             float kV = kPrewittVerticalKernel[kx][ky];

@@ -49,14 +49,14 @@ namespace {
 FlightUnitMobility::FlightUnitMobility() {
 	// 初期値（ImGui で合わせて FlightUnit.json に保存する）。
 	// 閉じた形：3 枚を前後に重ねて、支点から下へ垂らす（束の傾きで外へ倒す）
-	const Vector3 one{ 1.0f, 1.0f, 1.0f };
-	closedPlates_[0] = { one, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -kPlateStackGap } };
-	closedPlates_[1] = { one, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };
-	closedPlates_[2] = { one, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, kPlateStackGap } };
+	constexpr Vector3 kUnitScale{ 1.0f, 1.0f, 1.0f };
+	closedPlates_[0] = { kUnitScale, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, -kPlateStackGap } };
+	closedPlates_[1] = { kUnitScale, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, 0.0f } };
+	closedPlates_[2] = { kUnitScale, { 0.0f, 0.0f, 0.0f }, { 0.0f, 0.0f, kPlateStackGap } };
 	// 開いた形：奥はそのまま、中と手前を支点のまわりに外・上へ回す（Z の回転が大きいほど上がる）
 	openPlates_[0] = closedPlates_[0];
-	openPlates_[1] = { one, { 0.0f, 0.0f, kOpenMiddlePlateRoll }, { 0.0f, 0.0f, 0.0f } };
-	openPlates_[2] = { one, { 0.0f, 0.0f, kOpenFrontPlateRoll }, { 0.0f, 0.0f, kPlateStackGap } };
+	openPlates_[1] = { kUnitScale, { 0.0f, 0.0f, kOpenMiddlePlateRoll }, { 0.0f, 0.0f, 0.0f } };
+	openPlates_[2] = { kUnitScale, { 0.0f, 0.0f, kOpenFrontPlateRoll }, { 0.0f, 0.0f, kPlateStackGap } };
 	// 束：自機の左の肩の後ろ。下へ垂れる板を外へ倒す（右は鏡写し）
 	groupMounts_[0] = { kGroupScale, kGroupRotate, kGroupOffset };
 	groupMounts_[1] = MirroredX(groupMounts_[0]);

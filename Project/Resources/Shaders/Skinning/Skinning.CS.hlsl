@@ -1,6 +1,9 @@
 // SkinningObject3d.VS.hlslのSkinning関数をComputeShader化したもの
 // 結果はRWStructuredBufferに書き込み、後段のObject3d.VSで通常頂点として描画する
 
+// 重みの合計がこれより小さい頂点は骨の影響なし（元の位置のまま）とみなす
+static const float kMinTotalWeight = 0.001f;
+
 // MatrixPaletteのWell構造体（C++のWellForGPUと対応）
 struct Well
 {
@@ -60,7 +63,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
 
     float totalWeight = influence.weight.x + influence.weight.y + influence.weight.z + influence.weight.w;
 
-    if (totalWeight < 0.001f)
+    if (totalWeight < kMinTotalWeight)
     {
         // Skinning対象外の頂点はそのまま出力
         skinned.position = input.position;

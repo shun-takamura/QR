@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include "MathUtility.h"
+#include "Easing.h"
 
 namespace {
 	// 向きが決まらない時の向き（+Z）
@@ -51,9 +52,10 @@ void RailCameraController::Update(float deltaTime) {
 
 	if (n == 0) {
 		// スプライン接線方向を向く（roll=0）。オーサリング前でも前を向くための保険。
-		const float eps = 0.01f;
-		const Vector3 p0 = cameraPath_->Sample((std::min)(progress_, 1.0f - eps));
-		const Vector3 p1 = cameraPath_->Sample((std::min)(progress_ + eps, 1.0f));
+		// 接線を出すために前後を見る進み具合の幅
+		constexpr float kTangentSampleStep = 0.01f;
+		const Vector3 p0 = cameraPath_->Sample((std::min)(progress_, 1.0f - kTangentSampleStep));
+		const Vector3 p1 = cameraPath_->Sample((std::min)(progress_ + kTangentSampleStep, 1.0f));
 		const Vector3 fwd = SafeNormalize(Subtract(p1, p0), kNormalizeFallbackDir);
 		euler = { -std::asin(std::clamp(fwd.y, -1.0f, 1.0f)),
 				  std::atan2(fwd.x, fwd.z),
@@ -63,7 +65,7 @@ void RailCameraController::Update(float deltaTime) {
 			if (pitchFadeT_ > kNearZeroProgress) {
 				const float edge = (std::min)(progress_ - pitchStartT_, pitchEndT_ - progress_) / pitchFadeT_;
 				const float u = std::clamp(edge, 0.0f, 1.0f);
-				w = u * u * (3.0f - 2.0f * u);
+				w = Easing::SmoothStep01(u);
 			}
 			euler.x += pitchBias_ * w;
 		}

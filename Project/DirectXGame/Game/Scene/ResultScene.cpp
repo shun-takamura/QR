@@ -80,6 +80,7 @@ namespace {
 		float sellArrowH = 28.0f; // ▲▼ の当たりの四角の高さ [px]
 		float sellButtonBottomPad = 16.0f; // 説明の欄の下端から [売る][やめる] までの余白 [px]
 		float sellButtonH = 40.0f; // [売る][やめる] の高さ [px]
+		float sellButtonW = 200.0f; // [売る][やめる] の幅 [px]
 		float sellButtonHalfGap = 10.0f; // [売る] と [やめる] のすき間の半分 [px]
 		float uiAlphaFollowSpeed = 12.0f; // UI の不透明度が目標へ追いつく速さ [/秒]
 		float dimAlpha = 0.22f; // 文字を読みやすくする画面全体の暗がりの濃さ
@@ -123,6 +124,7 @@ namespace {
 		float etherLabelG = 0.9f; // エーテルの見出しの文字色 G
 		float etherLabelB = 0.95f; // エーテルの見出しの文字色 B
 		float earnedValueY = 14.0f; // 獲得エーテルの枠の上端から数まで [px]
+		float earnedValueScale = 0.95f; // 獲得エーテルの数の文字の大きさ
 		float handUnderlineH = 3.0f; // 所持エーテルの枠の下の線の太さ [px]
 		float handUnderlineAlpha = 0.7f; // 所持エーテルの枠の下の線の不透明度
 		float handIconX = 20.0f; // 所持エーテルの枠の左端からアイコンまで [px]
@@ -135,6 +137,7 @@ namespace {
 		float popupFadeSpan = 0.4f; // 「+N」が消えきるまでの進み具合の幅
 		float popupFadeIn = 0.08f; // 「+N」が出きるまで [秒]
 		float popupGap = 16.0f; // 所持の数から「+N」まで [px]
+		float soldPopupScale = 0.7f; // 売った時の「+N」の文字の大きさ
 		float popupRise = 14.0f; // 「+N」が上がる量 [px]
 		float popupColorG = 0.95f; // 「+N」の色 G（薄い黄色）
 		float popupColorB = 0.6f; // 「+N」の色 B（薄い黄色）
@@ -151,6 +154,7 @@ namespace {
 		float slotIconOffsetY = 10.0f; // マスのアイコンを上端から下げる量 [px]
 		float slotCountPadRight = 6.0f; // マスの右端から「×N」まで [px]
 		float slotCountPadBottom = 24.0f; // マスの下端から「×N」まで [px]
+		float slotCountScale = 0.5f; // マスの「×N」の文字の大きさ
 		float pulseMinAlpha = 0.65f; // 選んでいる枠の明滅の一番薄い不透明度
 		float pulseAlphaRange = 0.35f; // 選んでいる枠の明滅の不透明度の振れ幅
 		float pulseSpeed = 5.0f; // 選んでいる枠の明滅の速さ [rad/秒]
@@ -227,6 +231,7 @@ namespace {
 		float hintBarAlpha = 0.35f; // 操作の案内の帯の濃さ
 		float hintTextBottom = 72.0f; // 画面の下端から操作の案内の文字まで [px]
 		float hintTextAlpha = 0.85f; // 操作の案内の文字の不透明度
+		float hintScale = 0.55f; // 操作の案内の文字の大きさ
 		Vector4 gold{ 1.0f, 0.88f, 0.55f, 1.0f };
 		Vector4 panelColor{ 0.0f, 0.02f, 0.05f, 0.55f };
 		float labelScale = 0.6f;
@@ -281,6 +286,7 @@ namespace {
 			v("sellArrowH", sellArrowH);
 			v("sellButtonBottomPad", sellButtonBottomPad);
 			v("sellButtonH", sellButtonH);
+			v("sellButtonW", sellButtonW);
 			v("sellButtonHalfGap", sellButtonHalfGap);
 			v("uiAlphaFollowSpeed", uiAlphaFollowSpeed);
 			v("dimAlpha", dimAlpha);
@@ -324,6 +330,7 @@ namespace {
 			v("etherLabelG", etherLabelG);
 			v("etherLabelB", etherLabelB);
 			v("earnedValueY", earnedValueY);
+			v("earnedValueScale", earnedValueScale);
 			v("handUnderlineH", handUnderlineH);
 			v("handUnderlineAlpha", handUnderlineAlpha);
 			v("handIconX", handIconX);
@@ -336,6 +343,7 @@ namespace {
 			v("popupFadeSpan", popupFadeSpan);
 			v("popupFadeIn", popupFadeIn);
 			v("popupGap", popupGap);
+			v("soldPopupScale", soldPopupScale);
 			v("popupRise", popupRise);
 			v("popupColorG", popupColorG);
 			v("popupColorB", popupColorB);
@@ -352,6 +360,7 @@ namespace {
 			v("slotIconOffsetY", slotIconOffsetY);
 			v("slotCountPadRight", slotCountPadRight);
 			v("slotCountPadBottom", slotCountPadBottom);
+			v("slotCountScale", slotCountScale);
 			v("pulseMinAlpha", pulseMinAlpha);
 			v("pulseAlphaRange", pulseAlphaRange);
 			v("pulseSpeed", pulseSpeed);
@@ -428,6 +437,7 @@ namespace {
 			v("hintBarAlpha", hintBarAlpha);
 			v("hintTextBottom", hintTextBottom);
 			v("hintTextAlpha", hintTextAlpha);
+			v("hintScale", hintScale);
 			v("gold", gold);
 			v("panelColor", panelColor);
 			v("labelScale", labelScale);
@@ -724,7 +734,7 @@ ResultScene::Rect ResultScene::SellArrowRect(const PanelLayout& layout, int dir)
 }
 
 ResultScene::Rect ResultScene::SellButtonRect(const PanelLayout& layout, bool confirm) const {
-	const float w = 200.0f;
+	const float w = resultLayout.sellButtonW;
 	const float y = layout.descY + layout.descH - resultLayout.sellButtonBottomPad - resultLayout.sellButtonH;
 	const float centerX = layout.innerX + layout.innerW * 0.5f;
 	const float x = confirm ? centerX - w - resultLayout.sellButtonHalfGap : centerX + resultLayout.sellButtonHalfGap;
@@ -1132,7 +1142,7 @@ void ResultScene::DrawEarnedEther(float uiAlpha) {
 	const float progress = Easing::Clamp01((time_ - resultLayout.etherStart) / resultLayout.etherCountTime);
 	const int shown = static_cast<int>(static_cast<float>(earnedEther_) * Easing::EaseOutCubic01(progress) + 0.5f);
 	const std::string text = "+" + WithCommas(shown);
-	const float scale = 0.95f;
+	const float scale = resultLayout.earnedValueScale;
 	const float w = tr->MeasureWidth(text, scale);
 	tr->DrawText(text, { x + resultLayout.recordW - resultLayout.recordRowPadX - w, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) + resultLayout.earnedValueY }, scale, WithAlpha(ether.color, a), resultLayout.textOutlineBold, shadow);
 }
@@ -1170,7 +1180,7 @@ void ResultScene::DrawHandEther(float uiAlpha) {
 		const float t = soldPopupTime_ / resultLayout.soldPopupTime;
 		const float pa = a * (1.0f - Easing::Clamp01((t - resultLayout.popupFadeStart) / resultLayout.popupFadeSpan)) * Easing::Clamp01(soldPopupTime_ / resultLayout.popupFadeIn);
 		const std::string popup = "+" + WithCommas(soldEtherPopup_);
-		const float ps = 0.7f;
+		const float ps = resultLayout.soldPopupScale;
 		const float pw = tr->MeasureWidth(popup, ps);
 		tr->DrawText(popup, { valueX - resultLayout.popupGap - pw, resultLayout.handY + resultLayout.handLabelY - resultLayout.popupRise * Easing::EaseOutCubic01(t) }, ps,
 			{ 1.0f, resultLayout.popupColorG, resultLayout.popupColorB, pa }, resultLayout.textOutline, { 0.0f, 0.0f, 0.0f, pa });
@@ -1247,7 +1257,7 @@ void ResultScene::DrawSlotGrid(const std::vector<RewardSlot>& slots, Vector2 ori
 		const int shown = static_cast<int>(static_cast<float>(slot.count) * progress + 0.5f);
 		char buf[16];
 		std::snprintf(buf, sizeof(buf), "×%d", shown);
-		const float cs = 0.5f;
+		const float cs = resultLayout.slotCountScale;
 		const float cw = tr->MeasureWidth(buf, cs);
 		tr->DrawText(buf, { pos.x + resultLayout.slotSize - resultLayout.slotCountPadRight - cw, pos.y + resultLayout.slotSize - resultLayout.slotCountPadBottom }, cs, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutline,
 			{ 0.0f, 0.0f, 0.0f, a });
@@ -1476,7 +1486,7 @@ namespace {
 
 void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float hs = 0.55f;
+	const float hs = resultLayout.hintScale;
 	// キーは割り当てを最後に使った機器で引く
 	const InputActionMap* actions = GetInput() ? GetInput()->GetActionMap() : nullptr;
 

@@ -5,7 +5,11 @@
 
 #define CLOUD_NO_TEXTURES
 #include "CloudRaymarch.hlsli"
+#include "../Common/ShaderMath.hlsli"
 #include "../PostEffect/Common/PostProcess.hlsli"
+
+// 雲の代表の距離が無い（空）画素を写す時に使う、十分遠い距離 [m]
+static const float kFarReprojectDistance = 100000.0f;
 
 Texture2D<float4> gCurrent : register(t0);
 Texture2D<float> gCurrentDepth : register(t1);
@@ -27,9 +31,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     farPoint.xyz /= farPoint.w;
     const float3 dir = normalize(farPoint.xyz - gEye);
     const float distance = gCurrentDepth.Load(int3(pixel, 0));
-    const float3 world = gEye + dir * min(distance, 100000.0f);
+    const float3 world = gEye + dir * min(distance, kFarReprojectDistance);
     const float4 prevClip = mul(float4(world, 1.0f), gPrevViewProj);
-    if (prevClip.w <= 1e-4f)
+    if (prevClip.w <= kEpsilon)
     {
         return current;
     }

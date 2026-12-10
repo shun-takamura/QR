@@ -1,6 +1,8 @@
 #ifndef FOG_HLSLI
 #define FOG_HLSLI
 
+#include "../Common/ShaderMath.hlsli"
+
 // ============================================================================
 // 距離フォグ（大気遠近）
 //
@@ -35,7 +37,7 @@ float3 ApplyFog(float3 color, float3 worldPosition, float3 cameraWorldPosition)
     }
 
     const float dist = length(worldPosition - cameraWorldPosition);
-    const float range = max(gFogFar - gFogNear, 1e-3f);
+    const float range = max(gFogFar - gFogNear, kEpsilonLoose);
     const float t = saturate((dist - gFogNear) / range);
     const float f = saturate(t * gFogDensity);
 
