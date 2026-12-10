@@ -466,8 +466,8 @@ Matrix4x4 Transpose(const Matrix4x4& matrix)
 {
 	Matrix4x4 resoltMatrix;
 
-	for (int i = 0; i < 4; ++i) {
-		for (int j = 0; j < 4; ++j) {
+	for (int i = 0; i < kMatrixSize; ++i) {
+		for (int j = 0; j < kMatrixSize; ++j) {
 			resoltMatrix.m[i][j] = matrix.m[j][i];
 		}
 	}

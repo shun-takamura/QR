@@ -7,14 +7,13 @@
 #include "EntityTag.h"
 #include "Primitive/DebugDraw.h"
 #include "Physics/CollisionGeometry.h"  // 形状の交差判定はエンジン側に集約
+#include "MathUtility.h"
 
 #include <algorithm>
 
 using CollisionGeometry::WorldData;
 
 namespace {
-	// コライダーの姿勢の軸の数（X/Y/Z）
-	constexpr int kAxisCount = 3;
 	// 当たっている間のデバッグ表示の色の緑・青の成分（赤っぽく見せる）
 	constexpr float kHitColorGreenBlue = 0.15f;
 	// 球・カプセルのデバッグ表示の分割数

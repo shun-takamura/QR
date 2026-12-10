@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <type_traits>
 #include "Matrix3x3.h"
 #include "Matrix4x4.h"
@@ -18,6 +19,16 @@
 inline constexpr float kPi = 3.14159265358979323846f;
 // 一周 [rad]
 inline constexpr float kTwoPi = 2.0f * kPi;
+
+//===================================
+// 形の数
+//===================================
+// xyz の軸の数
+inline constexpr int kAxisCount = 3;
+// 三角形 1 つの頂点の数
+inline constexpr uint32_t kTriangleVertexCount = 3;
+// 4×4 行列の行と列の数
+inline constexpr int kMatrixSize = 4;
 
 /// <summary>度をラジアンにする</summary>
 /// <param name="deg">角度 [度]</param>

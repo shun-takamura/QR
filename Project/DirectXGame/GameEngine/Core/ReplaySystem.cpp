@@ -162,17 +162,12 @@ void ReplaySystem::RecordFrame(float dt, InputManager* input) {
     line += " mouse=";
     if (MouseInput* ms = input->GetMouse()) {
         int btn = 0;
-        if (ms->IsButtonPressed(MouseInput::Button::Left)) {
-            btn |= 1 << 0;
-        }
-        if (ms->IsButtonPressed(MouseInput::Button::Right)) {
-            btn |= 1 << 1;
-        }
-        if (ms->IsButtonPressed(MouseInput::Button::Middle)) {
-            btn |= 1 << 2;
-        }
-        if (ms->IsButtonPressed(MouseInput::Button::Button4)) {
-            btn |= 1 << 3;
+        // ボタン i（Button の値）の押下を i ビット目に立てる
+        for (MouseInput::Button button : { MouseInput::Button::Left, MouseInput::Button::Right,
+                                           MouseInput::Button::Middle, MouseInput::Button::Button4 }) {
+            if (ms->IsButtonPressed(button)) {
+                btn |= 1 << static_cast<int>(button);
+            }
         }
         line += std::to_string(ms->GetDeltaX()) + "," + std::to_string(ms->GetDeltaY())
               + "," + std::to_string(ms->GetDeltaWheel()) + "," + std::to_string(btn);

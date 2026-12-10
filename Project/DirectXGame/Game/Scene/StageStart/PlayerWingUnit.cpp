@@ -20,6 +20,8 @@
 #endif
 
 namespace {
+	// デバッグの Burn ボタンで焼け落ちる長さ [秒]
+	constexpr float kDebugBurnDuration = 1.6f;
 	// 焼け落ちる長さの下限 [秒]
 	constexpr float kMinBurnSeconds = 0.01f;
 	// クリップの最後のコマに止めるための十分先の時刻 [秒]
@@ -375,7 +377,7 @@ void PlayerWingUnit::OnImGui() {
 	ImGui::SliderFloat("Base Glow (fill)", &baseGlow_, 0.0f, 0.5f);
 	ImGui::TextDisabled("Burn (death, 19 G2)");
 	if (ImGui::Button("Burn")) {
-		Burn(1.6f);
+		Burn(kDebugBurnDuration);
 	}
 	ImGui::ColorEdit3("Burn Edge Color", &burnEdgeColor_.x, ImGuiColorEditFlags_Float);
 	ImGui::DragFloat("Burn Edge Intensity", &burnEdgeIntensity_, 0.05f, 0.0f, 20.0f);

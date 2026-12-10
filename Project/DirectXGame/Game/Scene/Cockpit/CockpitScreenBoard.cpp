@@ -131,9 +131,9 @@ void CockpitScreenBoard::ApplyMaterial() {
 std::unique_ptr<RenderTexture> CockpitScreenBoard::CreateBoardTexture(DirectXCore* dxCore, SRVManager* srvManager, float width, float height,
 	const std::string& textureName) {
 	auto texture = std::make_unique<RenderTexture>();
-	const float clear[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	constexpr float kClearColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 	texture->Initialize(dxCore, srvManager, static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, clear);
+		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, kClearColor);
 	TextureManager::GetInstance()->RegisterExternalTexture(textureName, texture->GetResource(), texture->GetSRVIndex());
 	return texture;
 }

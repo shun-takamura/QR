@@ -1,5 +1,8 @@
 #include "Primitive.hlsli"
 
+// これより小さい強さ・しきい値は 0（効果なし）とみなす
+static const float kMinEffectAmount = 0.0001f;
+
 ConstantBuffer<Material> gMaterial : register(b0);
 Texture2D<float4> gTexture : register(t0);
 // ディゾルブ用マスク（グレースケール）。無効時も white1x1 が必ずバインドされる。
@@ -48,7 +51,7 @@ PixelOutput main(VertexOutput input)
 
     // ビュー角度フェード（power>0 のときのみ有効）
     // 面法線がカメラ方向と平行=正面に近い=明るく、垂直=エッジオン=暗く
-    if (gMaterial.viewAngleFadePower > 0.0001f)
+    if (gMaterial.viewAngleFadePower > kMinEffectAmount)
     {
         float3 viewDir = normalize(gMaterial.cameraPos - input.worldPos);
         float ndotv = saturate(abs(dot(viewDir, normalize(input.normal))));
@@ -73,7 +76,7 @@ PixelOutput main(VertexOutput input)
         }
         // アウトライン：閾値のすぐ外側の帯を発光色で塗る（ディゾルブ進行中のみ＝0<threshold<1）。
         if (gMaterial.dissolveEdgeEnable != 0 &&
-            gMaterial.dissolveThreshold > 0.0001f &&
+            gMaterial.dissolveThreshold > kMinEffectAmount &&
             gMaterial.dissolveThreshold < 1.0f &&
             mask < gMaterial.dissolveThreshold + gMaterial.dissolveEdgeWidth)
         {

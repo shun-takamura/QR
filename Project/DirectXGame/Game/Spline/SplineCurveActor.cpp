@@ -99,14 +99,14 @@ void SplineCurveActor::DrawDebug() const {
 	GetTagColor(Gameplay::Of(this).GetTag(), r, g, b, a);
 	const Vector4 curveColor{ r, g, b, 1.0f };
 	const Vector4 pointColor{ r * kPointColorBrighten, g * kPointColorBrighten, b * kPointColorBrighten, 1.0f };
-	const Vector4 selColor{ 1.0f, 1.0f, 0.0f, 1.0f }; // 選択中は黄
+	constexpr Vector4 kSelectedColor{ 1.0f, 1.0f, 0.0f, 1.0f }; // 選択中は黄
 
 	// 曲線本体
 	DebugDraw::CatmullRomSpline(points_, curveColor, kDebugCurveSegments);
 
 	// 各制御点を小さなクロスで可視化
 	for (size_t i = 0; i < points_.size(); ++i) {
-		const Vector4& c = (static_cast<int>(i) == selectedIndex_) ? selColor : pointColor;
+		const Vector4& c = (static_cast<int>(i) == selectedIndex_) ? kSelectedColor : pointColor;
 		DebugDraw::Cross(points_[i], kPointCrossSize, c);
 	}
 }

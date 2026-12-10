@@ -5,6 +5,7 @@
 // outline 用 root signature（color t0 + aux t1 + cbuffer b0 + linear s0 + point s1）を共用。
 
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -48,7 +49,7 @@ PixelShaderOutput main(VertexShaderOutput input)
 
     // 2値のマスクを等間隔で拾うと縞が出るので、ピクセルごとに開始位置をずらす（interleaved gradient noise）
     float2 pixel = input.texcoord * float2(size);
-    float jitter = frac(52.9829189f * frac(dot(pixel, float2(0.06711056f, 0.00583715f))));
+    float jitter = frac(kIgnScale * frac(dot(pixel, kIgnDirection)));
 
     float2 delta = (input.texcoord - lightUV) * (density / (float) sampleCount);
     float2 uv = input.texcoord - delta * jitter;

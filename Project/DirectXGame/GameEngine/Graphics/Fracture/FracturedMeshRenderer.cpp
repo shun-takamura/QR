@@ -34,6 +34,13 @@ namespace {
 		kRootInteriorNormal,  // t4
 		kRootCount,
 	};
+	// 各ルートパラメータのシェーダのレジスタ番号（b0 / b3 / b1 / b6）
+	constexpr UINT kFrameRegister = 0;
+	constexpr UINT kDrawConstantsRegister = 3;
+	constexpr UINT kLightRegister = 1;
+	constexpr UINT kFogRegister = 6;
+	// テクスチャの表の数（t0 行列・t1〜t4 外側と断面の色と法線）
+	constexpr UINT kTextureTableCount = kRootCount - kRootInstances;
 	// ルート定数の 32 ビット値の数（DrawConstants）
 	constexpr UINT kDrawConstantCount = 3;
 	// これ以上見えていればディゾルブしていないとみなす（シェーダの判定と同じ値）
@@ -114,7 +121,7 @@ void FracturedMeshRenderer::Finalize() {
 }
 
 void FracturedMeshRenderer::CreateRootSignature() {
-	D3D12_DESCRIPTOR_RANGE ranges[5] = {};
+	D3D12_DESCRIPTOR_RANGE ranges[kTextureTableCount] = {};
 	for (UINT i = 0; i < _countof(ranges); ++i) {
 		ranges[i].RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
 		ranges[i].NumDescriptors = 1;
@@ -125,22 +132,22 @@ void FracturedMeshRenderer::CreateRootSignature() {
 	D3D12_ROOT_PARAMETER params[kRootCount] = {};
 	params[kRootFrame].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	params[kRootFrame].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
-	params[kRootFrame].Descriptor.ShaderRegister = 0;
+	params[kRootFrame].Descriptor.ShaderRegister = kFrameRegister;
 
 	params[kRootDraw].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
 	params[kRootDraw].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
-	params[kRootDraw].Constants.ShaderRegister = 3;
+	params[kRootDraw].Constants.ShaderRegister = kDrawConstantsRegister;
 	params[kRootDraw].Constants.Num32BitValues = kDrawConstantCount;
 
 	params[kRootLight].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	params[kRootLight].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-	params[kRootLight].Descriptor.ShaderRegister = 1;
+	params[kRootLight].Descriptor.ShaderRegister = kLightRegister;
 
 	params[kRootFog].ParameterType = D3D12_ROOT_PARAMETER_TYPE_CBV;
 	params[kRootFog].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
-	params[kRootFog].Descriptor.ShaderRegister = 6;
+	params[kRootFog].Descriptor.ShaderRegister = kFogRegister;
 
-	for (UINT i = 0; i < 5; ++i) {
+	for (UINT i = 0; i < _countof(ranges); ++i) {
 		D3D12_ROOT_PARAMETER& p = params[kRootInstances + i];
 		p.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		p.ShaderVisibility = (i == 0) ? D3D12_SHADER_VISIBILITY_VERTEX : D3D12_SHADER_VISIBILITY_PIXEL;

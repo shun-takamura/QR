@@ -21,6 +21,8 @@ Texture2D<float2> gRippleHeight : register(t1);
 SamplerState gLinearClampSampler : register(s0);
 
 static const float kRippleTexel = 1.0f / 512.0f; // RippleSimulation::kResolution
+// 波の傾きをハイライトの強さにする倍率
+static const float kHighlightSlopeScale = 30.0f;
 
 // 画面 UV → 画面の幅 = 1 の座標
 float2 ToWidthSpace(ScreenWaterParams water, float2 uv)
@@ -55,7 +57,7 @@ float2 RefractUV(ScreenWaterParams water, float2 uv, float2 slope)
 // 傾きは 1 テクセルあたり 0.005 前後（輪）〜 0.02（着水点）。30 倍で輪が 0.1 前後の明暗になる
 float3 ApplyRippleHighlight(ScreenWaterParams water, float3 color, float2 slope)
 {
-    const float facing = dot(slope, -water.lightDirection) * 30.0f;
+    const float facing = dot(slope, -water.lightDirection) * kHighlightSlopeScale;
     return saturate(color + facing * water.highlight);
 }
 

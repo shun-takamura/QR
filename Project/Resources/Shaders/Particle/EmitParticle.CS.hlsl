@@ -1,4 +1,5 @@
 #include "Random.hlsli"
+#include "../Common/ShaderMath.hlsli"
 
 // GPU Particle: EmitterSphereの設定に従ってParticleを発生させるCS（FreeList版）
 
@@ -58,7 +59,7 @@ float4 QMul(float4 a, float4 b)
 float4 AxisAngleQ(float3 axis, float ang)
 {
     float l = length(axis);
-    if (l < 1e-6f) return float4(0, 0, 0, 1);
+    if (l < kEpsilonTiny) return float4(0, 0, 0, 1);
     float h = ang * 0.5f;
     return float4((axis / l) * sin(h), cos(h));
 }
@@ -79,6 +80,14 @@ struct PerFrame
 };
 
 static const uint kMaxParticles = 1024;
+// 速度の決め方（gEmitter.velocityMode。float で届くので 0.5 の幅で見分ける）
+static const float kVelocityModeRadial = 2.0f;    // 放射
+static const float kVelocityModeTangent = 3.0f;   // 接線（公転）
+static const float kVelocityModeConverge = 4.0f;  // 収束
+// 全方向ランダムの速さ
+static const float kRandomVelocityScale = 3.0f;
+// 法線がこれより真上・真下に近い時は、接線を作る基準の軸を X に替える
+static const float kNearlyVertical = 0.99f;
 
 ConstantBuffer<EmitterSphere> gEmitter : register(b0);
 ConstantBuffer<PerFrame> gPerFrame : register(b1);
@@ -122,11 +131,11 @@ void main(uint3 DTid : SV_DispatchThreadID)
                     // Ring：法線まわりの円周上 + 太さぶんのランダム散らばり
                     float3 n = gEmitter.ringNormal;
                     float nlen = length(n);
-                    n = (nlen > 1e-5f) ? (n / nlen) : float3(0.0f, 0.0f, 1.0f);
-                    float3 ref = (abs(n.y) < 0.99f) ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f);
+                    n = (nlen > kEpsilonFine) ? (n / nlen) : float3(0.0f, 0.0f, 1.0f);
+                    float3 ref = (abs(n.y) < kNearlyVertical) ? float3(0.0f, 1.0f, 0.0f) : float3(1.0f, 0.0f, 0.0f);
                     float3 t1 = normalize(cross(ref, n));
                     float3 t2 = cross(n, t1);
-                    float ang = generator.Generate3d().x * 6.28318530718f;
+                    float ang = generator.Generate3d().x * kTwoPi;
                     float3 circle = (cos(ang) * t1 + sin(ang) * t2) * gEmitter.radius;
                     float3 thick = (generator.Generate3d() * 2.0f - 1.0f) * gEmitter.ringThickness;
                     spawnOffset = circle + thick;
@@ -134,25 +143,25 @@ void main(uint3 DTid : SV_DispatchThreadID)
                     spawnOffset = (generator.Generate3d() * 2.0f - 1.0f) * gEmitter.radius;
                 }
                 gParticles[particleIndex].translate = gEmitter.translate + spawnOffset;
-                if (gEmitter.velocityMode > 3.5f) {
+                if (gEmitter.velocityMode > kVelocityModeConverge - 0.5f) {
                     // 収束モード：velocity フィールドに spawn ワールド位置を保持する（物理速度は使わない）。
                     // Update CS がこの spawn 位置から convergeCenter へカーブで寄せる。
                     gParticles[particleIndex].velocity = gParticles[particleIndex].translate;
-                } else if (gEmitter.velocityMode > 2.5f) {
+                } else if (gEmitter.velocityMode > kVelocityModeTangent - 0.5f) {
                     // 接線モード（公転）：ringNormal まわりに、発生位置の半径方向の接線へ流す
                     float3 nrm = gEmitter.ringNormal;
                     float nl = length(nrm);
-                    nrm = (nl > 1e-5f) ? (nrm / nl) : float3(0.0f, 0.0f, 1.0f);
+                    nrm = (nl > kEpsilonFine) ? (nrm / nl) : float3(0.0f, 0.0f, 1.0f);
                     float3 radial = spawnOffset - dot(spawnOffset, nrm) * nrm; // 法線成分を除いた半径方向
                     float rl = length(radial);
-                    float3 rd = (rl > 1e-5f) ? (radial / rl) : float3(1.0f, 0.0f, 0.0f);
+                    float3 rd = (rl > kEpsilonFine) ? (radial / rl) : float3(1.0f, 0.0f, 0.0f);
                     float3 tangent = cross(nrm, rd);
                     gParticles[particleIndex].velocity =
                         tangent * gEmitter.baseVelocity.x + (generator.Generate3d() * 2.0f - 1.0f) * gEmitter.velocityJitter;
-                } else if (gEmitter.velocityMode > 1.5f) {
+                } else if (gEmitter.velocityMode > kVelocityModeRadial - 0.5f) {
                     // 放射モード：発生位置の中心からのオフセット方向へ baseVelocity.x の速さで飛ばす
                     float len = length(spawnOffset);
-                    float3 d = (len > 1e-5f) ? (spawnOffset / len) : float3(0.0f, 1.0f, 0.0f);
+                    float3 d = (len > kEpsilonFine) ? (spawnOffset / len) : float3(0.0f, 1.0f, 0.0f);
                     gParticles[particleIndex].velocity =
                         d * gEmitter.baseVelocity.x + (generator.Generate3d() * 2.0f - 1.0f) * gEmitter.velocityJitter;
                 } else if (gEmitter.velocityMode > 0.5f) {
@@ -161,7 +170,7 @@ void main(uint3 DTid : SV_DispatchThreadID)
                         gEmitter.baseVelocity + (generator.Generate3d() * 2.0f - 1.0f) * gEmitter.velocityJitter;
                 } else {
                     // 従来：全方向ランダム
-                    gParticles[particleIndex].velocity = (generator.Generate3d() * 2.0f - 1.0f) * 3.0f;
+                    gParticles[particleIndex].velocity = (generator.Generate3d() * 2.0f - 1.0f) * kRandomVelocityScale;
                 }
                 gParticles[particleIndex].lifeTime = gEmitter.particleLifeTime;
                 gParticles[particleIndex].currentTime = 0.0f;

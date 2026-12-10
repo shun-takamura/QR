@@ -149,7 +149,7 @@ namespace {
 	constexpr float kArcOuter = 236.0f;
 	constexpr float kBlock = 10.0f;
 
-	const Vector4 kInk = { 0.02f, 0.07f, 0.04f, 1.0f };
+	constexpr Vector4 kInk = { 0.02f, 0.07f, 0.04f, 1.0f };
 
 }
 

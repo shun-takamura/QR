@@ -470,12 +470,12 @@ void Game::CreateViewportRenderTexture() {
 	// クリアカラーのアルファ=1.0 にして、エフェクトOFF/各シーン端でImGui背景が透けないようにする
 	viewportRenderTexture_ = std::make_unique<RenderTexture>();
 	// シーンの空きをわかりやすくする水色背景（透明だとPostEffect結果と区別しづらいため）
-	const float viewportClearColor[4] = { 0.1f, 0.25f, 0.5f, 1.0f };
+	constexpr float kViewportClearColor[4] = { 0.1f, 0.25f, 0.5f, 1.0f };
 	viewportRenderTexture_->Initialize(GetDxCore(), GetSRVManager(),
 		GetDxCore()->GetRenderWidth(),
 		GetDxCore()->GetRenderHeight(),
 		DXGI_FORMAT_R8G8B8A8_UNORM_SRGB,
-		viewportClearColor);
+		kViewportClearColor);
 
 	// ViewportWindow にはエフェクト適用後の最終出力 RenderTexture を渡す
 	ImGuiManager::GetInstance()->SetViewportRenderTexture(viewportRenderTexture_.get());

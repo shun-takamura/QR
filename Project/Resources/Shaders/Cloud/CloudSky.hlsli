@@ -1,6 +1,16 @@
 #ifndef CLOUD_SKY_HLSLI
 #define CLOUD_SKY_HLSLI
 
+#include "../Common/ShaderMath.hlsli"
+
+// もこもこの陰影：細かい傾きの明るさの基準値
+static const float kMokoMicroBase = 0.55f;
+// もこもこの陰影：大きな形の明るさの混ぜ方（そのまま／平方根）と、細かい傾きの下限・効き方
+static const float kMokoLinearWeight = 0.35f;
+static const float kMokoSqrtWeight = 0.65f;
+static const float kMokoMicroFloor = 0.4f;
+static const float kMokoMicroGain = 0.96f;
+
 // 遠景の雲（ノイズ平面加工の亜種。9_CloudRendering.md §3.6 案A）。
 // 高さ gCloudHeight の水平な平面にレイを当て、その位置の 2D ノイズで雲の有無を決める。
 // Skybox.PS（空）と WaterSurface.PS（映り込み）の両方から呼ぶ。CB は C++ の CloudLayer 1本を共有するので値は必ず一致する。
@@ -98,7 +108,7 @@ float CloudMoko(float2 mokoUv)
 float CloudPhaseHG(float cosTheta, float g)
 {
     const float g2 = g * g;
-    return (1.0f - g2) / pow(max(1.0f + g2 - 2.0f * g * cosTheta, 1e-4f), 1.5f);
+    return (1.0f - g2) / pow(max(1.0f + g2 - 2.0f * g * cosTheta, kHenyeyGreensteinMinDenominator), kHenyeyGreensteinPower);
 }
 
 // origin から dir（正規化済み）へ見た雲。rgb=雲の色（線形）, a=被覆率。
@@ -112,7 +122,7 @@ float4 CloudSkyCore(float3 origin, float3 dir, float3 hazeColor, float hazeScale
     }
 
     // 下向き・水平のレイは平面に当たらない。サンプルは分岐の外で行い（ミップ選択の微分を壊さない）、最後に α で消す
-    const float dirY = max(dir.y, 1e-3f);
+    const float dirY = max(dir.y, kEpsilonLoose);
     const float distance = max(gCloudHeight - origin.y, 0.0f) / dirY;
     const float2 xz = origin.xz + dir.xz * distance;
 
@@ -139,7 +149,7 @@ float4 CloudSkyCore(float3 origin, float3 dir, float3 hazeColor, float hazeScale
         const float moko = CloudMoko(mokoUv);
         over = (shape + gCloudMokoAmount * (moko - 0.5f) - threshold) * gCloudSharpness;
         alpha = saturate(over);
-        alpha = alpha * alpha * (3.0f - 2.0f * alpha);
+        alpha = SmoothCurve01(alpha);
 
         // 大きい影：太陽側へ数歩サンプルし、通り抜ける密度から透過率を出す（光側マーチの 2D 版）。
         // 補正値は手前の点の値を使い回す（マスク・ディゾルブを歩ごとに引き直さない）
@@ -155,13 +165,13 @@ float4 CloudSkyCore(float3 origin, float3 dir, float3 hazeColor, float hazeScale
 
         // 小さい影：こぶの太陽側が明るく、谷が灰色（数テクセル離れた比較なので 8bit の段差が筋にならない）
         const float slope = moko - CloudMoko(mokoUv + gCloudMokoMicroStep);
-        const float micro = saturate(0.55f + slope * gCloudMicroGain);
+        const float micro = saturate(kMokoMicroBase + slope * gCloudMicroGain);
 
-        const float light = saturate(0.35f * macro + 0.65f * sqrt(macro) * (0.4f + 0.96f * micro));
+        const float light = saturate(kMokoLinearWeight * macro + kMokoSqrtWeight * sqrt(macro) * (kMokoMicroFloor + kMokoMicroGain * micro));
         color = lerp(gCloudShadowColor, gCloudLitColor, light);
 
         // リム：薄い縁が光る。太陽の方を見ると前方散乱で強く、背にしても rimAmbient の分だけ残る
-        const float edge = 4.0f * alpha * (1.0f - alpha);
+        const float edge = kParabolaPeakScale * alpha * (1.0f - alpha);
         const float phase = CloudPhaseHG(dot(dir, gCloudSunDirection), gCloudRimG);
         color += gCloudRimColor * edge * (gCloudRimAmbient + gCloudRimIntensity * phase) * sqrt(macro);
         color += gCloudLitColor * (sun * gCloudSunGlow * macro);
@@ -172,7 +182,7 @@ float4 CloudSkyCore(float3 origin, float3 dir, float3 hazeColor, float hazeScale
         // ゼノブレ式の透明度。縁は smoothstep 相当で丸める
         over = (shape - threshold) * gCloudSharpness;
         alpha = saturate(over);
-        alpha = alpha * alpha * (3.0f - 2.0f * alpha);
+        alpha = SmoothCurve01(alpha);
 
         // 太陽側の形のほうが濃い＝そちらに雲が続いていて光が遮られる。塊ごとに明暗の側ができる
         const float sunwardShape = CloudShape(xz, gCloudLightOffset);
@@ -180,7 +190,7 @@ float4 CloudSkyCore(float3 origin, float3 dir, float3 hazeColor, float hazeScale
         const float thickness = saturate((over - 1.0f) * gCloudShadowDepth);
         const float darkness = saturate(max(occlusion, thickness));
 
-        const float edge = 4.0f * alpha * (1.0f - alpha);
+        const float edge = kParabolaPeakScale * alpha * (1.0f - alpha);
         color = lerp(gCloudLitColor, gCloudShadowColor, darkness);
         color += gCloudEdgeColor * edge;
         color += gCloudLitColor * (sun * gCloudSunGlow * (1.0f - darkness));

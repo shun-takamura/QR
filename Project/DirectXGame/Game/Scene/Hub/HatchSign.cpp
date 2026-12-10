@@ -128,7 +128,7 @@ namespace {
 	/// <param name="height">線の高さ [px]</param>
 	/// <param name="color">色</param>
 	void DrawBarcode(TextRenderer* tr, float x, float y, float height, const Vector4& color) {
-		static const float kWidths[] = { 3, 6, 2, 2, 8, 3, 2, 5, 2, 9, 3, 2, 4, 2, 7 };
+		static constexpr float kWidths[] = { 3, 6, 2, 2, 8, 3, 2, 5, 2, 9, 3, 2, 4, 2, 7 };
 		float pen = x;
 		for (size_t i = 0; i < std::size(kWidths); ++i) {
 			tr->DrawRect({ pen, y }, { kWidths[i], height }, color);
@@ -214,13 +214,13 @@ void HatchSign::RenderSignTexture(ID3D12GraphicsCommandList* commandList) {
 
 	// 上下の斜めの縞（"/" を並べて流す）
 	const std::string stripes(kStripeCharCount, '/');
-	const float stripeScale = 1.0f;
-	const float period = tr->MeasureWidth("//", stripeScale);
+	constexpr float kStripeScale = 1.0f;
+	const float period = tr->MeasureWidth("//", kStripeScale);
 	const float scroll = std::fmod(time_ * kStripeScrollSpeed, (std::max)(period, 1.0f));
-	const float stripeWidth = tr->MeasureWidth(stripes, stripeScale);
+	const float stripeWidth = tr->MeasureWidth(stripes, kStripeScale);
 	const float stripeX = (kTexWidth - stripeWidth) * 0.5f - scroll;
-	tr->DrawText(stripes, { stripeX, 0.0f }, stripeScale, color);
-	tr->DrawText(stripes, { stripeX, kTexHeight - kBottomStripeOffset }, stripeScale, color);
+	tr->DrawText(stripes, { stripeX, 0.0f }, kStripeScale, color);
+	tr->DrawText(stripes, { stripeX, kTexHeight - kBottomStripeOffset }, kStripeScale, color);
 
 	// 中央の板：枠と薄い塗り
 	const float plateX0 = kPlateMarginX, plateX1 = kTexWidth - kPlateMarginX, plateY0 = kPlateMarginY, plateY1 = kTexHeight - kPlateMarginY;

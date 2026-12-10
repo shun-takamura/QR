@@ -55,8 +55,8 @@ namespace {
 	constexpr float kCameraFarClip = 500.0f;
 
 	// 機体の正面（+Z）を前上から照らす（光の進む向き）
-	const Vector3 kSunLightDirection = { -0.191f, -0.815f, -0.547f };
-	const Vector4 kSunLightColor = { 1.0f, 0.96f, 0.9f, 1.0f };
+	constexpr Vector3 kSunLightDirection = { -0.191f, -0.815f, -0.547f };
+	constexpr Vector4 kSunLightColor = { 1.0f, 0.96f, 0.9f, 1.0f };
 	// HUB の BGM の音量（0〜1）
 	constexpr float kHubBgmVolume = 0.5f;
 	// 所持エーテルの枠がチカチカして点き切るまで [秒]

@@ -14,10 +14,10 @@ public:
 	/// デッドゾーン設定構造体
 	/// </summary>
 	struct DeadZone {
-		SHORT leftThumb = 7849;   // 左スティック (XInput標準値)
-		SHORT rightThumb = 7849;  // 右スティック (XInput標準値)
-		BYTE leftTrigger = 30;    // 左トリガー
-		BYTE rightTrigger = 30;   // 右トリガー
+		SHORT leftThumb = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;   // 左スティック (XInput標準値)
+		SHORT rightThumb = XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE;  // 右スティック（左と同じ値。XInput の右の標準値 8689 より小さい）
+		BYTE leftTrigger = XINPUT_GAMEPAD_TRIGGER_THRESHOLD;    // 左トリガー
+		BYTE rightTrigger = XINPUT_GAMEPAD_TRIGGER_THRESHOLD;   // 右トリガー
 	};
 
 	/// <summary>

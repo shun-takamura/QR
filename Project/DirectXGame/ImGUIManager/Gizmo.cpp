@@ -15,6 +15,14 @@ namespace {
     constexpr float kAxisTipRadius = 5.0f;
     // 中央ハンドルの色（白）
     constexpr ImU32 kCenterColor = IM_COL32(255, 255, 255, 255);
+    // 軸の色（X=赤・Y=緑・Z=青）
+    constexpr ImU32 kAxisColors[kAxisCount] = {
+        IM_COL32(255, 60, 60, 255),
+        IM_COL32(60, 220, 60, 255),
+        IM_COL32(60, 130, 255, 255),
+    };
+    // マウスが乗っている・ドラッグ中の軸の色（黄）
+    constexpr ImU32 kHoverColor = IM_COL32(255, 255, 60, 255);
 
     /// <summary>同次座標の 4 成分（クリップ空間用）</summary>
     struct Vec4 { float x, y, z, w; };
@@ -96,7 +104,7 @@ void Gizmo::Draw(IImGuiEditable* selected, const Camera* camera,
     if (!WorldToScreen(origin, viewProj, imagePos, imageSize, axes.origin)) {
         return;
     }
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kAxisCount; ++i) {
         axes.visible[i] = WorldToScreen(axisEndWorld[i], viewProj, imagePos, imageSize, axes.axisEnd[i]);
     }
 
@@ -144,7 +152,7 @@ int Gizmo::FindHoverAxis(ImVec2 mousePos, const ScreenAxes& axes) {
     }
     int hoverAxis = -1;
     float minDist = kHandleHitThreshold;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kAxisCount; ++i) {
         if (!axes.visible[i]) {
             continue;
         }
@@ -158,23 +166,15 @@ int Gizmo::FindHoverAxis(ImVec2 mousePos, const ScreenAxes& axes) {
 }
 
 void Gizmo::DrawHandles(const ScreenAxes& axes, int hoverAxis) const {
-    // 描画用カラー
-    const ImU32 colors[3] = {
-        IM_COL32(255, 60, 60, 255),   // X = 赤
-        IM_COL32(60, 220, 60, 255),   // Y = 緑
-        IM_COL32(60, 130, 255, 255),  // Z = 青
-    };
-    const ImU32 hoverColor = IM_COL32(255, 255, 60, 255);  // 黄
-
     // ImGuiの描画リスト（最前面）
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kAxisCount; ++i) {
         if (!axes.visible[i]) {
             continue;
         }
-        ImU32 col = colors[i];
+        ImU32 col = kAxisColors[i];
         if (i == hoverAxis || i == activeAxis_) {
-            col = hoverColor;
+            col = kHoverColor;
         }
         drawList->AddLine(axes.origin, axes.axisEnd[i], col, kHandleThickness);
         drawList->AddCircleFilled(axes.axisEnd[i], kAxisTipRadius, col);
@@ -182,7 +182,7 @@ void Gizmo::DrawHandles(const ScreenAxes& axes, int hoverAxis) const {
     // 中央の白円（hover/drag 中は黄色）
     ImU32 centerCol = kCenterColor;
     if (hoverAxis == kCenterAxis || activeAxis_ == kCenterAxis) {
-        centerCol = hoverColor;
+        centerCol = kHoverColor;
     }
     drawList->AddCircleFilled(axes.origin, kCenterRadius, centerCol);
 }

@@ -103,6 +103,9 @@
     <Filter Include="Resources\Shaders">
       <UniqueIdentifier>{fc4bd4df-2b86-51a0-ae11-17c9461153c6}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Resources\Shaders\Common">
+      <UniqueIdentifier>{e4ba1a5e-1589-4b3f-bf1b-f3628cdea81f}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Resources\Shaders\Object3D">
       <UniqueIdentifier>{7d58ec60-7a70-53c4-986a-630aa37603e8}</UniqueIdentifier>
     </Filter>
@@ -1136,6 +1139,9 @@
     </None>
     <None Include="Resources\Shaders\Particle\Random.hlsli">
       <Filter>Resources\Shaders\Particle</Filter>
+    </None>
+    <None Include="Resources\Shaders\Common\ShaderMath.hlsli">
+      <Filter>Resources\Shaders\Common</Filter>
     </None>
     <None Include="tools\Python\convert_hdr_to_dds.py">
       <Filter>tools\Python</Filter>

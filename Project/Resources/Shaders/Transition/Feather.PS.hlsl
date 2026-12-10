@@ -2,6 +2,9 @@
 
 #include "Feather.hlsli"
 
+// これより薄い所は描かない
+static const float kMinFeatherAlpha = 0.01f;
+
 // 羽根のテクスチャ 5 種類（ヒープ上で並んでいないので 1 枚ずつ貼る）
 Texture2D<float4> gFeather0 : register(t1);
 Texture2D<float4> gFeather1 : register(t2);
@@ -29,7 +32,7 @@ float4 main(FeatherVSOutput input) : SV_TARGET
     const FeatherInstance feather = gInstances[input.instance];
     const float4 tex = SampleFeather((uint)feather.extra.x, input.uv);
     const float alpha = tex.a * feather.shape.z;
-    clip(alpha - 0.01f);
+    clip(alpha - kMinFeatherAlpha);
 
     // ディゾルブ：ノイズがしきい値より小さい所から欠ける。しきい値の手前 edgeWidth を縁として光らせる
     float glow = 0.0f;

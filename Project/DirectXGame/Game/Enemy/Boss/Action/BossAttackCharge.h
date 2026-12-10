@@ -2,6 +2,7 @@
 #include "Enemy/Boss/IBossState.h"
 #include "Scene/GameScene.h"
 #include "Enemy/Boss/BossRig.h"
+#include "Easing.h"
 
 /// <summary>
 /// 突進：予兆（プレイヤーを向いて溜め）→予兆終了時のプレイヤー位置を突き抜ける直線ダッシュ→硬直。
@@ -49,7 +50,7 @@ public:
 			if (t > 1.0f) {
 				t = 1.0f;
 			}
-			const float e = t * t * (3.0f - 2.0f * t);
+			const float e = Easing::SmoothStep01(t);
 			if (Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 				bp->x = startPos_.x + (goalPos_.x - startPos_.x) * e;
 				bp->z = startPos_.z + (goalPos_.z - startPos_.z) * e;

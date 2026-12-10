@@ -118,8 +118,8 @@ namespace {
 		}
 		// 行ベクトル規約：0〜2 行目が拡大込みの右・上・前、3 行目が位置
 		Matrix4x4 m = MakeIdentity4x4();
-		const Vector3 axes[] = { Scale(b.right, scale), Scale(b.up, scale), Scale(b.forward, scale) };
-		for (int i = 0; i < 3; ++i) {
+		const Vector3 axes[kAxisCount] = { Scale(b.right, scale), Scale(b.up, scale), Scale(b.forward, scale) };
+		for (int i = 0; i < kAxisCount; ++i) {
 			m.m[i][0] = axes[i].x;
 			m.m[i][1] = axes[i].y;
 			m.m[i][2] = axes[i].z;
@@ -302,7 +302,7 @@ void EnemyRigPart::Pose(Rig& rig, float dt) {
 			GameplayComponents& g = Gameplay::Of(rig.pieceA);
 			g.GetCollider().radius = rusher_.shellRadius;
 			g.GetCollider().enabled = state.armored;
-			const Vector3 axes[] = { core.right, core.up, core.forward };
+			const Vector3 axes[kAxisCount] = { core.right, core.up, core.forward };
 			g.SetColliderPose(ToWorld(*op, core, rusher_.shellCenter), axes);
 		}
 		break;

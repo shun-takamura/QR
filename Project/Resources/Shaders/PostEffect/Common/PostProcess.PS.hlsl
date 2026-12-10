@@ -1,6 +1,7 @@
 // PostProcess.PS.hlsl
 
 #include "PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -35,7 +36,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     float4 color = gTexture.Sample(gSampler, input.texcoord);
     
     // 1. グレースケール変換 (BT.709方式)
-    float grayscaleValue = dot(color.rgb, float3(0.2125f, 0.7154f, 0.0721f));
+    float grayscaleValue = dot(color.rgb, kLuminanceWeights);
     float3 grayscale = float3(grayscaleValue, grayscaleValue, grayscaleValue);
     
     // グレースケールをブレンド

@@ -6,6 +6,14 @@
 //           液面は RippleSimulation の高さマップの傾きで揺らし、ガラスに触れる所に光る線を引く
 // gBloomPass = 1 のときは発光 RT 用に光る分だけを出す（加算で描く）。
 #include "LiquidGlassSphere.hlsli"
+#include "../Common/ShaderMath.hlsli"
+
+// 液面の正面の反射率（水に近い値）
+static const float kLiquidSurfaceF0 = 0.02f;
+// 液面の明るさを揺らす、波の傾きを見る向き
+static const float2 kWaveLightDirection = float2(0.7f, 0.7f);
+// 奥側のメニスカス（ガラスに触れる所の盛り上がり）の明るさ
+static const float kMeniscusBackScale = 0.6f;
 
 cbuffer GlassParams : register(b0)
 {
@@ -104,7 +112,7 @@ float2 RippleGradient(float3 worldPosition)
 // ガラスに液面が触れる所の光る線（s = 液面からの符号付き距離）
 float Meniscus(float s)
 {
-    const float w = max(gMeniscusWidth, 1e-4f);
+    const float w = max(gMeniscusWidth, kEpsilon);
     const float k = saturate(1.0f - abs(s) / w);
     return k * k;
 }
@@ -149,7 +157,7 @@ PixelShaderOutput main(GlassVertexOutput input)
 
     // ----- 球の中（屈折で少し曲げてから液体を通す） -----
     float3 rdIn = refract(rd, N, 1.0f / max(gLensIor, 1.0f));
-    if (dot(rdIn, rdIn) < 1e-6f)
+    if (dot(rdIn, rdIn) < kEpsilonTiny)
     {
         rdIn = rd;
     }
@@ -166,7 +174,7 @@ PixelShaderOutput main(GlassVertexOutput input)
     float ta = 0.0f;
     float tb = tFar;
     float tPlane = -1.0f;
-    if (abs(ds) > 1e-5f)
+    if (abs(ds) > kEpsilonFine)
     {
         tPlane = -s0 / ds;
         if (ds > 0.0f)
@@ -206,11 +214,11 @@ PixelShaderOutput main(GlassVertexOutput input)
         const float3 nS = normalize(n - float3(grad.x, 0.0f, grad.y));
         const float cosS = abs(dot(nS, rdIn));
         const float3 RS = reflect(rdIn, ds < 0.0f ? nS : -nS);
-        const float fresnelS = Schlick(0.02f, cosS);
+        const float fresnelS = Schlick(kLiquidSurfaceF0, cosS);
         const float3 sheen = gEnvironmentTexture.Sample(gSampler, RS).rgb * gReflectionIntensity * fresnelS
             + lightColor * pow(saturate(dot(RS, L)), gSpecularPower * 0.5f) * gSpecularIntensity;
         // 浅い角度ほど明るい液面の色。波の傾きで明るさがゆらぐ
-        const float wave = saturate(1.0f + dot(grad, float2(0.7f, 0.7f)));
+        const float wave = saturate(1.0f + dot(grad, kWaveLightDirection));
         const float3 glow = gSurfaceColor * gSurfaceIntensity * gLiquidGlow * (1.0f - 0.5f * cosS) * wave;
         // 下から見上げるときは液体の中を通ってから届く
         const float visibility = ds < 0.0f ? 1.0f : exp(-gLiquidAbsorption * max(tPlane - ta, 0.0f));
@@ -220,7 +228,7 @@ PixelShaderOutput main(GlassVertexOutput input)
     // ----- ガラスに液面が触れる線（手前の面と奥の面） -----
     const float3 meniscusColor = lerp(gLiquidColor, float3(1.0f, 1.0f, 1.0f), 0.5f) * gMeniscusIntensity * gLiquidGlow;
     const float meniscusFront = Meniscus(s0);
-    const float meniscusBack = Meniscus(dot(back - gCenter, n) - gSurfaceOffset) * (1.0f - liquidAlpha) * 0.6f;
+    const float meniscusBack = Meniscus(dot(back - gCenter, n) - gSurfaceOffset) * (1.0f - liquidAlpha) * kMeniscusBackScale;
     const float3 meniscus = meniscusColor * (meniscusFront + meniscusBack);
 
     // ----- 合成（乗算済み α）。ガラスの奥＝液体と奥の内面、手前＝ガラスの表面 -----

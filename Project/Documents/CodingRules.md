@@ -15,6 +15,7 @@
 3. [関数化](#3-関数化)
 4. [引数の const 参照](#4-引数の-const-参照)
 5. [new/delete 禁止](#5-newdelete-禁止)
+6. [マジックナンバー撲滅](#6-マジックナンバー撲滅)
 
 ---
 
@@ -397,3 +398,57 @@
 - **`externals/` の外部ライブラリ**（DirectXTex・ImGui・DXC など）の中。
 - **永続マッピング**：`ID3D12Resource` を `Map` したまま `Unmap` しないのは、D3D12 で認められたやり方なので直さない。
 - **自作クラスの `Release()` という名前の関数**（`JustDodgeCameraPart::Release`・`SpriteManager::Release` など）。COM の `Release` ではない。
+
+## 6. マジックナンバー撲滅
+
+### 決まり
+
+- **意味の分からない数値をコードに直書きしない。** 許すのは `0`・`1`・`-1`・`2`・`0.5`・`100`（百分率）だけで、それ以外は名前を付ける。許す数も、意味がある時（「未選択の -1」「軸の数の 3」など）は名前を付ける。
+- **ゲームの手触りを決める値は JSON に出す**（第 2 章）。速さ・時間・色・UI の配置などは、名前付きの定数ではなく JSON の欄にする。
+- **変わらない、意味のある値は `constexpr` の `kName` にする。** 置き場は使う範囲がいちばん狭い所にする（関数の中だけ → 関数の中、1 つの .cpp → 無名名前空間、クラス → `static constexpr`、いくつものファイル → 共通のヘッダ）。
+- **いくつもの所で使う値は 1 か所にまとめる。** C++ は `GameEngine/Math/MathUtility.h`（`kPi`・`kAxisCount`・`kTriangleVertexCount`・`kMatrixSize` など）、シェーダーは `Resources/Shaders/Common/ShaderMath.hlsli`。同じ値をファイルごとに定義しない。
+- **シェーダーではファイル（.hlsli ならインクルードガードの中）の頭に `static const` で置く。** 円周率・明るさの重み・ハッシュの係数・0 で割らないための小さな値（`kEpsilon` など）は `ShaderMath.hlsli` のものを使う。
+- **ほかの値から決まる数は、その値から出す。** 配列の要素の数は `std::size`、行の番号は列挙子から、引き算で決まる量は定数どうしの式で書く。
+- **C++ と同じ意味の番号は、C++ と同じ名前にする**（`Material.h` の `kDissolveRise` とシェーダーの `kDissolveRise` など）。
+- 名前は `k` で始め、値の単位（[秒]・[m]・[px] など）と意味をコメントで添える（`// ` の日本語）。
+
+### なぜ
+
+- `0.85f` と書いてあるだけでは、それが何なのか読む人に分からない。名前があれば式が文章として読める。
+- 同じ値の写しがあると、1 か所だけ直して値がずれる（実際に `kPi` が 4 か所、`kTriangleVertexCount` が 3 か所、Gizmo の軸の色が 2 か所に別々に書かれていた）。
+- 調整したくなった時に、探す場所が名前の 1 か所で済む。
+
+### やり方
+
+1. **探す**
+   - 直書きの数値を grep する。`1e-4f` のような指数表記、`0.001` のような `f` の付かない数、`u` の付く整数も忘れない。
+   - `externals/` と、提出用に書き出した写し（`tools/PortfolioPipeline/Generated/`）は見ない。
+2. **分ける**
+   - 手触りの値 → JSON（第 2 章のやり方で、構造体に欄を足して Visit と JSON に同じ値を書く）。
+   - 意味のある固定値 → いちばん狭い範囲に `constexpr` / `static const`。
+   - いくつもの所で使う値 → 共通のヘッダへ移し、ファイルごとの定義を消す。
+3. **置き換える**
+   - 値を変えない。置き換えの前後で結果が同じになるようにする（`0.6f` を `1.0f - 2.0f * 0.2f` のような式にすると、浮動小数の丸めで値が変わることがある。別の定数にする）。
+   - `const` のローカル変数で値が決まっている物（色・向きなど）は `constexpr` にし、名前を `k` 始まりにする。
+4. **確かめる**
+   - C++ は Visual Studio でビルドする（警告はエラー扱い。符号付きと符号なしの比較 C4018 に気を付けて型をそろえる）。
+   - シェーダーは dxc で書き換えの前後を逆アセンブル（`-Fc`）して見比べる。名前を付けただけなら命令は変わらない（宣言の並びだけ変わることはある）。
+
+### このプロジェクトでの例
+
+- **共通の定数**：`MathUtility.h` の `kAxisCount`・`kTriangleVertexCount`・`kMatrixSize`（`CollisionManager`・`AssimpModelReader`・`SurfaceSnap`・`ShatterlinePart`・`CollisionGeometry`・`VoronoiFracture` などでファイルごとに持っていた写しを消した）。
+- **シェーダーの共通ファイル**：`ShaderMath.hlsli`（`kPi`・`kTwoPi`・`kLuminanceWeights`・`kSchlickPower`・ハッシュの係数・`kEpsilon` など・`SmoothCurve01`）。`PBRCommon.hlsli` の `PI`、`Shadow.hlsli` の `TWO_PI`、`Monochrome.PS` の `kLuminanceWeight` などを消した。
+- **JSON へ出した値**：`ResultScene` の `ResultLayout`（`sellButtonW`・`earnedValueScale`・`soldPopupScale`・`slotCountScale`・`hintScale`、`Resources/Json/Tuning/Result.json`）。
+- **ほかの値から出す**：`LaunchControlBoard` の行の番号（`LaunchChecklist::Item` から）、`StageStartPart` のコンボの項目の数（`std::size(kDebugStartNames)`）、`Reticle` の外側パーツの数（クラスの `static constexpr` にして `std::array` の大きさにも使う）。
+- **確認用の番号に名前**：`CloudRaymarch.hlsli`・`WaterSurface.PS` の `kDebugView…`、`Dissolve.hlsli` の `kDissolve…`。
+- **写しを関数の呼び出しに**：smoothstep の写しを `Easing::SmoothStep01`（C++）・`SmoothCurve01`（シェーダー）に。
+
+### 対象外
+
+- **ImGui のスライダーの最小・最大・刻み**（調整 UI の範囲で、値そのものではない）。
+- **メンバ・構造体の初期値**（名前の付いた欄に入っていて、JSON の既定値を兼ねる）。
+- **添字**（行列の成分 `m[3][2]` など）と **表の行**（カーネルの重み、全画面の三角形の頂点など、並びで意味が分かる物）。
+- **関数の既定の引数**、**printf の書式**の桁。
+- **ビット演算・UTF-8 などの決まった値**（`>> 2`・`& 3`・`0x80`、PCG のシフト量など）。
+- **`DemoScene`**（消さない・触らない約束のシーン）。
+- **`externals/` の外部ライブラリ**の中。

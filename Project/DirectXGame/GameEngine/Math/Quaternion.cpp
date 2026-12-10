@@ -48,8 +48,8 @@ Quaternion Slerp(const Quaternion& q1, const Quaternion& q2, float t)
     }
 
     // ほぼ同じ向きなら線形補間にフォールバック（ゼロ除算を避ける）
-    const float epsilon = 0.0005f;
-    if (dot >= 1.0f - epsilon) {
+    constexpr float kLerpFallbackEpsilon = 0.0005f;
+    if (dot >= 1.0f - kLerpFallbackEpsilon) {
         Quaternion result = {
             (1.0f - t) * q1.x + t * q2Adjusted.x,
             (1.0f - t) * q1.y + t * q2Adjusted.y,

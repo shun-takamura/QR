@@ -3,6 +3,7 @@
 // outline 用 root signature（color t0 + aux t1 + cbuffer b0 + linear s0 + point s1）を共用。
 
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -33,7 +34,7 @@ PixelShaderOutput main(VertexShaderOutput input)
     uint maskId = gIdMask.Load(int3(idx, 0));
 
     // mask == 0 → グレースケール、非0 → 元色を維持
-    float gray = dot(color.rgb, float3(0.2125f, 0.7154f, 0.0721f));
+    float gray = dot(color.rgb, kLuminanceWeights);
     float3 grayscale = float3(gray, gray, gray);
 
     // mask が 0 のとき intensity 分グレースケール、非0 のときは色そのまま

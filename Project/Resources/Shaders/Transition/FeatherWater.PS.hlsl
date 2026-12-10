@@ -9,6 +9,15 @@
 #include "ScreenWater.hlsli"
 #include "InkShape.hlsli"
 #include "Eyelid.hlsli"
+#include "../Common/ShaderMath.hlsli"
+
+// 水面のハイライトの鋭さ
+static const float kSpecularPower = 48.0f;
+// 羽根が出る所のゆらぎ：ノイズの細かさと流れる速さ
+static const float kEmergeNoiseScale = 3.0f;
+static const float kEmergeNoiseSpeed = 0.05f;
+// 着地点から画面の端までの長さ（画面の幅 = 1）
+static const float kEmergeReach = 1.1f;
 
 cbuffer FeatherWaterParams : register(b0)
 {
@@ -74,7 +83,7 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     {
         const float3 ray = ViewRay(uv);
         float3 water = 0.0f.xxx;
-        if (ray.y < -1e-4f)
+        if (ray.y < -kEpsilon)
         {
             const float t = (gWaterY - gCameraPosition.y) / ray.y;
             const float3 hit = gCameraPosition + ray * t;
@@ -83,9 +92,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET
 
             // 斜めに見るほど空が映る（フレネル）＋光の照り返し。遠くは暗闇へ
             const float facing = saturate(dot(normal, -ray));
-            const float fresnel = pow(1.0f - facing, 5.0f);
+            const float fresnel = pow(1.0f - facing, kSchlickPower);
             const float3 reflected = reflect(ray, normal);
-            const float specular = pow(saturate(dot(reflected, -gLightDirection)), 48.0f) * gSpecular;
+            const float specular = pow(saturate(dot(reflected, -gLightDirection)), kSpecularPower) * gSpecular;
             const float fog = exp(-t * gFogDensity);
             water = (gWaterColor + gSkyColor * fresnel + specular.xxx) * fog;
 
@@ -100,9 +109,9 @@ float4 main(VertexShaderOutput input) : SV_TARGET
     if (gEmerge > 0.0f)
     {
         const float2 fromCenter = ToWidthSpace(gWater, uv) - ToWidthSpace(gWater, gEmergeCenter);
-        const float noise = InkNoise(ToWidthSpace(gWater, uv) * 3.0f + gTime * 0.05f).r;
+        const float noise = InkNoise(ToWidthSpace(gWater, uv) * kEmergeNoiseScale + gTime * kEmergeNoiseSpeed).r;
         // 着地点から画面の端まで（画面の幅 = 1 で約 1）を 0..1 に
-        const float distance01 = saturate(length(fromCenter) / 1.1f + (noise - 0.5f) * gEmergeNoise);
+        const float distance01 = saturate(length(fromCenter) / kEmergeReach + (noise - 0.5f) * gEmergeNoise);
         const float local = saturate(gEmerge * (1.0f + gEmergeRadialBias) - gEmergeRadialBias * distance01);
         const float mask = smoothstep(0.0f, 1.0f, local);
         const float3 emerged = gScene.SampleLevel(gLinearClampSampler, refractedUV, 0).rgb;

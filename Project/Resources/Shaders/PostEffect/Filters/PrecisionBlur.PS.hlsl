@@ -4,6 +4,7 @@
 // その量だけサンプル間隔を広げてガウス加重サンプルする。
 
 #include "../Common/PostProcess.hlsli"
+#include "../../Common/ShaderMath.hlsli"
 
 struct PixelShaderOutput
 {
@@ -24,6 +25,8 @@ cbuffer PrecisionBlurParams : register(b0)
 };
 
 static const int kRadius = 4; // 9x9 タップ
+// ぼかしの強さがこれより弱ければぼかさない
+static const float kMinBlurAmount = 0.001f;
 
 float gauss2(float x, float y, float sigma)
 {
@@ -47,10 +50,10 @@ PixelShaderOutput main(VertexShaderOutput input)
     float dist = length(d) * rcp(length(float2(0.5f * aspect, 0.5f)));
 
     // くっきり範囲を超えた分でぼかし強度 t を決める
-    float t = saturate((dist - innerRadius) * rcp(max(falloff, 1e-4f)));
+    float t = saturate((dist - innerRadius) * rcp(max(falloff, kEpsilon)));
 
     float3 blurred = sharp;
-    if (t > 0.001f && intensity > 0.001f)
+    if (t > kMinBlurAmount && intensity > kMinBlurAmount)
     {
         float2 uvStep = float2(rcp((float) width), rcp((float) height))
                       * (maxBlurPx * t * rcp((float) kRadius));

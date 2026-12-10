@@ -360,8 +360,8 @@ void BossRig::ApplyPiecePose(IImGuiEditable* e, const PiecePose& pose, bool with
 	if (auto* obj = dynamic_cast<Object3DInstance*>(e)) {
 		// 行ベクトル規約：0〜2 行目が右・上・前、3 行目が位置（付け根）
 		Matrix4x4 m = MakeIdentity4x4();
-		const Vector3 axes[] = { pose.right, pose.up, pose.forward };
-		for (int i = 0; i < 3; ++i) {
+		const Vector3 axes[kAxisCount] = { pose.right, pose.up, pose.forward };
+		for (int i = 0; i < kAxisCount; ++i) {
 			m.m[i][0] = axes[i].x;
 			m.m[i][1] = axes[i].y;
 			m.m[i][2] = axes[i].z;
@@ -373,9 +373,9 @@ void BossRig::ApplyPiecePose(IImGuiEditable* e, const PiecePose& pose, bool with
 		m.m[3][3] = 1.0f;
 		// 部品の座標系の中で、拡大 → 向きの補正 → 位置の補正 の順に掛ける（補正が 0 なら拡大だけ）
 		Matrix4x4 local = MakeRotateMatrix(pose.modelRotate);
-		const float scale[] = { pose.thickness, pose.modelLength, pose.thickness };
-		for (int i = 0; i < 3; ++i) {
-			for (int j = 0; j < 3; ++j) {
+		const float scale[kAxisCount] = { pose.thickness, pose.modelLength, pose.thickness };
+		for (int i = 0; i < kAxisCount; ++i) {
+			for (int j = 0; j < kAxisCount; ++j) {
 				local.m[i][j] *= scale[i];
 			}
 		}
@@ -392,7 +392,7 @@ void BossRig::ApplyPiecePose(IImGuiEditable* e, const PiecePose& pose, bool with
 	Collider& c = g.GetCollider();
 	c.capsuleRadius = pose.colliderRadius;
 	c.capsuleHeight = (std::max)(pose.length * pose.colliderLengthScale - c.capsuleRadius * 2.0f, 0.0f);
-	const Vector3 axes[3] = { pose.right, pose.up, pose.forward };
+	const Vector3 axes[kAxisCount] = { pose.right, pose.up, pose.forward };
 	// 先の方 = 伸びる向き = 上の逆
 	g.SetColliderPose(Subtract(center, Scale(pose.up, pose.colliderShift)), axes);
 }

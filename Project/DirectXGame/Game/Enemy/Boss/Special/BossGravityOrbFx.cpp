@@ -14,6 +14,9 @@
 #endif
 
 namespace {
+	// デバッグ表示：エフェクトがある・無い時の文字の色（緑・赤）
+	constexpr ImVec4 kFoundColor{ 0.6f, 1.0f, 0.6f, 1.0f };
+	constexpr ImVec4 kMissingColor{ 1.0f, 0.5f, 0.4f, 1.0f };
 	// 0 とみなす時間 [s]
 	constexpr float kNearZeroTime = 1e-4f;
 
@@ -273,7 +276,7 @@ void BossGravityOrbFx::OnImGui(bool& changed) {
 	ImGui::TextUnformatted("エフェクト（無い物は出さない）");
 	for (const char* name : { kFxDebris, kFxCharge, kFxOrb, kFxPillar, kFxImpact, kFxExplosion, kFxEmbers, kFxRockLand }) {
 		const bool has = em && em->HasDef(name);
-		ImGui::TextColored(has ? ImVec4{ 0.6f, 1.0f, 0.6f, 1.0f } : ImVec4{ 1.0f, 0.5f, 0.4f, 1.0f }, "  %s %s", has ? "o" : "x", name);
+		ImGui::TextColored(has ? kFoundColor : kMissingColor, "  %s %s", has ? "o" : "x", name);
 	}
 #else
 	(void)changed;

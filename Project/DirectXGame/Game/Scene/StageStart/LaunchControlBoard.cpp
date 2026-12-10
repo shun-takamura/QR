@@ -302,6 +302,12 @@ namespace {
 	/// <summary>行の上端 [px]</summary>
 	/// <param name="row">行の番号（0 から）</param>
 	/// <returns>y [px]</returns>
+	// 表示板の行の番号（0 行目＝給電ワイヤー、その下にチェックの項目を Item の順に並べる）
+	constexpr int kCableRow = 0;
+	constexpr int kAimRow = static_cast<int>(LaunchChecklist::Item::Aim) + 1;
+	constexpr int kThrusterRow = static_cast<int>(LaunchChecklist::Item::Thruster) + 1;
+	constexpr int kWeaponRow = static_cast<int>(LaunchChecklist::Item::Weapon) + 1;
+
 	float RowY(int row) {
 		return launchBoardLayout.rowTop + launchBoardLayout.rowHeight * static_cast<float>(row);
 	}
@@ -380,15 +386,15 @@ float LaunchControlBoard::DrawKeyHint(std::string_view key, float x, float y, fl
 void LaunchControlBoard::DrawCableRow() {
 	const float statusX = StatusX();
 	// 0. 給電ワイヤー（操作しない。黄の ON-LINE、切り離しで赤の PURGE）
-	const float y = RowY(0);
-	DrawRowFrame(0, "00", "POWER CABLE", "給電ワイヤー 接続中");
+	const float y = RowY(kCableRow);
+	DrawRowFrame(kCableRow, "00", "POWER CABLE", "給電ワイヤー 接続中");
 	for (int i = 0; i < kCableLampCount; ++i) {
 		const float phase = std::fmod(time_ * launchBoardLayout.cableFlowSpeed + static_cast<float>(i) * launchBoardLayout.cableLampPhaseStep, launchBoardLayout.cableFlowPeriod);
 		Rect(launchBoardLayout.widgetX + static_cast<float>(i) * launchBoardLayout.cableLampPitch, y + launchBoardLayout.cableLampOffsetY, launchBoardLayout.cableLampWidth, launchBoardLayout.cableLampHeight,
 			WithAlpha(cablePurged_ ? red_ : yellow_, phase < launchBoardLayout.cableLampOnPhase && !cablePurged_ ? 1.0f : launchBoardLayout.cableLampOffAlpha));
 	}
 	const Vector4& col = cablePurged_ ? red_ : yellow_;
-	const float sy = StatusY(0);
+	const float sy = StatusY(kCableRow);
 	Frame(statusX, sy, launchBoardLayout.statusW, launchBoardLayout.statusH, launchBoardLayout.thickFrameThickness, col);
 	TextCentered(cablePurged_ ? "PURGE" : "ON-LINE", statusX + launchBoardLayout.statusW * 0.5f, sy + (launchBoardLayout.statusH - kGlyphHeight * launchBoardLayout.statusSize) * 0.5f,
 		launchBoardLayout.statusSize, col);
@@ -398,13 +404,13 @@ void LaunchControlBoard::DrawAimRow(bool gamepad) {
 	const LaunchChecklist& c = *checklist_;
 	const float statusX = StatusX();
 	// 1. 照準
-	const float y = RowY(1);
-	DrawRowFrame(1, "01", "AIM CONTROL", gamepad ? kAimHelpGamepad : kAimHelpKeyboard);
+	const float y = RowY(kAimRow);
+	DrawRowFrame(kAimRow, "01", "AIM CONTROL", gamepad ? kAimHelpGamepad : kAimHelpKeyboard);
 	DrawKeyHint(gamepad ? kAimKeyGamepad : kAimKeyKeyboard, launchBoardLayout.widgetX, y + launchBoardLayout.aimHintOffsetY, launchBoardLayout.keyHintScale);
 	const float barW = launchBoardLayout.aimBarWidth;
 	Frame(launchBoardLayout.widgetX, y + launchBoardLayout.aimBarOffsetY, barW, launchBoardLayout.aimBarHeight, launchBoardLayout.thinFrameThickness, dimGreen_);
 	Rect(launchBoardLayout.widgetX + launchBoardLayout.aimFillInset, y + launchBoardLayout.aimFillOffsetY, (barW - launchBoardLayout.aimFillWidthTrim) * c.GetAimProgress(), launchBoardLayout.aimFillHeight, green_);
-	DrawStatusBox(statusX, StatusY(1), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Aim),
+	DrawStatusBox(statusX, StatusY(kAimRow), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Aim),
 		c.TimeSinceCleared(LaunchChecklist::Item::Aim));
 }
 
@@ -412,8 +418,8 @@ void LaunchControlBoard::DrawThrusterRow(bool gamepad) {
 	const LaunchChecklist& c = *checklist_;
 	const float statusX = StatusX();
 	// 2. スラスター（W A S D の 4 つのランプ）
-	const float y = RowY(2);
-	DrawRowFrame(2, "02", "THRUSTER", gamepad ? kThrusterHelpGamepad : kThrusterHelpKeyboard);
+	const float y = RowY(kThrusterRow);
+	DrawRowFrame(kThrusterRow, "02", "THRUSTER", gamepad ? kThrusterHelpGamepad : kThrusterHelpKeyboard);
 	const char* const* kKeys = gamepad ? kThrusterLampsGamepad : kThrusterLampsKeyboard;
 	for (int i = 0; i < LaunchChecklist::kThrusterDirCount; ++i) {
 		const float x = launchBoardLayout.widgetX + static_cast<float>(i) * launchBoardLayout.thrusterLampPitch;
@@ -430,7 +436,7 @@ void LaunchControlBoard::DrawThrusterRow(bool gamepad) {
 			TextCentered(kKeys[i], x + launchBoardLayout.thrusterLampTextX, by + launchBoardLayout.thrusterLampTextY, 1.0f, yellow_);
 		}
 	}
-	DrawStatusBox(statusX, StatusY(2), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Thruster),
+	DrawStatusBox(statusX, StatusY(kThrusterRow), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Thruster),
 		c.TimeSinceCleared(LaunchChecklist::Item::Thruster));
 }
 
@@ -438,11 +444,11 @@ void LaunchControlBoard::DrawWeaponRow() {
 	const LaunchChecklist& c = *checklist_;
 	const float statusX = StatusX();
 	// 3. 武装（射撃の回数）
-	const float y = RowY(3);
+	const float y = RowY(kWeaponRow);
 	// Fire に割り当てたキー（最後に使った機器）
 	const InputPromptLabel fire = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::Fire)) : InputPromptLabel{};
 	const std::string fireHelp = fire.text + kWeaponHelpSuffix;
-	DrawRowFrame(3, "03", "WEAPON", fireHelp.c_str());
+	DrawRowFrame(kWeaponRow, "03", "WEAPON", fireHelp.c_str());
 	const float hintY = y + launchBoardLayout.lampOffsetY;
 	const float hintW = DrawKeyHint(fire.text, launchBoardLayout.widgetX, hintY, launchBoardLayout.hintSize, fire.hasColor ? &fire.color : nullptr);
 	const float lampSize = kGlyphHeight * launchBoardLayout.hintSize + launchBoardLayout.keyHintPaddingY;
@@ -454,7 +460,7 @@ void LaunchControlBoard::DrawWeaponRow() {
 			Frame(x, hintY, lampSize, lampSize, launchBoardLayout.thickFrameThickness, dimGreen_);
 		}
 	}
-	DrawStatusBox(statusX, StatusY(3), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Weapon),
+	DrawStatusBox(statusX, StatusY(kWeaponRow), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Weapon),
 		c.TimeSinceCleared(LaunchChecklist::Item::Weapon));
 }
 

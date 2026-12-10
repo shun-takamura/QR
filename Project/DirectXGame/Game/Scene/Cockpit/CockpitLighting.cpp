@@ -14,6 +14,8 @@
 #endif
 
 namespace {
+	// ランプの ImGui の ID の始まり（ほかの欄の ID と重ならないように離す）
+	constexpr int kLampImGuiIdBase = 1000;
 	// 光らせる部位の色が JSON に無い時の色（白）
 	constexpr Vector3 kMissingGlowColor = { 1.0f, 1.0f, 1.0f };
 	// 操縦桿の緑の輪・操作盤のボタン（CP_Glow）の発光色の初期値
@@ -264,7 +266,7 @@ void CockpitLighting::OnImGui() {
 	}
 	for (uint32_t i = 0; i < kLampCount; ++i) {
 		Lamp& lamp = lamps_[i];
-		ImGui::PushID(1000 + static_cast<int>(i));
+		ImGui::PushID(kLampImGuiIdBase + static_cast<int>(i));
 		ImGui::Text("Lamp %u", i);
 		ImGui::DragFloat3("Offset", &lamp.offset.x, 0.01f);
 		ImGui::DragFloat("Intensity", &lamp.intensity, 0.01f, 0.0f, 20.0f);

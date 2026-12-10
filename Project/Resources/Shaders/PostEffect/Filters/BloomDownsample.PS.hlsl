@@ -6,6 +6,9 @@
 
 Texture2D<float4> gSource : register(t0);
 
+// 角 4 点の平均を取る重み（1/4）
+static const float kAverageOfFour = 0.25f;
+
 PixelShaderOutput main(VertexShaderOutput input)
 {
     PixelShaderOutput output;
@@ -14,6 +17,6 @@ PixelShaderOutput main(VertexShaderOutput input)
              + gSource.Sample(gSampler, input.texcoord + float2( o.x, -o.y)).rgb
              + gSource.Sample(gSampler, input.texcoord + float2(-o.x,  o.y)).rgb
              + gSource.Sample(gSampler, input.texcoord + float2( o.x,  o.y)).rgb;
-    output.color = float4(c * 0.25f, 1.0f);
+    output.color = float4(c * kAverageOfFour, 1.0f);
     return output;
 }

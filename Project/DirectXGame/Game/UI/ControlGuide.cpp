@@ -71,17 +71,17 @@ namespace {
 	// 操作の案内の下端からの高さ [px]
 	constexpr float kFooterBottomOffset = 42.0f;
 
-	const Vector4 kWhite{ 1.0f, 1.0f, 1.0f, 1.0f };
-	const Vector4 kGray{ 0.72f, 0.74f, 0.78f, 1.0f };
-	const Vector4 kKeyColor{ 1.0f, 0.85f, 0.4f, 1.0f };
-	const Vector4 kAccent{ 1.0f, 0.85f, 0.2f, 1.0f };
-	const Vector4 kBlack{ 0.0f, 0.0f, 0.0f, 1.0f };
+	constexpr Vector4 kWhite{ 1.0f, 1.0f, 1.0f, 1.0f };
+	constexpr Vector4 kGray{ 0.72f, 0.74f, 0.78f, 1.0f };
+	constexpr Vector4 kKeyColor{ 1.0f, 0.85f, 0.4f, 1.0f };
+	constexpr Vector4 kAccent{ 1.0f, 0.85f, 0.2f, 1.0f };
+	constexpr Vector4 kBlack{ 0.0f, 0.0f, 0.0f, 1.0f };
 	// 下地の色
-	const Vector4 kPanelColor{ 0.04f, 0.06f, 0.10f, 0.88f };
+	constexpr Vector4 kPanelColor{ 0.04f, 0.06f, 0.10f, 0.88f };
 	// 列見出しの下の線の色
-	const Vector4 kHeaderRuleColor{ 1.0f, 1.0f, 1.0f, 0.35f };
+	constexpr Vector4 kHeaderRuleColor{ 1.0f, 1.0f, 1.0f, 0.35f };
 	// 今使っていない機器の列（見出しとキー）の色
-	const Vector4 kInactiveColor{ 0.72f, 0.74f, 0.78f, 0.45f };
+	constexpr Vector4 kInactiveColor{ 0.72f, 0.74f, 0.78f, 0.45f };
 
 	// 表の列の番号（操作・キーボード・パッド）
 	constexpr int kActionColumn = 0;

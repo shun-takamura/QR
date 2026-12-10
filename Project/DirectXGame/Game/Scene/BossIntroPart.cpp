@@ -290,9 +290,9 @@ void BossIntroPart::DrawOverlay(float screenW, float screenH) const {
 	const float barIn = Easing::EaseOutCubic01(Easing::SpanProgress01(time_, 0.0f, barInTime_, kNearZero));
 	const float barH = screenH * barRatio_ * barIn * (1.0f - out);
 	if (barH > 0.0f) {
-		const Vector4 black{ 0.0f, 0.0f, 0.0f, 1.0f };
-		tr->DrawRect({ 0.0f, 0.0f }, { screenW, barH }, black);
-		tr->DrawRect({ 0.0f, screenH - barH }, { screenW, barH }, black);
+		constexpr Vector4 kBarColor{ 0.0f, 0.0f, 0.0f, 1.0f };
+		tr->DrawRect({ 0.0f, 0.0f }, { screenW, barH }, kBarColor);
+		tr->DrawRect({ 0.0f, screenH - barH }, { screenW, barH }, kBarColor);
 	}
 
 	// 咆哮の白いフラッシュ

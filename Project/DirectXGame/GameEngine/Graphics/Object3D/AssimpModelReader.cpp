@@ -1,12 +1,8 @@
 #include "AssimpModelReader.h"
 #include "ModelInstance.h"
+#include "MathUtility.h"
 #include <cassert>
 #include <filesystem>
-
-namespace {
-	// 三角形の頂点の数
-	constexpr uint32_t kTriangleVertexCount = 3;
-}
 
 namespace AssimpModelReader {
 

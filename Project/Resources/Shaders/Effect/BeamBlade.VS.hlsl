@@ -3,6 +3,10 @@
 // 寸法はここで作る。刃は根元（原点）から +Z へ伸び、幅は Y、厚みは X。extend で根元から先へ伸び縮みする。
 // 稜線（t≠0 の頂点）の高さは ridgeOffset、細くなるときの寄せ方は backAnchor（1＝上の縁を真っすぐに保つ＝片刃の峰）。
 
+// 頂点の位置の番号（shape.z）：0＝根元 / 1＝先端の手前 / 2＝先端
+static const float kStationBase = 0.0f;
+static const float kStationTipStart = 1.0f;
+
 cbuffer BeamBladeTransform : register(b0)
 {
     float4x4 gWVP;
@@ -48,11 +52,11 @@ VertexShaderOutput main(VertexShaderInput input)
 
     float len = gLength * gExtend;
     float3 local;
-    if (station < 0.5f)
+    if (station < kStationBase + 0.5f)
     {
         local = float3(t * gHalfThickness, SectionY(w, t, gBaseWidth), 0.0f);
     }
-    else if (station < 1.5f)
+    else if (station < kStationTipStart + 0.5f)
     {
         local = float3(t * gHalfThickness, SectionY(w, t, 1.0f), len * (1.0f - gTipLength));
     }

@@ -23,8 +23,6 @@ namespace {
 	constexpr size_t kMaxCellCount = size_t{ 1 } << 22;
 	// マスの数が上限を超えた時に 1 マスを広げる倍率
 	constexpr float kCellSizeGrowth = 2.0f;
-	// 三角形の頂点の数
-	constexpr uint32_t kTriangleVertexCount = 3;
 	// これより短いベクトルは長さ 0 とみなす
 	constexpr float kNearZeroLength = 1e-6f;
 

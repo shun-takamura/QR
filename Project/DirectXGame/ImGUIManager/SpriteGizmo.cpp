@@ -7,6 +7,12 @@ namespace {
     constexpr int kHandleAxisY = 2;
     // 軸の先端の丸の半径 [px]
     constexpr float kAxisTipRadius = 4.0f;
+    // 軸と中心のハンドルの色（X=赤・Y=緑・中心=白）
+    constexpr ImU32 kAxisXColor = IM_COL32(255, 60, 60, 255);
+    constexpr ImU32 kAxisYColor = IM_COL32(60, 220, 60, 255);
+    constexpr ImU32 kCenterColor = IM_COL32(255, 255, 255, 255);
+    // マウスが乗っている・ドラッグ中のハンドルの色（黄）
+    constexpr ImU32 kHoverColor = IM_COL32(255, 255, 60, 255);
 }
 
 ImVec2 SpriteGizmo::SpriteToScreen(Vector2 spritePos,
@@ -45,12 +51,6 @@ void SpriteGizmo::Draw(IImGuiEditable* selected,
     ImVec2 xEnd = ImVec2(originScreen.x + kAxisLength, originScreen.y);
     ImVec2 yEnd = ImVec2(originScreen.x, originScreen.y + kAxisLength);
 
-    // カラー
-    const ImU32 colX = IM_COL32(255, 60, 60, 255);
-    const ImU32 colY = IM_COL32(60, 220, 60, 255);
-    const ImU32 colCenter = IM_COL32(255, 255, 255, 255);
-    const ImU32 colHover = IM_COL32(255, 255, 60, 255);
-
     ImDrawList* drawList = ImGui::GetForegroundDrawList();
     ImGuiIO& io = ImGui::GetIO();
     ImVec2 mouse = io.MousePos;
@@ -79,9 +79,9 @@ void SpriteGizmo::Draw(IImGuiEditable* selected,
     }
 
     // 描画
-    ImU32 cx = (hover == 1 || activeHandle_ == 1) ? colHover : colX;
-    ImU32 cy = (hover == kHandleAxisY || activeHandle_ == kHandleAxisY) ? colHover : colY;
-    ImU32 cc = (hover == 0 || activeHandle_ == 0) ? colHover : colCenter;
+    ImU32 cx = (hover == 1 || activeHandle_ == 1) ? kHoverColor : kAxisXColor;
+    ImU32 cy = (hover == kHandleAxisY || activeHandle_ == kHandleAxisY) ? kHoverColor : kAxisYColor;
+    ImU32 cc = (hover == 0 || activeHandle_ == 0) ? kHoverColor : kCenterColor;
 
     drawList->AddLine(originScreen, xEnd, cx, kHandleThickness);
     drawList->AddCircleFilled(xEnd, kAxisTipRadius, cx);

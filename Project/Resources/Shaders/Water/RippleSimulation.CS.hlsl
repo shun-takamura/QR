@@ -5,7 +5,12 @@
 // を計算し、(next, h) を書く。範囲の縁は edgeFade の幅で減衰させて波を吸収する（反射して戻らないように）。
 // 範囲が動いた時（スクロール）は gShift テクセルずらした所を読む（外から入る所は平らな水）。
 
+#include "../Common/ShaderMath.hlsli"
+
 #define MAX_IMPULSES 32 // RippleSimulation::kMaxImpulsesPerFrame と合わせる
+
+// ラプラシアンで足す隣の数（左右上下）
+static const float kNeighborCount = 4.0f;
 
 struct Impulse
 {
@@ -60,7 +65,7 @@ void main(uint3 id : SV_DispatchThreadID)
     const float h = state.r;
     const float hPrev = state.g;
     const float laplacian = HeightAt(q + int2(1, 0)) + HeightAt(q - int2(1, 0))
-                          + HeightAt(q + int2(0, 1)) + HeightAt(q - int2(0, 1)) - 4.0f * h;
+                          + HeightAt(q + int2(0, 1)) + HeightAt(q - int2(0, 1)) - kNeighborCount * h;
     float next = (2.0f * h - hPrev + gWaveFactor * laplacian) * gDamping;
 
     // 波源：ガウス形にへこませる
@@ -68,7 +73,7 @@ void main(uint3 id : SV_DispatchThreadID)
     for (uint i = 0; i < gImpulseCount; ++i)
     {
         const Impulse impulse = gImpulses[i];
-        const float2 d = (uv - impulse.uv) / max(impulse.radius, 1e-5f);
+        const float2 d = (uv - impulse.uv) / max(impulse.radius, kEpsilonFine);
         next -= impulse.strength * exp(-dot(d, d));
     }
 

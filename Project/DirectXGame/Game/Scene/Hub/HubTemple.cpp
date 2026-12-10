@@ -43,11 +43,13 @@ namespace {
 
 	// タイトルの扉（5_TitleScene.md §10.5）。扉板の原点＝蝶番の軸（枠の奥の面）
 	constexpr const char* kDoorModelDir = "Resources/Models/TitleDoor";
-	const Vector3 kDoorHingeL = { 0.9f, 0.0f, -0.2f };
-	const Vector3 kDoorHingeR = { -0.9f, 0.0f, -0.2f };
+	constexpr Vector3 kDoorHingeL = { 0.9f, 0.0f, -0.2f };
+	constexpr Vector3 kDoorHingeR = { -0.9f, 0.0f, -0.2f };
 
 	// 時計の門（gen_hub_temple.py の GATE_CENTER）。面は XY、−Z 側（神殿の中）を向く
-	const Vector3 kGateCenter = { 0.0f, 19.1f, 19.8f };
+	constexpr Vector3 kGateCenter = { 0.0f, 19.1f, 19.8f };
+	// ImGui で横に並べる入力欄の幅 [px]
+	constexpr float kImGuiItemWidth = 120.0f;
 
 	struct GateMoverDef {
 		const char* mesh;
@@ -337,7 +339,7 @@ void HubTemple::OnImGui() {
 	ImGui::SeparatorText("Rings / Clock Gate");
 	ImGui::Checkbox("Spin", &ringsSpin_);
 	ImGui::SameLine();
-	ImGui::SetNextItemWidth(120.0f);
+	ImGui::SetNextItemWidth(kImGuiItemWidth);
 	ImGui::DragFloat("Gate Speed x", &gateSpeedScale_, 0.05f, 0.0f, 20.0f);
 	ImGui::SameLine();
 	ImGui::Checkbox("Draw Rings", &drawRings_);

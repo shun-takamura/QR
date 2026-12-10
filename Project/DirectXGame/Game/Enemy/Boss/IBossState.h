@@ -473,13 +473,13 @@ inline Vector3 ResolveBossHitAnchor(const BossStateContext& ctx, const Vector3& 
 			}
 		}
 	}
-	const Vector3 up{ 0.0f, 1.0f, 0.0f };
-	const Vector3 right{ up.y * fwd.z - up.z * fwd.y, up.z * fwd.x - up.x * fwd.z, up.x * fwd.y - up.y * fwd.x };
+	constexpr Vector3 kWorldUp{ 0.0f, 1.0f, 0.0f };
+	const Vector3 right{ kWorldUp.y * fwd.z - kWorldUp.z * fwd.y, kWorldUp.z * fwd.x - kWorldUp.x * fwd.z, kWorldUp.x * fwd.y - kWorldUp.y * fwd.x };
 
 	return {
-		origin.x + right.x * localOffset.x + up.x * localOffset.y + fwd.x * localOffset.z,
-		origin.y + right.y * localOffset.x + up.y * localOffset.y + fwd.y * localOffset.z,
-		origin.z + right.z * localOffset.x + up.z * localOffset.y + fwd.z * localOffset.z,
+		origin.x + right.x * localOffset.x + kWorldUp.x * localOffset.y + fwd.x * localOffset.z,
+		origin.y + right.y * localOffset.x + kWorldUp.y * localOffset.y + fwd.y * localOffset.z,
+		origin.z + right.z * localOffset.x + kWorldUp.z * localOffset.y + fwd.z * localOffset.z,
 	};
 }
 

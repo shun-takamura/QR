@@ -31,6 +31,28 @@ namespace {
     constexpr int kDefaultPreviewRtSize = 512;
     // グリッドの太い線を引く間隔 [本]
     constexpr int kGridMajorInterval = 5;
+    // プレビューの背景の色
+    constexpr float kPreviewClearColor[4] = { 0.15f, 0.15f, 0.18f, 1.0f };
+    // ゆがみ用のターゲットを消す色（RG=0.5 でずれ 0、A=0 で強さ 0）
+    constexpr float kDistortionClearColor[4] = { 0.5f, 0.5f, 0.5f, 0.0f };
+    // プレビューのカメラ：マウスの移動量 1 ピクセルあたりの回り方・ずらし方、ホイール 1 目盛りあたりの寄り方
+    constexpr float kCameraOrbitSpeed = 0.005f;
+    constexpr float kCameraPanSpeed   = 0.005f;
+    constexpr float kCameraZoomSpeed  = 0.5f;
+    // グリッドの線の色（太い線・細い線・X 軸・Z 軸）
+    constexpr Vector4 kGridMajorColor = { 0.5f, 0.5f, 0.55f, 1.0f };
+    constexpr Vector4 kGridMinorColor = { 0.25f, 0.25f, 0.28f, 1.0f };
+    constexpr Vector4 kGridAxisXColor = { 0.8f, 0.3f, 0.3f, 1.0f };
+    constexpr Vector4 kGridAxisZColor = { 0.3f, 0.5f, 0.8f, 1.0f };
+    // グリッドの原点から片側の本数と、線の間隔 [m]
+    constexpr int   kGridHalfCount = 10;
+    constexpr float kGridStep      = 1.0f;
+    // パレットからビームを足した時の既定（根元から先まで同じ太さ・白い芯・水色）
+    constexpr float   kBeamPaletteWidth = 0.5f;
+    constexpr float   kBeamPaletteCoreWhiteness = 0.6f;
+    constexpr Vector4 kBeamPaletteColor = { 0.4f, 0.8f, 1.0f, 1.0f };
+    // 「Override Beam Length」を入れた時のビームの長さ [m]
+    constexpr float kDefaultPreviewBeamLength = 30.0f;
     // コンボ・入力欄の幅 [px]
     constexpr float kComboWidth = 160.0f;
     // 未保存の変更があることを示す文字の色
@@ -127,9 +149,8 @@ void EffectEditorWindow::EnsureRenderTextureSize(uint32_t width, uint32_t height
 
     // メインのプレビュー RT
     renderTexture_ = std::make_unique<RenderTexture>();
-    const float clear[4] = { 0.15f, 0.15f, 0.18f, 1.0f };
     renderTexture_->Initialize(dxCore_, srvManager_, width, height,
-        DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, clear);
+        DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, kPreviewClearColor);
 
     // Distortion 用：RG=0.5（オフセット0）、A=0（強度0）でクリア。SRGB ではなく UNORM。
     previewDistortionRT_ = std::make_unique<RenderTexture>();
@@ -164,20 +185,16 @@ void EffectEditorWindow::HandleMouseInput() {
     }
 
     ImGuiIO& io = ImGui::GetIO();
-    const float orbitSpeed = 0.005f;
-    const float panSpeed   = 0.005f;
-    const float zoomSpeed  = 0.5f;
-
     if (ImGui::IsMouseDragging(ImGuiMouseButton_Left, 0.0f)) {
         ImVec2 d = io.MouseDelta;
-        debugCamera_.Orbit(d.x * orbitSpeed, d.y * orbitSpeed);
+        debugCamera_.Orbit(d.x * kCameraOrbitSpeed, d.y * kCameraOrbitSpeed);
     }
     if (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0f)) {
         ImVec2 d = io.MouseDelta;
-        debugCamera_.Pan(-d.x * panSpeed, d.y * panSpeed);
+        debugCamera_.Pan(-d.x * kCameraPanSpeed, d.y * kCameraPanSpeed);
     }
     if (io.MouseWheel != 0.0f) {
-        debugCamera_.Zoom(-io.MouseWheel * zoomSpeed);
+        debugCamera_.Zoom(-io.MouseWheel * kCameraZoomSpeed);
     }
 }
 
@@ -187,20 +204,13 @@ void EffectEditorWindow::AddGridLines() {
         return;
     }
 
-    const Vector4 colorMajor = { 0.5f, 0.5f, 0.55f, 1.0f };
-    const Vector4 colorMinor = { 0.25f, 0.25f, 0.28f, 1.0f };
-    const Vector4 colorAxisX = { 0.8f, 0.3f, 0.3f, 1.0f };
-    const Vector4 colorAxisZ = { 0.3f, 0.5f, 0.8f, 1.0f };
+    const float extent = kGridHalfCount * kGridStep;
 
-    const int   halfCount = 10;
-    const float step      = 1.0f;
-    const float extent    = halfCount * step;
-
-    for (int i = -halfCount; i <= halfCount; ++i) {
-        float p = i * step;
-        Vector4 c = (i == 0) ? colorAxisZ : ((i % kGridMajorInterval == 0) ? colorMajor : colorMinor);
+    for (int i = -kGridHalfCount; i <= kGridHalfCount; ++i) {
+        float p = i * kGridStep;
+        Vector4 c = (i == 0) ? kGridAxisZColor : ((i % kGridMajorInterval == 0) ? kGridMajorColor : kGridMinorColor);
         lr->AddLine({ p, 0.0f, -extent }, { p, 0.0f, extent }, c, LineRenderer::Pass::Preview);
-        c = (i == 0) ? colorAxisX : ((i % kGridMajorInterval == 0) ? colorMajor : colorMinor);
+        c = (i == 0) ? kGridAxisXColor : ((i % kGridMajorInterval == 0) ? kGridMajorColor : kGridMinorColor);
         lr->AddLine({ -extent, 0.0f, p }, { extent, 0.0f, p }, c, LineRenderer::Pass::Preview);
     }
 }
@@ -284,8 +294,7 @@ void EffectEditorWindow::Render() {
     if (distortionOn && previewDistortionRT_ && previewOutputRT_) {
         // (A) 歪みマップ用 RT に effect primitives の distortion パスを描画
         previewDistortionRT_->BeginRender(commandList);
-        const float dclear[4] = { 0.5f, 0.5f, 0.5f, 0.0f };
-        commandList->ClearRenderTargetView(previewDistortionRT_->GetRTVHandle(), dclear, 0, nullptr);
+        commandList->ClearRenderTargetView(previewDistortionRT_->GetRTVHandle(), kDistortionClearColor, 0, nullptr);
 
         // RTV は previewDistortionRT、DSV は共有（renderTexture_ 描画時の深度を引き継ぐ）
         auto distRtv = previewDistortionRT_->GetRTVHandle();
@@ -768,11 +777,11 @@ void EffectEditorWindow::AddComponent(EffectComponentEditable::Kind kind, int me
         c.mode = (meshType == EffectRibbonMode::Beam) ? EffectRibbonMode::Beam : EffectRibbonMode::Trail;
         if (c.mode == EffectRibbonMode::Beam) {
             // ビームの既定：根元から先まで同じ太さ、白い芯
-            c.startWidth = 0.5f;
-            c.endWidth = 0.5f;
-            c.coreWhiteness = 0.6f;
-            c.startColor = { 0.4f, 0.8f, 1.0f, 1.0f };
-            c.endColor = { 0.4f, 0.8f, 1.0f, 1.0f };
+            c.startWidth = kBeamPaletteWidth;
+            c.endWidth = kBeamPaletteWidth;
+            c.coreWhiteness = kBeamPaletteCoreWhiteness;
+            c.startColor = kBeamPaletteColor;
+            c.endColor = kBeamPaletteColor;
         }
         editBuffer_.ribbons.push_back(c);
         break;
@@ -938,7 +947,7 @@ void EffectEditorWindow::DrawPreviewMotionUI() {
     }
     bool useBeamLength = previewBeamLength_ >= 0.0f;
     if (ImGui::Checkbox("Override Beam Length", &useBeamLength)) {
-        previewBeamLength_ = useBeamLength ? 30.0f : -1.0f;
+        previewBeamLength_ = useBeamLength ? kDefaultPreviewBeamLength : -1.0f;
     }
     if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("ゲームから渡すビームの長さの代わり（OFF なら Ribbon の Default Length）");

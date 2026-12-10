@@ -7,6 +7,8 @@
 #ifndef SLICE_HLSLI
 #define SLICE_HLSLI
 
+#include "../Common/ShaderMath.hlsli"
+
 static const int kSliceModeOff = 0;        // 切断なし
 static const int kSliceModeWeld = 1;       // 溶接線（割らずに線だけ光らせる）
 static const int kSliceModeKeepFront = 2;  // 割る：切断面の法線の向きの側を残す
@@ -41,8 +43,8 @@ static const float kSliceNoiseOctave2Weight = 0.35f;
 
 float SliceHash(float3 p)
 {
-    p = frac(p * 0.3183099f + 0.1f);
-    p *= 17.0f;
+    p = frac(p * kValueHashScale + kValueHashOffset);
+    p *= kValueHashMultiplier;
     return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
 }
 
@@ -51,7 +53,7 @@ float SliceValueNoise(float3 x)
 {
     float3 i = floor(x);
     float3 f = frac(x);
-    f = f * f * (3.0f - 2.0f * f);
+    f = SmoothCurve01(f);
     return lerp(
         lerp(lerp(SliceHash(i + float3(0, 0, 0)), SliceHash(i + float3(1, 0, 0)), f.x),
              lerp(SliceHash(i + float3(0, 1, 0)), SliceHash(i + float3(1, 1, 0)), f.x), f.y),

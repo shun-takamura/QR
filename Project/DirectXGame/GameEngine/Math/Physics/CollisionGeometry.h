@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Vector3.h"
+#include "MathUtility.h"
 #include "Collider.h"
 
 class IImGuiEditable;
@@ -16,7 +17,7 @@ namespace CollisionGeometry {
 	/// </summary>
 	struct WorldData {
 		Vector3 center;
-		Vector3 axes[3];  // 0=X, 1=Y, 2=Z（オーナーのオイラー回転に対応）
+		Vector3 axes[kAxisCount];  // 0=X, 1=Y, 2=Z（オーナーのオイラー回転に対応）
 	};
 
 	/// <summary>
@@ -59,7 +60,7 @@ namespace CollisionGeometry {
 	/// <param name="he">OBB の半幅</param>
 	/// <returns>接触・交差していれば true</returns>
 	bool TestSphereOBB(const Vector3& sc, float sr,
-		const Vector3& oc, const Vector3 axes[3], const Vector3& he);
+		const Vector3& oc, const Vector3 axes[kAxisCount], const Vector3& he);
 
 	/// <summary>球とカプセル（カプセルはローカル Y 軸沿い）</summary>
 	/// <param name="sc">球の中心</param>
@@ -70,7 +71,7 @@ namespace CollisionGeometry {
 	/// <param name="cr">カプセルの半径</param>
 	/// <returns>接触・交差していれば true</returns>
 	bool TestSphereCapsule(const Vector3& sc, float sr,
-		const Vector3& cc, const Vector3 axes[3], float h, float cr);
+		const Vector3& cc, const Vector3 axes[kAxisCount], float h, float cr);
 
 	/// <summary>カプセルとカプセル（芯の線分どうしの最短距離で判定）</summary>
 	/// <param name="cA">A の中心</param>
@@ -83,8 +84,8 @@ namespace CollisionGeometry {
 	/// <param name="rB">B の半径</param>
 	/// <returns>接触・交差していれば true</returns>
 	bool TestCapsuleCapsule(
-		const Vector3& cA, const Vector3 axA[3], float hA, float rA,
-		const Vector3& cB, const Vector3 axB[3], float hB, float rB);
+		const Vector3& cA, const Vector3 axA[kAxisCount], float hA, float rA,
+		const Vector3& cB, const Vector3 axB[kAxisCount], float hB, float rB);
 
 	/// <summary>SAT による OBB-OBB（標準 15 軸テスト）。</summary>
 	/// <param name="cA">A の中心</param>
@@ -94,8 +95,8 @@ namespace CollisionGeometry {
 	/// <param name="axB">B のローカル X/Y/Z 軸（単位ベクトル）</param>
 	/// <param name="heB">B の半幅</param>
 	/// <returns>交差していれば true（分離軸が 1 本でもあれば false）</returns>
-	bool TestOBBOBB(const Vector3& cA, const Vector3 axA[3], const Vector3& heA,
-		const Vector3& cB, const Vector3 axB[3], const Vector3& heB);
+	bool TestOBBOBB(const Vector3& cA, const Vector3 axA[kAxisCount], const Vector3& heA,
+		const Vector3& cB, const Vector3 axB[kAxisCount], const Vector3& heB);
 
 	/// <summary>OBB-Capsule（近似）：線分を N サンプリングして Sphere-OBB 判定。</summary>
 	/// <param name="oc">OBB の中心</param>
@@ -107,8 +108,8 @@ namespace CollisionGeometry {
 	/// <param name="cr">カプセルの半径</param>
 	/// <returns>どれかのサンプル球が OBB と交差していれば true</returns>
 	bool TestOBBCapsule(
-		const Vector3& oc, const Vector3 oax[3], const Vector3& he,
-		const Vector3& cc, const Vector3 cax[3], float h, float cr);
+		const Vector3& oc, const Vector3 oax[kAxisCount], const Vector3& he,
+		const Vector3& cc, const Vector3 cax[kAxisCount], float h, float cr);
 
 	//====================
 	// 補助
@@ -120,7 +121,7 @@ namespace CollisionGeometry {
 	/// <param name="halfExtents">OBB の半幅</param>
 	/// <returns>最近点（p が中にあれば p）</returns>
 	Vector3 ClosestPointOnOBB(const Vector3& p, const Vector3& obbCenter,
-		const Vector3 axes[3], const Vector3& halfExtents);
+		const Vector3 axes[kAxisCount], const Vector3& halfExtents);
 
 	/// <summary>線分 ab 上で点 p に最も近い点。</summary>
 	/// <param name="a">線分の始点</param>

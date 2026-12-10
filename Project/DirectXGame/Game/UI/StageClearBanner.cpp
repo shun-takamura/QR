@@ -111,17 +111,17 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 	}
 
 	// ----- 金の線：上下の縁を、上は右へ・下は左へ走る -----
-	const Vector4 gold{ 1.0f, 0.82f, 0.42f, 1.0f };
+	constexpr Vector4 kGold{ 1.0f, 0.82f, 0.42f, 1.0f };
 	const float lineP = Easing::EaseOutCubic01(Easing::SpanProgress01(time_, lineStart_, lineTime_));
 	if (lineP > 0.0f) {
 		const float full = screenW * lineWidthRatio_;
 		const float left = (screenW - full) * 0.5f;
 		const float len = full * lineP;
-		tr->DrawRect({ left, bandTop - lineGap_ - kLineThickness }, { len, kLineThickness }, gold);
-		tr->DrawRect({ left + full - len, bandBottom + lineGap_ }, { len, kLineThickness }, gold);
+		tr->DrawRect({ left, bandTop - lineGap_ - kLineThickness }, { len, kLineThickness }, kGold);
+		tr->DrawRect({ left + full - len, bandBottom + lineGap_ }, { len, kLineThickness }, kGold);
 		// 線の先の小さな菱形の代わりの点
-		tr->DrawRect({ left + len - kDotHalfSize, bandTop - lineGap_ - kTopDotOffset }, { kDotSize, kDotSize }, gold);
-		tr->DrawRect({ left + full - len - kDotHalfSize, bandBottom + lineGap_ - kBottomDotOffset }, { kDotSize, kDotSize }, gold);
+		tr->DrawRect({ left + len - kDotHalfSize, bandTop - lineGap_ - kTopDotOffset }, { kDotSize, kDotSize }, kGold);
+		tr->DrawRect({ left + full - len - kDotHalfSize, bandBottom + lineGap_ - kBottomDotOffset }, { kDotSize, kDotSize }, kGold);
 	}
 
 	// ----- 文字：字間が詰まりながら出る。詰まりきる所で一瞬白く -----
@@ -180,7 +180,7 @@ void StageClearBanner::Draw(float screenW, float screenH) const {
 		std::snprintf(buf, sizeof(buf), "CLEAR TIME  %02d' %02d\" %02d", mm, (cs / kCentisecondsPerSecond) % kSecondsPerMinute, cs % kCentisecondsPerSecond);
 		const float w = tr->MeasureWidth(buf, subScale_);
 		const float y = bandBottom + lineGap_ + kSubTextGap + (1.0f - subP) * kSubTextRise;
-		tr->DrawText(buf, { (screenW - w) * 0.5f, y }, subScale_, { gold.x, gold.y, gold.z, subP }, kSubOutlineThickness, { 0.0f, 0.0f, 0.0f, subP * kSubOutlineAlpha });
+		tr->DrawText(buf, { (screenW - w) * 0.5f, y }, subScale_, { kGold.x, kGold.y, kGold.z, subP }, kSubOutlineThickness, { 0.0f, 0.0f, 0.0f, subP * kSubOutlineAlpha });
 	}
 }
 
