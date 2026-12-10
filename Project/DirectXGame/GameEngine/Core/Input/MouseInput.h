@@ -3,6 +3,7 @@
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
 #include <Windows.h>
+#include <wrl.h>
 
 #pragma comment(lib,"dinput8.lib")
 #pragma comment(lib,"dxguid.lib")
@@ -29,7 +30,7 @@ public:
 	/// <summary>入力状態と座標を 0 で初期化する（デバイスの生成は Initialize で行う）</summary>
 	MouseInput();
 
-	/// <summary>カーソルの閉じ込めを外し、マウスデバイスと（自分で作った時だけ）DirectInput を解放する</summary>
+	/// <summary>カーソルの閉じ込めを外し、マウスデバイスと DirectInput の参照を手放す</summary>
 	~MouseInput();
 
 	/// <summary>マウスのデバイスを作る（非排他・前面にある時だけ取得）。DirectInput が渡されなければ自分で作って持つ</summary>
@@ -148,10 +149,8 @@ private:
 private:
 	WindowsApplication* winApp_ = nullptr;
 
-	IDirectInput8* directInput_ = nullptr;      // DirectInputインターフェース
-	IDirectInputDevice8* mouse_ = nullptr;      // マウスデバイス
-
-	bool ownsDirectInput_ = false;              // DirectInputの所有権（自分で作成したかどうか）
+	Microsoft::WRL::ComPtr<IDirectInput8> directInput_;   // DirectInputインターフェース（自分で作った物も共有の物も参照カウントで持つ）
+	Microsoft::WRL::ComPtr<IDirectInputDevice8> mouse_;   // マウスデバイス
 
 	DIMOUSESTATE currentState_{};               // 現在の入力状態
 	DIMOUSESTATE previousState_{};              // 前フレームの入力状態

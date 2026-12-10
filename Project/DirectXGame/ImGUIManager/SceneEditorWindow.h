@@ -10,6 +10,7 @@
 
 // 前方宣言
 class ImGuiManager;
+class Scene;
 
 /// <summary>
 /// シーンエディタウィンドウ
@@ -116,6 +117,8 @@ private:
     size_t sceneContentHash_ = 0;   // 保存対象の内容ハッシュ（前回保存/読込時点）
     bool sceneHashInitialized_ = false;
     float sceneDirtyDebounce_ = -1.0f;  // >0 の間デバウンス計時中。0 以下で保存実行
+    // 自動保存の基準を取ったシーン。切り替わったら基準を取り直す（別シーンの内容で上書きしないため）
+    const Scene* autoSaveBaselineScene_ = nullptr;
     mutable std::mutex discoveredMutex_;
 
     std::thread workerThread_;
@@ -165,6 +168,13 @@ private:
     /// </summary>
     /// <param name="dt">経過時間 [秒]（デバウンス 0.3 秒を数える）</param>
     void AutoSaveSceneIfDirty(float dt);
+    /// <summary>
+    /// 保存しようとしている内容が、保存先のファイルと同じシーンの物か調べる（"scene" の名前を比べる）。
+    /// 別のシーン（タイトル・HUB 等）の内容で StagePlay.json を上書きしないための守り。
+    /// </summary>
+    /// <param name="serialized">保存しようとしている内容（SerializeSceneToString の結果）</param>
+    /// <returns>保存してよいなら true（ファイルがまだ無い時も true）</returns>
+    bool IsSameSceneAsFile(const std::string& serialized) const;
 
     /// <summary>現在のシーンファイルの更新時刻を「既知」として記録する（自己トリガ抑止）。</summary>
     void MarkSceneFileSynced();

@@ -6,6 +6,8 @@
 #include "Scene.h"
 #include "Effect/EffectManager.h"
 #include "EditorDropPayload.h"
+#include "Json/JsonParser.h"
+#include "../debug/LogBuffer.h"
 
 #include <filesystem>
 #include <algorithm>
@@ -452,6 +454,14 @@ void SceneEditorWindow::AutoSaveSceneIfDirty(float dt) {
         return;
     }
 
+    // シーンが切り替わったら基準を取り直す。前のシーンの基準のままだと
+    // 「内容が変わった」と見なし、新しいシーンの内容で保存先を上書きしてしまう。
+    if (scene != autoSaveBaselineScene_) {
+        autoSaveBaselineScene_ = scene;
+        sceneHashInitialized_ = false;
+        sceneDirtyDebounce_ = -1.0f;
+    }
+
     const std::string s = scene->SerializeSceneToString();
     if (s.empty()) { // 保存非対応シーン（Title/Hub 等）
         return;
@@ -477,10 +487,40 @@ void SceneEditorWindow::AutoSaveSceneIfDirty(float dt) {
         sceneDirtyDebounce_ -= dt;
         if (sceneDirtyDebounce_ <= 0.0f) {
             sceneDirtyDebounce_ = -1.0f;
+            if (!IsSameSceneAsFile(s)) {
+                return;
+            }
             scene->SaveSceneToJson(scenePathBuf_);
             MarkSceneFileSynced();   // 自分の保存で自動再読込を誘発しない（反響防止）
         }
     }
+}
+
+bool SceneEditorWindow::IsSameSceneAsFile(const std::string& serialized) const {
+    std::error_code ec;
+    if (!std::filesystem::exists(scenePathBuf_, ec)) {
+        return true;   // まだ無いファイルは上書きにならない
+    }
+
+    const JsonParser::Result file = JsonParser::ParseFile(scenePathBuf_);
+    const JsonParser::Result current = JsonParser::Parse(serialized);
+    // 読めない時は中身を確かめられないので書かない（壊れたファイルを空で上書きしないため）
+    if (!file.success || !current.success) {
+        LogBuffer::GetInstance()->Add(
+            std::string("Scene auto save skipped (cannot read): ") + scenePathBuf_,
+            LogBuffer::Level::Warning);
+        return false;
+    }
+
+    const std::string& fileScene = file.value["scene"].AsString();
+    const std::string& currentScene = current.value["scene"].AsString();
+    if (fileScene != currentScene) {
+        LogBuffer::GetInstance()->Add(
+            "Scene auto save skipped: " + currentScene + " != " + fileScene + " (" + scenePathBuf_ + ")",
+            LogBuffer::Level::Warning);
+        return false;
+    }
+    return true;
 }
 
 namespace {

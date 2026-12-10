@@ -42,6 +42,11 @@ namespace {
 	constexpr uint32_t kCodepointFullwidthYen = 0xFFE5u;         // ￥
 } // namespace
 
+// FontInfoStorage の中身が見えるここで定義する（.h で = default にすると、FontAtlas を壊す所すべてで中身が要る）
+FontAtlas::FontAtlas() = default;
+
+FontAtlas::~FontAtlas() = default;
+
 bool FontAtlas::Initialize(DirectXCore* dxCore, SRVManager* srvManager,
 	const std::string& ttfPath, int pixelHeight, int atlasSize)
 {
@@ -58,12 +63,11 @@ bool FontAtlas::Initialize(DirectXCore* dxCore, SRVManager* srvManager,
 	}
 
 	// stb_truetype 初期化
-	fontInfo_ = new FontInfoStorage();
+	fontInfo_ = std::make_unique<FontInfoStorage>();
 	int fontOffset = stbtt_GetFontOffsetForIndex(ttfData_.data(), 0);
 	if (!stbtt_InitFont(&fontInfo_->info, ttfData_.data(), fontOffset)) {
 		Log("[FontAtlas] stbtt_InitFont failed: " + ttfPath + "\n");
-		delete fontInfo_;
-		fontInfo_ = nullptr;
+		fontInfo_.reset();
 		return false;
 	}
 
@@ -118,10 +122,7 @@ bool FontAtlas::Initialize(DirectXCore* dxCore, SRVManager* srvManager,
 
 void FontAtlas::Finalize()
 {
-	if (fontInfo_) {
-		delete fontInfo_;
-		fontInfo_ = nullptr;
-	}
+	fontInfo_.reset();
 	atlasResource_.Reset();
 	pending_.clear();
 	glyphs_.clear();
