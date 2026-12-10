@@ -179,8 +179,8 @@ public:
 	void Draw() override;
 
 	/// <summary>トランジションの種類を返す</summary>
-	/// <returns>TransitionType::FeatherLand</returns>
-	TransitionType GetType() const override { return TransitionType::FeatherLand; }
+	/// <returns>TransitionType::kFeatherLand</returns>
+	TransitionType GetType() const override { return TransitionType::kFeatherLand; }
 	/// <summary>トランジション名を返す</summary>
 	/// <returns>"FeatherLand"</returns>
 	std::string GetName() const override { return "FeatherLand"; }

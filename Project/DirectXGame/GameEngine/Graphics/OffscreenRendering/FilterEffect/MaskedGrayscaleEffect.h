@@ -70,7 +70,7 @@ private:
 	struct ParamsCB
 	{
 		float intensity = 1.0f;  // 0 = 効果無し, 1 = マスク外を完全グレースケール
-		float _padding[3]{};
+		float padding[3]{};
 	};
 
 	float intensity_ = 1.0f;

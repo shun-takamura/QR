@@ -929,12 +929,12 @@ namespace PrimitiveGenerator {
                 totalHeight,
                 dHelixR * sinT + helixR * cosT * angularSpeed
             };
-            Vector3 T = SafeNormalize(tangent, kNormalizeFallbackDir, kMinLength);
+            Vector3 tangentDir = SafeNormalize(tangent, kNormalizeFallbackDir, kMinLength);
 
             // 安定したフレーム：Yワールドが接線とほぼ平行なときはXに切り替え
-            Vector3 up = (std::abs(T.y) > kParallelUpThreshold) ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
-            Vector3 N = SafeNormalize(Cross(T, up), kNormalizeFallbackDir, kMinLength);
-            Vector3 B = Cross(N, T); // 既に正規直交
+            Vector3 up = (std::abs(tangentDir.y) > kParallelUpThreshold) ? Vector3{ 1.0f, 0.0f, 0.0f } : Vector3{ 0.0f, 1.0f, 0.0f };
+            Vector3 normalDir = SafeNormalize(Cross(tangentDir, up), kNormalizeFallbackDir, kMinLength);
+            Vector3 binormalDir = Cross(normalDir, tangentDir); // 既に正規直交
 
             // 円周頂点
             for (uint32_t j = 0; j <= circleSegments; ++j) {
@@ -944,9 +944,9 @@ namespace PrimitiveGenerator {
 
                 // 外向き法線
                 Vector3 normal = {
-                    N.x * cosP + B.x * sinP,
-                    N.y * cosP + B.y * sinP,
-                    N.z * cosP + B.z * sinP
+                    normalDir.x * cosP + binormalDir.x * sinP,
+                    normalDir.y * cosP + binormalDir.y * sinP,
+                    normalDir.z * cosP + binormalDir.z * sinP
                 };
 
                 MeshVertex v{};

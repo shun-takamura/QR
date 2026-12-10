@@ -123,9 +123,9 @@ void FlightUnitSkill::DragTransform(const char* id, Transform& t) {
 //====================
 
 FlightUnitPart::FlightUnitPart() {
-	skills_[static_cast<size_t>(FlightUnitKind::Assault)] = std::make_unique<FlightUnitAssault>();
-	skills_[static_cast<size_t>(FlightUnitKind::Guard)] = std::make_unique<FlightUnitGuard>();
-	skills_[static_cast<size_t>(FlightUnitKind::Mobility)] = std::make_unique<FlightUnitMobility>();
+	skills_[static_cast<size_t>(FlightUnitKind::kAssault)] = std::make_unique<FlightUnitAssault>();
+	skills_[static_cast<size_t>(FlightUnitKind::kGuard)] = std::make_unique<FlightUnitGuard>();
+	skills_[static_cast<size_t>(FlightUnitKind::kMobility)] = std::make_unique<FlightUnitMobility>();
 	LoadTuning();
 }
 

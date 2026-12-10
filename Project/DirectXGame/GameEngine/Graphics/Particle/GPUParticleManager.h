@@ -527,8 +527,8 @@ private:
 
         // 状態
         BlendMode     blendMode    = kBlendModeAdd; // 描画ブレンド（既定 Add＝後方互換）
-        BillboardMode billboardMode = BillboardMode::Full;
-        TimeGroup     timeGroup     = TimeGroup::World;
+        BillboardMode billboardMode = BillboardMode::kFull;
+        TimeGroup     timeGroup     = TimeGroup::kWorld;
         bool          continuousEnabled = false;
         float         elapsedTime = 0.0f;
 

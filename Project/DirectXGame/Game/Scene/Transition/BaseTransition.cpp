@@ -21,7 +21,7 @@ void BaseTransition::Initialize(SpriteManager* spriteManager, DirectXCore* dxCor
 }
 
 void BaseTransition::ResetToIdle() {
-	state_ = TransitionState::None;
+	state_ = TransitionState::kNone;
 	isTransitioning_ = false;
 	skipRequested_ = false;
 	currentTime_ = 0.0f;
@@ -46,13 +46,13 @@ bool BaseTransition::BeginCover(TransitionState startState, std::function<void()
 }
 
 void BaseTransition::Start(std::function<void()> onSceneChange, bool playReveal) {
-	BeginCover(TransitionState::FadeIn, std::move(onSceneChange), playReveal);
+	BeginCover(TransitionState::kFadeIn, std::move(onSceneChange), playReveal);
 }
 
 void BaseTransition::StartReveal() {
 	skipRequested_ = false;
 	isTransitioning_ = true;
-	state_ = TransitionState::FadeOut;
+	state_ = TransitionState::kFadeOut;
 	currentTime_ = 0.0f;
 	sceneChangeTriggered_ = true;
 	onSceneChange_ = nullptr;
@@ -62,7 +62,7 @@ void BaseTransition::StartReveal() {
 }
 
 void BaseTransition::StartCovered(std::function<void()> onSceneChange, bool playReveal) {
-	if (!BeginCover(TransitionState::Hold, std::move(onSceneChange), playReveal)) {
+	if (!BeginCover(TransitionState::kHold, std::move(onSceneChange), playReveal)) {
 		return;
 	}
 	SetFullyCovered();
@@ -75,19 +75,19 @@ void BaseTransition::Update() {
 		currentTime_ += dt;
 
 		switch (state_) {
-		case TransitionState::FadeIn:
+		case TransitionState::kFadeIn:
 			// スキップ：覆い切った所へ飛ぶ（次のフレームでシーンを差し替える）
 			if (skipRequested_) {
 				SetFullyCovered();
 			}
 			if (skipRequested_ || UpdateCover(dt)) {
-				state_ = TransitionState::Hold;
+				state_ = TransitionState::kHold;
 				currentTime_ = 0.0f;
 				holdTime_ = 0.0f;
 			}
 			break;
 
-		case TransitionState::Hold:
+		case TransitionState::kHold:
 			// 覆い切った絵を1フレーム出した次のフレームでシーンを差し替える。
 			// 差し替え（ロード）は同期なので、戻ってきた時点でロード完了。Hold の秒数はここから数える
 			if (!sceneChangeTriggered_) {
@@ -100,7 +100,7 @@ void BaseTransition::Update() {
 			holdTime_ += dt;
 			if (holdTime_ >= holdDuration_) {
 				if (playReveal_) {
-					state_ = TransitionState::FadeOut;
+					state_ = TransitionState::kFadeOut;
 					currentTime_ = 0.0f;
 				} else {
 					Finish();
@@ -108,7 +108,7 @@ void BaseTransition::Update() {
 			}
 			break;
 
-		case TransitionState::FadeOut:
+		case TransitionState::kFadeOut:
 			// スキップ：そこで開き切る
 			if (skipRequested_ || UpdateReveal(dt)) {
 				Finish();
@@ -129,7 +129,7 @@ float BaseTransition::GetStepDeltaTime() const {
 }
 
 void BaseTransition::Finish() {
-	state_ = TransitionState::None;
+	state_ = TransitionState::kNone;
 	isTransitioning_ = false;
 	skipRequested_ = false;
 	OnFinished();

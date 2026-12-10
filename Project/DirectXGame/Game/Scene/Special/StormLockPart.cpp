@@ -119,18 +119,18 @@ bool StormLockPart::Update(float worldDt, float realDt) {
 	UpdateWings();
 
 	switch (phase_) {
-	case Phase::Barrier:
+	case Phase::kBarrier:
 		UpdateBarrierPhase(worldDt);
 		break;
-	case Phase::Lockon:
+	case Phase::kLockon:
 		// Lockon は World が止まっているので実時間で進める
 		UpdateLockonPhase(realDt);
 		break;
-	case Phase::Fire:
+	case Phase::kFire:
 		// Fire は World 再開済み。World の dt で進めて敵の移動と同期させる
 		UpdateFirePhase(worldDt);
 		break;
-	case Phase::End:
+	case Phase::kEnd:
 		UpdateEndPhase(worldDt);
 		break;
 	default:
@@ -163,16 +163,16 @@ void StormLockPart::ApplyCamera() {
 
 StormLockPart::PoseStage StormLockPart::GetPoseStage() const {
 	switch (phase_) {
-	case Phase::Barrier: return PoseStage::Barrier;
-	case Phase::Lockon:  return PoseStage::Lock;
-	case Phase::Fire:    return PoseStage::Fire;
-	case Phase::End:     return PoseStage::End;
-	default:             return PoseStage::None;
+	case Phase::kBarrier: return PoseStage::kBarrier;
+	case Phase::kLockon:  return PoseStage::kLock;
+	case Phase::kFire:    return PoseStage::kFire;
+	case Phase::kEnd:     return PoseStage::kEnd;
+	default:             return PoseStage::kNone;
 	}
 }
 
 void StormLockPart::Reset() {
-	phase_             = Phase::Idle;
+	phase_             = Phase::kIdle;
 	phaseTimer_        = 0.0f;
 	lockonTimer_       = 0.0f;
 	allLockonComplete_ = false;
@@ -391,12 +391,12 @@ void StormLockPart::SaveTuning(JsonValue& sgObj) const {
 // ===== 段取り（Barrier → Lockon → Fire → End） =====================================
 
 void StormLockPart::EnterBarrierPhase() {
-	phase_      = Phase::Barrier;
+	phase_      = Phase::kBarrier;
 	phaseTimer_ = 0.0f;
 
 	// バリア可視化プリミティブ（半透明青の球、Blend=Normal、両面、深度書き込みなし）
 	barrierVis_ = std::make_unique<EffectPrimitiveRenderer>();
-	barrierVis_->Initialize(EffectMeshType::Sphere, DefaultTextures::kWhite);
+	barrierVis_->Initialize(EffectMeshType::kSphere, DefaultTextures::kWhite);
 	barrierVis_->SetBlendMode(PrimitivePipeline::kBlendModeNormal);
 	barrierVis_->SetDepthWrite(false);
 	barrierVis_->SetCullBackface(false);
@@ -409,8 +409,8 @@ void StormLockPart::EnterBarrierPhase() {
 		if (!gpu->HasGroup("special_barrier")) {
 			gpu->CreateGroup("special_barrier", "Resources/Textures/circle.dds");
 		}
-		gpu->SetGroupBillboardMode("special_barrier", BillboardMode::Full);
-		gpu->SetGroupTimeGroup("special_barrier", TimeGroup::Player);
+		gpu->SetGroupBillboardMode("special_barrier", BillboardMode::kFull);
+		gpu->SetGroupTimeGroup("special_barrier", TimeGroup::kPlayer);
 		barrierGroupReady_ = true;
 	}
 	barrierEmitAccum_ = 0.0f;
@@ -497,7 +497,7 @@ void StormLockPart::DrawBarrierWireframe(const Vector3& center) {
 		return;
 	}
 
-	const float R   = barrierRadius_;
+	const float barrierRadius   = barrierRadius_;
 	const int meridians = (std::max)(1, barrierWireMeridians_);
 	const int parallels = (std::max)(1, barrierWireParallels_);
 	const int seg       = (std::max)(kMinWireSegments, barrierWireSegments_);
@@ -520,7 +520,7 @@ void StormLockPart::DrawBarrierWireframe(const Vector3& center) {
 		for (int i = 0; i <= seg; ++i) {
 			const float t = static_cast<float>(i) / seg * 2.0f * kPi;
 			const float st = std::sin(t), ct = std::cos(t);
-			const Vector3 p = toWorld(R * (st * cphi), R * ct, R * (st * sphi));
+			const Vector3 p = toWorld(barrierRadius * (st * cphi), barrierRadius * ct, barrierRadius * (st * sphi));
 			if (i > 0) {
 				lr->AddLine(prev, p, barrierWireColorGold_);
 			}
@@ -536,7 +536,7 @@ void StormLockPart::DrawBarrierWireframe(const Vector3& center) {
 		Vector3 prev{};
 		for (int i = 0; i <= seg; ++i) {
 			const float a = static_cast<float>(i) / seg * 2.0f * kPi;
-			const Vector3 p = toWorld(R * (rxz * std::cos(a)), R * y, R * (rxz * std::sin(a)));
+			const Vector3 p = toWorld(barrierRadius * (rxz * std::cos(a)), barrierRadius * y, barrierRadius * (rxz * std::sin(a)));
 			if (i > 0) {
 				lr->AddLine(prev, p, barrierWireColorPink_);
 			}
@@ -565,8 +565,8 @@ void StormLockPart::UpdateWings() {
 		const std::string name = "special_wing_" + std::to_string(i);
 		if (!gpu->HasGroup(name)) {
 			gpu->CreateGroup(name, "Resources/Textures/circle.dds");
-			gpu->SetGroupBillboardMode(name, BillboardMode::Full);
-			gpu->SetGroupTimeGroup(name, TimeGroup::Player);
+			gpu->SetGroupBillboardMode(name, BillboardMode::kFull);
+			gpu->SetGroupTimeGroup(name, TimeGroup::kPlayer);
 		}
 		// アーム方向（画面内で均等配置。offset=π/4・arms=4 で X 字）
 		const float a = wingAngleOffset_ + static_cast<float>(i) / arms * 2.0f * kPi;
@@ -586,14 +586,14 @@ void StormLockPart::UpdateWings() {
 }
 
 void StormLockPart::EnterLockonPhase() {
-	phase_ = Phase::Lockon;
+	phase_ = Phase::kLockon;
 	phaseTimer_ = 0.0f;
 	lockonTimer_ = 0.0f;
 	allLockonComplete_ = false;
 	chargeStartTime_ = 0.0f;
 
 	// ワールド時間停止（A案：既存のジャスト回避と同じ仕組み）
-	host_->SetTimeScale(TimeGroup::World, 0.0f);
+	host_->SetTimeScale(TimeGroup::kWorld, 0.0f);
 
 	// ロックオン対象列挙
 	lockonTargets_.clear();
@@ -648,9 +648,9 @@ void StormLockPart::SpawnLockonVisuals(LockonTarget& t) {
 	// 3本の線（薄い Plane、Full Billboard、Blend=Add で発光感）
 	for (int i = 0; i < kLockonLineCount; ++i) {
 		t.lines[i] = std::make_unique<EffectPrimitiveRenderer>();
-		t.lines[i]->Initialize(EffectMeshType::Plane, DefaultTextures::kWhite);
+		t.lines[i]->Initialize(EffectMeshType::kPlane, DefaultTextures::kWhite);
 		t.lines[i]->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
-		t.lines[i]->SetBillboardMode(BillboardMode::Full);
+		t.lines[i]->SetBillboardMode(BillboardMode::kFull);
 		t.lines[i]->SetDepthWrite(false);
 		t.lines[i]->SetCullBackface(false);
 		t.lines[i]->SetColor(lockonColor_);
@@ -666,9 +666,9 @@ void StormLockPart::SpawnLockonVisuals(LockonTarget& t) {
 		rp.innerColor = lockonColor_;
 		rp.outerColor = lockonColor_;
 		t.ring = std::make_unique<EffectPrimitiveRenderer>();
-		t.ring->Initialize(EffectMeshType::Ring, DefaultTextures::kWhite, rp);
+		t.ring->Initialize(EffectMeshType::kRing, DefaultTextures::kWhite, rp);
 		t.ring->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
-		t.ring->SetBillboardMode(BillboardMode::Full);
+		t.ring->SetBillboardMode(BillboardMode::kFull);
 		t.ring->SetDepthWrite(false);
 		t.ring->SetCullBackface(false);
 		t.ring->SetColor(lockonColor_);
@@ -678,7 +678,7 @@ void StormLockPart::SpawnLockonVisuals(LockonTarget& t) {
 	// キューブ（半透明オレンジ、Blend=Normal、両面）
 	{
 		t.cube = std::make_unique<EffectPrimitiveRenderer>();
-		t.cube->Initialize(EffectMeshType::Box, DefaultTextures::kWhite);
+		t.cube->Initialize(EffectMeshType::kBox, DefaultTextures::kWhite);
 		t.cube->SetBlendMode(PrimitivePipeline::kBlendModeNormal);
 		t.cube->SetDepthWrite(false);
 		t.cube->SetCullBackface(false);
@@ -938,11 +938,11 @@ void StormLockPart::UpdateLockonPhase(float realDt) {
 }
 
 void StormLockPart::EnterFirePhase() {
-	phase_      = Phase::Fire;
+	phase_      = Phase::kFire;
 	phaseTimer_ = 0.0f;
 
 	// World 時間を再開（Lockon で 0 にしていた）
-	host_->SetTimeScale(TimeGroup::World, 1.0f);
+	host_->SetTimeScale(TimeGroup::kWorld, 1.0f);
 
 	// 処理待ちキューをロック済みターゲットから構築（近い順は EnumerateLockonTargets でソート済み）
 	fireQueue_.clear();
@@ -1117,7 +1117,7 @@ void StormLockPart::UpdateFirePhase(float dt) {
 }
 
 void StormLockPart::EnterEndPhase() {
-	phase_      = Phase::End;
+	phase_      = Phase::kEnd;
 	phaseTimer_ = 0.0f;
 }
 

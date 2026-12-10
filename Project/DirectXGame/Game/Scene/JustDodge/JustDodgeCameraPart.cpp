@@ -22,35 +22,35 @@ namespace {
 }
 
 void JustDodgeCameraPart::Begin() {
-	state_ = State::In;
+	state_ = State::kIn;
 	timer_ = 0.0f;
 	hasLast_ = false;
 }
 
 void JustDodgeCameraPart::Release() {
-	if (state_ != State::In && state_ != State::Hold) {
+	if (state_ != State::kIn && state_ != State::kHold) {
 		return;
 	}
 	outFrom_ = Weight();
-	state_ = hasLast_ ? State::Out : State::Idle;
+	state_ = hasLast_ ? State::kOut : State::kIdle;
 	timer_ = 0.0f;
 }
 
 void JustDodgeCameraPart::Reset() {
-	state_ = State::Idle;
+	state_ = State::kIdle;
 	timer_ = 0.0f;
 	hasLast_ = false;
 }
 
 float JustDodgeCameraPart::Weight() const {
 	switch (state_) {
-		case State::In: {
+		case State::kIn: {
 			return (fadeIn_ > kNearZero) ? Easing::SmoothStep01(timer_ / fadeIn_) : 1.0f;
 		}
-		case State::Hold: {
+		case State::kHold: {
 			return 1.0f;
 		}
-		case State::Out: {
+		case State::kOut: {
 			return outFrom_ * (1.0f - ((fadeOut_ > kNearZero) ? Easing::SmoothStep01(timer_ / fadeOut_) : 1.0f));
 		}
 		default: {
@@ -60,28 +60,28 @@ float JustDodgeCameraPart::Weight() const {
 }
 
 void JustDodgeCameraPart::Update(float dt) {
-	if (state_ == State::Idle) {
+	if (state_ == State::kIdle) {
 		return;
 	}
 	timer_ += dt;
-	if (state_ == State::In && timer_ >= fadeIn_) {
-		state_ = State::Hold;
+	if (state_ == State::kIn && timer_ >= fadeIn_) {
+		state_ = State::kHold;
 		timer_ = 0.0f;
-	} else if (state_ == State::Out && timer_ >= fadeOut_) {
-		state_ = State::Idle;
+	} else if (state_ == State::kOut && timer_ >= fadeOut_) {
+		state_ = State::kIdle;
 		timer_ = 0.0f;
 	}
 }
 
 void JustDodgeCameraPart::Apply(Camera* camera, const Vector3& playerPos, const Vector3* targetPos, bool horizontal) {
-	if (!camera || state_ == State::Idle) {
+	if (!camera || state_ == State::kIdle) {
 		return;
 	}
 	const Vector3 curEye = camera->GetTranslate();
 	const Vector3 curRot = camera->GetRotate();
 
 	// 入る・保つ間は毎フレーム構図を作り直す（相手・自機が動いても付いていく）。出る間は最後の構図から戻す
-	if (state_ != State::Out) {
+	if (state_ != State::kOut) {
 		Vector3 target{ 0.0f, 0.0f, 0.0f };
 		if (targetPos) {
 			target = *targetPos;

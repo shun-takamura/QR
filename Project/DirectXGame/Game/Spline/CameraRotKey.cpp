@@ -20,21 +20,21 @@ std::string CameraRotKey::GetName() const {
         return name_;
     }
     char buf[kNameBufferSize];
-    std::snprintf(buf, sizeof(buf), "RotKey t=%.2f", t);
+    std::snprintf(buf, sizeof(buf), "RotKey t=%.2f", t_);
     return buf;
 }
 
 void CameraRotKey::OnImGuiInspector() {
 #ifdef USE_IMGUI
-    ImGui::DragFloat("t (progress)", &t, 0.005f, 0.0f, 1.0f, "%.3f");
+    ImGui::DragFloat("t (progress)", &t_, 0.005f, 0.0f, 1.0f, "%.3f");
 
     // 回転は度で編集（内部はラジアン保存）。pitch/yaw/roll の順。
-    Vector3 deg = RadToDeg(rotate);
+    Vector3 deg = RadToDeg(rotate_);
     if (ImGui::DragFloat3("Rotation (pitch/yaw/roll)", &deg.x, 0.5f)) {
-        rotate = DegToRad(deg);
+        rotate_ = DegToRad(deg);
     }
 
     ImGui::SeparatorText("Ease to next（このキー→次キーの緩急）");
-    EffectUI::DrawCurveEditor("EaseToNext", easeToNext);
+    EffectUI::DrawCurveEditor("EaseToNext", easeToNext_);
 #endif
 }

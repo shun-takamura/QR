@@ -14,11 +14,11 @@ class JsonValue;
 class CockpitReveal {
 public:
 	enum class Phase {
-		Idle,           // 乗り込む前（ハッチが開いている）
-		Booting,        // 閉じ切ってから起動中（入力を受け付ける所まで含む）
-		ShuttingDown,   // シャットダウン中
-		Off,            // シャットダウンが終わった
-		Arriving,       // 帰着：ステージなどから戻って真っ暗なコクピットに灯りが点く（⑦。終わると Off＝シャットダウンの終わりと同じ見え方）
+		kIdle,           // 乗り込む前（ハッチが開いている）
+		kBooting,        // 閉じ切ってから起動中（入力を受け付ける所まで含む）
+		kShuttingDown,   // シャットダウン中
+		kOff,            // シャットダウンが終わった
+		kArriving,       // 帰着：ステージなどから戻って真っ暗なコクピットに灯りが点く（⑦。終わると Off＝シャットダウンの終わりと同じ見え方）
 	};
 
 	/// <summary>ある時刻の見え方</summary>
@@ -56,7 +56,7 @@ public:
 	Phase GetPhase() const { return phase_; }
 	/// <summary>シャットダウン（または帰着）が終わったかを返す。持ち主はここから降りる</summary>
 	/// <returns>Off なら true</returns>
-	bool IsShutdownFinished() const { return phase_ == Phase::Off; }
+	bool IsShutdownFinished() const { return phase_ == Phase::kOff; }
 	/// <summary>今の段階と時刻から見え方を求める</summary>
 	/// <returns>灯り・外の透け具合・UI の出・表示板などの見え方</returns>
 	State Evaluate() const;
@@ -77,7 +77,7 @@ public:
 	void OnImGui();
 
 private:
-	Phase phase_ = Phase::Idle;
+	Phase phase_ = Phase::kIdle;
 	float time_ = 0.0f;   // 今の段階に入ってからの秒
 
 	// 調整値：乗り込む前

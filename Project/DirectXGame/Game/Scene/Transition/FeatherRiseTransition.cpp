@@ -183,11 +183,11 @@ float FeatherRiseTransition::Whiteness() const {
 		return 0.0f;
 	}
 	switch (GetState()) {
-	case TransitionState::FadeIn:
+	case TransitionState::kFadeIn:
 		return Easing::SmoothStep01((GetPhaseTime() - settings_.whiteStart) / (std::max)(settings_.whiteTime, kMinPhaseSeconds));
-	case TransitionState::Hold:
+	case TransitionState::kHold:
 		return 1.0f;
-	case TransitionState::FadeOut:
+	case TransitionState::kFadeOut:
 		return fade_;
 	default:
 		return 0.0f;
@@ -200,11 +200,11 @@ float FeatherRiseTransition::GapFill() const {
 		return 0.0f;
 	}
 	switch (GetState()) {
-	case TransitionState::FadeIn:
+	case TransitionState::kFadeIn:
 		return Easing::SmoothStep01((GetPhaseTime() - s.fillStart) / (std::max)(s.coverTime - s.fillStart, kMinPhaseSeconds));
-	case TransitionState::Hold:
+	case TransitionState::kHold:
 		return 1.0f;
-	case TransitionState::FadeOut:
+	case TransitionState::kFadeOut:
 		return 1.0f - Easing::SmoothStep01(GetPhaseTime() / (std::max)(s.fillOutTime, kMinPhaseSeconds));
 	default:
 		return 0.0f;
@@ -347,7 +347,7 @@ void FeatherRiseTransition::UpdateFlying(float dt) {
 
 void FeatherRiseTransition::UpdateHero(float dt) {
 	const Settings& s = settings_;
-	if (GetState() == TransitionState::FadeIn) {
+	if (GetState() == TransitionState::kFadeIn) {
 		// よみがえる：着水のディゾルブを逆にたどる
 		hero_.look.dissolve = 1.0f - Easing::SmoothStep01(GetPhaseTime() / (std::max)(s.reformTime, kMinPhaseSeconds));
 
@@ -383,9 +383,9 @@ void FeatherRiseTransition::UpdateVisual() {
 
 	// 突風：吹き始めから覆い終わりまで吹き込む枚数を増やし、ロードの間（Hold）も吹き込み続けて埋めたままにする。
 	// 開く側では止める（残りが抜けると晴れる）
-	const bool blowing = (GetState() == TransitionState::FadeIn && GetPhaseTime() >= s.gustStart) || GetState() == TransitionState::Hold;
+	const bool blowing = (GetState() == TransitionState::kFadeIn && GetPhaseTime() >= s.gustStart) || GetState() == TransitionState::kHold;
 	if (blowing) {
-		const float gust = (GetState() == TransitionState::Hold) ? 1.0f
+		const float gust = (GetState() == TransitionState::kHold) ? 1.0f
 			: (GetPhaseTime() - s.gustStart) / (std::max)(s.coverTime - s.gustStart, kMinPhaseSeconds);
 		const float rate = s.spawnRateStart + (s.spawnRateEnd - s.spawnRateStart) * Easing::SmoothStep01(gust);
 		spawnAccumulator_ += rate * dt;
@@ -507,7 +507,7 @@ void FeatherRiseTransition::OnImGui() {
 	ImGui::SeparatorText("Feather Look");
 	renderer_.OnImGui();
 	if (ImGui::Button("Preview (no scene change)")) {
-		TransitionManager::GetInstance()->StartTransition(TransitionType::FeatherRise, "", "", nullptr);
+		TransitionManager::GetInstance()->StartTransition(TransitionType::kFeatherRise, "", "", nullptr);
 	}
 #endif
 }

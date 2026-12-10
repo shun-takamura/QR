@@ -28,12 +28,12 @@ struct MonochromeParams
 /// <summary>白黒の演出の段階（それぞれの見た目の初期値を持つ）</summary>
 enum class MonochromeStage
 {
-	Color,      // 通常の色
-	Ink,        // 白黒の 2 値（墨絵）
-	StrongGray, // 明暗を強調したグレースケール
-	WhiteInk,   // 白が多い 2 値（黒い線や影だけ残る）
-	InvertInk,  // WhiteInk の反転（白い線や光だけ残る）
-	Count,
+	kColor,      // 通常の色
+	kInk,        // 白黒の 2 値（墨絵）
+	kStrongGray, // 明暗を強調したグレースケール
+	kWhiteInk,   // 白が多い 2 値（黒い線や影だけ残る）
+	kInvertInk,  // WhiteInk の反転（白い線や光だけ残る）
+	kCount,
 };
 
 /// <summary>

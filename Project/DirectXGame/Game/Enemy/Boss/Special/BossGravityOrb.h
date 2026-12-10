@@ -49,17 +49,17 @@ class BossGravityOrb {
 public:
 	/// <summary>段取りの段階</summary>
 	enum class Phase {
-		Idle,
-		Rise,       // ボスが中心へ浮く。がれきが浮き始める
-		RocksRise,  // 円周の岩が浮く
-		Crumble,    // 盾以外の岩が空中で崩れる
-		Drop,       // 重力が戻り、破片と盾の岩が落ちる
-		Charge,     // 球を溜める
-		Fall,       // 放った球がゆっくり落ちる（世界が暗い）
-		Impact,     // 球が着地した
-		Whiteout,   // 爆発で画面が白い（入った瞬間に盾の判定）
-		Aftermath,  // 白が晴れ、盾が崩れて消える。ボスが降りる
-		Done,
+		kIdle,
+		kRise,       // ボスが中心へ浮く。がれきが浮き始める
+		kRocksRise,  // 円周の岩が浮く
+		kCrumble,    // 盾以外の岩が空中で崩れる
+		kDrop,       // 重力が戻り、破片と盾の岩が落ちる
+		kCharge,     // 球を溜める
+		kFall,       // 放った球がゆっくり落ちる（世界が暗い）
+		kImpact,     // 球が着地した
+		kWhiteout,   // 爆発で画面が白い（入った瞬間に盾の判定）
+		kAftermath,  // 白が晴れ、盾が崩れて消える。ボスが降りる
+		kDone,
 	};
 
 	/// <summary>段取りの時間と強さ（JSON の "timeline" に保存）</summary>
@@ -113,10 +113,10 @@ public:
 
 	/// <summary>技の途中か</summary>
 	/// <returns>Begin から Done までの間なら true</returns>
-	bool IsRunning() const { return phase_ != Phase::Idle && phase_ != Phase::Done; }
+	bool IsRunning() const { return phase_ != Phase::kIdle && phase_ != Phase::kDone; }
 	/// <summary>技が終わったか（ステートが次へ進んでよい）</summary>
 	/// <returns>終わったら true</returns>
-	bool IsFinished() const { return phase_ == Phase::Done; }
+	bool IsFinished() const { return phase_ == Phase::kDone; }
 	/// <summary>今のボスの位置（攻撃のステートが毎フレーム書き込む）</summary>
 	/// <returns>ボスの位置</returns>
 	ArcanaEngine::Vector3 GetBossPosition() const { return bossPosition_; }
@@ -125,7 +125,7 @@ public:
 	Phase GetPhase() const { return phase_; }
 	/// <summary>溜め中か（ボスの予兆の点滅に使う）</summary>
 	/// <returns>溜め中なら true</returns>
-	bool IsCharging() const { return phase_ == Phase::Charge; }
+	bool IsCharging() const { return phase_ == Phase::kCharge; }
 	/// <summary>段階の経過時間と長さから、段階の進み具合（0〜1）</summary>
 	/// <returns>進み具合</returns>
 	float GetPhaseProgress() const;
@@ -157,7 +157,7 @@ private:
 	// 岩の置き場所は当たり判定に効くので、種はゲーム用の乱数からもらう（同じシードなら同じ置き方）
 	std::mt19937 rng_{ ArcanaEngine::RandomGenerator::GetInstance()->NextSeed() };
 
-	Phase phase_ = Phase::Idle;
+	Phase phase_ = Phase::kIdle;
 	float phaseTimer_ = 0.0f;
 	ArcanaEngine::Vector3 center_{ 0.0f, 0.0f, 0.0f };  // 岩の円の中心・球の着弾地点（地面の高さ）
 	float groundY_ = 0.0f;

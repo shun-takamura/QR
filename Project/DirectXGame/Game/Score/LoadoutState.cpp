@@ -26,7 +26,7 @@ const char* LoadoutState::GetFlightUnitName(FlightUnitKind kind) {
 }
 
 void LoadoutState::SetFlightUnit(FlightUnitKind kind) {
-	if (kind < FlightUnitKind::Wings || kind >= FlightUnitKind::Count) {
+	if (kind < FlightUnitKind::kWings || kind >= FlightUnitKind::kCount) {
 		return;
 	}
 	flightUnit_ = kind;
@@ -34,7 +34,7 @@ void LoadoutState::SetFlightUnit(FlightUnitKind kind) {
 
 int LoadoutState::GetFlightUnitLevel(FlightUnitKind kind) const {
 	const int i = static_cast<int>(kind);
-	if (i < 0 || i >= static_cast<int>(FlightUnitKind::Count)) {
+	if (i < 0 || i >= static_cast<int>(FlightUnitKind::kCount)) {
 		return 1;
 	}
 	return flightUnitLevels_[i];
@@ -42,7 +42,7 @@ int LoadoutState::GetFlightUnitLevel(FlightUnitKind kind) const {
 
 void LoadoutState::SetFlightUnitLevel(FlightUnitKind kind, int level) {
 	const int i = static_cast<int>(kind);
-	if (i < 0 || i >= static_cast<int>(FlightUnitKind::Count)) {
+	if (i < 0 || i >= static_cast<int>(FlightUnitKind::kCount)) {
 		return;
 	}
 	flightUnitLevels_[i] = std::clamp(level, 1, kMaxFlightUnitLevel);
@@ -56,7 +56,7 @@ bool LoadoutState::OnImGui() {
 		SetFlightUnit(static_cast<FlightUnitKind>(kind));
 		changed = true;
 	}
-	for (int i = static_cast<int>(FlightUnitKind::Assault); i < static_cast<int>(FlightUnitKind::Count); ++i) {
+	for (int i = static_cast<int>(FlightUnitKind::kAssault); i < static_cast<int>(FlightUnitKind::kCount); ++i) {
 		int lv = flightUnitLevels_[i];
 		const std::string label = std::string("Level ") + kFlightUnitNames[i] + "##Loadout";
 		if (ImGui::SliderInt(label.c_str(), &lv, 1, kMaxFlightUnitLevel)) {

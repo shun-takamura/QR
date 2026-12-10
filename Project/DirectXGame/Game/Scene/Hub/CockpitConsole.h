@@ -22,10 +22,10 @@ struct UIPointer;
 class CockpitConsole {
 public:
 	enum class Result {
-		None,
-		Stage1,
-		Loadout,     // 機体設定（装備画面）
-		BackToHub,   // 「HUB に戻る」かキャンセル
+		kNone,
+		kStage1,
+		kLoadout,     // 機体設定（装備画面）
+		kBackToHub,   // 「HUB に戻る」かキャンセル
 	};
 
 	/// <summary>調整値を既定にする</summary>

@@ -53,26 +53,26 @@ namespace {
 
 void PlayerBeamPart::Initialize(IPlayerBeamHost* host) {
 	host_ = host;
-	PlayerBeamProfile& c1 = profiles_[static_cast<size_t>(Kind::Charge1)];
+	PlayerBeamProfile& c1 = profiles_[static_cast<size_t>(Kind::kCharge1)];
 	c1.effect = "PlayerChargeBeam1";
 	c1.hitEffect = "HitPlayerBeam";
 	c1.duration = kCharge1Duration;
 	c1.radius = kCharge1Radius;
 	c1.damageScale = kCharge1DamageScale;
-	PlayerBeamProfile& c2 = profiles_[static_cast<size_t>(Kind::Charge2)];
+	PlayerBeamProfile& c2 = profiles_[static_cast<size_t>(Kind::kCharge2)];
 	c2.effect = "PlayerChargeBeam2";
 	c2.hitEffect = "HitPlayerBeam";
 	c2.duration = kCharge2Duration;
 	c2.radius = kCharge2Radius;
 	c2.damageScale = kCharge2DamageScale;
-	PlayerBeamProfile& fl = profiles_[static_cast<size_t>(Kind::FunnelLarge)];
+	PlayerBeamProfile& fl = profiles_[static_cast<size_t>(Kind::kFunnelLarge)];
 	fl.effect = "FunnelBeam";
 	fl.hitEffect = "HitPlayerBeam";
 	fl.duration = kFunnelDuration;
 	fl.radius = kFunnelRadius;
 	fl.damageScale = kFunnelDamageScale;
 	fl.tickInterval = kFunnelTickInterval;
-	PlayerBeamProfile& mb = profiles_[static_cast<size_t>(Kind::MeleeB4)];
+	PlayerBeamProfile& mb = profiles_[static_cast<size_t>(Kind::kMeleeB4)];
 	mb.effect = "MeleeChargeB4_Beam";
 	mb.hitEffect = "MeleeHit_Heavy";
 	mb.duration = kMeleeB4Duration;
@@ -84,7 +84,7 @@ void PlayerBeamPart::Initialize(IPlayerBeamHost* host) {
 }
 
 PlayerBeamPart::BeamId PlayerBeamPart::Fire(Kind kind, const Vector3& from, const Vector3& dir, int attackPower, float radiusScale) {
-	if (kind == Kind::Count) {
+	if (kind == Kind::kCount) {
 		return kInvalidBeam;
 	}
 	const PlayerBeamProfile& p = GetProfile(kind);

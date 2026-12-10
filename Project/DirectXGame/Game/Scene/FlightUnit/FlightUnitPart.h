@@ -366,8 +366,8 @@ private:
 
 	IFlightUnitHost* host_ = nullptr;
 	ArcanaEngine::SpriteManager* spriteManager_ = nullptr;
-	std::array<std::unique_ptr<FlightUnitSkill>, static_cast<size_t>(FlightUnitKind::Count)> skills_;
-	FlightUnitKind kind_ = FlightUnitKind::Wings;
+	std::array<std::unique_ptr<FlightUnitSkill>, static_cast<size_t>(FlightUnitKind::kCount)> skills_;
+	FlightUnitKind kind_ = FlightUnitKind::kWings;
 	float cooldownTimer_ = 0.0f;   // 残り（0 で撃てる）
 	bool alwaysReady_ = false;     // true の間はクールタイムを常に 0（全能モードと Debug）
 	bool wasActive_ = false;

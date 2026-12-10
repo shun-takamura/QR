@@ -9,13 +9,13 @@ namespace ArcanaEngine {
 
 const char* PrimitiveInstance::PrimitiveTypeToString(PrimitiveType type) {
     switch (type) {
-    case PrimitiveType::Plane:    return "Plane";
-    case PrimitiveType::Box:      return "Box";
-    case PrimitiveType::Sphere:   return "Sphere";
-    case PrimitiveType::Ring:     return "Ring";
-    case PrimitiveType::Cylinder: return "Cylinder";
-    case PrimitiveType::Helix:    return "Helix";
-    case PrimitiveType::Hemisphere: return "Hemisphere";
+    case PrimitiveType::kPlane:    return "Plane";
+    case PrimitiveType::kBox:      return "Box";
+    case PrimitiveType::kSphere:   return "Sphere";
+    case PrimitiveType::kRing:     return "Ring";
+    case PrimitiveType::kCylinder: return "Cylinder";
+    case PrimitiveType::kHelix:    return "Helix";
+    case PrimitiveType::kHemisphere: return "Hemisphere";
     default:                      return "Unknown";
     }
 }
@@ -38,22 +38,22 @@ void PrimitiveInstance::Initialize(PrimitiveType type, const std::string& name) 
     // タイプに応じたメッシュを作る。パラメータを持たない形は全インスタンスで頂点・インデックスを共有する
     // （弾を出すたびに同じ形とバッファを作り直さない）
     switch (type) {
-    case PrimitiveType::Box:
+    case PrimitiveType::kBox:
         mesh_.InitializeShared("Box", [] { return PrimitiveGenerator::CreateBox(); });
         break;
-    case PrimitiveType::Sphere:
+    case PrimitiveType::kSphere:
         mesh_.InitializeShared("Sphere", [] { return PrimitiveGenerator::CreateSphere(); });
         break;
-    case PrimitiveType::Ring:
+    case PrimitiveType::kRing:
         mesh_.Initialize(PrimitiveGenerator::CreateRing(ringParams_));
         break;
-    case PrimitiveType::Cylinder:
+    case PrimitiveType::kCylinder:
         mesh_.Initialize(PrimitiveGenerator::CreateCylinder(cylinderParams_));
         break;
-    case PrimitiveType::Helix:
+    case PrimitiveType::kHelix:
         mesh_.Initialize(PrimitiveGenerator::CreateHelix(helixParams_));
         break;
-    case PrimitiveType::Hemisphere:
+    case PrimitiveType::kHemisphere:
         mesh_.InitializeShared("Hemisphere", [] { return PrimitiveGenerator::CreateHemisphere(); });
         break;
     default: // Plane
@@ -66,7 +66,7 @@ void PrimitiveInstance::Initialize(PrimitiveType type, const std::string& name) 
     mesh_.SetDepthWrite(true);
 
     // Ring / Cylinder は中心側の白アーティファクト回避のため WrapU+ClampV をデフォルトに
-    if (type == PrimitiveType::Ring || type == PrimitiveType::Cylinder) {
+    if (type == PrimitiveType::kRing || type == PrimitiveType::kCylinder) {
         samplerMode_ = 1;
     } else {
         samplerMode_ = 0;
@@ -80,13 +80,13 @@ void PrimitiveInstance::Initialize(PrimitiveType type, const std::string& name) 
 void PrimitiveInstance::RegenerateGeometry() {
     MeshData meshData;
     switch (primitiveType_) {
-    case PrimitiveType::Ring:
+    case PrimitiveType::kRing:
         meshData = PrimitiveGenerator::CreateRing(ringParams_);
         break;
-    case PrimitiveType::Cylinder:
+    case PrimitiveType::kCylinder:
         meshData = PrimitiveGenerator::CreateCylinder(cylinderParams_);
         break;
-    case PrimitiveType::Helix:
+    case PrimitiveType::kHelix:
         meshData = PrimitiveGenerator::CreateHelix(helixParams_);
         break;
     default:
@@ -137,9 +137,9 @@ void PrimitiveInstance::ApplyPrefabParams(const PrimitivePrefabParams& p) {
     ringParams_     = p.ringParams;
     cylinderParams_ = p.cylinderParams;
     helixParams_    = p.helixParams;
-    if (primitiveType_ == PrimitiveType::Ring ||
-        primitiveType_ == PrimitiveType::Cylinder ||
-        primitiveType_ == PrimitiveType::Helix) {
+    if (primitiveType_ == PrimitiveType::kRing ||
+        primitiveType_ == PrimitiveType::kCylinder ||
+        primitiveType_ == PrimitiveType::kHelix) {
         RegenerateGeometry();
     }
 
@@ -206,7 +206,7 @@ void PrimitiveInstance::DrawTypeAndGeometryInspector() {
     }
 
     // Billboard（面プリミティブのみ：Plane / Ring）
-    if (primitiveType_ == PrimitiveType::Plane || primitiveType_ == PrimitiveType::Ring) {
+    if (primitiveType_ == PrimitiveType::kPlane || primitiveType_ == PrimitiveType::kRing) {
         int bIdx = static_cast<int>(mesh_.GetBillboardMode());
         if (ImGui::Combo("Billboard", &bIdx, kBillboardModeNames, IM_ARRAYSIZE(kBillboardModeNames))) {
             mesh_.SetBillboardMode(static_cast<BillboardMode>(bIdx));
@@ -215,13 +215,13 @@ void PrimitiveInstance::DrawTypeAndGeometryInspector() {
     ImGui::Separator();
 
     // Geometry（Ring / Cylinder / Helix のみ）
-    if (primitiveType_ == PrimitiveType::Ring ||
-        primitiveType_ == PrimitiveType::Cylinder ||
-        primitiveType_ == PrimitiveType::Helix) {
+    if (primitiveType_ == PrimitiveType::kRing ||
+        primitiveType_ == PrimitiveType::kCylinder ||
+        primitiveType_ == PrimitiveType::kHelix) {
         if (ImGui::CollapsingHeader("Geometry", ImGuiTreeNodeFlags_DefaultOpen)) {
             bool regen = false;
 
-            if (primitiveType_ == PrimitiveType::Ring) {
+            if (primitiveType_ == PrimitiveType::kRing) {
                 regen |= ImGui::DragFloat("Outer Radius", &ringParams_.outerRadius, 0.01f, 0.0f, 100.0f);
                 regen |= ImGui::DragFloat("Inner Radius", &ringParams_.innerRadius, 0.01f, 0.0f, 100.0f);
                 int div = static_cast<int>(ringParams_.divisions);
@@ -233,7 +233,7 @@ void PrimitiveInstance::DrawTypeAndGeometryInspector() {
                 regen |= ImGui::ColorEdit4("Outer Color", &ringParams_.outerColor.x);
                 regen |= ImGui::SliderAngle("Start Angle", &ringParams_.startAngle, 0.0f, 360.0f);
                 regen |= ImGui::SliderAngle("End Angle",   &ringParams_.endAngle,   0.0f, 360.0f);
-            } else if (primitiveType_ == PrimitiveType::Cylinder) {
+            } else if (primitiveType_ == PrimitiveType::kCylinder) {
                 regen |= ImGui::DragFloat("Top Radius",    &cylinderParams_.topRadius,    0.01f, 0.0f, 100.0f);
                 regen |= ImGui::DragFloat("Bottom Radius", &cylinderParams_.bottomRadius, 0.01f, 0.0f, 100.0f);
                 regen |= ImGui::DragFloat("Height",        &cylinderParams_.height,       0.01f, 0.0f, 100.0f);

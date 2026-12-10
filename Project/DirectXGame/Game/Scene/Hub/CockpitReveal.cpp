@@ -121,33 +121,33 @@ void CockpitReveal::ResetToDefaults() {
 }
 
 void CockpitReveal::Reset() {
-	phase_ = Phase::Idle;
+	phase_ = Phase::kIdle;
 	time_ = 0.0f;
 }
 
 void CockpitReveal::StartBoot() {
-	phase_ = Phase::Booting;
+	phase_ = Phase::kBooting;
 	time_ = 0.0f;
 }
 
 void CockpitReveal::StartShutdown() {
-	phase_ = Phase::ShuttingDown;
+	phase_ = Phase::kShuttingDown;
 	time_ = 0.0f;
 }
 
 void CockpitReveal::StartArrive() {
-	phase_ = Phase::Arriving;
+	phase_ = Phase::kArriving;
 	time_ = 0.0f;
 }
 
 void CockpitReveal::Update(float deltaTime) {
-	if (phase_ == Phase::Idle || phase_ == Phase::Off) {
+	if (phase_ == Phase::kIdle || phase_ == Phase::kOff) {
 		return;
 	}
 	time_ += deltaTime;
-	if ((phase_ == Phase::ShuttingDown && time_ >= shutdownEndTime_) ||
-		(phase_ == Phase::Arriving && time_ >= arriveEndTime_)) {
-		phase_ = Phase::Off;
+	if ((phase_ == Phase::kShuttingDown && time_ >= shutdownEndTime_) ||
+		(phase_ == Phase::kArriving && time_ >= arriveEndTime_)) {
+		phase_ = Phase::kOff;
 	}
 }
 
@@ -178,11 +178,11 @@ float CockpitReveal::Flicker(float t, float seconds) {
 CockpitReveal::State CockpitReveal::Evaluate() const {
 	State s{};
 	switch (phase_) {
-	case Phase::Idle:
+	case Phase::kIdle:
 		s.lightLevel = idleLightLevel_;
 		break;
 
-	case Phase::Booting: {
+	case Phase::kBooting: {
 		const float t = time_;
 		s.signLocked = t >= lockTime_;
 		// 六角形が広がる前に消す（点くときのチカチカを裏返して消える）
@@ -197,9 +197,9 @@ CockpitReveal::State CockpitReveal::Evaluate() const {
 		break;
 	}
 
-	case Phase::ShuttingDown:
-	case Phase::Off: {
-		const float t = (phase_ == Phase::Off) ? shutdownEndTime_ : time_;
+	case Phase::kShuttingDown:
+	case Phase::kOff: {
+		const float t = (phase_ == Phase::kOff) ? shutdownEndTime_ : time_;
 		s.collapse = Easing::Clamp01(t / (std::max)(collapseSeconds_, kMinSeconds));
 		s.backgroundAlpha = 1.0f;
 		s.menuTime = kMenuFullyShownTime;   // メニューは出し切った状態のまま潰す
@@ -214,7 +214,7 @@ CockpitReveal::State CockpitReveal::Evaluate() const {
 		break;
 	}
 
-	case Phase::Arriving: {
+	case Phase::kArriving: {
 		// 真っ暗 → 灯りがチカチカして点く → LOCKED が出る → シャットダウンの終わりと同じく待機の明るさへ落ちる。
 		// 終わった所（Off）の見え方とつながるので、そのまま降りる（ハッチが開いて UNLOCK）へ進める
 		const float t = time_;

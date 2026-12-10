@@ -20,13 +20,13 @@ namespace {
     /// <returns>ファイル名（"input.log" 等）</returns>
     const char* CategoryFileName(SessionLogger::Category c) {
         switch (c) {
-        case SessionLogger::Category::Input:   return "input.log";
-        case SessionLogger::Category::State:   return "state.log";
-        case SessionLogger::Category::Event:   return "event.log";
-        case SessionLogger::Category::Gfx:     return "gfx.log";
-        case SessionLogger::Category::Error:   return "error.log";
-        case SessionLogger::Category::Session: return "session.log";
-        case SessionLogger::Category::Profile: return "profile.log";
+        case SessionLogger::Category::kInput:   return "input.log";
+        case SessionLogger::Category::kState:   return "state.log";
+        case SessionLogger::Category::kEvent:   return "event.log";
+        case SessionLogger::Category::kGfx:     return "gfx.log";
+        case SessionLogger::Category::kError:   return "error.log";
+        case SessionLogger::Category::kSession: return "session.log";
+        case SessionLogger::Category::kProfile: return "profile.log";
         default:                               return "unknown.log";
         }
     }
@@ -36,13 +36,13 @@ namespace {
     /// <returns>表記（"INPUT" 等）</returns>
     const char* CategoryTag(SessionLogger::Category c) {
         switch (c) {
-        case SessionLogger::Category::Input:   return "INPUT";
-        case SessionLogger::Category::State:   return "STATE";
-        case SessionLogger::Category::Event:   return "EVENT";
-        case SessionLogger::Category::Gfx:     return "GFX";
-        case SessionLogger::Category::Error:   return "ERROR";
-        case SessionLogger::Category::Session: return "SESSION";
-        case SessionLogger::Category::Profile: return "PROFILE";
+        case SessionLogger::Category::kInput:   return "INPUT";
+        case SessionLogger::Category::kState:   return "STATE";
+        case SessionLogger::Category::kEvent:   return "EVENT";
+        case SessionLogger::Category::kGfx:     return "GFX";
+        case SessionLogger::Category::kError:   return "ERROR";
+        case SessionLogger::Category::kSession: return "SESSION";
+        case SessionLogger::Category::kProfile: return "PROFILE";
         default:                               return "UNKNOWN";
         }
     }
@@ -52,12 +52,12 @@ namespace {
     /// <returns>表記（"INFO" 等）</returns>
     const char* LevelTag(SessionLogger::Level l) {
         switch (l) {
-        case SessionLogger::Level::Critical: return "CRITICAL";
-        case SessionLogger::Level::Error:    return "ERROR";
-        case SessionLogger::Level::Warn:     return "WARN";
-        case SessionLogger::Level::Info:     return "INFO";
-        case SessionLogger::Level::Debug:    return "DEBUG";
-        case SessionLogger::Level::Trace:    return "TRACE";
+        case SessionLogger::Level::kCritical: return "CRITICAL";
+        case SessionLogger::Level::kError:    return "ERROR";
+        case SessionLogger::Level::kWarn:     return "WARN";
+        case SessionLogger::Level::kInfo:     return "INFO";
+        case SessionLogger::Level::kDebug:    return "DEBUG";
+        case SessionLogger::Level::kTrace:    return "TRACE";
         default:                             return "?";
         }
     }
@@ -93,8 +93,8 @@ namespace {
 }
 
 SessionLogger* SessionLogger::GetInstance() {
-    static SessionLogger instance;
-    return &instance;
+    static SessionLogger sInstance;
+    return &sInstance;
 }
 
 SessionLogger::~SessionLogger() {
@@ -111,14 +111,14 @@ void SessionLogger::Initialize() {
     // Critical だけに絞ると「なぜ落ちたのか」がログに残らず原因究明ができないため、
     // 頻度の低い Error までは配布ビルドでも記録する。
 #ifdef _DEBUG
-    const Level defaultLevel = Level::Trace;
+    const Level defaultLevel = Level::kTrace;
 #else
-    const Level defaultLevel = Level::Error;
+    const Level defaultLevel = Level::kError;
 #endif
     minLevels_.fill(defaultLevel);
 #ifdef USE_PEPPER
     // PEPPER の区間集計（TRACE）は計測用ビルド（Development）でも残す。Release は USE_PEPPER 未定義なので影響なし
-    minLevels_[static_cast<size_t>(Category::Profile)] = Level::Trace;
+    minLevels_[static_cast<size_t>(Category::kProfile)] = Level::kTrace;
 #endif
 
     sessionDir_ = std::string("Logs/") + FolderStamp();

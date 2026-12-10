@@ -38,10 +38,10 @@ struct PrimitivePrefabParams {
 	bool    uvFlipV = false;
 
 	// ビルボード
-	BillboardMode billboardMode = BillboardMode::None;
+	BillboardMode billboardMode = BillboardMode::kNone;
 
 	// 時間グループ
-	TimeGroup timeGroup = TimeGroup::World;
+	TimeGroup timeGroup = TimeGroup::kWorld;
 
 	// 形状パラメータ（種類に応じて使用するものが変わる）
 	PrimitiveGenerator::RingParams     ringParams{};

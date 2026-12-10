@@ -29,11 +29,11 @@ namespace {
 // .skel の Joint 1 個ぶん（172 バイト）
 struct SkelJoint {
     char       name[kJointNameLength];
-    int32_t    parent_index;
-    Matrix4x4  inverse_bind_matrix;
-    Vector3    bind_translation;
-    Vector4    bind_rotation;
-    Vector3    bind_scale;
+    int32_t    parentIndex;
+    Matrix4x4  inverseBindMatrix;
+    Vector3    bindTranslation;
+    Vector4    bindRotation;
+    Vector3    bindScale;
 };
 
 /// <summary>.skel（v1）を読んでフラットなジョイント配列を返す</summary>
@@ -84,10 +84,10 @@ Node BuildNodeTreeFromSkel(const std::vector<SkelJoint>& joints)
     for (size_t i = 0; i < joints.size(); ++i) {
         const auto& j = joints[i];
         tempNodes[i].name = std::string(j.name);
-        tempNodes[i].transform.translate = j.bind_translation;
-        tempNodes[i].transform.rotate = { j.bind_rotation.x, j.bind_rotation.y,
-                                          j.bind_rotation.z, j.bind_rotation.w };
-        tempNodes[i].transform.scale = j.bind_scale;
+        tempNodes[i].transform.translate = j.bindTranslation;
+        tempNodes[i].transform.rotate = { j.bindRotation.x, j.bindRotation.y,
+                                          j.bindRotation.z, j.bindRotation.w };
+        tempNodes[i].transform.scale = j.bindScale;
         tempNodes[i].localMatrix = MakeAffineMatrix(
             tempNodes[i].transform.scale,
             tempNodes[i].transform.rotate,
@@ -99,7 +99,7 @@ Node BuildNodeTreeFromSkel(const std::vector<SkelJoint>& joints)
     //   自分の中に集約済みになっている
     int rootIdx = -1;
     for (int i = static_cast<int>(joints.size()) - 1; i >= 0; --i) {
-        int parent = joints[i].parent_index;
+        int parent = joints[i].parentIndex;
         if (parent < 0) {
             rootIdx = i;
         } else {
@@ -145,9 +145,9 @@ Animation ReadAnimFile(const std::string& animPath)
 
     // Channel テーブルを全部読み込む
     struct ChannelHeader {
-        char     joint_name[kJointNameLength];
-        uint32_t t_count, r_count, s_count;
-        uint32_t t_offset, r_offset, s_offset;
+        char     jointName[kJointNameLength];
+        uint32_t tCount, rCount, sCount;
+        uint32_t tOffset, rOffset, sOffset;
     };
     std::vector<ChannelHeader> channelHeaders(channelCount);
     h.Seek(channelsOffset);
@@ -155,28 +155,28 @@ Animation ReadAnimFile(const std::string& animPath)
 
     // 各チャンネルのキーフレームを読み込む
     for (const auto& ch : channelHeaders) {
-        std::string jointName(ch.joint_name);
+        std::string jointName(ch.jointName);
         NodeAnimation& na = anim.nodeAnimations[jointName];
 
-        na.translate.keyframes.resize(ch.t_count);
-        h.Seek(ch.t_offset);
-        for (uint32_t i = 0; i < ch.t_count; ++i) {
+        na.translate.keyframes.resize(ch.tCount);
+        h.Seek(ch.tOffset);
+        for (uint32_t i = 0; i < ch.tCount; ++i) {
             float t; Vector3 v;
             h.Read(&t, kFieldSize);
             h.Read(&v, sizeof(Vector3));
             na.translate.keyframes[i] = { t, v };
         }
-        na.rotate.keyframes.resize(ch.r_count);
-        h.Seek(ch.r_offset);
-        for (uint32_t i = 0; i < ch.r_count; ++i) {
+        na.rotate.keyframes.resize(ch.rCount);
+        h.Seek(ch.rOffset);
+        for (uint32_t i = 0; i < ch.rCount; ++i) {
             float t; float q[4];
             h.Read(&t, kFieldSize);
             h.Read(q, sizeof(q));
             na.rotate.keyframes[i] = { t, Quaternion(q[0], q[1], q[2], q[3]) };
         }
-        na.scale.keyframes.resize(ch.s_count);
-        h.Seek(ch.s_offset);
-        for (uint32_t i = 0; i < ch.s_count; ++i) {
+        na.scale.keyframes.resize(ch.sCount);
+        h.Seek(ch.sOffset);
+        for (uint32_t i = 0; i < ch.sCount; ++i) {
             float t; Vector3 v;
             h.Read(&t, kFieldSize);
             h.Read(&v, sizeof(Vector3));
@@ -192,8 +192,8 @@ Animation ReadAnimFile(const std::string& animPath)
 
 AnimatedMeshCache* AnimatedMeshCache::GetInstance()
 {
-    static AnimatedMeshCache instance;
-    return &instance;
+    static AnimatedMeshCache sInstance;
+    return &sInstance;
 }
 
 void AnimatedMeshCache::Finalize()
@@ -326,16 +326,16 @@ std::shared_ptr<AnimatedMeshData> AnimatedMeshCache::LoadCPU(const std::string& 
     data->jointInverseBindMatrices.reserve(skelJoints.size());
     data->jointNames.reserve(skelJoints.size());
     for (const auto& j : skelJoints) {
-        data->jointInverseBindMatrices.push_back(j.inverse_bind_matrix);
+        data->jointInverseBindMatrices.push_back(j.inverseBindMatrix);
         data->jointNames.emplace_back(j.name);
     }
 
     // --- スキニングデータを per-vertex から per-joint (skinClusterData) に展開 ---
     // DStorage 経路ではこの中間表現は不要（SkinCluster が pack の skin セクションを直接読む）
     if (!data->useDirectStorage && hasSkinning && !skelJoints.empty()) {
-        // 一頂点あたり (joint_indices[4], weights[4]) = 32 バイト
+        // 一頂点あたり (jointIndices[4], weights[4]) = 32 バイト
         struct SkinVertex {
-            uint32_t joint_indices[kSkinInfluenceCount];
+            uint32_t jointIndices[kSkinInfluenceCount];
             float    weights[kSkinInfluenceCount];
         };
         std::vector<SkinVertex> skinData(vertexCount);
@@ -348,13 +348,13 @@ std::shared_ptr<AnimatedMeshData> AnimatedMeshCache::LoadCPU(const std::string& 
                 if (w <= 0.0f) {
                     continue;
                 }
-                uint32_t jointIdx = skinData[v].joint_indices[k];
+                uint32_t jointIdx = skinData[v].jointIndices[k];
                 if (jointIdx >= skelJoints.size()) {
                     continue;
                 }
                 const std::string jointName(skelJoints[jointIdx].name);
                 auto& jwd = modelData.skinClusterData[jointName];
-                jwd.inverseBindPoseMatrix = skelJoints[jointIdx].inverse_bind_matrix;
+                jwd.inverseBindPoseMatrix = skelJoints[jointIdx].inverseBindMatrix;
                 jwd.vertexWeights.push_back({ w, v });
             }
         }

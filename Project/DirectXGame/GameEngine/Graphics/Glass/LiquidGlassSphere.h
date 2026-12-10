@@ -205,8 +205,8 @@ private:
 		float   padding0 = 0.0f;
 	};
 	struct TransformForGPU {
-		Matrix4x4 WVP;
-		Matrix4x4 World;
+		Matrix4x4 wvp;
+		Matrix4x4 world;
 	};
 
 	/// <summary>ルートシグネチャを作る（[0]=VS b0 変換 / [1]=PS b0 Params / [2]=PS b1 平行光源（CBV）、[3]=PS t0 環境 cubemap / [4]=PS t1 波紋の高さ（テーブル）、s0=ラップ / s1=クランプ）</summary>

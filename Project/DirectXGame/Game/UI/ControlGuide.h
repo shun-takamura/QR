@@ -19,8 +19,8 @@ struct UIPointer;
 class ControlGuide {
 public:
 	enum class Result {
-		None,
-		Closed,
+		kNone,
+		kClosed,
 	};
 
 	/// <summary>先頭のページで開く。開くたびに JSON を読み直す（文面を書き換えたら次に開いたときに反映される）</summary>

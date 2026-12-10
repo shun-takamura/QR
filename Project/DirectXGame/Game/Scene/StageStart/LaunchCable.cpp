@@ -63,23 +63,23 @@ void LaunchCable::Initialize() {
 	MeshData data;
 	data.vertices.resize(kVertexCount);
 	for (auto& v : data.vertices) v.color = { 1.0f, 1.0f, 1.0f, 1.0f };
-	const uint32_t S = static_cast<uint32_t>(kSides);
+	const uint32_t sideCount = static_cast<uint32_t>(kSides);
 	for (uint32_t i = 0; i + 1 < static_cast<uint32_t>(kPointCount); ++i) {
-		for (uint32_t s = 0; s < S; ++s) {
-			const uint32_t a = i * S + s;
-			const uint32_t b = i * S + (s + 1) % S;
-			const uint32_t c = (i + 1) * S + s;
-			const uint32_t d = (i + 1) * S + (s + 1) % S;
+		for (uint32_t s = 0; s < sideCount; ++s) {
+			const uint32_t a = i * sideCount + s;
+			const uint32_t b = i * sideCount + (s + 1) % sideCount;
+			const uint32_t c = (i + 1) * sideCount + s;
+			const uint32_t d = (i + 1) * sideCount + (s + 1) % sideCount;
 			data.indices.insert(data.indices.end(), { a, c, b, b, c, d });
 		}
 	}
 	// 両端のふた（パージした後の端が見える）
 	const uint32_t startCap = static_cast<uint32_t>(kRingVertexCount);
 	const uint32_t endCap = startCap + 1;
-	const uint32_t last = static_cast<uint32_t>(kPointCount - 1) * S;
-	for (uint32_t s = 0; s < S; ++s) {
-		data.indices.insert(data.indices.end(), { startCap, (s + 1) % S, s });
-		data.indices.insert(data.indices.end(), { endCap, last + s, last + (s + 1) % S });
+	const uint32_t last = static_cast<uint32_t>(kPointCount - 1) * sideCount;
+	for (uint32_t s = 0; s < sideCount; ++s) {
+		data.indices.insert(data.indices.end(), { startCap, (s + 1) % sideCount, s });
+		data.indices.insert(data.indices.end(), { endCap, last + s, last + (s + 1) % sideCount });
 	}
 	mesh_ = std::make_unique<PrimitiveMesh>();
 	mesh_->Initialize(data);

@@ -12,7 +12,7 @@ public:
 	~BossRetryState() = default;
 
 
-	/// <summary>ボス戦（Phase::Boss）突入時に呼ぶ：以後のリトライで使うスナップショットを保存する</summary>
+	/// <summary>ボス戦（Phase::kBoss）突入時に呼ぶ：以後のリトライで使うスナップショットを保存する</summary>
 	/// <param name="playerHP">自機の HP</param>
 	/// <param name="specialGauge">必殺技ゲージ</param>
 	void SaveCheckpoint(int playerHP, float specialGauge) {

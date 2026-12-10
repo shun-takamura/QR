@@ -9,7 +9,7 @@
 /// 既存 BossAttackCommand（雑魚パイプ側・縦スライス版）の中身を移植したもの。
 /// </summary>
 class BossAttackRanged : public BossActionState {
-	enum class Phase { Telegraph, Active, Recover, Done };
+	enum class Phase { kTelegraph, kActive, kRecover, kDone };
 
 public:
 	/// <summary>遠距離攻撃を作る</summary>
@@ -24,7 +24,7 @@ public:
 	/// <summary>予兆から始める（タイマーを 0 に、自機の方を向く）</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnEnter(BossStateContext& ctx) override {
-		phase_ = Phase::Telegraph;
+		phase_ = Phase::kTelegraph;
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
 	}
@@ -36,27 +36,27 @@ public:
 		ctx.billboardToPlayer = true;
 		timer_ += dt;
 
-		if (phase_ == Phase::Telegraph) {
+		if (phase_ == Phase::kTelegraph) {
 			SetBossTelegraphTint(ctx, kBossBarrageTelegraphTint, timer_, telegraphTime_);
 			// 予兆（攻撃なし）。将来ここで telegraph エフェクトを鳴らす。
 			if (timer_ >= telegraphTime_) {
 				FireAtPlayer(ctx);
-				phase_ = Phase::Active;
+				phase_ = Phase::kActive;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Active) {
-			phase_ = Phase::Recover;
+		} else if (phase_ == Phase::kActive) {
+			phase_ = Phase::kRecover;
 			timer_ = 0.0f;
-		} else if (phase_ == Phase::Recover) {
+		} else if (phase_ == Phase::kRecover) {
 			if (timer_ >= params_.recoverTime) {
-				phase_ = Phase::Done;
+				phase_ = Phase::kDone;
 			}
 		}
 	}
 
 	/// <summary>遠距離攻撃が終わったか</summary>
 	/// <returns>硬直まで終わったら true</returns>
-	bool IsFinished() const override { return phase_ == Phase::Done; }
+	bool IsFinished() const override { return phase_ == Phase::kDone; }
 
 private:
 	// これより自機に近いときは撃たない（向きが決まらない）[m]
@@ -83,7 +83,7 @@ private:
 		ctx.scene->SpawnEnemyBullet(*bp, d, -1.0f, -1.0f, "EnemyBullet", ctx.player);
 	}
 
-	Phase phase_         = Phase::Telegraph;
+	Phase phase_         = Phase::kTelegraph;
 	float timer_         = 0.0f;
 	float telegraphTime_ = 1.2f;
 	BossRangedParams params_; // 調整値（BossAttack.json の actions.Ranged）

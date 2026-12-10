@@ -122,7 +122,7 @@ bool FlightUnitMobility::Activate() {
 		return false;
 	}
 	// ほかの演出が World を握っている間は出さない（ジャスト回避・必殺技・Aim オーサリング）
-	if (host_->GetTimeScale(TimeGroup::World) < kNormalTimeScale) {
+	if (host_->GetTimeScale(TimeGroup::kWorld) < kNormalTimeScale) {
 		return false;
 	}
 	active_ = true;
@@ -137,7 +137,7 @@ void FlightUnitMobility::Cancel(bool restoreTime) {
 	active_ = false;
 	timer_ = 0.0f;
 	if (restoreTime && host_) {
-		host_->SetTimeScale(TimeGroup::World, 1.0f);
+		host_->SetTimeScale(TimeGroup::kWorld, 1.0f);
 	}
 }
 
@@ -171,7 +171,7 @@ void FlightUnitMobility::Update(float dt, bool canAct) {
 	if (easeOut_ > kMinSeconds && d - timer_ < easeOut_) {
 		k = (std::min)(k, (d - timer_) / easeOut_);
 	}
-	host_->SetTimeScale(TimeGroup::World, 1.0f + (slowWorld_ - 1.0f) * k);
+	host_->SetTimeScale(TimeGroup::kWorld, 1.0f + (slowWorld_ - 1.0f) * k);
 }
 
 template <class Self, class Visitor>

@@ -31,7 +31,7 @@ void EffectPaletteWindow::OnDraw() {
         ImGui::Selectable(label, false);
         if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
             EffectComponentDropPayload payload{};
-            payload.kind = static_cast<int>(EffectComponentEditable::Kind::Primitive);
+            payload.kind = static_cast<int>(EffectComponentEditable::Kind::kPrimitive);
             payload.meshType = meshType;
             ImGui::SetDragDropPayload(EFFECT_COMP_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
             ImGui::TextUnformatted(label);
@@ -55,7 +55,7 @@ void EffectPaletteWindow::OnDraw() {
         ImGui::PopID();
         };
 
-    // meshType の順番は EffectDef.h / EffectComponentEditable の MeshTypeNames に対応
+    // meshType の順番は EffectDef.h / EffectComponentEditable の kMeshTypeNames に対応
     const char* meshTypeNames[] = { "Plane", "Box", "Sphere", "Ring", "Cylinder", "Helix", "Beam", "Lightning", "Hemisphere", "Frame" };
     ImGui::SeparatorText("Primitive");
     for (int i = 0; i < IM_ARRAYSIZE(meshTypeNames); ++i) {
@@ -63,9 +63,9 @@ void EffectPaletteWindow::OnDraw() {
     }
 
     ImGui::SeparatorText("Other");
-    kindSource("Particle", EffectComponentEditable::Kind::Particle);
-    kindSource("Light",    EffectComponentEditable::Kind::Light);
-    kindSource("Sound",    EffectComponentEditable::Kind::Sound);
+    kindSource("Particle", EffectComponentEditable::Kind::kParticle);
+    kindSource("Light",    EffectComponentEditable::Kind::kLight);
+    kindSource("Sound",    EffectComponentEditable::Kind::kSound);
 
     // Ribbon は動き方（Trail / Beam）を meshType に載せる
     ImGui::SeparatorText("Ribbon");
@@ -74,7 +74,7 @@ void EffectPaletteWindow::OnDraw() {
         ImGui::Selectable(label, false);
         if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
             EffectComponentDropPayload payload{};
-            payload.kind = static_cast<int>(EffectComponentEditable::Kind::Ribbon);
+            payload.kind = static_cast<int>(EffectComponentEditable::Kind::kRibbon);
             payload.meshType = mode;
             ImGui::SetDragDropPayload(EFFECT_COMP_DROP_PAYLOAD_TYPE, &payload, sizeof(payload));
             ImGui::TextUnformatted(label);
@@ -82,8 +82,8 @@ void EffectPaletteWindow::OnDraw() {
         }
         ImGui::PopID();
         };
-    ribbonSource("Trail (弾の尾)", EffectRibbonMode::Trail);
-    ribbonSource("Beam (ビーム)",  EffectRibbonMode::Beam);
+    ribbonSource("Trail (弾の尾)", EffectRibbonMode::kTrail);
+    ribbonSource("Beam (ビーム)",  EffectRibbonMode::kBeam);
 #endif
 }
 

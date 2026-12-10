@@ -168,11 +168,11 @@ void EtherState::OnImGui() {
 #ifdef _DEBUG
 	// 本番は HUB の賭ける画面（§4.7）。ここはデバッグで直接決める
 	ImGui::Text("Hand %.1f  Bet %.1f  Difficulty %.2f  Placed %d", hand_, bet_, difficulty_, betPlaced_ ? 1 : 0);
-	static float betDifficulty = kMidPurity;
-	ImGui::SliderFloat("Purity##EtherStateBet", &betDifficulty, difficultyMin_, difficultyMax_, "%.1f");
+	static float sBetDifficulty = kMidPurity;
+	ImGui::SliderFloat("Purity##EtherStateBet", &sBetDifficulty, difficultyMin_, difficultyMax_, "%.1f");
 	ImGui::SameLine();
 	if (ImGui::Button("Place Bet##EtherState")) {
-		PlaceBet(betDifficulty);
+		PlaceBet(sBetDifficulty);
 	}
 	ImGui::DragFloat("Bet##EtherState", &bet_, 1.0f, 0.0f, CostOf(difficultyMax_));
 	ImGui::SliderFloat("Difficulty##EtherState", &difficulty_, difficultyMin_, difficultyMax_);

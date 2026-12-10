@@ -18,9 +18,9 @@ class LineRenderer {
 public:
     // 描画対象パス。Scene と EffectEditor で頂点バッファ・CB を分けるため。
     enum class Pass {
-        Main,
-        Preview,
-        Count,
+        kMain,
+        kPreview,
+        kCount,
     };
 
     /// <summary>シングルトンを返す</summary>
@@ -36,18 +36,18 @@ public:
     /// <summary>パスのカメラを設定する（描画前に呼ぶ）</summary>
     /// <param name="camera">ViewProjection を取るカメラ</param>
     /// <param name="pass">対象のパス</param>
-    void SetCamera(Camera* camera, Pass pass = Pass::Main) { passes_[static_cast<int>(pass)].camera = camera; }
+    void SetCamera(Camera* camera, Pass pass = Pass::kMain) { passes_[static_cast<int>(pass)].camera = camera; }
 
     /// <summary>線を1本追加する（毎フレーム呼ぶ→Draw→自動クリア）。上限を超えた分は捨てて 1 回だけ警告する</summary>
     /// <param name="start">始点のワールド座標</param>
     /// <param name="end">終点のワールド座標</param>
     /// <param name="color">線の色</param>
     /// <param name="pass">積むパス</param>
-    void AddLine(const Vector3& start, const Vector3& end, const Vector4& color, Pass pass = Pass::Main);
+    void AddLine(const Vector3& start, const Vector3& end, const Vector4& color, Pass pass = Pass::kMain);
 
     /// <summary>たまった線をまとめて描画してクリア（カメラ未設定なら描かずにクリア）</summary>
     /// <param name="pass">描くパス</param>
-    void Draw(Pass pass = Pass::Main);
+    void Draw(Pass pass = Pass::kMain);
 
 private:
     LineRenderer() = default;
@@ -91,7 +91,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
 
-    PassState passes_[static_cast<int>(Pass::Count)];
+    PassState passes_[static_cast<int>(Pass::kCount)];
 };
 
 } // namespace ArcanaEngine

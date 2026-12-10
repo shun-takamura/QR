@@ -54,7 +54,7 @@ private:
 	struct GrayscaleParamsCB
 	{
 		float intensity = 1.0f;  // offset: 0
-		float _padding[3];       // offset: 4-15（16バイトアライメント）
+		float padding[3];       // offset: 4-15（16バイトアライメント）
 	};
 
 	float intensity_ = 1.0f;

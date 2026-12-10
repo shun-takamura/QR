@@ -15,8 +15,8 @@ namespace {
 
 SoundManager* SoundManager::GetInstance()
 {
-    static SoundManager instance;
-    return &instance;
+    static SoundManager sInstance;
+    return &sInstance;
 }
 
 void SoundManager::Initialize()

@@ -65,7 +65,7 @@ public:
 	/// <param name="camera">ボス戦で動かすシーンのカメラ</param>
 	void Initialize(IBossStageHost* host, ArcanaEngine::Camera* camera);
 
-	/// <summary>Phase::Boss 突入時に1回：ボス本体をスポーンし、ボスAIコントローラを登録、プレイヤーを地上開始位置へ</summary>
+	/// <summary>Phase::kBoss 突入時に1回：ボス本体をスポーンし、ボスAIコントローラを登録、プレイヤーを地上開始位置へ</summary>
 	void Enter();
 	/// <summary>Boss フェーズ中に毎フレーム：ボスAI（敵コントローラ）更新＋撃破掃除＋ボス生存監視（倒れたボスが残っている間は回さない）</summary>
 	/// <param name="worldDt">世界の経過時間 [秒]</param>
@@ -131,7 +131,7 @@ public:
 	/// 通常カメラへ制御を返す瞬間に呼ぶことで、古い角度への瞬間戻りを防ぐ（距離は camDistance_ に即切替）。
 	/// </summary>
 	void SyncYawPitchFromCamera();
-	// ----- 着陸（Phase::Landing）：谷の出口から海の上の闘技場へ飛んで降りる -----
+	// ----- 着陸（Phase::kLanding）：谷の出口から海の上の闘技場へ飛んで降りる -----
 	/// <summary>
 	/// 着陸を始める。今のカメラと自機の位置から、ボス戦の最初のカメラ・自機の開始位置までを曲線でつなぐ。
 	/// カメラと自機の位置はこのクラスが書く（自機の向きは GetLandingPlayerYaw をホストが適用）。
@@ -139,7 +139,7 @@ public:
 	void BeginLanding();
 	/// <summary>着陸を進める（カメラと自機を曲線に沿って動かす）</summary>
 	/// <param name="dt">経過時間 [秒]</param>
-	/// <returns>終わったら true（ホストは Phase::Boss へ）</returns>
+	/// <returns>終わったら true（ホストは Phase::kBoss へ）</returns>
 	bool UpdateLanding(float dt);
 	/// <summary>着陸の途中か</summary>
 	/// <returns>途中なら true</returns>
@@ -189,7 +189,7 @@ public:
 	ArcanaEngine::IImGuiEditable* GetBossEntity() const { return boss_; }
 	/// <summary>カメラがロックオンのモードか</summary>
 	/// <returns>LockOn なら true</returns>
-	bool IsLockOn() const { return camMode_ == BossCamMode::LockOn; }
+	bool IsLockOn() const { return camMode_ == BossCamMode::kLockOn; }
 	/// <summary>ボスにエイムが合っているか（ロックオン中は常に。フリーは画面中央の視線がボスの体に乗っている時）</summary>
 	/// <returns>合っていれば true</returns>
 	bool IsAimingAtBoss() const;
@@ -286,8 +286,8 @@ private:
 	float   bossForward_ = 12.0f;  // アリーナ中心から +Z にこの距離
 
 	// ----- カメラ（プレイヤー周回・yaw/pitch 駆動の3モード）-----
-	enum class BossCamMode { Free, LockOn };
-	BossCamMode camMode_ = BossCamMode::Free;
+	enum class BossCamMode { kFree, kLockOn };
+	BossCamMode camMode_ = BossCamMode::kFree;
 	float camYaw_   = 0.0f;   // 周回方位角（rad）。カメラ forward の水平向き
 	float camPitch_ = 0.15f;  // 俯角（rad）。下向き＋
 	// 一瞬スナップ（ターゲットカメラ）

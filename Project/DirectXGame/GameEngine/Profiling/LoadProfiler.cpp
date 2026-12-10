@@ -32,8 +32,8 @@ double LoadProfiler::BenchResult::ThroughputMBps() const {
 }
 
 LoadProfiler* LoadProfiler::GetInstance() {
-	static LoadProfiler instance;
-	return &instance;
+	static LoadProfiler sInstance;
+	return &sInstance;
 }
 
 double LoadProfiler::NowMs() {
@@ -152,12 +152,12 @@ void LoadProfiler::LogSummary() const {
 	// profile.log（P.E.P.P.E.R.）にも key=value 形式で残す。フレーム区間の PROFILE 行とは別の LOAD 行
 	auto& logger = *SessionLogger::GetInstance();
 	for (const PhaseRecord& p : phases_) {
-		logger.Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+		logger.Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 			std::format("LOAD kind=phase name={} wall_ms={:.2f} cpu_ms={:.2f} cpu_mcycles={:.1f}",
 				p.name, p.wallMs, p.cpuMs, static_cast<double>(p.cpuCycles) / kCyclesPerMegaCycle));
 	}
 	for (const BenchResult& r : benchResults_) {
-		logger.Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+		logger.Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 			std::format("LOAD kind=bench config={} mode={} textures={} disk_mb={:.2f} raw_mb={:.2f} wall_ms={:.2f} cpu_ms={:.2f} cpu_mcycles={:.1f} throughput_mbps={:.1f}",
 				BuildConfigName(), r.mode, r.textureCount,
 				static_cast<double>(r.diskBytes) / kBytesPerMB, static_cast<double>(r.rawBytes) / kBytesPerMB,

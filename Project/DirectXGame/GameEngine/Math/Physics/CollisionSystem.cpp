@@ -20,18 +20,18 @@ namespace {
 
 	// エンティティポインタ → コライダー。
 	// 破棄時に Unregister で除去するため dangling/ポインタ再利用のエイリアスは起きない。
-	std::unordered_map<const IImGuiEditable*, Collider> g_colliders;
+	std::unordered_map<const IImGuiEditable*, Collider> gColliders;
 }
 
-CollisionHostHooks CollisionSystem::hostHooks_{};
+CollisionHostHooks CollisionSystem::sHostHooks{};
 
 CollisionSystem* CollisionSystem::GetInstance() {
-	static CollisionSystem instance;
-	return &instance;
+	static CollisionSystem sInstance;
+	return &sInstance;
 }
 
 void CollisionSystem::SetHostHooks(const CollisionHostHooks& hooks) {
-	hostHooks_ = hooks;
+	sHostHooks = hooks;
 }
 
 void CollisionSystem::Register(IImGuiEditable* e) {
@@ -49,20 +49,20 @@ void CollisionSystem::Unregister(IImGuiEditable* e) {
 	if (it != entities_.end()) {
 		entities_.erase(it);
 	}
-	g_colliders.erase(e);
+	gColliders.erase(e);
 }
 
 Collider& CollisionSystem::ColliderOf(IImGuiEditable* e) {
-	return g_colliders[e];
+	return gColliders[e];
 }
 
 bool CollisionSystem::Has(IImGuiEditable* e) const {
-	return g_colliders.find(e) != g_colliders.end();
+	return gColliders.find(e) != gColliders.end();
 }
 
 void CollisionSystem::Clear() {
 	entities_.clear();
-	g_colliders.clear();
+	gColliders.clear();
 }
 
 void CollisionSystem::Update() {
@@ -83,7 +83,7 @@ void CollisionSystem::Update() {
 			continue;
 		}
 
-		const int layerA = hostHooks_.getLayer ? hostHooks_.getLayer(a) : 0;
+		const int layerA = sHostHooks.getLayer ? sHostHooks.getLayer(a) : 0;
 
 		CollisionGeometry::WorldData wA;
 		if (!CollisionGeometry::TryGetWorldData(a, ca, wA)) {
@@ -100,10 +100,10 @@ void CollisionSystem::Update() {
 				continue;
 			}
 
-			const int layerB = hostHooks_.getLayer ? hostHooks_.getLayer(b) : 0;
+			const int layerB = sHostHooks.getLayer ? sHostHooks.getLayer(b) : 0;
 
 			// ルール未配線なら全ペアを判定する
-			if (hostHooks_.shouldCollide && !hostHooks_.shouldCollide(layerA, layerB)) {
+			if (sHostHooks.shouldCollide && !sHostHooks.shouldCollide(layerA, layerB)) {
 				continue;
 			}
 
@@ -117,8 +117,8 @@ void CollisionSystem::Update() {
 				cb.isCollidingThisFrame = true;
 
 				// ゲーム側の結果処理（ダメージ交換など）
-				if (hostHooks_.onHit) {
-					hostHooks_.onHit(a, b);
+				if (sHostHooks.onHit) {
+					sHostHooks.onHit(a, b);
 				}
 
 				if (ca.onCollision) {
@@ -157,23 +157,23 @@ void CollisionSystem::DrawDebug() {
 		Vector4 color;
 		if (c.isCollidingThisFrame) {
 			color = kCollidingColor;
-		} else if (hostHooks_.getLayerColor) {
-			const int layer = hostHooks_.getLayer ? hostHooks_.getLayer(e) : 0;
+		} else if (sHostHooks.getLayerColor) {
+			const int layer = sHostHooks.getLayer ? sHostHooks.getLayer(e) : 0;
 			float r, g, b, a;
-			hostHooks_.getLayerColor(layer, r, g, b, a);
+			sHostHooks.getLayerColor(layer, r, g, b, a);
 			color = { r, g, b, 1.0f };
 		} else {
 			color = kDefaultColliderColor;
 		}
 
 		switch (c.shape) {
-		case ColliderShape::Sphere:
+		case ColliderShape::kSphere:
 			DebugDraw::Sphere(w.center, c.radius, color, kDebugShapeSegments);
 			break;
-		case ColliderShape::OBB:
+		case ColliderShape::kOBB:
 			DebugDraw::OBB(w.center, w.axes, c.halfExtents, color);
 			break;
-		case ColliderShape::Capsule:
+		case ColliderShape::kCapsule:
 			DebugDraw::Capsule(w.center, w.axes, c.capsuleHeight, c.capsuleRadius, color, kDebugShapeSegments);
 			break;
 		}

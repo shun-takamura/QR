@@ -33,9 +33,9 @@ namespace {
 	/// <returns>緩急をかけた進み 0〜1</returns>
 	float ApplyEase(HubCameraTrack::Ease ease, float t) {
 		switch (ease) {
-		case HubCameraTrack::Ease::InOut: return Easing::SmoothStep01(t);
-		case HubCameraTrack::Ease::In:    return t * t;
-		case HubCameraTrack::Ease::Out:   return 1.0f - (1.0f - t) * (1.0f - t);
+		case HubCameraTrack::Ease::kInOut: return Easing::SmoothStep01(t);
+		case HubCameraTrack::Ease::kIn:    return t * t;
+		case HubCameraTrack::Ease::kOut:   return 1.0f - (1.0f - t) * (1.0f - t);
 		default:                          return t;
 		}
 	}

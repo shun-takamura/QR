@@ -147,25 +147,25 @@ void CatapultFacility::Finalize() {
 }
 
 void CatapultFacility::ResetLaunchState() {
-	readyPhase_ = ReadyPhase::Unable;
+	readyPhase_ = ReadyPhase::kUnable;
 	readyTime_ = 0.0f;
 }
 
 void CatapultFacility::BeginReadySequence() {
-	if (readyPhase_ != ReadyPhase::Unable) {
+	if (readyPhase_ != ReadyPhase::kUnable) {
 		return;
 	}
-	readyPhase_ = ReadyPhase::Sweeping;
+	readyPhase_ = ReadyPhase::kSweeping;
 	readyTime_ = 0.0f;
 }
 
 void CatapultFacility::AdvanceReadySequence(float deltaTime) {
-	if (readyPhase_ != ReadyPhase::Sweeping) {
+	if (readyPhase_ != ReadyPhase::kSweeping) {
 		return;
 	}
 	readyTime_ += deltaTime;
 	if (readyTime_ >= ReadySequenceSeconds()) {
-		readyPhase_ = ReadyPhase::Ready;
+		readyPhase_ = ReadyPhase::kReady;
 	}
 }
 
@@ -178,15 +178,15 @@ float CatapultFacility::ReadySequenceSeconds() const {
 
 float CatapultFacility::GetSweepFrontZ() const {
 	switch (readyPhase_) {
-	case ReadyPhase::Unable: return -kNeverReadyTime;
-	case ReadyPhase::Ready:  return geometry_.catapultTunnelEndZ;
+	case ReadyPhase::kUnable: return -kNeverReadyTime;
+	case ReadyPhase::kReady:  return geometry_.catapultTunnelEndZ;
 	default: break;
 	}
 	return neonSweepOriginZ_ + (std::max)(readyTime_ - neonOffSeconds_, 0.0f) * neonSweepSpeed_;
 }
 
 float CatapultFacility::NeonLevelAt(float z) const {
-	if (readyPhase_ == ReadyPhase::Ready) {
+	if (readyPhase_ == ReadyPhase::kReady) {
 		return 1.0f;
 	}
 	const float delay = neonSweepSpeed_ > kMinSweepSpeed ? (std::max)(z - neonSweepOriginZ_, 0.0f) / neonSweepSpeed_ : 0.0f;
@@ -271,7 +271,7 @@ void CatapultFacility::ApplyEmissive(float lcdScroll) {
 	const Vector3 light = Scale(lightEmissive_, lightEmissiveScale_);
 	const Vector3 neon = Scale(neonColor_, neonScale_);
 	const Vector3 ready = Scale(readyNeonColor_, readyNeonScale_);
-	const bool unable = (readyPhase_ == ReadyPhase::Unable);
+	const bool unable = (readyPhase_ == ReadyPhase::kUnable);
 	SetLcdTexture(unable ? geometry_.lcdTextureUnable : geometry_.lcdTextureReady);
 	// 発進不可なら赤ピンク。点け直し中は点き具合で 消えた（暗い地・発光なし）→ 緑
 	auto applyNeon = [&](Object3DInstance* object, const std::string& name, float level) {
@@ -403,7 +403,7 @@ void CatapultFacility::OnImGui() {
 	ImGui::DragFloat("LCD Scale", &lcdEmissiveScale_, 0.05f, 0.0f, 20.0f);
 	ImGui::SeparatorText("Ready Sequence (F4)");
 	ImGui::Text("phase = %s  t = %.2f / %.2f s  rows = %zu",
-		readyPhase_ == ReadyPhase::Unable ? "Unable" : readyPhase_ == ReadyPhase::Sweeping ? "Sweeping" : "Ready",
+		readyPhase_ == ReadyPhase::kUnable ? "Unable" : readyPhase_ == ReadyPhase::kSweeping ? "Sweeping" : "Ready",
 		readyTime_, ReadySequenceSeconds(), geometry_.neonRowMaterials.size());
 	if (ImGui::Button("Begin##ready")) { ResetLaunchState(); BeginReadySequence(); }
 	ImGui::SameLine();

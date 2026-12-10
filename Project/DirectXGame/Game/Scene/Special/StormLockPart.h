@@ -49,7 +49,7 @@ public:
 	/// <summary>終了・中断（シーンの EndSpecialMove から）。描画物は遅延削除へ回す</summary>
 	void Reset();
 	/// <summary>自機のアニメの段（PlayerAnimPart の stormLock / stormLockLock / stormLockFire へ渡す）</summary>
-	enum class PoseStage { None, Barrier, Lock, Fire, End };
+	enum class PoseStage { kNone, kBarrier, kLock, kFire, kEnd };
 	/// <summary>今の段を返す（ロックオンとチャージはまとめて Lock）</summary>
 	/// <returns>段（発動していなければ None）</returns>
 	PoseStage GetPoseStage() const;
@@ -75,11 +75,11 @@ public:
 
 private:
 	enum class Phase {
-		Idle,
-		Barrier,   // バリア展開（通常時間進行、バリア当たり判定）
-		Lockon,    // ワールド時間停止 + 順次ロックオン + チャージ
-		Fire,      // 時間停止解除 + サンダー発射
-		End,       // 終了猶予（バリア停止までの間）
+		kIdle,
+		kBarrier,   // バリア展開（通常時間進行、バリア当たり判定）
+		kLockon,    // ワールド時間停止 + 順次ロックオン + チャージ
+		kFire,      // 時間停止解除 + サンダー発射
+		kEnd,       // 終了猶予（バリア停止までの間）
 	};
 
 	// GPU が前フレームのコマンドを実行中に解放しないよう、数フレーム持ってから捨てる
@@ -171,7 +171,7 @@ private:
 	float realDt_ = 0.0f;      // このフレームの実時間（演出の回転・CB 更新用）
 	bool  finished_ = false;   // End の猶予が終わった
 
-	Phase phase_ = Phase::Idle;
+	Phase phase_ = Phase::kIdle;
 	float phaseTimer_ = 0.0f;  // 現フェーズ内の経過秒
 
 	// ----- Barrier -----

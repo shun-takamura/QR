@@ -81,9 +81,9 @@ void GlitchEffect::ShowImGui()
 		maskMode_ = static_cast<MaskMode>(mode);
 	}
 	// 呼ぶ側が時間を進めていないとき（ImGui で試すとき）も動いて見えるように
-	static bool autoTime = true;
-	ImGui::Checkbox("Auto Time##Glitch", &autoTime);
-	if (autoTime) {
+	static bool sAutoTime = true;
+	ImGui::Checkbox("Auto Time##Glitch", &sAutoTime);
+	if (sAutoTime) {
 		time_ += ImGui::GetIO().DeltaTime;
 	}
 	ImGui::SliderFloat("Band Slope##Glitch", &params_.bandSlope, -3.0f, 3.0f);
@@ -101,7 +101,7 @@ void GlitchEffect::ShowImGui()
 void GlitchEffect::ResetParams()
 {
 	intensity_ = 0.0f;
-	maskMode_ = MaskMode::Screen;
+	maskMode_ = MaskMode::kScreen;
 	params_ = Params{};
 }
 

@@ -39,14 +39,14 @@ namespace {
 /// </summary>
 class LoadoutAttachments::PreviewHost : public IFlightUnitHost {
 public:
-	Vector3 anchor{};
-	Vector3 aim{};
+	Vector3 anchor_{};
+	Vector3 aim_{};
 	// 持ち主（LoadoutAttachments）が渡すプレイの状態（装備を読む）
-	GameSession* gameSession = nullptr;
+	GameSession* gameSession_ = nullptr;
 
 	/// <summary>プレイの状態を返す（装備を読むのに使う）</summary>
 	/// <returns>持ち主から預かったプレイの状態</returns>
-	GameSession* GetGameSession() const override { return gameSession; }
+	GameSession* GetGameSession() const override { return gameSession_; }
 
 	/// <summary>自機を返す（装備画面には無い）</summary>
 	/// <returns>常に nullptr</returns>
@@ -58,13 +58,13 @@ public:
 	void SetTimeScale(TimeGroup, float) override {}
 	/// <summary>自機の体の中心を返す</summary>
 	/// <returns>持ち主が入れた anchor</returns>
-	Vector3 GetFlightUnitAnchor() const override { return anchor; }
+	Vector3 GetFlightUnitAnchor() const override { return anchor_; }
 	/// <summary>レティクルが重なっている敵を返す（装備画面には無い）</summary>
 	/// <returns>常に nullptr</returns>
 	IImGuiEditable* GetReticleTarget() const override { return nullptr; }
 	/// <summary>狙いの点を返す</summary>
 	/// <returns>持ち主が入れた aim</returns>
-	Vector3 GetReticleAimPoint() const override { return aim; }
+	Vector3 GetReticleAimPoint() const override { return aim_; }
 	/// <summary>何もしない（装備画面に敵はいない）</summary>
 	void CollectOnScreenEnemies(std::vector<IImGuiEditable*>&) override {}
 	/// <summary>敵が生きているかを返す（装備画面に敵はいない）</summary>
@@ -99,7 +99,7 @@ void LoadoutAttachments::Initialize(Object3DManager* object3DManager, SkinningCo
 
 	host_ = std::make_unique<PreviewHost>();
 	// FlightUnitPart::Initialize が装備を読むので、その前に渡す
-	host_->gameSession = gameSession_;
+	host_->gameSession_ = gameSession_;
 	flightUnit_ = std::make_unique<FlightUnitPart>();
 	flightUnit_->Initialize(host_.get(), camera, nullptr, object3DManager, dxCore);
 	flightUnit_->SetModelPreview(true);
@@ -199,8 +199,8 @@ void LoadoutAttachments::Update(AnimatedObject3DInstance* body, float deltaTime)
 	BoneSocket anchor;
 	anchor.target = body;
 	anchor.jointName = kAnchorBone;
-	host_->anchor = anchor.Position();
-	host_->aim = { host_->anchor.x, host_->anchor.y, host_->anchor.z + kAimForwardDistance * k };
+	host_->anchor_ = anchor.Position();
+	host_->aim_ = { host_->anchor_.x, host_->anchor_.y, host_->anchor_.z + kAimForwardDistance * k };
 	flightUnit_->SetModelScale(k);
 	flightUnit_->UpdateModels(body);
 
@@ -262,14 +262,14 @@ void LoadoutAttachments::DrawIdPass(DirectXCore* dxCore, Part part) {
 	if (!body_ || !body_->GetVisible()) {
 		return;
 	}
-	const bool all = part == Part::All;
-	if ((all || part == Part::MainWeapon) && weaponShown_ && weapon_) {
+	const bool all = part == Part::kAll;
+	if ((all || part == Part::kMainWeapon) && weaponShown_ && weapon_) {
 		weapon_->DrawIdPass(dxCore);
 	}
-	if ((all || part == Part::Shield) && shieldShown_ && shield_) {
+	if ((all || part == Part::kShield) && shieldShown_ && shield_) {
 		shield_->DrawIdPass(dxCore);
 	}
-	if (all || part == Part::FlightUnit) {
+	if (all || part == Part::kFlightUnit) {
 		flightUnit_->DrawModelsIdPass(dxCore);
 		wings_->DrawIdPass(dxCore);
 	}

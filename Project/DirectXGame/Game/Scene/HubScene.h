@@ -50,14 +50,14 @@ class StageStartSkip;
 class HubScene : public GameScene {
 public:
 	enum class Entry {
-		Temple,      // 回廊で待機から（タイトルから）
-		Cockpit,     // コクピットの起動から（シーン名 STAGESELECT）
-		Disembark,   // 真っ暗なコクピットから灯りを点けて降りる（⑦。SceneFactory が前のシーンで決める）
+		kTemple,      // 回廊で待機から（タイトルから）
+		kCockpit,     // コクピットの起動から（シーン名 STAGESELECT）
+		kDisembark,   // 真っ暗なコクピットから灯りを点けて降りる（⑦。SceneFactory が前のシーンで決める）
 	};
 
 	/// <summary>入口を受け取る（Initialize で入口に合わせた状態から始める）</summary>
 	/// <param name="entry">入口（神殿で待機・コクピットの起動・真っ暗なコクピットから降りる）</param>
-	explicit HubScene(Entry entry = Entry::Temple);
+	explicit HubScene(Entry entry = Entry::kTemple);
 	~HubScene() override;
 
 	/// <summary>カメラ・空・機体・神殿・リフト・コクピットの部品・器の間・機体設定を作り、調整値を読んで入口の状態から始める</summary>
@@ -103,14 +103,14 @@ private:
 	void DrawHubCockpitSections();
 
 	enum class State {
-		Entering,    // タイトルから入って、時計の門の扉の前から待機の視点まで歩く
-		Waiting,     // 足場で待機
-		Boarding,    // 乗り込み
-		Cockpit,     // コクピット（起動・ステージ選択・シャットダウン）
-		Disembarking,  // 降りる（機体に背を向けて乗るときと同じ道を戻り、振り返って待機の視点へ）
-		Descending,  // ③ ステージを決めて、機体ごとリフトで縦穴を降りる（コクピットの中の視点のまま）
-		Betting,     // 器の間でエーテルを賭けて純度を決める（19 番 §4.7。黒フェードで行き来する。シーンは切り替えない）
-		Loadout,     // 機体設定（装備画面。20 番）。コクピットから外へカメラを切り替え、神殿をノイズで消して機体と UI だけにする
+		kEntering,    // タイトルから入って、時計の門の扉の前から待機の視点まで歩く
+		kWaiting,     // 足場で待機
+		kBoarding,    // 乗り込み
+		kCockpit,     // コクピット（起動・ステージ選択・シャットダウン）
+		kDisembarking,  // 降りる（機体に背を向けて乗るときと同じ道を戻り、振り返って待機の視点へ）
+		kDescending,  // ③ ステージを決めて、機体ごとリフトで縦穴を降りる（コクピットの中の視点のまま）
+		kBetting,     // 器の間でエーテルを賭けて純度を決める（19 番 §4.7。黒フェードで行き来する。シーンは切り替えない）
+		kLoadout,     // 機体設定（装備画面。20 番）。コクピットから外へカメラを切り替え、神殿をノイズで消して機体と UI だけにする
 	};
 
 	/// <summary>タイトルへ戻る（白フェード）</summary>
@@ -181,8 +181,8 @@ private:
 	/// <returns>トランジション中でなければ true</returns>
 	bool IsGlowAllowed() const;
 
-	Entry entry_ = Entry::Temple;
-	State state_ = State::Waiting;
+	Entry entry_ = Entry::kTemple;
+	State state_ = State::kWaiting;
 
 	std::unique_ptr<ArcanaEngine::Camera> camera_;
 	std::unique_ptr<ArcanaEngine::Skybox> skybox_;

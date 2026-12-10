@@ -50,14 +50,14 @@ public:
 
 	/// <summary>ポストエフェクト（シーンを描く RenderTexture も持つ）を取得する</summary>
 	/// <returns>ポストエフェクト（初期化前は nullptr）</returns>
-	static ArcanaEngine::PostEffect* GetPostEffect() { return postEffect_.get(); }
+	static ArcanaEngine::PostEffect* GetPostEffect() { return sPostEffect.get(); }
 
 	/// <summary>
 	/// 全シーン共通の GPU パーティクル管理を取得する（EffectManager もこれを参照する）。
 	/// シーン側で個別に Initialize する必要はない
 	/// </summary>
 	/// <returns>GPU パーティクル管理（初期化前は nullptr）</returns>
-	static ArcanaEngine::GPUParticleManager* GetGPUParticleManager() { return gpuParticleManager_.get(); }
+	static ArcanaEngine::GPUParticleManager* GetGPUParticleManager() { return sGPUParticleManager.get(); }
 
 	/// <summary>キーコンフィグのオプション（精密射撃モードの hold/toggle など）を取得する</summary>
 	/// <returns>オプション</returns>
@@ -102,10 +102,10 @@ private:
 	static constexpr int32_t kDefaultRenderHeight = 1080;
 
 	// ポストエフェクト（RenderTextureも内部で管理）
-	static std::unique_ptr<ArcanaEngine::PostEffect> postEffect_;
+	static std::unique_ptr<ArcanaEngine::PostEffect> sPostEffect;
 
 	// 全シーン共通の GPU パーティクル管理
-	static std::unique_ptr<ArcanaEngine::GPUParticleManager> gpuParticleManager_;
+	static std::unique_ptr<ArcanaEngine::GPUParticleManager> sGPUParticleManager;
 
 	// キーコンフィグのオプション
 	KeyConfig::Options keyConfigOptions_;

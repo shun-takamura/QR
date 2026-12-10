@@ -25,8 +25,8 @@ namespace {
 }
 
 PrefabManager* PrefabManager::GetInstance() {
-	static PrefabManager instance;
-	return &instance;
+	static PrefabManager sInstance;
+	return &sInstance;
 }
 
 const char* PrefabManager::GetPrefabDir() {
@@ -188,7 +188,7 @@ namespace {
 	/// <param name="out">読み込み先</param>
 	void ReadPrimitiveSection(const JsonValue& root, PrefabDef& out) {
 		// Primitive 用パラメータ
-		if (out.kind == PrefabKind::Primitive) {
+		if (out.kind == PrefabKind::kPrimitive) {
 			const JsonValue& pp = root["primitive"];
 			auto& pr = out.primitiveParams;
 			pr.primitiveType = static_cast<int>(pp["primitiveType"].AsInt(static_cast<int64_t>(pr.primitiveType)));
@@ -226,10 +226,10 @@ namespace {
 	/// <param name="out">読み込み先</param>
 	void ReadColliderSection(const JsonValue& root, PrefabDef& out) {
 		const JsonValue& col = root["collider"];
-		out.hasCollider = col.IsObject() && col.GetType() != JsonValue::Type::Null;
+		out.hasCollider = col.IsObject() && col.GetType() != JsonValue::Type::kNull;
 		if (out.hasCollider) {
 			// shape: "Sphere" / "OBB" / "Capsule"。未指定なら Sphere（旧形式互換）。
-			out.colliderShape = EnumNameTable::FromName(kColliderShapeNames, col["shape"].AsString(), ColliderShape::Sphere);
+			out.colliderShape = EnumNameTable::FromName(kColliderShapeNames, col["shape"].AsString(), ColliderShape::kSphere);
 
 			out.colliderOffset = ReadVector3(col["offset"], { 0,0,0 });
 			out.colliderRadius = static_cast<float>(col["radius"].AsDouble(1.0));
@@ -397,7 +397,7 @@ namespace {
 	/// <param name="def">プレハブ</param>
 	/// <param name="root">書き込み先の JSON</param>
 	void WritePrimitiveSection(const PrefabDef& def, JsonValue& root) {
-		if (def.kind == PrefabKind::Primitive) {
+		if (def.kind == PrefabKind::kPrimitive) {
 			const auto& pr = def.primitiveParams;
 			JsonValue pp = JsonValue::MakeObject();
 			pp["primitiveType"] = static_cast<int64_t>(pr.primitiveType);
@@ -430,7 +430,7 @@ namespace {
 		if (def.hasCollider) {
 			JsonValue colObj = JsonValue::MakeObject();
 			colObj["shape"] = std::string(EnumNameTable::ToName(kColliderShapeNames, def.colliderShape,
-				kColliderShapeNames[static_cast<std::size_t>(ColliderShape::Sphere)]));
+				kColliderShapeNames[static_cast<std::size_t>(ColliderShape::kSphere)]));
 			colObj["offset"] = MakeVector3(def.colliderOffset);
 			colObj["radius"] = static_cast<double>(def.colliderRadius);
 			colObj["halfExtents"] = MakeVector3(def.colliderHalfExtents);
@@ -584,12 +584,12 @@ bool PrefabManager::LoadFile(const std::string& filePath, PrefabDef& out) const 
 
 	// kind（後方互換：未指定なら model.animated を見て Object3D/Animated を判定）
 	if (root["kind"].IsString()) {
-		out.kind = EnumNameTable::FromName(kPrefabKindNames, root["kind"].AsString(), PrefabKind::Object3D);
+		out.kind = EnumNameTable::FromName(kPrefabKindNames, root["kind"].AsString(), PrefabKind::kObject3D);
 	} else {
 		bool animated = root["model"]["animated"].AsBool(false);
-		out.kind = animated ? PrefabKind::Animated : PrefabKind::Object3D;
+		out.kind = animated ? PrefabKind::kAnimated : PrefabKind::kObject3D;
 	}
-	out.isAnimated = (out.kind == PrefabKind::Animated);
+	out.isAnimated = (out.kind == PrefabKind::kAnimated);
 
 	out.modelDir = root["model"]["dir"].AsString();
 	out.modelFile = root["model"]["file"].AsString();
@@ -623,12 +623,12 @@ bool PrefabManager::LoadFile(const std::string& filePath, PrefabDef& out) const 
 bool PrefabManager::Save(const PrefabDef& def, const std::string& filePath) {
 	JsonValue root = JsonValue::MakeObject();
 
-	root["kind"] = std::string(EnumNameTable::ToName(kPrefabKindNames, def.kind, kPrefabKindNames[static_cast<std::size_t>(PrefabKind::Object3D)]));
+	root["kind"] = std::string(EnumNameTable::ToName(kPrefabKindNames, def.kind, kPrefabKindNames[static_cast<std::size_t>(PrefabKind::kObject3D)]));
 
 	JsonValue modelObj = JsonValue::MakeObject();
 	modelObj["dir"] = def.modelDir;
 	modelObj["file"] = def.modelFile;
-	modelObj["animated"] = (def.kind == PrefabKind::Animated);
+	modelObj["animated"] = (def.kind == PrefabKind::kAnimated);
 	root["model"] = std::move(modelObj);
 	if (def.hasLook) {
 		root["look"] = LookToJson(def.look);

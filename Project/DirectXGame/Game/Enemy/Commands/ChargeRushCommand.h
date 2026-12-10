@@ -7,8 +7,8 @@
 
 /// <summary>
 /// 突進型の溜め→突進コマンド。
-///   Phase::Charge : chargeTime_ 秒待機、プレイヤー方向を向く
-///   Phase::Rush   : 溜め完了時の方向へ高速直線移動。この間だけ接触ダメージ（ジャスト回避対象）
+///   Phase::kCharge : chargeTime_ 秒待機、プレイヤー方向を向く
+///   Phase::kRush   : 溜め完了時の方向へ高速直線移動。この間だけ接触ダメージ（ジャスト回避対象）
 /// コライダーはずっと ON（自機の弾・近接・必殺技はどのフェーズでも当たる）。自機への接触ダメージは
 /// EnemyContext::contactDamageActive（突進中だけ true）で決まり、コライダーの ON/OFF では切り替えない。
 /// スプライン終端到達後（EnemyController に渡されてから）すぐ OnEnter が呼ばれる前提。
@@ -16,7 +16,7 @@
 /// 閉じている間は外殻が貫通しない弾を弾き、開いている間はコアに何でも効く
 /// </summary>
 class ChargeRushCommand : public IEnemyCommand {
-	enum class Phase { Approach, Charge, Rush, Done };
+	enum class Phase { kApproach, kCharge, kRush, kDone };
 
 public:
 	/// <summary>溜め→突進のコマンドを作る</summary>
@@ -31,7 +31,7 @@ public:
 	/// <param name="entity">敵（使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
 	void OnEnter(ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
-		phase_        = Phase::Approach;
+		phase_        = Phase::kApproach;
 		chargeTimer_  = 0.0f;
 		rushTraveled_ = 0.0f;
 		// Approach 中はスプライン追従に任せる（requestDetach しない）
@@ -45,17 +45,17 @@ public:
 	/// <param name="ctx">敵の入力と結果の書き込み先（切り離し・自由移動・接触ダメージを書く）</param>
 	void Update(float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		// Approach: スプライン終端に到達するまで待機
-		if (phase_ == Phase::Approach) {
+		if (phase_ == Phase::kApproach) {
 			ctx.billboardToPlayer = true;
 			if (ctx.splineArrived) {
-				phase_ = Phase::Charge;
+				phase_ = Phase::kCharge;
 				chargeTimer_ = 0.0f;
 				ctx.requestDetach = true; // 以降は自由移動
 				SetMouthOpen(entity, true);
 			}
 			return;
 		}
-		if (phase_ == Phase::Charge) {
+		if (phase_ == Phase::kCharge) {
 			ctx.billboardToPlayer = true;
 			// 完了時の突進方向をプレイヤー方向で固定
 			if (entity && ctx.player) {
@@ -71,13 +71,13 @@ public:
 			}
 			chargeTimer_ += dt;
 			if (chargeTimer_ >= chargeTime_) {
-				phase_ = Phase::Rush;
+				phase_ = Phase::kRush;
 				ctx.billboardToPlayer = false;
 				ctx.useFreeVelocity = true;
 				ctx.freeVelocity = {
 					rushDir_.x * rushSpeed_, rushDir_.y * rushSpeed_, rushDir_.z * rushSpeed_ };
 			}
-		} else if (phase_ == Phase::Rush) {
+		} else if (phase_ == Phase::kRush) {
 			ctx.billboardToPlayer = false;
 			ctx.useFreeVelocity   = true;
 			ctx.contactDamageActive = true; // 突進中のみ接触ダメージ（ジャスト回避対象）
@@ -85,14 +85,14 @@ public:
 				rushDir_.x * rushSpeed_, rushDir_.y * rushSpeed_, rushDir_.z * rushSpeed_ };
 			rushTraveled_ += rushSpeed_ * dt;
 			if (rushTraveled_ >= rushMaxDistance_) {
-				phase_ = Phase::Done;
+				phase_ = Phase::kDone;
 			}
 		}
 	}
 
 	/// <summary>突進が終わったか</summary>
 	/// <returns>突進で rushMaxDistance を進みきったら true</returns>
-	bool IsFinished() const override { return phase_ == Phase::Done; }
+	bool IsFinished() const override { return phase_ == Phase::kDone; }
 
 private:
 	/// <summary>口（頭骨と顎）を開く・閉じる目標を書く（動かすのは EnemyRigPart）</summary>
@@ -106,7 +106,7 @@ private:
 
 	// これより自機に近いときは突進の向きを更新しない [m]
 	static constexpr float kNearZeroLength = 0.01f;
-	Phase   phase_          = Phase::Approach;
+	Phase   phase_          = Phase::kApproach;
 	float   chargeTime_     = 1.5f;
 	float   chargeTimer_    = 0.0f;
 	float   rushSpeed_      = 55.0f;

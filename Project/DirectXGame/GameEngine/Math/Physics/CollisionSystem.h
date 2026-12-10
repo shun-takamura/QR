@@ -112,7 +112,7 @@ private:
 
 	bool drawDebugEnabled_ = true;
 
-	static CollisionHostHooks hostHooks_;
+	static CollisionHostHooks sHostHooks;
 };
 
 } // namespace ArcanaEngine

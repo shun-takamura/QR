@@ -63,7 +63,7 @@ void LootLedger::Add(const std::string& itemId, int count, LootSource source) {
 		ether_ += count;
 	} else {
 		AddEntry(items_, itemId, count);
-		if (source == LootSource::PartBreak) {
+		if (source == LootSource::kPartBreak) {
 			AddEntry(partBreakItems_, itemId, count);
 		}
 	}

@@ -51,7 +51,7 @@ namespace {
 	struct BehaviorRule {
 		std::string enemyType;                         // 空なら問わない
 		bool hasMovement = false;                      // true なら movement が一致するプレハブだけに当たる
-		MovementType movement = MovementType::SplineFollow;
+		MovementType movement = MovementType::kSplineFollow;
 		std::vector<CommandMaker> commands;            // 実行順
 	};
 
@@ -108,8 +108,8 @@ namespace {
 	/// <summary>ルールの表を取得する（初めて呼ばれた時に 1 度だけ読む）</summary>
 	/// <returns>上から順のルール</returns>
 	const std::vector<BehaviorRule>& GetRules() {
-		static const std::vector<BehaviorRule> rules = LoadRules();
-		return rules;
+		static const std::vector<BehaviorRule> kRules = LoadRules();
+		return kRules;
 	}
 
 	/// <summary>ルールがこの敵に当たるか</summary>

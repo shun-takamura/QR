@@ -66,8 +66,8 @@ public:
 private:
 	// BeamBlade.VS.hlsl の BeamBladeTransform と 1:1（16 バイト境界に注意）
 	struct TransformForGPU {
-		Matrix4x4 WVP;
-		Matrix4x4 World;
+		Matrix4x4 wvp;
+		Matrix4x4 world;
 		float length, halfWidth, halfThickness, baseWidth;
 		float tipLength, tipOffset, extend, ridgeOffset;
 		float backAnchor, padding0[3];

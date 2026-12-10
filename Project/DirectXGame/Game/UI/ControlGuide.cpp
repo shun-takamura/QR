@@ -234,22 +234,22 @@ ControlGuide::Result ControlGuide::Update(InputActionMap* actions, const UIPoint
 	// 表示の切り替え（最後に使った機器）と案内のキーの名前に使う
 	actions_ = actions;
 	if (!open_ || !actions) {
-		return Result::None;
+		return Result::kNone;
 	}
 
-	if (actions->IsTriggered(static_cast<int>(Action::MenuConfirm))
-		|| actions->IsTriggered(static_cast<int>(Action::MenuCancel))) {
+	if (actions->IsTriggered(static_cast<int>(Action::kMenuConfirm))
+		|| actions->IsTriggered(static_cast<int>(Action::kMenuCancel))) {
 		SoundManager::GetInstance()->Play2DSound("se_ui_cancel");
 		open_ = false;
-		return Result::Closed;
+		return Result::kClosed;
 	}
-	if (actions->IsTriggered(static_cast<int>(Action::MenuLeft))) {
+	if (actions->IsTriggered(static_cast<int>(Action::kMenuLeft))) {
 		TurnPage(-1);
-	} else if (actions->IsTriggered(static_cast<int>(Action::MenuRight))
+	} else if (actions->IsTriggered(static_cast<int>(Action::kMenuRight))
 		|| (pointer && pointer->valid && pointer->clicked)) {
 		TurnPage(+1);
 	}
-	return Result::None;
+	return Result::kNone;
 }
 
 void ControlGuide::Draw(float screenW, float screenH) const {
@@ -287,7 +287,7 @@ void ControlGuide::Draw(float screenW, float screenH) const {
 	float y = kBodyTopY;
 
 	// 今使っている機器の列（最後に入力があった機器）。列は消さず、こちらを目立たせてもう片方を薄くする
-	const int activeColumn = GetDevice() == InputDeviceKind::Gamepad ? kPadColumn : kKeyboardColumn;
+	const int activeColumn = GetDevice() == InputDeviceKind::kGamepad ? kPadColumn : kKeyboardColumn;
 	auto headerColor = [&](int c) {
 		if (c == kActionColumn) {
 			return kGray;
@@ -352,18 +352,18 @@ void ControlGuide::Draw(float screenW, float screenH) const {
 		footer.push_back({ label.text, label.hasColor ? label.color : kKeyColor });
 	};
 	auto addText = [&](const char* text) { footer.push_back({ text, kGray }); };
-	addKey(Action::MenuLeft);
+	addKey(Action::kMenuLeft);
 	addText(kFooterSeparator);
-	addKey(Action::MenuRight);
-	if (GetDevice() == InputDeviceKind::KeyboardMouse) {
+	addKey(Action::kMenuRight);
+	if (GetDevice() == InputDeviceKind::kKeyboardMouse) {
 		// 左クリックでも次のページへ送れる（クリックはアクションではないので、割り当て 1 つ分の表示名を引く）
 		addText(kFooterAltSeparator);
-		footer.push_back({ PhysicalBinding::GetDisplayName(PhysicalBinding::Mouse(MouseCode::Left)), kKeyColor });
+		footer.push_back({ PhysicalBinding::GetDisplayName(PhysicalBinding::Mouse(MouseCode::kLeft)), kKeyColor });
 	}
 	addText(kFooterTurnPage);
-	addKey(Action::MenuCancel);
+	addKey(Action::kMenuCancel);
 	addText(kFooterSeparator);
-	addKey(Action::Pause);
+	addKey(Action::kPause);
 	addText(kFooterBackToPause);
 	float footerW = 0.0f;
 	for (const FooterSegment& segment : footer) {
@@ -377,5 +377,5 @@ void ControlGuide::Draw(float screenW, float screenH) const {
 }
 
 InputDeviceKind ControlGuide::GetDevice() const {
-	return actions_ ? actions_->GetLastDevice() : InputDeviceKind::KeyboardMouse;
+	return actions_ ? actions_->GetLastDevice() : InputDeviceKind::kKeyboardMouse;
 }

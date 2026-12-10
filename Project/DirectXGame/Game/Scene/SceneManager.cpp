@@ -26,8 +26,8 @@
 using namespace ArcanaEngine;
 
 SceneManager* SceneManager::GetInstance() {
-	static SceneManager instance;
-	return &instance;
+	static SceneManager sInstance;
+	return &sInstance;
 }
 
 void SceneManager::Initialize(
@@ -87,13 +87,13 @@ void SceneManager::Update() {
 
 	// 即時切り替えのシーンがあれば処理
 	if (nextScene_) {
-		MarkSceneChange(SceneChangeTiming::ChangeBegin);
+		MarkSceneChange(SceneChangeTiming::kChangeBegin);
 		if (currentScene_) {
 			currentScene_->Finalize();
 		}
-		MarkSceneChange(SceneChangeTiming::Finalized);
+		MarkSceneChange(SceneChangeTiming::kFinalized);
 		// 即時切り替えでは生成は ChangeSceneImmediate 側で済んでいるので Create 区間は 0 扱い
-		MarkSceneChange(SceneChangeTiming::Created);
+		MarkSceneChange(SceneChangeTiming::kCreated);
 		currentScene_ = std::move(nextScene_);
 		SetupScene(currentScene_.get());
 		LoadCurrentScene();
@@ -107,7 +107,7 @@ void SceneManager::Update() {
 		currentScene_->Update();
 
 		if (changeTiming_.waitingFirstUpdate) {
-			MarkSceneChange(SceneChangeTiming::FirstUpdated);
+			MarkSceneChange(SceneChangeTiming::kFirstUpdated);
 			changeTiming_.waitingFirstUpdate = false;
 		}
 
@@ -165,7 +165,7 @@ void SceneManager::ChangeScene(const std::string& sceneName, TransitionType cove
 	}
 
 	pendingSceneName_ = sceneName;
-	MarkSceneChange(SceneChangeTiming::Request);
+	MarkSceneChange(SceneChangeTiming::kRequest);
 
 	TransitionManager::GetInstance()->StartTransition(
 		coverType,
@@ -184,7 +184,7 @@ void SceneManager::ChangeSceneRandom(const std::string& sceneName) {
 	}
 
 	pendingSceneName_ = sceneName;
-	MarkSceneChange(SceneChangeTiming::Request);
+	MarkSceneChange(SceneChangeTiming::kRequest);
 
 	TransitionManager::GetInstance()->StartRandomTransition(
 		currentSceneName_,
@@ -197,11 +197,11 @@ void SceneManager::ChangeSceneImmediate(const std::string& sceneName) {
 	assert(sceneFactory_);
 	assert(nextScene_ == nullptr);
 
-	SessionLogger::GetInstance()->Write(SessionLogger::Category::Event, SessionLogger::Level::Info,
+	SessionLogger::GetInstance()->Write(SessionLogger::Category::kEvent, SessionLogger::Level::kInfo,
 		"SCENE_CHANGE from=" + (currentSceneName_.empty() ? std::string("(none)") : currentSceneName_) + " to=" + sceneName + " immediate=1");
 
 	pendingSceneName_ = sceneName;
-	MarkSceneChange(SceneChangeTiming::Request);
+	MarkSceneChange(SceneChangeTiming::kRequest);
 	nextScene_ = sceneFactory_->CreateScene(sceneName);
 	currentSceneName_ = sceneName;
 }
@@ -211,18 +211,18 @@ void SceneManager::ExecuteSceneChange() {
 		return;
 	}
 
-	MarkSceneChange(SceneChangeTiming::ChangeBegin);
+	MarkSceneChange(SceneChangeTiming::kChangeBegin);
 	if (currentScene_) {
 		currentScene_->Finalize();
 	}
-	MarkSceneChange(SceneChangeTiming::Finalized);
+	MarkSceneChange(SceneChangeTiming::kFinalized);
 
-	SessionLogger::GetInstance()->Write(SessionLogger::Category::Event, SessionLogger::Level::Info,
+	SessionLogger::GetInstance()->Write(SessionLogger::Category::kEvent, SessionLogger::Level::kInfo,
 		"SCENE_CHANGE from=" + (currentSceneName_.empty() ? std::string("(none)") : currentSceneName_) + " to=" + pendingSceneName_);
 
 	currentScene_ = sceneFactory_->CreateScene(pendingSceneName_);
 	currentSceneName_ = pendingSceneName_;
-	MarkSceneChange(SceneChangeTiming::Created);
+	MarkSceneChange(SceneChangeTiming::kCreated);
 
 	SetupScene(currentScene_.get());
 	LoadCurrentScene();
@@ -271,18 +271,18 @@ void SceneManager::LoadCurrentScene() {
 			dxCore_->FlushCommandList();
 		}
 	}
-	MarkSceneChange(SceneChangeTiming::Initialized);
+	MarkSceneChange(SceneChangeTiming::kInitialized);
 
 	// 読み込みの内訳（シーンの Initialize が LOAD_PHASE で区切った区間）を profile.log へ。区間は閉じた順に並ぶ
 	const auto& phases = lp->GetPhases();
 	for (size_t i = phaseBegin; i < phases.size(); ++i) {
-		SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+		SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 			std::format("LOAD kind=scene_phase scene={} name={} wall_ms={:.2f} cpu_ms={:.2f}",
 				currentSceneName_, phases[i].name, phases[i].wallMs, phases[i].cpuMs));
 	}
 	if (dxCore_) {
 		const DirectXCore::ShaderLoadStats s = dxCore_->GetShaderLoadStats();
-		SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+		SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 			std::format("LOAD kind=scene_shaders scene={} loaded={} cache_hits={} load_ms={:.2f}",
 				currentSceneName_, s.loadCount - shaderBegin.loadCount, s.cacheHits - shaderBegin.cacheHits,
 				s.loadMs - shaderBegin.loadMs));
@@ -294,7 +294,7 @@ void SceneManager::LoadCurrentScene() {
 
 void SceneManager::MarkSceneChange(SceneChangeTiming::Mark mark) {
 	SceneChangeTiming& t = changeTiming_;
-	if (mark == SceneChangeTiming::Request) {
+	if (mark == SceneChangeTiming::kRequest) {
 		t = {};
 		t.active = true;
 		t.from = currentSceneName_.empty() ? std::string("(none)") : currentSceneName_;
@@ -306,7 +306,7 @@ void SceneManager::MarkSceneChange(SceneChangeTiming::Mark mark) {
 
 	t.wallMs[mark] = LoadProfiler::NowMs();
 	t.cpuMs[mark] = LoadProfiler::ProcessCpuMs();
-	if (mark == SceneChangeTiming::Initialized) {
+	if (mark == SceneChangeTiming::kInitialized) {
 		t.waitingFirstUpdate = true;
 	}
 }
@@ -314,11 +314,11 @@ void SceneManager::MarkSceneChange(SceneChangeTiming::Mark mark) {
 void SceneManager::OnFramePresented() {
 	SceneChangeTiming& t = changeTiming_;
 	// 最初の Update を通った後のフレームだけ（遷移演出中の Present は対象外）
-	if (!t.active || t.waitingFirstUpdate || t.wallMs[SceneChangeTiming::FirstUpdated] == 0.0) {
+	if (!t.active || t.waitingFirstUpdate || t.wallMs[SceneChangeTiming::kFirstUpdated] == 0.0) {
 		return;
 	}
 
-	MarkSceneChange(SceneChangeTiming::Presented);
+	MarkSceneChange(SceneChangeTiming::kPresented);
 	LogSceneChangeTiming();
 	t.active = false;
 }
@@ -329,24 +329,24 @@ void SceneManager::LogSceneChangeTiming() const {
 	auto wall = [&](T::Mark a, T::Mark b) { return t.wallMs[b] - t.wallMs[a]; };
 	auto cpu = [&](T::Mark a, T::Mark b) { return t.cpuMs[b] - t.cpuMs[a]; };
 
-	const double totalMs = wall(T::Request, T::Presented);
-	const double loadMs = wall(T::ChangeBegin, T::Presented);
+	const double totalMs = wall(T::kRequest, T::kPresented);
+	const double loadMs = wall(T::kChangeBegin, T::kPresented);
 
 	Log(std::format(
 		"[LOAD] scene_change {}->{} total={:.1f}ms (transition={:.1f} / finalize={:.1f} / create={:.1f} / init={:.1f} / first_update={:.1f} / first_draw_present={:.1f}) load_only={:.1f}ms cpu={:.1f}ms\n",
 		t.from, t.to, totalMs,
-		wall(T::Request, T::ChangeBegin), wall(T::ChangeBegin, T::Finalized), wall(T::Finalized, T::Created),
-		wall(T::Created, T::Initialized), wall(T::Initialized, T::FirstUpdated), wall(T::FirstUpdated, T::Presented),
-		loadMs, cpu(T::ChangeBegin, T::Presented)));
+		wall(T::kRequest, T::kChangeBegin), wall(T::kChangeBegin, T::kFinalized), wall(T::kFinalized, T::kCreated),
+		wall(T::kCreated, T::kInitialized), wall(T::kInitialized, T::kFirstUpdated), wall(T::kFirstUpdated, T::kPresented),
+		loadMs, cpu(T::kChangeBegin, T::kPresented)));
 
 	// profile.log（P.E.P.P.E.R.）にも LOAD 行で残す
-	SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+	SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 		std::format(
 			"LOAD kind=scene_change from={} to={} total_ms={:.2f} transition_ms={:.2f} finalize_ms={:.2f} create_ms={:.2f} init_ms={:.2f} first_update_ms={:.2f} first_draw_present_ms={:.2f} load_only_ms={:.2f} load_only_cpu_ms={:.2f} init_cpu_ms={:.2f}",
 			t.from, t.to, totalMs,
-			wall(T::Request, T::ChangeBegin), wall(T::ChangeBegin, T::Finalized), wall(T::Finalized, T::Created),
-			wall(T::Created, T::Initialized), wall(T::Initialized, T::FirstUpdated), wall(T::FirstUpdated, T::Presented),
-			loadMs, cpu(T::ChangeBegin, T::Presented), cpu(T::Created, T::Initialized)));
+			wall(T::kRequest, T::kChangeBegin), wall(T::kChangeBegin, T::kFinalized), wall(T::kFinalized, T::kCreated),
+			wall(T::kCreated, T::kInitialized), wall(T::kInitialized, T::kFirstUpdated), wall(T::kFirstUpdated, T::kPresented),
+			loadMs, cpu(T::kChangeBegin, T::kPresented), cpu(T::kCreated, T::kInitialized)));
 }
 
 bool SceneManager::IsTransitioning() const {

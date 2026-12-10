@@ -66,7 +66,7 @@ public:
     /// SpriteInstance でテクスチャを指定するときに使う
     /// </summary>
     /// <returns>テクスチャ名</returns>
-    static const std::string& GetTextureName() { return kCameraTextureName_; }
+    static const std::string& GetTextureName() { return kCameraTextureName; }
 
     /// <summary>
     /// PCに接続されているカメラデバイスを列挙する
@@ -111,7 +111,7 @@ public:
 
 private:
     // テクスチャの識別名（他のテクスチャと被らないように##で囲む）
-    static inline const std::string kCameraTextureName_ = "##CameraTexture##";
+    static inline const std::string kCameraTextureName = "##CameraTexture##";
     bool textureCreated_ = false;
 
     // シングルトンパターン: コンストラクタをprivateにして外部からnewできないようにする

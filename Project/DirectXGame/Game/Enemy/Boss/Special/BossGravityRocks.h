@@ -131,11 +131,11 @@ public:
 
 private:
 	enum class RockState {
-		Buried,   // 地面の下で浮き始めを待つ
-		Rising,   // 浮き上がり中
-		Hovering, // 浮いている
-		Falling,  // 落ちている（割れていない盾の岩）
-		Grounded, // 地面に乗った
+		kBuried,   // 地面の下で浮き始めを待つ
+		kRising,   // 浮き上がり中
+		kHovering, // 浮いている
+		kFalling,  // 落ちている（割れていない盾の岩）
+		kGrounded, // 地面に乗った
 	};
 
 	// 1 個の破片の動き（ワールド）
@@ -163,7 +163,7 @@ private:
 		float fallSpeed = 0.0f;
 		bool isShield = false;
 		bool broken = false;
-		RockState state = RockState::Buried;
+		RockState state = RockState::kBuried;
 		ArcanaEngine::Matrix4x4 brokenWorld{};               // 割れた瞬間の岩のワールド行列（破片の基準）
 		ArcanaEngine::Matrix4x4 brokenWorldInverse{};
 		std::vector<FragmentState> fragments;

@@ -252,7 +252,7 @@ private:
 	//==================== 実データ ====================
 	// 判定の姿勢の軸の数（X/Y/Z）
 	static constexpr int kColliderPoseAxisCount = 3;
-	EntityTag tag_ = EntityTag::None;
+	EntityTag tag_ = EntityTag::kNone;
 	std::string prefabName_;   // 空 = プレハブ由来でない（手置きの Object3D/Animated/Primitive）
 	std::string streamGroup_;  // 空 = 区間ごとのストリーミングの対象でない
 	SphereCollider collider_{};

@@ -87,13 +87,13 @@ void InspectorWindow::OnDraw() {
 
                     // 形状別パラメータ
                     switch (c.shape) {
-                    case ColliderShape::Sphere:
+                    case ColliderShape::kSphere:
                         ImGui::DragFloat("Radius", &c.radius, 0.05f, 0.0f, 100.0f, "%.2f");
                         break;
-                    case ColliderShape::OBB:
+                    case ColliderShape::kOBB:
                         ImGui::DragFloat3("Half Extents", &c.halfExtents.x, 0.05f, 0.0f, 100.0f, "%.2f");
                         break;
-                    case ColliderShape::Capsule:
+                    case ColliderShape::kCapsule:
                         ImGui::DragFloat("Capsule Radius", &c.capsuleRadius, 0.05f, 0.0f, 100.0f, "%.2f");
                         ImGui::DragFloat("Capsule Height", &c.capsuleHeight, 0.05f, 0.0f, 100.0f, "%.2f");
                         break;

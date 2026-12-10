@@ -9,16 +9,16 @@ struct ShieldDef;
 
 /// <summary>飛行ユニットの系統（20_Loadout.md §3）。Wings＝初期の羽根（RB の技なし）</summary>
 enum class FlightUnitKind : int {
-	Wings = 0,
-	Assault,   // 攻撃系
-	Guard,     // 防御系
-	Mobility,  // 機動系
-	Count
+	kWings = 0,
+	kAssault,   // 攻撃系
+	kGuard,     // 防御系
+	kMobility,  // 機動系
+	kCount
 };
 
 // 飛行ユニットの系統の名前（添字 = FlightUnitKind の値）。CraftingCatalog などのキーと Debug の ImGui に使う
 inline constexpr const char* kFlightUnitNames[] = { "Wings", "Assault", "Guard", "Mobility" };
-static_assert(std::size(kFlightUnitNames) == static_cast<std::size_t>(FlightUnitKind::Count), "kFlightUnitNames が FlightUnitKind と合っていない");
+static_assert(std::size(kFlightUnitNames) == static_cast<std::size_t>(FlightUnitKind::kCount), "kFlightUnitNames が FlightUnitKind と合っていない");
 
 /// <summary>
 /// いま付けている装備（20_Loadout.md）。飛行ユニットの系統と系統ごとの段階、メイン武器（id。一覧は MainWeaponCatalog）、盾（id。一覧は ShieldCatalog）。
@@ -89,8 +89,8 @@ private:
 	LoadoutState(const LoadoutState&) = delete;
 	LoadoutState& operator=(const LoadoutState&) = delete;
 
-	FlightUnitKind flightUnit_ = FlightUnitKind::Wings;
-	int flightUnitLevels_[static_cast<int>(FlightUnitKind::Count)] = { 1, 1, 1, 1 };
+	FlightUnitKind flightUnit_ = FlightUnitKind::kWings;
+	int flightUnitLevels_[static_cast<int>(FlightUnitKind::kCount)] = { 1, 1, 1, 1 };
 	std::string mainWeaponId_;
 	std::string shieldId_;
 };

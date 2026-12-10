@@ -22,8 +22,8 @@ public:
 	void Draw() override;
 
 	/// <summary>トランジションの種類を返す</summary>
-	/// <returns>TransitionType::Fade</returns>
-	TransitionType GetType() const override { return TransitionType::Fade; }
+	/// <returns>TransitionType::kFade</returns>
+	TransitionType GetType() const override { return TransitionType::kFade; }
 	/// <summary>トランジション名を返す</summary>
 	/// <returns>"Fade"</returns>
 	std::string GetName() const override { return "Fade"; }
@@ -35,7 +35,7 @@ public:
 	/// <summary>
 	/// 次の 1 回だけ色と長さを変える（タイトルの扉に入る白フェード等）。
 	/// 遷移が終わると黒・既定の長さに戻るので、他のシーンのフェードには影響しない。
-	/// ChangeScene(..., TransitionType::Fade) の直前に呼ぶ。
+	/// ChangeScene(..., TransitionType::kFade) の直前に呼ぶ。
 	/// </summary>
 	/// <param name="color">フェードの色（RGB 0〜1）</param>
 	/// <param name="fadeDuration">覆う・開くそれぞれの長さ [秒]</param>

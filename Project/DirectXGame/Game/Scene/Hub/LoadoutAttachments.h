@@ -35,10 +35,10 @@ public:
 
 	/// <summary>ID マスクに描く部分（付け替えのノイズは替えた部分だけにかける）</summary>
 	enum class Part {
-		All,          // 武器・盾・背中のユニット・羽根
-		MainWeapon,
-		Shield,
-		FlightUnit,   // 背中のユニットと羽根
+		kAll,          // 武器・盾・背中のユニット・羽根
+		kMainWeapon,
+		kShield,
+		kFlightUnit,   // 背中のユニットと羽根
 	};
 
 	LoadoutAttachments();

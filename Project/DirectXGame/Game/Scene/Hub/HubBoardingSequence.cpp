@@ -106,21 +106,21 @@ void HubBoardingSequence::ResetToDefaults() {
 	// z 2.2〜3.8。胸の装甲の前面は z 約 2.4、コクピットの入口は z 1.565。座った目は CockpitModel::GetSeatedEye()（17 番 §5.1）
 	track_.SetKeys({
 		// 待機：足場の上から機体の胸を見る
-		{ 0.0f, kHomeEye, kFaceMechYawDegrees, -kHomePitchDegrees, Ease::Linear, false },
+		{ 0.0f, kHomeEye, kFaceMechYawDegrees, -kHomePitchDegrees, Ease::kLinear, false },
 		// 機体が手を差し出すのを見下ろして待つ
-		{ kWatchOfferTime, kHomeEye, kFaceMechYawDegrees, kWatchOfferPitchDegrees, Ease::InOut, false },
+		{ kWatchOfferTime, kHomeEye, kFaceMechYawDegrees, kWatchOfferPitchDegrees, Ease::kInOut, false },
 		// 足場の上を歩く。手のひらを見下ろす
-		{ kWalkBridgeTime, kWalkBridgeEye, kFaceMechYawDegrees, kWalkBridgePitchDegrees, Ease::In, true },
+		{ kWalkBridgeTime, kWalkBridgeEye, kFaceMechYawDegrees, kWalkBridgePitchDegrees, Ease::kIn, true },
 		// 足場の先へ（胸の装甲が光って開く）
-		{ kBridgeTipTime, kBridgeTipEye, kFaceMechYawDegrees, kBridgeTipPitchDegrees, Ease::Linear, true },
+		{ kBridgeTipTime, kBridgeTipEye, kFaceMechYawDegrees, kBridgeTipPitchDegrees, Ease::kLinear, true },
 		// 手のひらへ上がる
-		{ kStepOnPalmTime, kStepOnPalmEye, kFaceMechYawDegrees, kStepOnPalmPitchDegrees, Ease::Linear, true },
+		{ kStepOnPalmTime, kStepOnPalmEye, kFaceMechYawDegrees, kStepOnPalmPitchDegrees, Ease::kLinear, true },
 		// 手のひらを歩いて胸の入口の前へ
-		{ kPalmTime, kPalmEye, kFaceMechYawDegrees, kPalmPitchDegrees, Ease::Linear, true },
+		{ kPalmTime, kPalmEye, kFaceMechYawDegrees, kPalmPitchDegrees, Ease::kLinear, true },
 		// 入口をくぐって中へ
-		{ kEnterTime, kEnterEye, kFaceMechYawDegrees, 0.0f, Ease::Out, true },
+		{ kEnterTime, kEnterEye, kFaceMechYawDegrees, 0.0f, Ease::kOut, true },
 		// 振り返って座る。あとは正面を向いたまま（ハッチは見上げない）
-		{ kSitTime, seat, kFaceForwardYawDegrees, 0.0f, Ease::InOut, false },
+		{ kSitTime, seat, kFaceForwardYawDegrees, 0.0f, Ease::kInOut, false },
 	});
 	track_.SetBob(kBobAmplitude, kBobStepsPerSecond);
 	offerStartTime_ = 0.0f;
@@ -204,7 +204,7 @@ HubBoardingSequence::Pose HubBoardingSequence::Evaluate(float time) const {
 	pose.lightScale = minLightScale_ + (1.0f - minLightScale_) * Easing::SmoothStep01(pose.hatchOpenRatio / dimStart);
 
 	// 機体：手を差し出し（最後のコマで止まる）、胸の装甲が開いて、座った後に閉じる
-	pose.mech.arm = HubMechModel::ArmClip::Offer;
+	pose.mech.arm = HubMechModel::ArmClip::kOffer;
 	pose.mech.armTime = time - offerStartTime_;
 	const float open = Easing::SmoothStep01((time - chestOpenStartTime_) / (std::max)(chestOpenEndTime_ - chestOpenStartTime_, kMinSpanSeconds));
 	const float close = Easing::SmoothStep01((time - chestCloseStartTime_) / (std::max)(chestCloseEndTime_ - chestCloseStartTime_, kMinSpanSeconds));

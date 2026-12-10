@@ -48,16 +48,16 @@ namespace {
                             const PrimitiveGenerator::LightningBoltParams& lightning,
                             const PrimitiveGenerator::FrameParams& frame) {
         switch (type) {
-        case EffectMeshType::Plane: return PrimitiveGenerator::CreatePlane();
-        case EffectMeshType::Box: return PrimitiveGenerator::CreateBox();
-        case EffectMeshType::Sphere: return PrimitiveGenerator::CreateSphere();
-        case EffectMeshType::Ring: return PrimitiveGenerator::CreateRing(ring);
-        case EffectMeshType::Cylinder: return PrimitiveGenerator::CreateCylinder(cyl);
-        case EffectMeshType::Helix: return PrimitiveGenerator::CreateHelix(helix);
-        case EffectMeshType::Beam: return PrimitiveGenerator::CreateBeam(beam);
-        case EffectMeshType::Lightning: return PrimitiveGenerator::CreateLightningBolt(lightning);
-        case EffectMeshType::Hemisphere: return PrimitiveGenerator::CreateHemisphere();
-        case EffectMeshType::Frame: return PrimitiveGenerator::CreateFrame(frame);
+        case EffectMeshType::kPlane: return PrimitiveGenerator::CreatePlane();
+        case EffectMeshType::kBox: return PrimitiveGenerator::CreateBox();
+        case EffectMeshType::kSphere: return PrimitiveGenerator::CreateSphere();
+        case EffectMeshType::kRing: return PrimitiveGenerator::CreateRing(ring);
+        case EffectMeshType::kCylinder: return PrimitiveGenerator::CreateCylinder(cyl);
+        case EffectMeshType::kHelix: return PrimitiveGenerator::CreateHelix(helix);
+        case EffectMeshType::kBeam: return PrimitiveGenerator::CreateBeam(beam);
+        case EffectMeshType::kLightning: return PrimitiveGenerator::CreateLightningBolt(lightning);
+        case EffectMeshType::kHemisphere: return PrimitiveGenerator::CreateHemisphere();
+        case EffectMeshType::kFrame: return PrimitiveGenerator::CreateFrame(frame);
         default: return PrimitiveGenerator::CreatePlane();
         }
     }
@@ -75,10 +75,10 @@ void EffectPrimitiveRenderer::Initialize(int primitiveType, const std::string& t
     // （弾のエフェクトを出すたびに同じ形を作り直さない）
     const char* sharedKey = nullptr;
     switch (primitiveType) {
-    case EffectMeshType::Plane: sharedKey = "Plane"; break;
-    case EffectMeshType::Box: sharedKey = "Box"; break;
-    case EffectMeshType::Sphere: sharedKey = "Sphere"; break;
-    case EffectMeshType::Hemisphere: sharedKey = "Hemisphere"; break;
+    case EffectMeshType::kPlane: sharedKey = "Plane"; break;
+    case EffectMeshType::kBox: sharedKey = "Box"; break;
+    case EffectMeshType::kSphere: sharedKey = "Sphere"; break;
+    case EffectMeshType::kHemisphere: sharedKey = "Hemisphere"; break;
     default: break;
     }
     auto make = [&]() {
@@ -86,7 +86,7 @@ void EffectPrimitiveRenderer::Initialize(int primitiveType, const std::string& t
     };
     if (sharedKey) {
         mesh_.InitializeShared(sharedKey, make);
-    } else if (primitiveType == EffectMeshType::Lightning) {
+    } else if (primitiveType == EffectMeshType::kLightning) {
         // 雷は形の値ごとに共有する。種 0 は候補の中からどれかを選ぶ（見た目は毎回違うまま）
         PrimitiveGenerator::LightningBoltParams shaped = lightningParams;
         if (shaped.randomSeed == 0) {
@@ -113,7 +113,7 @@ void EffectPrimitiveRenderer::Initialize(int primitiveType, const std::string& t
 }
 
 void EffectPrimitiveRenderer::InitializeDynamic(const MeshData& meshData, const std::string& texturePath) {
-    primitiveType_ = EffectMeshType::Count; // どの形でもない（毎フレーム書き換える帯）
+    primitiveType_ = EffectMeshType::kCount; // どの形でもない（毎フレーム書き換える帯）
     mesh_.Initialize(meshData);
 
     // エフェクト用既定：加算ブレンド・深度書き込みなし・背面カリング無効
@@ -121,7 +121,7 @@ void EffectPrimitiveRenderer::InitializeDynamic(const MeshData& meshData, const 
     mesh_.SetDepthWrite(false);
     mesh_.SetCullBackface(false);
     // 頂点はワールド座標で作るので、変換は単位行列のまま・カメラを向かせない
-    mesh_.SetBillboardMode(BillboardMode::None);
+    mesh_.SetBillboardMode(BillboardMode::kNone);
     mesh_.GetTransform().translate = { 0.0f, 0.0f, 0.0f };
     mesh_.GetTransform().scale     = { 1.0f, 1.0f, 1.0f };
     mesh_.GetTransform().rotate    = { 0.0f, 0.0f, 0.0f };

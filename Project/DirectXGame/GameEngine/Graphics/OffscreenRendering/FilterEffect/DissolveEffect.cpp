@@ -59,14 +59,14 @@ void DissolveEffect::UpdateConstantBuffer()
 	}
 
 	// GPUノイズモードのときだけSeedを変化させるための経過時間を進める
-	if (maskMode_ == MaskMode::GPUNoise && dxCore_) {
+	if (maskMode_ == MaskMode::kGPUNoise && dxCore_) {
 		noiseTime_ += dxCore_->GetScaledDeltaTime();
 	}
 
 	DissolveParamsCB cb{};
 	cb.threshold = threshold_;
 	cb.edgeWidth = edgeWidth_;
-	cb.useNoise = (maskMode_ == MaskMode::GPUNoise) ? 1.0f : 0.0f;
+	cb.useNoise = (maskMode_ == MaskMode::kGPUNoise) ? 1.0f : 0.0f;
 	cb.noiseScale = noiseScale_;
 	cb.edgeColor[0] = edgeColor_[0];
 	cb.edgeColor[1] = edgeColor_[1];
@@ -101,12 +101,12 @@ void DissolveEffect::ShowImGui()
 	ImGui::Separator();
 	int mode = static_cast<int>(maskMode_);
 	ImGui::Text("Mask Source");
-	ImGui::RadioButton("Texture##DissolveMaskMode", &mode, static_cast<int>(MaskMode::Texture));
+	ImGui::RadioButton("Texture##DissolveMaskMode", &mode, static_cast<int>(MaskMode::kTexture));
 	ImGui::SameLine();
-	ImGui::RadioButton("GPU Noise##DissolveMaskMode", &mode, static_cast<int>(MaskMode::GPUNoise));
+	ImGui::RadioButton("GPU Noise##DissolveMaskMode", &mode, static_cast<int>(MaskMode::kGPUNoise));
 	maskMode_ = static_cast<MaskMode>(mode);
 
-	if (maskMode_ == MaskMode::Texture) {
+	if (maskMode_ == MaskMode::kTexture) {
 		ImGui::TextDisabled("Mask: %s", maskTexturePath_.c_str());
 		if (ImGui::Button("noise0##Dissolve")) {
 			SetMaskTexture("Resources/Textures/MaskTexture/noise0.dds");
@@ -139,7 +139,7 @@ void DissolveEffect::ResetParams()
 	fillColor_[1] = 0.0f;
 	fillColor_[2] = 0.0f;
 	fillIntensity_ = 1.0f;
-	maskMode_ = MaskMode::Texture;
+	maskMode_ = MaskMode::kTexture;
 	noiseScale_ = kDefaultNoiseScale;
 	noiseTime_ = 0.0f;
 }

@@ -55,8 +55,8 @@ public:
 		ctx.tint = { 1.0f, 1.0f, 1.0f, blink * (1.0f - t) * params_.blinkStrength };
 		// 腕は前へ少し上げて内側へ垂らす
 		if (ctx.rig) {
-			ctx.rig->SetArmTarget(BossRig::Side::Left,  kArmRaise, kArmSwing, kArmSmoothTime);
-			ctx.rig->SetArmTarget(BossRig::Side::Right, kArmRaise, kArmSwing, kArmSmoothTime);
+			ctx.rig->SetArmTarget(BossRig::Side::kLeft,  kArmRaise, kArmSwing, kArmSmoothTime);
+			ctx.rig->SetArmTarget(BossRig::Side::kRight, kArmRaise, kArmSwing, kArmSmoothTime);
 		}
 	}
 

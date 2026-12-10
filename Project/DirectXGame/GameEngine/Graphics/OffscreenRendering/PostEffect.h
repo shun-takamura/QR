@@ -201,8 +201,8 @@ public:
 	void EndBloomPass(ID3D12GraphicsCommandList* commandList);
 
 	/// <summary>
-	/// プレビュー用：指定された color SRV と distortion SRV を入力に、現在バインドされている RTV に対して
-	/// Distortion.PS を 1 パス実行する（distortion 専用 RS：[0]=t0 色、[1]=t1 歪み、[2]=t2 シーン深度、[3]=b0）。
+	/// プレビュー用：指定された color SRV と distortion_ SRV を入力に、現在バインドされている RTV に対して
+	/// Distortion.PS を 1 パス実行する（distortion_ 専用 RS：[0]=t0 色、[1]=t1 歪み、[2]=t2 シーン深度、[3]=b0）。
 	/// EffectEditor 等で独自 RT に歪み合成したい場合に使う。
 	/// 呼び出し側で RTV / Viewport / Scissor を設定済みであること。
 	/// </summary>
@@ -227,33 +227,33 @@ public:
 
 	// ===== エフェクトへの直接アクセス =====
 
-	GrayscaleEffect* grayscale = nullptr;
-	GaussianEffect* gaussian = nullptr;
-	SepiaEffect* sepia = nullptr;
-	VignetteEffect* vignette = nullptr;
-	ScreenDropletEffect* screenDroplet = nullptr; // 画面に付いた水滴（濡れ具合で自動で有効/無効）
-	SmoothingEffect* smoothing = nullptr;
-	RadialBlurEffect* radialBlur = nullptr;
-	DissolveEffect* dissolve = nullptr;
-	OutlineDepthEffect* outlineDepth = nullptr;
-	OutlineNormalEffect* outlineNormal = nullptr;
-	MaskedGrayscaleEffect* maskedGrayscale = nullptr;
-	LightShaftEffect* lightShaft = nullptr;
-	GlitchEffect* glitch = nullptr;  // 空間がずれたようなノイズ（HUB の機体設定の入れ替えなど）
-	MaskedOutlineEffect* maskedOutline = nullptr;
-	ColorInvertEffect* colorInvert = nullptr;
-	PrecisionBlurEffect* precisionBlur = nullptr;
-	DistortionEffect* distortion = nullptr;
-	BloomEffect* bloom = nullptr;
-	MonochromeEffect* monochrome = nullptr; // 墨絵のような白黒の演出（ボスの必殺技など。Play で自動 ON）
+	GrayscaleEffect* grayscale_ = nullptr;
+	GaussianEffect* gaussian_ = nullptr;
+	SepiaEffect* sepia_ = nullptr;
+	VignetteEffect* vignette_ = nullptr;
+	ScreenDropletEffect* screenDroplet_ = nullptr; // 画面に付いた水滴（濡れ具合で自動で有効/無効）
+	SmoothingEffect* smoothing_ = nullptr;
+	RadialBlurEffect* radialBlur_ = nullptr;
+	DissolveEffect* dissolve_ = nullptr;
+	OutlineDepthEffect* outlineDepth_ = nullptr;
+	OutlineNormalEffect* outlineNormal_ = nullptr;
+	MaskedGrayscaleEffect* maskedGrayscale_ = nullptr;
+	LightShaftEffect* lightShaft_ = nullptr;
+	GlitchEffect* glitch_ = nullptr;  // 空間がずれたようなノイズ（HUB の機体設定の入れ替えなど）
+	MaskedOutlineEffect* maskedOutline_ = nullptr;
+	ColorInvertEffect* colorInvert_ = nullptr;
+	PrecisionBlurEffect* precisionBlur_ = nullptr;
+	DistortionEffect* distortion_ = nullptr;
+	BloomEffect* bloom_ = nullptr;
+	MonochromeEffect* monochrome_ = nullptr; // 墨絵のような白黒の演出（ボスの必殺技など。Play で自動 ON）
 
 private:
 	/// <summary>
 	/// ルートシグネチャ 5 種を作る（全て PS 可視・サンプラは clamp）。
 	/// copy：[0]=t0、s0=linear／effect：[0]=t0、[1]=b0 の CBV、s0=linear／
 	/// outline：[0]=t0、[1]=t1、[2]=b0、s0=linear、s1=point／
-	/// distortion：[0]=t0、[1]=t1 歪み、[2]=t2 深度、[3]=b0、s0/s1／
-	/// maskedOutline：[0]=t0、[1]=t1 深度、[2]=t2 ID マスク、[3]=b0、s0/s1
+	/// distortion_：[0]=t0、[1]=t1 歪み、[2]=t2 深度、[3]=b0、s0/s1／
+	/// maskedOutline_：[0]=t0、[1]=t1 深度、[2]=t2 ID マスク、[3]=b0、s0/s1
 	/// </summary>
 	void CreateRootSignatures();
 	/// <summary>
@@ -294,7 +294,7 @@ private:
 	// Distortion 用 RT（R8G8B8A8_UNORM、Distortion Pass で歪み源プリミティブが書き込む）
 	std::unique_ptr<RenderTexture> distortionRT_;
 
-	// Bloom 用の発光 RT（R16G16B16A16_FLOAT、Bloom Pass で bloom 指定のエフェクトが書き込む）
+	// Bloom 用の発光 RT（R16G16B16A16_FLOAT、Bloom Pass で bloom_ 指定のエフェクトが書き込む）
 	std::unique_ptr<RenderTexture> bloomRT_;
 
 	// シーンキャプチャ RT（ディスラプター崩壊の破片用。renderTextureA_ のコピー先）
@@ -310,8 +310,8 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> effectRootSignature_;
 	// outlineRootSignature: color SRV(t0) + depth SRV(t1) + cbuffer(b0) + linear(s0) + point(s1)
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> outlineRootSignature_;
-	// distortionRootSignature: color SRV(t0) + distortion SRV(t1) + depth SRV(t2) + cbuffer(b0) + linear(s0) + point(s1)
-	// distortion 合成パス専用。outlineRootSignature と分けることで他フィルタに影響しない。
+	// distortionRootSignature: color SRV(t0) + distortion_ SRV(t1) + depth SRV(t2) + cbuffer(b0) + linear(s0) + point(s1)
+	// distortion_ 合成パス専用。outlineRootSignature と分けることで他フィルタに影響しない。
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> distortionRootSignature_;
 	// maskedOutlineRootSignature: color SRV(t0) + depth SRV(t1) + idMask SRV(t2) + cbuffer(b0) + linear(s0) + point(s1)
 	// MaskedOutline 専用（深度とマスクの両方を要るため outlineRootSignature では足りない）。

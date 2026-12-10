@@ -247,7 +247,7 @@ void TitleScene::Finalize() {
 }
 
 void TitleScene::ResetSequence() {
-	phase_ = Phase::Idle;
+	phase_ = Phase::kIdle;
 	phaseTime_ = 0.0f;
 	elapsed_ = 0.0f;
 	framingBlend_ = 0.0f;
@@ -278,7 +278,7 @@ void TitleScene::ChangePhase(Phase next) {
 	phaseTime_ = 0.0f;
 
 	switch (next) {
-	case Phase::LogoVanish: {
+	case Phase::kLogoVanish: {
 		SoundManager::GetInstance()->Play2DSound("se_ui_decide");
 		// ロゴの中心から広がる揺らぎ（歪み）をディゾルブに重ねる
 		const float waterHeight = water_ ? water_->GetParams().waterHeight : kWaterHeight;
@@ -292,7 +292,7 @@ void TitleScene::ChangePhase(Phase next) {
 		break;
 	}
 
-	case Phase::DoorOutline: {
+	case Phase::kDoorOutline: {
 		// ③〜④ で ease-out して止める。今の角速度から始めて 0 で止まる2次の減速なので、
 		// 進む角度は「角速度 × 時間 / 2」。止まる角度が先に決まるので、扉をそこへ向けて立てる
 		const float stopDuration = doorOutlineSeconds_ + doorFormSeconds_;
@@ -310,13 +310,13 @@ void TitleScene::ChangePhase(Phase next) {
 		break;
 	}
 
-	case Phase::DoorForm:
+	case Phase::kDoorForm:
 		SetDoorVisible(true);
 		doorDissolve_ = 0.0f;
 		doorLineDissolve_ = 1.0f;
 		break;
 
-	case Phase::Ready:
+	case Phase::kReady:
 		doorDissolve_ = 1.0f;
 		framingBlend_ = 1.0f;
 		if (water_) {
@@ -326,7 +326,7 @@ void TitleScene::ChangePhase(Phase next) {
 		quitFocused_ = false;
 		break;
 
-	case Phase::Enter:
+	case Phase::kEnter:
 		enterTransitionStarted_ = false;
 		enterMoveSoundPlayed_ = false;
 		SetDoorLightVisible(true);
@@ -346,25 +346,25 @@ void TitleScene::UpdatePhase(float dt) {
 	phaseTime_ += dt;
 
 	switch (phase_) {
-	case Phase::LogoVanish: {
+	case Phase::kLogoVanish: {
 		// ノイズのディゾルブで消す（波に合わせた揺らぎは A-5 で足す）
 		const float t = Easing::Progress01(phaseTime_, logoVanishSeconds_);
 		logoDissolve_ = 1.0f - Easing::SmoothStep01(t);
 		if (t >= 1.0f) {
 			SetLogoVisible(false);
-			ChangePhase(Phase::DoorOutline);
+			ChangePhase(Phase::kDoorOutline);
 		}
 		break;
 	}
 
-	case Phase::DoorOutline:
+	case Phase::kDoorOutline:
 		doorLineDissolve_ = Easing::SmoothStep01(Easing::Progress01(phaseTime_, doorOutlineSeconds_));
 		if (phaseTime_ >= doorOutlineSeconds_) {
-			ChangePhase(Phase::DoorForm);
+			ChangePhase(Phase::kDoorForm);
 		}
 		break;
 
-	case Phase::DoorForm: {
+	case Phase::kDoorForm: {
 		// 置いてある位置で、下からディゾルブで実体化する（光の粒の収束は A-7 で足す）
 		const float t = Easing::Progress01(phaseTime_, doorFormSeconds_);
 		doorDissolve_ = Easing::SmoothStep01(t);
@@ -373,12 +373,12 @@ void TitleScene::UpdatePhase(float dt) {
 		// 実体化していく扉の形を、光るアウトラインで縁取る
 		doorOutlineIntensity_ = Easing::Progress01(phaseTime_, doorOutlineFadeInSeconds_);
 		if (t >= 1.0f) {
-			ChangePhase(Phase::Ready);
+			ChangePhase(Phase::kReady);
 		}
 		break;
 	}
 
-	case Phase::Ready:
+	case Phase::kReady:
 		// 扉が出きったら、線画とアウトラインをそろって消す
 		if (doorLinesVisible_ || doorOutlineIntensity_ > 0.0f) {
 			const float t = Easing::Progress01(phaseTime_, doorLineFadeSeconds_);
@@ -391,7 +391,7 @@ void TitleScene::UpdatePhase(float dt) {
 		}
 		break;
 
-	case Phase::Enter:
+	case Phase::kEnter:
 		UpdateEnter();
 		break;
 
@@ -461,7 +461,7 @@ void TitleScene::Update() {
 	// 放置デモ：扉に入る所・トランジション中・デモモード中は数えない。入力処理より先に見て、
 	// 映像中と戻った直後はタイトルに入力を渡さない（戻るきっかけの入力が決定などに化けないように）
 	if (demoMovie_) {
-		const bool canIdle = !transitioning && phase_ != Phase::Enter && !attract->IsEnabled();
+		const bool canIdle = !transitioning && phase_ != Phase::kEnter && !attract->IsEnabled();
 		demoMovie_->Update(canIdle, locked && !unlockPressed);
 		if (demoMovie_->BlocksTitleInput()) {
 			return;
@@ -492,7 +492,7 @@ void TitleScene::UpdateInput() {
 	const bool pressed = (actionMap->AnyInputTriggered() && !IsPressExcludedInput()) || pointer.clicked;
 
 	switch (phase_) {
-	case Phase::Idle: {
+	case Phase::kIdle: {
 		// ロゴ登場中の入力は受け付けない（演出を飛ばして即次へ進まないように）
 		if (elapsed_ < introDuration_) {
 			return;
@@ -500,26 +500,26 @@ void TitleScene::UpdateInput() {
 		// デモモードは一定時間で押したことにする
 		const bool autoPress = attract->IsEnabled() && elapsed_ >= introDuration_ + attract->GetSettings().titleIdleWait;
 		if (pressed || autoPress) {
-			ChangePhase(Phase::LogoVanish);
+			ChangePhase(Phase::kLogoVanish);
 		}
 		return;
 	}
 
-	case Phase::LogoVanish:
-	case Phase::DoorOutline:
-	case Phase::DoorForm:
+	case Phase::kLogoVanish:
+	case Phase::kDoorOutline:
+	case Phase::kDoorForm:
 		// 扉が出てくる途中で押したら、すぐ扉が出切った所へ（2026-10-24 ユーザー）。デモモードは最後まで見せる
 		if (pressed && !attract->IsEnabled()) {
 			SkipToReady();
 		}
 		return;
 
-	case Phase::Ready: {
+	case Phase::kReady: {
 		// デモモードは一定時間で扉に入る
 		if (attract->IsEnabled()) {
 			if (phaseTime_ >= attract->GetSettings().titleReadyWait) {
 				SoundManager::GetInstance()->Play2DSound("se_ui_decide");
-				ChangePhase(Phase::Enter);
+				ChangePhase(Phase::kEnter);
 			}
 			return;
 		}
@@ -529,10 +529,10 @@ void TitleScene::UpdateInput() {
 		if (pointer.valid && pointer.moved) {
 			quitFocused_ = overQuit;
 		}
-		if (actionMap->IsTriggered(static_cast<int>(Action::MenuUp)) || actionMap->IsTriggered(static_cast<int>(Action::MenuLeft))) {
+		if (actionMap->IsTriggered(static_cast<int>(Action::kMenuUp)) || actionMap->IsTriggered(static_cast<int>(Action::kMenuLeft))) {
 			quitFocused_ = true;
 		}
-		if (actionMap->IsTriggered(static_cast<int>(Action::MenuDown)) || actionMap->IsTriggered(static_cast<int>(Action::MenuRight))) {
+		if (actionMap->IsTriggered(static_cast<int>(Action::kMenuDown)) || actionMap->IsTriggered(static_cast<int>(Action::kMenuRight))) {
 			quitFocused_ = false;
 		}
 		bool quit = false;
@@ -540,7 +540,7 @@ void TitleScene::UpdateInput() {
 		if (pointer.valid && pointer.clicked) {
 			quit = overQuit;
 			enter = !overQuit;
-		} else if (actionMap->IsTriggered(static_cast<int>(Action::MenuConfirm))) {
+		} else if (actionMap->IsTriggered(static_cast<int>(Action::kMenuConfirm))) {
 			quit = quitFocused_;
 			enter = !quitFocused_;
 		}
@@ -548,7 +548,7 @@ void TitleScene::UpdateInput() {
 			SoundManager::GetInstance()->Play2DSound("se_ui_decide");
 			PostQuitMessage(0);
 		} else if (enter) {
-			ChangePhase(Phase::Enter);
+			ChangePhase(Phase::kEnter);
 		}
 		return;
 	}
@@ -562,13 +562,13 @@ void TitleScene::UpdateInput() {
 void TitleScene::SkipToReady() {
 	// ② ロゴが消える → ③ 線画 → ④ 実体化 を飛ばして、扉が出切ってカメラが止まった所（⑤）へ。
 	// 扉の向き・光の向き・カメラの止まる角度は ③ の入口で決まるので、③ を通してから飛ぶ
-	if (phase_ == Phase::LogoVanish) {
+	if (phase_ == Phase::kLogoVanish) {
 		logoDissolve_ = 0.0f;
 		SetLogoVisible(false);
-		ChangePhase(Phase::DoorOutline);
+		ChangePhase(Phase::kDoorOutline);
 	}
-	if (phase_ == Phase::DoorOutline) {
-		ChangePhase(Phase::DoorForm);
+	if (phase_ == Phase::kDoorOutline) {
+		ChangePhase(Phase::kDoorForm);
 	}
 	orbitStopElapsed_ = doorOutlineSeconds_ + doorFormSeconds_;
 	orbitAngle_ = orbitStopEndAngle_;
@@ -576,7 +576,7 @@ void TitleScene::SkipToReady() {
 	doorLineDissolve_ = 1.0f;
 	doorLineAlpha_ = 0.0f;
 	doorOutlineIntensity_ = 0.0f;
-	ChangePhase(Phase::Ready);
+	ChangePhase(Phase::kReady);
 }
 
 bool TitleScene::IsOverQuit(Vector2 position) const {
@@ -594,7 +594,7 @@ bool TitleScene::IsPressExcludedInput() const {
 	// マウスは水面に波を立てる操作、F8 は展示ロック・F9 は全能モードの切り替えなので「PRESS ANY BUTTON」には数えない
 	if (auto* mouse = GetInput()->GetMouse()) {
 		using B = MouseInput::Button;
-		for (B b : { B::Left, B::Right, B::Middle, B::Button4 }) {
+		for (B b : { B::kLeft, B::kRight, B::kMiddle, B::kButton4 }) {
 			if (mouse->IsButtonTriggered(b)) {
 				return true;
 			}
@@ -677,12 +677,12 @@ void TitleScene::UpdateCameraAndLogo(float dt) {
 	// カメラ：周回中心の周りを回り、中心の aimHeight を見る。
 	// Yaw=θ のときの前方は (sinθ, 0, cosθ) なので、中心からその逆向きに radius 離れた所に置く
 	switch (phase_) {
-	case Phase::Idle:
-	case Phase::LogoVanish:
+	case Phase::kIdle:
+	case Phase::kLogoVanish:
 		orbitAngle_ += orbitSpeed_ * dt;
 		break;
-	case Phase::DoorOutline:
-	case Phase::DoorForm: {
+	case Phase::kDoorOutline:
+	case Phase::kDoorForm: {
 		orbitStopElapsed_ += dt;
 		const float t = Easing::Progress01(orbitStopElapsed_, doorOutlineSeconds_ + doorFormSeconds_);
 		const float eased = 1.0f - (1.0f - t) * (1.0f - t);
@@ -838,19 +838,19 @@ void TitleScene::ApplyDoorLineMaterials(float baseHeight) {
 
 void TitleScene::ApplyDoorOutline() {
 	auto* pe = Game::GetPostEffect();
-	if (!pe || !pe->maskedOutline) {
+	if (!pe || !pe->maskedOutline_) {
 		return;
 	}
 	if (doorOutlineIntensity_ <= 0.0f) {
-		pe->maskedOutline->SetEnabled(false);
+		pe->maskedOutline_->SetEnabled(false);
 		return;
 	}
-	pe->maskedOutline->SetEnabled(true);
+	pe->maskedOutline_->SetEnabled(true);
 	// 濃さは色の α で渡す（シェーダは edge × α で合成する）。点滅はさせない
-	pe->maskedOutline->SetFireColor({ doorOutlineColor_.x, doorOutlineColor_.y, doorOutlineColor_.z,
+	pe->maskedOutline_->SetFireColor({ doorOutlineColor_.x, doorOutlineColor_.y, doorOutlineColor_.z,
 		doorOutlineColor_.w * doorOutlineIntensity_ });
-	pe->maskedOutline->SetMinIntensity(1.0f);
-	pe->maskedOutline->SetEdgeStrength(doorOutlineEdgeStrength_);
+	pe->maskedOutline_->SetMinIntensity(1.0f);
+	pe->maskedOutline_->SetEdgeStrength(doorOutlineEdgeStrength_);
 }
 
 bool TitleScene::HasExtraIdPassObjects() const {
@@ -891,7 +891,7 @@ void TitleScene::UpdateEnter() {
 	// カメラが光の部屋に届く前に真っ白になるよう、途中で白フェードを始める
 	if (!enterTransitionStarted_ && phaseTime_ >= enterTransitionDelay_) {
 		enterTransitionStarted_ = true;
-		if (auto* fade = TransitionManager::GetInstance()->GetTransition<FadeTransition>(TransitionType::Fade)) {
+		if (auto* fade = TransitionManager::GetInstance()->GetTransition<FadeTransition>(TransitionType::kFade)) {
 			fade->SetNextFade({ 1.0f, 1.0f, 1.0f }, whiteFadeSeconds_, whiteHoldSeconds_);
 		}
 		SceneManager::GetInstance()->ChangeScene("HUB");
@@ -899,7 +899,7 @@ void TitleScene::UpdateEnter() {
 }
 
 void TitleScene::ApplyEnterLighting() {
-	const bool active = phase_ == Phase::Enter && doorLightVisible_;
+	const bool active = phase_ == Phase::kEnter && doorLightVisible_;
 	const float waterHeight = water_ ? water_->GetParams().waterHeight : kWaterHeight;
 	const float depth = water_ ? water_->GetParams().depth : kWaterDepth;
 	// 光源の中心：扉の正面から奥へ lightCenterDepth_ 入った所（扉の正面は +Z を doorYaw_ 回した向き）
@@ -907,15 +907,15 @@ void TitleScene::ApplyEnterLighting() {
 	const Vector3 back = RotateYaw({ 0.0f, 0.0f, -lightCenterDepth_ }, doorYaw_);
 	const Vector3 lightCenter{ base.x + back.x, base.y + lightCenterHeight_, base.z + back.z };
 
-	if (auto* pe = Game::GetPostEffect(); pe && pe->lightShaft) {
-		pe->lightShaft->SetEnabled(active);
+	if (auto* pe = Game::GetPostEffect(); pe && pe->lightShaft_) {
+		pe->lightShaft_->SetEnabled(active);
 		if (active) {
 			// 画面 UV へ（反射やデバッグカメラではなく、ゲームカメラの見え方に合わせる）
 			const Vector3 ndc = TransformCoordinate(lightCenter, gameViewProjection_);
-			pe->lightShaft->SetLightPosition({ ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f });
-			pe->lightShaft->SetTargetId(kDoorLightId);
-			pe->lightShaft->SetColor(lightShaftColor_);
-			pe->lightShaft->SetIntensity(lightShaftIntensity_ * enterOpenRatio_ * GetPostEffectFade());
+			pe->lightShaft_->SetLightPosition({ ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f });
+			pe->lightShaft_->SetTargetId(kDoorLightId);
+			pe->lightShaft_->SetColor(lightShaftColor_);
+			pe->lightShaft_->SetIntensity(lightShaftIntensity_ * enterOpenRatio_ * GetPostEffectFade());
 		}
 	}
 
@@ -1033,7 +1033,7 @@ float TitleScene::GetPostEffectFade() const {
 	// トランジションの白い板はシーンと一緒に描かれ、その後でポストエフェクトが掛かる。
 	// 真っ白になってもヴィネットで縁が暗く、ライトシャフトも乗ったままになり、HUB へ切り替わった瞬間に
 	// それらが一気に消えて見えるので、白フェードに合わせて弱めて真っ白で 0 にする
-	if (phase_ != Phase::Enter || !enterTransitionStarted_) {
+	if (phase_ != Phase::kEnter || !enterTransitionStarted_) {
 		return 1.0f;
 	}
 	return 1.0f - Easing::SmoothStep01(Easing::Progress01(phaseTime_ - enterTransitionDelay_, whiteFadeSeconds_));
@@ -1044,10 +1044,10 @@ void TitleScene::UpdatePostEffect() {
 	if (!pe) {
 		return;
 	}
-	if (pe->vignette) {
+	if (pe->vignette_) {
 		const float intensity = vignetteIntensity_ * GetPostEffectFade();
-		pe->vignette->SetEnabled(intensity > 0.0f);
-		pe->vignette->SetIntensity(intensity);
+		pe->vignette_->SetEnabled(intensity > 0.0f);
+		pe->vignette_->SetIntensity(intensity);
 	}
 }
 
@@ -1138,11 +1138,11 @@ void TitleScene::DrawTexts() {
 	const float screenW = static_cast<float>(GetDxCore()->GetUIWidth());
 	const float screenH = static_cast<float>(GetDxCore()->GetUIHeight());
 
-	if (phase_ == Phase::Ready) {
+	if (phase_ == Phase::kReady) {
 		// 「ゲーム終了」を左上に。選んでいる（カーソルが乗っている）ときは金
 		const Vector4 color = quitFocused_ ? Vector4{ 1.0f, kQuitFocusedColorG, kQuitFocusedColorB, 1.0f } : Vector4{ 1.0f, 1.0f, 1.0f, 1.0f };
 		tr->DrawText(kQuitLabel, { quitMargin_.x, quitMargin_.y }, quitScale_, color, kTextOutlineThickness, { 0.0f, 0.0f, 0.0f, 1.0f });
-	} else if (phase_ == Phase::Idle && elapsed_ >= introDuration_) {
+	} else if (phase_ == Phase::kIdle && elapsed_ >= introDuration_) {
 		// ゆっくり明滅させて「押せる」ことを伝える
 		const float blink = kPressBlinkMinAlpha + kPressBlinkAlphaRange * (0.5f + 0.5f * std::sin((elapsed_ - introDuration_) * kPressBlinkSpeed));
 		const char* label = "PRESS ANY BUTTON";
@@ -1298,7 +1298,7 @@ void TitleScene::DrawTitleTuningControls() {
 		orbitStopStartAngle_ = orbitStopEndAngle_ = orbitAngle_;
 		doorYaw_ = orbitAngle_ + kPi;
 		SetSunYaw(orbitAngle_);
-		ChangePhase(Phase::Ready);
+		ChangePhase(Phase::kReady);
 	}
 }
 
@@ -1348,7 +1348,7 @@ void TitleScene::DrawTitleSequenceSections() {
 		ImGui::Separator();
 		// 放置デモ（TitleDemo.json）。ボタンで始めるとクリックで即戻るので、待ち時間を短くして試す
 		if (demoMovie_) {
-			ImGui::DragFloat("Demo Movie Idle (s)", &demoMovie_->idleSeconds, 0.5f, 1.0f, 300.0f);
+			ImGui::DragFloat("Demo Movie Idle (s)", &demoMovie_->idleSeconds_, 0.5f, 1.0f, 300.0f);
 		}
 		auto* attract = AttractMode::GetInstance();
 		bool attractOn = attract->IsEnabled();
@@ -1396,8 +1396,8 @@ void TitleScene::DrawTitleSequenceSections() {
 		if (ImGui::Checkbox("Door Light Visible", &lightVisible)) {
 			SetDoorLightVisible(lightVisible);
 		}
-		if (auto* pe = Game::GetPostEffect(); pe && pe->lightShaft) {
-			pe->lightShaft->ShowImGui();
+		if (auto* pe = Game::GetPostEffect(); pe && pe->lightShaft_) {
+			pe->lightShaft_->ShowImGui();
 		}
 	}
 }

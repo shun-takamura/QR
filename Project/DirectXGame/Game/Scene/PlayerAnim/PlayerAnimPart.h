@@ -17,49 +17,49 @@ class JsonValue;
 /// </summary>
 enum class PlayerAnimState : int {
 	// ----- 土台（モードと移動から PlayerAnimPart が選ぶ）-----
-	RailStand,           // STG の立ち姿勢（射撃中）
-	RailGlide,           // STG の滑空・前へ倒れた姿勢（チャージ 1 段目が溜まった後。8 番 §2.2.1）
-	BossIdle,            // ボス戦の待機
-	BossRunForward,      // ボス戦の走り（自機の向きから見て前）
-	BossRunBack,         // 後ろ
-	BossRunLeft,         // 左
-	BossRunRight,        // 右
+	kRailStand,           // STG の立ち姿勢（射撃中）
+	kRailGlide,           // STG の滑空・前へ倒れた姿勢（チャージ 1 段目が溜まった後。8 番 §2.2.1）
+	kBossIdle,            // ボス戦の待機
+	kBossRunForward,      // ボス戦の走り（自機の向きから見て前）
+	kBossRunBack,         // 後ろ
+	kBossRunLeft,         // 左
+	kBossRunRight,        // 右
 	// ----- 押している間 -----
-	ChargeHold,          // チャージ中（ボス戦だけ。STG は滑空がチャージの見た目）
-	PrecisionAim,        // 精密射撃の構え
-	ShieldGuard,         // 盾を構える（構える操作は今は無い。D で呼ぶ所を決める）
-	StormLock,           // Storm Lock のバリア・終わり（堂々とした立ち姿勢）
-	StormLockLock,       // Storm Lock のロックオン＋チャージ（右手で左から右へ払って下ろし、立ったまま溜める）
-	StormLockFire,       // Storm Lock の一斉発射（両腕を T ポーズから 45° 下げて手のひらを前へ）
-	ShatterlineCharge,   // Shatterline の構え
-	ShatterlineSlash,    // Shatterline の一閃（崩壊の間も）
-	ShatterlineRecover,  // Shatterline の硬直
+	kChargeHold,          // チャージ中（ボス戦だけ。STG は滑空がチャージの見た目）
+	kPrecisionAim,        // 精密射撃の構え
+	kShieldGuard,         // 盾を構える（構える操作は今は無い。D で呼ぶ所を決める）
+	kStormLock,           // Storm Lock のバリア・終わり（堂々とした立ち姿勢）
+	kStormLockLock,       // Storm Lock のロックオン＋チャージ（右手で左から右へ払って下ろし、立ったまま溜める）
+	kStormLockFire,       // Storm Lock の一斉発射（両腕を T ポーズから 45° 下げて手のひらを前へ）
+	kShatterlineCharge,   // Shatterline の構え
+	kShatterlineSlash,    // Shatterline の一閃（崩壊の間も）
+	kShatterlineRecover,  // Shatterline の硬直
 	// ----- 1 回きり -----
-	Shoot,               // 通常の射撃
-	ChargeRelease,       // チャージを放つ
-	RailDodgeNeutral,    // STG の回避（入力なし）
-	RailDodgeLeft,       // STG の回避（画面の左）
-	RailDodgeRight,      // 右
-	RailDodgeUp,         // 上
-	RailDodgeDown,       // 下
-	GroundDodgeNeutral,  // 地上の回避（入力なし）
-	GroundDodgeForward,  // 地上の回避（自機の向きから見て前）
-	GroundDodgeBack,     // 後ろ
-	GroundDodgeLeft,     // 左
-	GroundDodgeRight,    // 右
-	RailHit,             // STG の被弾
-	GroundHit,           // 地上の被弾
-	Heal,                // 回復
-	LandingTouchdown,    // Landing の着地（後で）
-	Victory,             // クリア・勝利（後で）
-	RailDeath,           // STG の死亡（後で。鳴らした後は SetSuspended(true) と同じく止まる）
-	Count,
+	kShoot,               // 通常の射撃
+	kChargeRelease,       // チャージを放つ
+	kRailDodgeNeutral,    // STG の回避（入力なし）
+	kRailDodgeLeft,       // STG の回避（画面の左）
+	kRailDodgeRight,      // 右
+	kRailDodgeUp,         // 上
+	kRailDodgeDown,       // 下
+	kGroundDodgeNeutral,  // 地上の回避（入力なし）
+	kGroundDodgeForward,  // 地上の回避（自機の向きから見て前）
+	kGroundDodgeBack,     // 後ろ
+	kGroundDodgeLeft,     // 左
+	kGroundDodgeRight,    // 右
+	kRailHit,             // STG の被弾
+	kGroundHit,           // 地上の被弾
+	kHeal,                // 回復
+	kLandingTouchdown,    // Landing の着地（後で）
+	kVictory,             // クリア・勝利（後で）
+	kRailDeath,           // STG の死亡（後で。鳴らした後は SetSuspended(true) と同じく止まる）
+	kCount,
 };
 
 /// <summary>土台を選ぶモード</summary>
 enum class PlayerAnimMode {
-	Rail,    // STG（レール・雲の上・着陸の途中）
-	Ground,  // 地上（ボス戦・着陸で足場に着いた後）
+	kRail,    // STG（レール・雲の上・着陸の途中）
+	kGround,  // 地上（ボス戦・着陸で足場に着いた後）
 };
 
 /// <summary>
@@ -82,7 +82,7 @@ public:
 	void LoadTuning();
 
 	/// <summary>毎フレーム：1 回きりと近接の時間を進め、いちばん優先度の高いものが替わったら鳴らす</summary>
-	/// <param name="dt">経過時間 [秒]（自機の時間 TimeGroup::Player）</param>
+	/// <param name="dt">経過時間 [秒]（自機の時間 TimeGroup::kPlayer）</param>
 	void Update(float dt);
 	/// <summary>今の候補から選び直して、同じクリップでも最初から鳴らし直す（フェーズが替わった・リトライ・読み込みの後）</summary>
 	void Replay();
@@ -155,11 +155,11 @@ private:
 		float startTime = 0.0f;          // 最初のコマの時刻 [秒]
 		bool startAtEnd = false;         // 最後のコマで止める（"startAt": "end"）
 		float length = -1.0f;            // 1 回きりの長さ [秒]（負ならクリップの長さ ÷ 速度）
-		PlayerAnimState fallback = PlayerAnimState::Count;  // クリップが空の時に代わりに使う状態
+		PlayerAnimState fallback = PlayerAnimState::kCount;  // クリップが空の時に代わりに使う状態
 	};
 	/// <summary>鳴っている 1 回きりの状態</summary>
 	struct OneShot {
-		PlayerAnimState state = PlayerAnimState::Count;
+		PlayerAnimState state = PlayerAnimState::kCount;
 		float elapsed = 0.0f;            // 鳴り始めてから [秒]
 		float length = 0.0f;             // 長さ [秒]
 		uint32_t order = 0;              // 来た順（優先度が同じなら後の方が勝つ）
@@ -177,7 +177,7 @@ private:
 		uint32_t order = 0;
 	};
 	static constexpr uint64_t kNoKey = ~0ull;
-	static constexpr size_t kStateCount = static_cast<size_t>(PlayerAnimState::Count);
+	static constexpr size_t kStateCount = static_cast<size_t>(PlayerAnimState::kCount);
 
 	/// <summary>JSON の 1 ファイルの "states" と設定を読む</summary>
 	/// <param name="root">ファイルの中身</param>
@@ -220,7 +220,7 @@ private:
 	std::vector<OneShot> oneShots_;
 	uint32_t nextOrder_ = 1;
 
-	PlayerAnimMode mode_ = PlayerAnimMode::Rail;
+	PlayerAnimMode mode_ = PlayerAnimMode::kRail;
 	bool railGlide_ = false;
 	ArcanaEngine::Vector2 groundMove_{ 0.0f, 0.0f };
 
@@ -241,7 +241,7 @@ private:
 	bool suspended_ = false;
 	uint64_t currentKey_ = kNoKey;       // 今鳴らしている候補の印
 	std::string currentClip_;            // 今鳴らしているクリップ（同じ候補でもモードが替わってクリップが替われば鳴らし直す）
-	PlayerAnimState currentState_ = PlayerAnimState::Count;  // 表示用（近接なら Count）
+	PlayerAnimState currentState_ = PlayerAnimState::kCount;  // 表示用（近接なら Count）
 	std::vector<std::string> loadMessages_;   // 読み込みの警告（ImGui に出す）
 	int imguiTestState_ = 0;                  // ImGui の試し鳴らしで選んでいる状態
 };

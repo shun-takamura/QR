@@ -39,8 +39,8 @@ namespace {
 }
 
 AttractMode* AttractMode::GetInstance() {
-	static AttractMode instance;
-	return &instance;
+	static AttractMode sInstance;
+	return &sInstance;
 }
 
 // 2026-11-10：Release の exe で起動時から始めるのはやめた（展示はタイトルの放置デモ＝TitleDemoMovie で動画を流す）。
@@ -118,11 +118,11 @@ AttractMenuTimer::Step AttractMenuTimer::Advance(float deltaTime, float wait, fl
 	time_ += deltaTime;
 	if (time_ >= wait + confirmDelay) {
 		moved_ = true;
-		return Step::Confirm;
+		return Step::kConfirm;
 	}
 	if (!moved_ && time_ >= wait) {
 		moved_ = true;
-		return Step::MoveCursor;
+		return Step::kMoveCursor;
 	}
-	return Step::Wait;
+	return Step::kWait;
 }

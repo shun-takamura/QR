@@ -73,12 +73,12 @@ public:
 
 private:
 	enum class State {
-		Waiting,    // preloadSec 前
-		Queued,     // 先読みの順番待ち（ScenePreloader が他を読んでいる）
-		Preloading, // 先読み中
-		Ready,      // 先読みが終わった（マニフェストが無い時もここ）
-		Created,    // 配置を作った
-		Unloaded,   // unloadSec を過ぎて消した
+		kWaiting,    // preloadSec 前
+		kQueued,     // 先読みの順番待ち（ScenePreloader が他を読んでいる）
+		kPreloading, // 先読み中
+		kReady,      // 先読みが終わった（マニフェストが無い時もここ）
+		kCreated,    // 配置を作った
+		kUnloaded,   // unloadSec を過ぎて消した
 	};
 	struct Group {
 		std::string name;
@@ -86,7 +86,7 @@ private:
 		float showSec = 0.0f;
 		float unloadSec = 0.0f; // 0 = 捨てない
 		std::vector<std::string> prefabs;
-		State state = State::Waiting;
+		State state = State::kWaiting;
 		double preloadBeginMs = 0.0;
 	};
 

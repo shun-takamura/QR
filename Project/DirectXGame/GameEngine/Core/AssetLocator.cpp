@@ -69,27 +69,27 @@ bool AssetHandle::Read(void* dst, size_t size)
 // =====================================================================
 AssetLocator* AssetLocator::GetInstance()
 {
-	static AssetLocator instance;
-	return &instance;
+	static AssetLocator sInstance;
+	return &sInstance;
 }
 
 const char* AssetLocator::GetModeName() const
 {
 	switch (mode_) {
-	case Mode::Filesystem: return "FS";
-	case Mode::Pack:       return "Pack";
+	case Mode::kFilesystem: return "FS";
+	case Mode::kPack:       return "Pack";
 	default:               return "Uninitialized";
 	}
 }
 
 bool AssetLocator::IsPackMode() const
 {
-	return mode_ == Mode::Pack;
+	return mode_ == Mode::kPack;
 }
 
 void AssetLocator::InitializeFromFilesystem()
 {
-	mode_ = Mode::Filesystem;
+	mode_ = Mode::kFilesystem;
 	packPath_.clear();
 	packIndex_.clear();
 }
@@ -114,34 +114,34 @@ bool AssetLocator::InitializeFromPack(const std::string& packPath)
 	// ---- インデックスを 40 バイト/エントリで直読み ----
 	// C++ の struct はパディングで 48B になるためフィールド直読みする
 	struct ParsedIndex {
-		uint64_t name_hash;
-		uint32_t path_offset;
-		uint16_t path_length;
+		uint64_t nameHash;
+		uint32_t pathOffset;
+		uint16_t pathLength;
 		uint8_t  compression;
-		uint64_t compressed_size;
-		uint64_t uncompressed_size;
-		uint64_t payload_offset;
+		uint64_t compressedSize;
+		uint64_t uncompressedSize;
+		uint64_t payloadOffset;
 	};
 	std::vector<ParsedIndex> parsed(assetCount);
 	f.seekg(indexOffset);
 	for (uint32_t i = 0; i < assetCount; ++i) {
-		uint8_t asset_type_skip;
+		uint8_t assetTypeSkip;
 		ParsedIndex& p = parsed[i];
-		f.read(reinterpret_cast<char*>(&p.name_hash), kPackU64Bytes);
-		f.read(reinterpret_cast<char*>(&p.path_offset), kPackU32Bytes);
-		f.read(reinterpret_cast<char*>(&p.path_length), kPackU16Bytes);
+		f.read(reinterpret_cast<char*>(&p.nameHash), kPackU64Bytes);
+		f.read(reinterpret_cast<char*>(&p.pathOffset), kPackU32Bytes);
+		f.read(reinterpret_cast<char*>(&p.pathLength), kPackU16Bytes);
 		f.read(reinterpret_cast<char*>(&p.compression), 1);    // 0=NONE, 1=GDEFLATE
-		f.read(reinterpret_cast<char*>(&asset_type_skip), 1);  // asset_type (現状未使用)
-		f.read(reinterpret_cast<char*>(&p.compressed_size), kPackU64Bytes);
-		f.read(reinterpret_cast<char*>(&p.uncompressed_size), kPackU64Bytes);
-		f.read(reinterpret_cast<char*>(&p.payload_offset), kPackU64Bytes);
+		f.read(reinterpret_cast<char*>(&assetTypeSkip), 1);  // asset_type (現状未使用)
+		f.read(reinterpret_cast<char*>(&p.compressedSize), kPackU64Bytes);
+		f.read(reinterpret_cast<char*>(&p.uncompressedSize), kPackU64Bytes);
+		f.read(reinterpret_cast<char*>(&p.payloadOffset), kPackU64Bytes);
 	}
 
 	// ---- 文字列テーブル ----
 	uint32_t stringTableOffset = indexOffset + assetCount * kPackIndexEntrySize;
 	uint32_t stringTableSize = 0;
 	for (const auto& p : parsed) {
-		uint32_t end = p.path_offset + p.path_length;
+		uint32_t end = p.pathOffset + p.pathLength;
 		if (end > stringTableSize) {
 			stringTableSize = end;
 		}
@@ -155,19 +155,19 @@ bool AssetLocator::InitializeFromPack(const std::string& packPath)
 	packIndex_.reserve(assetCount);
 	for (const auto& p : parsed) {
 		PackEntry e;
-		e.name_hash = p.name_hash;
-		e.payload_offset = p.payload_offset;
-		e.uncompressed_size = p.uncompressed_size;
-		e.compressed_size = p.compressed_size;
+		e.nameHash = p.nameHash;
+		e.payloadOffset = p.payloadOffset;
+		e.uncompressedSize = p.uncompressedSize;
+		e.compressedSize = p.compressedSize;
 		e.compression = p.compression;
-		e.path.assign(stringTable.data() + p.path_offset, p.path_length);
+		e.path.assign(stringTable.data() + p.pathOffset, p.pathLength);
 		packIndex_.push_back(std::move(e));
 	}
 	// 念のためソートを保証（packer 側で済んでいるが）
 	std::sort(packIndex_.begin(), packIndex_.end(),
-	          [](const PackEntry& a, const PackEntry& b) { return a.name_hash < b.name_hash; });
+	          [](const PackEntry& a, const PackEntry& b) { return a.nameHash < b.nameHash; });
 
-	mode_ = Mode::Pack;
+	mode_ = Mode::kPack;
 	packPath_ = packPath;
 	return true;
 }
@@ -176,9 +176,9 @@ bool AssetLocator::FindPackEntry(const std::string& path, PackEntry& out) const
 {
 	uint64_t h = Fnv1a64(path);
 	auto it = std::lower_bound(packIndex_.begin(), packIndex_.end(), h,
-	                           [](const PackEntry& e, uint64_t k) { return e.name_hash < k; });
+	                           [](const PackEntry& e, uint64_t k) { return e.nameHash < k; });
 	// ハッシュ衝突対応: 同一ハッシュの中からパス文字列が一致するものを探す
-	while (it != packIndex_.end() && it->name_hash == h) {
+	while (it != packIndex_.end() && it->nameHash == h) {
 		if (it->path == path) {
 			out = *it;
 			return true;
@@ -191,7 +191,7 @@ bool AssetLocator::FindPackEntry(const std::string& path, PackEntry& out) const
 AssetHandle AssetLocator::Open(const std::string& path)
 {
 	AssetHandle h;
-	if (mode_ == Mode::Filesystem) {
+	if (mode_ == Mode::kFilesystem) {
 		auto stream = std::make_unique<std::ifstream>(path, std::ios::binary | std::ios::ate);
 		if (!stream || !*stream) {
 			return h;
@@ -207,7 +207,7 @@ AssetHandle AssetLocator::Open(const std::string& path)
 		h.stream_ = std::move(stream);
 		return h;
 	}
-	if (mode_ == Mode::Pack) {
+	if (mode_ == Mode::kPack) {
 		PackEntry entry;
 		if (!FindPackEntry(path, entry)) {
 			return h;
@@ -219,8 +219,8 @@ AssetHandle AssetLocator::Open(const std::string& path)
 		h.valid_ = true;
 		// pack 上の実バイト数 (圧縮なしなら uncompressed と同値)。
 		// 圧縮されたエントリでは先頭 N バイト (DDS の場合 148) のみ生で読める前提。
-		h.size_ = entry.compressed_size;
-		h.baseOffset_ = entry.payload_offset;
+		h.size_ = entry.compressedSize;
+		h.baseOffset_ = entry.payloadOffset;
 		h.stream_ = std::move(stream);
 		return h;
 	}
@@ -230,7 +230,7 @@ AssetHandle AssetLocator::Open(const std::string& path)
 std::vector<uint8_t> AssetLocator::LoadAll(const std::string& path)
 {
 	std::vector<uint8_t> buf;
-	if (mode_ == Mode::Filesystem) {
+	if (mode_ == Mode::kFilesystem) {
 		std::ifstream f(path, std::ios::binary | std::ios::ate);
 		if (!f) {
 			return buf;
@@ -244,7 +244,7 @@ std::vector<uint8_t> AssetLocator::LoadAll(const std::string& path)
 		f.read(reinterpret_cast<char*>(buf.data()), size);
 		return buf;
 	}
-	if (mode_ == Mode::Pack) {
+	if (mode_ == Mode::kPack) {
 		PackEntry entry;
 		if (!FindPackEntry(path, entry)) {
 			return buf;
@@ -254,10 +254,10 @@ std::vector<uint8_t> AssetLocator::LoadAll(const std::string& path)
 			return buf;
 		}
 		// 圧縮エントリの場合これは「圧縮済みバイト列」を返す。呼び出し側で解凍が必要。
-		buf.resize(static_cast<size_t>(entry.compressed_size));
-		f.seekg(static_cast<std::streamoff>(entry.payload_offset));
+		buf.resize(static_cast<size_t>(entry.compressedSize));
+		f.seekg(static_cast<std::streamoff>(entry.payloadOffset));
 		f.read(reinterpret_cast<char*>(buf.data()),
-		       static_cast<std::streamsize>(entry.compressed_size));
+		       static_cast<std::streamsize>(entry.compressedSize));
 		return buf;
 	}
 	return buf;
@@ -266,15 +266,15 @@ std::vector<uint8_t> AssetLocator::LoadAll(const std::string& path)
 bool AssetLocator::GetPackEntryInfo(const std::string& path,
                                     uint64_t& outPackOffset, uint64_t& outSize) const
 {
-	if (mode_ != Mode::Pack) {
+	if (mode_ != Mode::kPack) {
 		return false;
 	}
 	PackEntry entry;
 	if (!FindPackEntry(path, entry)) {
 		return false;
 	}
-	outPackOffset = entry.payload_offset;
-	outSize = entry.uncompressed_size;
+	outPackOffset = entry.payloadOffset;
+	outSize = entry.uncompressedSize;
 	return true;
 }
 
@@ -284,26 +284,26 @@ bool AssetLocator::GetPackEntryInfoEx(const std::string& path,
                                       uint64_t& outCompressedSize,
                                       uint8_t&  outCompression) const
 {
-	if (mode_ != Mode::Pack) {
+	if (mode_ != Mode::kPack) {
 		return false;
 	}
 	PackEntry entry;
 	if (!FindPackEntry(path, entry)) {
 		return false;
 	}
-	outPackOffset       = entry.payload_offset;
-	outUncompressedSize = entry.uncompressed_size;
-	outCompressedSize   = entry.compressed_size;
+	outPackOffset       = entry.payloadOffset;
+	outUncompressedSize = entry.uncompressedSize;
+	outCompressedSize   = entry.compressedSize;
 	outCompression      = entry.compression;
 	return true;
 }
 
 bool AssetLocator::Exists(const std::string& path) const
 {
-	if (mode_ == Mode::Filesystem) {
+	if (mode_ == Mode::kFilesystem) {
 		return std::filesystem::exists(path);
 	}
-	if (mode_ == Mode::Pack) {
+	if (mode_ == Mode::kPack) {
 		PackEntry tmp;
 		return FindPackEntry(path, tmp);
 	}
@@ -320,7 +320,7 @@ std::vector<std::string> AssetLocator::ListByExtension(
 	std::transform(extLower.begin(), extLower.end(), extLower.begin(),
 	               [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 
-	if (mode_ == Mode::Filesystem) {
+	if (mode_ == Mode::kFilesystem) {
 		const std::filesystem::path rootPath = root;
 		if (!std::filesystem::exists(rootPath)) {
 			return results;
@@ -343,7 +343,7 @@ std::vector<std::string> AssetLocator::ListByExtension(
 		return results;
 	}
 
-	if (mode_ == Mode::Pack) {
+	if (mode_ == Mode::kPack) {
 		// root を "root/" 形式に正規化（末尾スラッシュなしなら追加）
 		std::string prefix = root;
 		if (!prefix.empty() && prefix.back() != '/') {

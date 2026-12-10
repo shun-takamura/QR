@@ -26,7 +26,7 @@ namespace {
 		"groundDodgeNeutral", "groundDodgeForward", "groundDodgeBack", "groundDodgeLeft", "groundDodgeRight",
 		"railHit", "groundHit", "heal", "landingTouchdown", "victory", "railDeath",
 	};
-	static_assert(std::size(kStateKeys) == static_cast<size_t>(PlayerAnimState::Count), "kStateKeys と PlayerAnimState の数が違う");
+	static_assert(std::size(kStateKeys) == static_cast<size_t>(PlayerAnimState::kCount), "kStateKeys と PlayerAnimState の数が違う");
 
 	// JSON を置くフォルダ（中の *.json を全部読む。まとまりごとに 1 ファイル）
 	constexpr const char* kTuningDir = "Resources/Json/Tuning/PlayerAnim";
@@ -36,7 +36,7 @@ namespace {
 	// 最後のコマで止める時の時刻（ループしないクリップは長さで止まる）
 	constexpr float kPastEndTime = 1.0e3f;
 	// fallback をたどる回数の上限（ぐるりと戻る書き間違いで止まらないように）
-	constexpr int kMaxFallbackDepth = static_cast<int>(PlayerAnimState::Count);
+	constexpr int kMaxFallbackDepth = static_cast<int>(PlayerAnimState::kCount);
 	// 候補の印：上位の桁に種類と状態、下位に来た順
 	constexpr uint64_t kKeyKindShift = 48;
 	constexpr uint64_t kKeyStateShift = 32;
@@ -57,7 +57,7 @@ namespace {
 				return static_cast<PlayerAnimState>(i);
 			}
 		}
-		return PlayerAnimState::Count;
+		return PlayerAnimState::kCount;
 	}
 
 	/// <summary>状態の JSON のキー</summary>
@@ -157,7 +157,7 @@ void PlayerAnimPart::ReadFile(const JsonValue& root, const std::string& fileName
 	}
 	for (const auto& entry : states.AsObject()) {
 		const PlayerAnimState s = StateFromKey(entry.first);
-		if (s == PlayerAnimState::Count) {
+		if (s == PlayerAnimState::kCount) {
 			loadMessages_.push_back(fileName + " の " + entry.first + " は知らない状態（PlayerAnimState に無い）");
 			continue;
 		}
@@ -170,7 +170,7 @@ void PlayerAnimPart::ReadFile(const JsonValue& root, const std::string& fileName
 		if (baseClips.IsObject()) {
 			for (const auto& baseEntry : baseClips.AsObject()) {
 				const PlayerAnimState base = StateFromKey(baseEntry.first);
-				if (base == PlayerAnimState::Count) {
+				if (base == PlayerAnimState::kCount) {
 					loadMessages_.push_back(entry.first + " の baseClips の " + baseEntry.first + " は知らない状態");
 					continue;
 				}
@@ -191,7 +191,7 @@ void PlayerAnimPart::ReadFile(const JsonValue& root, const std::string& fileName
 		const std::string fallback = n["fallback"].AsString(std::string());
 		if (!fallback.empty()) {
 			d.fallback = StateFromKey(fallback);
-			if (d.fallback == PlayerAnimState::Count) {
+			if (d.fallback == PlayerAnimState::kCount) {
 				loadMessages_.push_back(entry.first + " の fallback " + fallback + " は知らない状態");
 			}
 		}
@@ -208,13 +208,13 @@ const std::string& PlayerAnimPart::ModeClip(const StateDef& d) const {
 			}
 		}
 	}
-	const std::string& modeClip = (mode_ == PlayerAnimMode::Rail) ? d.railClip : d.groundClip;
+	const std::string& modeClip = (mode_ == PlayerAnimMode::kRail) ? d.railClip : d.groundClip;
 	return modeClip.empty() ? d.clip : modeClip;
 }
 
 bool PlayerAnimPart::GetStateClip(PlayerAnimState state, std::string& outPath, float& outSpeed) const {
 	const PlayerAnimState resolved = Resolve(state);
-	if (resolved == PlayerAnimState::Count) {
+	if (resolved == PlayerAnimState::kCount) {
 		return false;
 	}
 	const StateDef& d = defs_[static_cast<size_t>(resolved)];
@@ -229,33 +229,33 @@ float PlayerAnimPart::ClipDuration(const std::string& path) {
 }
 
 PlayerAnimState PlayerAnimPart::Resolve(PlayerAnimState state) const {
-	for (int depth = 0; depth < kMaxFallbackDepth && state != PlayerAnimState::Count; ++depth) {
+	for (int depth = 0; depth < kMaxFallbackDepth && state != PlayerAnimState::kCount; ++depth) {
 		const StateDef& d = defs_[static_cast<size_t>(state)];
 		if (!ModeClip(d).empty()) {
 			return state;
 		}
 		state = d.fallback;
 	}
-	return PlayerAnimState::Count;
+	return PlayerAnimState::kCount;
 }
 
 PlayerAnimState PlayerAnimPart::ChooseBase() const {
-	if (mode_ == PlayerAnimMode::Rail) {
-		return railGlide_ ? PlayerAnimState::RailGlide : PlayerAnimState::RailStand;
+	if (mode_ == PlayerAnimMode::kRail) {
+		return railGlide_ ? PlayerAnimState::kRailGlide : PlayerAnimState::kRailStand;
 	}
 	const float len = std::sqrt(groundMove_.x * groundMove_.x + groundMove_.y * groundMove_.y);
 	if (len < runThreshold_) {
-		return PlayerAnimState::BossIdle;
+		return PlayerAnimState::kBossIdle;
 	}
 	if (std::fabs(groundMove_.y) >= std::fabs(groundMove_.x)) {
-		return groundMove_.y >= 0.0f ? PlayerAnimState::BossRunForward : PlayerAnimState::BossRunBack;
+		return groundMove_.y >= 0.0f ? PlayerAnimState::kBossRunForward : PlayerAnimState::kBossRunBack;
 	}
-	return groundMove_.x >= 0.0f ? PlayerAnimState::BossRunRight : PlayerAnimState::BossRunLeft;
+	return groundMove_.x >= 0.0f ? PlayerAnimState::kBossRunRight : PlayerAnimState::kBossRunLeft;
 }
 
 bool PlayerAnimPart::MakeChoice(PlayerAnimState state, float elapsed, uint32_t order, Choice& out) const {
 	const PlayerAnimState resolved = Resolve(state);
-	if (resolved == PlayerAnimState::Count) {
+	if (resolved == PlayerAnimState::kCount) {
 		return false;
 	}
 	const StateDef& d = defs_[static_cast<size_t>(resolved)];
@@ -329,7 +329,7 @@ void PlayerAnimPart::Apply(bool force) {
 	const uint64_t kind = c.key >> kKeyKindShift;
 	currentState_ = (kind == kKeyKindState)
 		? static_cast<PlayerAnimState>((c.key >> kKeyStateShift) & kKeyStateMask)
-		: PlayerAnimState::Count;
+		: PlayerAnimState::kCount;
 }
 
 void PlayerAnimPart::Update(float dt) {
@@ -363,7 +363,7 @@ void PlayerAnimPart::Trigger(PlayerAnimState state, float startClipTime) {
 		return;
 	}
 	const PlayerAnimState resolved = Resolve(state);
-	if (resolved == PlayerAnimState::Count) { // クリップがまだ無い
+	if (resolved == PlayerAnimState::kCount) { // クリップがまだ無い
 		return;
 	}
 	const StateDef& d = defs_[static_cast<size_t>(resolved)];
@@ -449,8 +449,8 @@ void PlayerAnimPart::OnImGui() {
 		LoadTuning();
 		Apply(true);
 	}
-	ImGui::Text("mode %s  base %s  now %s%s", mode_ == PlayerAnimMode::Rail ? "Rail" : "Ground",
-		StateKey(ChooseBase()), currentState_ == PlayerAnimState::Count ? (meleeActive_ ? "melee" : "-") : StateKey(currentState_),
+	ImGui::Text("mode %s  base %s  now %s%s", mode_ == PlayerAnimMode::kRail ? "Rail" : "Ground",
+		StateKey(ChooseBase()), currentState_ == PlayerAnimState::kCount ? (meleeActive_ ? "melee" : "-") : StateKey(currentState_),
 		suspended_ ? "  (suspended)" : "");
 	if (meleeActive_) {
 		ImGui::Text("melee %s  t=%.2f", meleeClip_.c_str(), meleeElapsed_);
@@ -483,8 +483,8 @@ void PlayerAnimPart::OnImGui() {
 			const PlayerAnimState r = Resolve(static_cast<PlayerAnimState>(i));
 			const std::string& clip = ModeClip(d);
 			ImGui::Text("%-20s p%3d %s%s%s", kStateKeys[i], d.priority, clip.empty() ? "(empty)" : clip.c_str(),
-				(r != PlayerAnimState::Count && r != static_cast<PlayerAnimState>(i)) ? " -> " : "",
-				(r != PlayerAnimState::Count && r != static_cast<PlayerAnimState>(i)) ? StateKey(r) : "");
+				(r != PlayerAnimState::kCount && r != static_cast<PlayerAnimState>(i)) ? " -> " : "",
+				(r != PlayerAnimState::kCount && r != static_cast<PlayerAnimState>(i)) ? StateKey(r) : "");
 		}
 		ImGui::TreePop();
 	}

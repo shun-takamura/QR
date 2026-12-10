@@ -203,7 +203,7 @@ FlightUnitTab::FlightUnitTab()
 	: LoadoutTab("飛行ユニット", "FLIGHT UNIT", "飛行ユニットを選択します。") {}
 
 int FlightUnitTab::GetCount() const {
-	return static_cast<int>(FlightUnitKind::Count);
+	return static_cast<int>(FlightUnitKind::kCount);
 }
 
 int FlightUnitTab::GetEquippedIndex(const LoadoutState& loadout) const {
@@ -231,7 +231,7 @@ std::vector<LoadoutStatLine> FlightUnitTab::GetStats(int index, const LoadoutTab
 	const FlightUnitKind kind = KindAt(index);
 	const FlightUnitSkill* skill = view.unit ? view.unit->GetSkill(kind) : nullptr;
 	const LoadoutUnitText* text = FindUnitText(view, index);
-	if (kind == FlightUnitKind::Wings || !skill || !text || !view.loadout) {
+	if (kind == FlightUnitKind::kWings || !skill || !text || !view.loadout) {
 		lines.push_back({ view.skillKeyName + kSkillLabelSuffix, "なし" });
 		return lines;
 	}
@@ -247,7 +247,7 @@ std::vector<LoadoutStatLine> FlightUnitTab::GetStats(int index, const LoadoutTab
 		lines.push_back({ "移動速度", SignedPercent(skill->GetMoveSpeedScale() - 1.0f) });
 	}
 	// ジャスト回避の受付は機動系だけ（2026-11-01 ユーザー決定）
-	if (kind == FlightUnitKind::Mobility) {
+	if (kind == FlightUnitKind::kMobility) {
 		lines.push_back({ "ジャスト回避の受付", Format("%+.3f 秒", skill->GetJustDodgeWindowBonus()) });
 	}
 	lines.push_back({ view.skillKeyName + kSkillLabelSuffix, text->skillName });
@@ -295,7 +295,7 @@ void FlightUnitTab::ApplyPreview(int index, LoadoutPreview& preview) const {
 }
 
 bool FlightUnitTab::HasLevel(int index) const {
-	return IsValid(index) && KindAt(index) != FlightUnitKind::Wings;
+	return IsValid(index) && KindAt(index) != FlightUnitKind::kWings;
 }
 
 int FlightUnitTab::GetLevel(int index, const LoadoutState& loadout) const {

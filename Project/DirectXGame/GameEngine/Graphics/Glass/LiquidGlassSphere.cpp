@@ -104,8 +104,8 @@ void LiquidGlassSphere::Initialize(DirectXCore* dxCore, SRVManager* srvManager, 
 	transformResource_ = dxCore_->CreateBufferResource(sizeof(TransformForGPU));
 	transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_));
 	// 最初の Update までは描かれないよう 0 行列を書き込む（単位行列だと画面の真ん中に大きく出る）
-	transformData_->WVP = MakeZero4x4();
-	transformData_->World = MakeZero4x4();
+	transformData_->wvp = MakeZero4x4();
+	transformData_->world = MakeZero4x4();
 
 	paramsResource_ = dxCore_->CreateBufferResource(sizeof(ParamsForGPU));
 	paramsResource_->Map(0, nullptr, reinterpret_cast<void**>(&paramsData_));
@@ -463,8 +463,8 @@ void LiquidGlassSphere::DrawImpl(const Camera& camera, const std::string& enviro
 	world.m[3][0] = center_.x;
 	world.m[3][1] = center_.y;
 	world.m[3][2] = center_.z;
-	transformData_->World = world;
-	transformData_->WVP = Multiply(world, camera.GetViewProjectionMatrix());
+	transformData_->world = world;
+	transformData_->wvp = Multiply(world, camera.GetViewProjectionMatrix());
 
 	ID3D12Resource* params = bloomPass ? bloomParamsResource_.Get() : paramsResource_.Get();
 	WriteParams(bloomPass ? *bloomParamsData_ : *paramsData_, camera, bloomPass);

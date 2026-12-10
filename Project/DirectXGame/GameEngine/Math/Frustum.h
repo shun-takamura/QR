@@ -25,7 +25,7 @@ public:
 		float   d = 0.0f;
 	};
 
-	enum PlaneIndex { Left, Right, Bottom, Top, Near, Far, PlaneCount };
+	enum PlaneIndex { kLeft, kRight, kBottom, kTop, kNear, kFar, kPlaneCount };
 
 	/// <summary>
 	/// ビュープロジェクション行列から6平面を抽出する。
@@ -57,7 +57,7 @@ public:
 	float SignedDistance(PlaneIndex index, const Vector3& point) const;
 
 private:
-	Plane planes_[PlaneCount]{};
+	Plane planes_[kPlaneCount]{};
 };
 
 } // namespace ArcanaEngine

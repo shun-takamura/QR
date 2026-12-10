@@ -105,23 +105,23 @@ void HubDisembarkSequence::ResetToDefaults() {
 	// 機体の原点からの相対（正面 +Z）。座った目は外（+Z）を向いているので、そのまま前へ歩けば機体に背を向けて出られる
 	track_.SetKeys({
 		// 座ったまま正面を向いてハッチが開くのを待つ（見上げない）
-		{ 0.0f, seat, kFaceForwardYawDegrees, 0.0f, Ease::Linear, false },
-		{ kWaitHatchEndTime, seat, kFaceForwardYawDegrees, 0.0f, Ease::Linear, false },
+		{ 0.0f, seat, kFaceForwardYawDegrees, 0.0f, Ease::kLinear, false },
+		{ kWaitHatchEndTime, seat, kFaceForwardYawDegrees, 0.0f, Ease::kLinear, false },
 		// 立ち上がる
-		{ kStandUpTime, { seat.x, kStandUpEyeY, seat.z + kStandUpForward }, kFaceForwardYawDegrees, kStandUpPitchDegrees, Ease::InOut, false },
+		{ kStandUpTime, { seat.x, kStandUpEyeY, seat.z + kStandUpForward }, kFaceForwardYawDegrees, kStandUpPitchDegrees, Ease::kInOut, false },
 		// 入口（z 1.565）をくぐり、光って開いた胸の装甲の外へ
-		{ kExitChestTime, kExitChestEye, kFaceForwardYawDegrees, kExitChestPitchDegrees, Ease::Linear, true },
+		{ kExitChestTime, kExitChestEye, kFaceForwardYawDegrees, kExitChestPitchDegrees, Ease::kLinear, true },
 		// 差し出した手のひら（上面 11.0m・z 2.2〜3.8）を歩く（足元を見る）
-		{ kPalmNearTime, kPalmNearEye, kFaceForwardYawDegrees, kPalmPitchDegrees, Ease::Linear, true },
-		{ kPalmFarTime, kPalmFarEye, kFaceForwardYawDegrees, kPalmPitchDegrees, Ease::Linear, true },
+		{ kPalmNearTime, kPalmNearEye, kFaceForwardYawDegrees, kPalmPitchDegrees, Ease::kLinear, true },
+		{ kPalmFarTime, kPalmFarEye, kFaceForwardYawDegrees, kPalmPitchDegrees, Ease::kLinear, true },
 		// 手のひらから足場（上面 10.6m・先 z 3.85）へ降りる
-		{ kStepDownTime, kStepDownEye, kFaceForwardYawDegrees, kStepDownPitchDegrees, Ease::Linear, true },
+		{ kStepDownTime, kStepDownEye, kFaceForwardYawDegrees, kStepDownPitchDegrees, Ease::kLinear, true },
 		// 足場の上を歩く
-		{ kWalkBridgeTime, kWalkBridgeEye, kFaceForwardYawDegrees, kWalkBridgePitchDegrees, Ease::Linear, true },
+		{ kWalkBridgeTime, kWalkBridgeEye, kFaceForwardYawDegrees, kWalkBridgePitchDegrees, Ease::kLinear, true },
 		// 足場の上の待機の位置まで（位置は Start で待機の視点に合わせる）
-		{ kWalkEndTime, kHomeEye, kFaceForwardYawDegrees, 0.0f, Ease::Out, true },
+		{ kWalkEndTime, kHomeEye, kFaceForwardYawDegrees, 0.0f, Ease::kOut, true },
 		// 振り返って機体を見る（位置と向きは Start で待機の視点に合わせる）
-		{ kTurnBackTime, kHomeEye, kTurnBackYawDegrees, -kHomePitchDegrees, Ease::InOut, false },
+		{ kTurnBackTime, kHomeEye, kTurnBackYawDegrees, -kHomePitchDegrees, Ease::kInOut, false },
 	});
 	track_.SetBob(kBobAmplitude, kBobStepsPerSecond);
 	hatchStartTime_ = kDefaultHatchStartTime;
@@ -188,10 +188,10 @@ HubDisembarkSequence::Pose HubDisembarkSequence::Evaluate(float time) const {
 
 	// 機体：差し出した手のまま（Offer の最後のコマ）→ 振り返る間に戻す。胸の装甲は出る間だけ開く
 	if (time < retractStartTime_) {
-		pose.mech.arm = HubMechModel::ArmClip::Offer;
+		pose.mech.arm = HubMechModel::ArmClip::kOffer;
 		pose.mech.armTime = kOfferLastFrameTime;
 	} else {
-		pose.mech.arm = HubMechModel::ArmClip::Retract;
+		pose.mech.arm = HubMechModel::ArmClip::kRetract;
 		pose.mech.armTime = time - retractStartTime_;
 	}
 	const float open = Easing::SmoothStep01((time - chestOpenStartTime_) / (std::max)(chestOpenEndTime_ - chestOpenStartTime_, kMinSpanSeconds));

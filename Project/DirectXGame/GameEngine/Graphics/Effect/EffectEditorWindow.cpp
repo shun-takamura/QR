@@ -211,9 +211,9 @@ void EffectEditorWindow::AddGridLines() {
     for (int i = -kGridHalfCount; i <= kGridHalfCount; ++i) {
         float p = i * kGridStep;
         Vector4 c = (i == 0) ? kGridAxisZColor : ((i % kGridMajorInterval == 0) ? kGridMajorColor : kGridMinorColor);
-        lr->AddLine({ p, 0.0f, -extent }, { p, 0.0f, extent }, c, LineRenderer::Pass::Preview);
+        lr->AddLine({ p, 0.0f, -extent }, { p, 0.0f, extent }, c, LineRenderer::Pass::kPreview);
         c = (i == 0) ? kGridAxisXColor : ((i % kGridMajorInterval == 0) ? kGridMajorColor : kGridMinorColor);
-        lr->AddLine({ -extent, 0.0f, p }, { extent, 0.0f, p }, c, LineRenderer::Pass::Preview);
+        lr->AddLine({ -extent, 0.0f, p }, { extent, 0.0f, p }, c, LineRenderer::Pass::kPreview);
     }
 }
 
@@ -272,9 +272,9 @@ void EffectEditorWindow::Render() {
 
     LineRenderer* lr = LineRenderer::GetInstance();
     if (lr) {
-        lr->SetCamera(&camera_, LineRenderer::Pass::Preview);
+        lr->SetCamera(&camera_, LineRenderer::Pass::kPreview);
         AddGridLines();
-        lr->Draw(LineRenderer::Pass::Preview);
+        lr->Draw(LineRenderer::Pass::kPreview);
     }
 
     EffectManager::GetInstance()->SetPreviewCamera(&camera_);
@@ -291,7 +291,7 @@ void EffectEditorWindow::Render() {
         EnsurePostEffect();
     }
     PostEffect* postEffect = postEffect_.get();
-    const bool distortionOn = previewDistortion_ && postEffect && postEffect->distortion;
+    const bool distortionOn = previewDistortion_ && postEffect && postEffect->distortion_;
 
     if (distortionOn && previewDistortionRT_ && previewOutputRT_) {
         // (A) 歪みマップ用 RT に effect primitives の distortion パスを描画
@@ -337,7 +337,7 @@ void EffectEditorWindow::Render() {
     if (previewBloom_ && previewBloomRT_ && previewBloomOutputRT_ &&
         EffectManager::GetInstance()->HasActiveBloomSource(true)) {
         EnsurePostEffect();
-        if (BloomEffect* bloom = postEffect_ ? postEffect_->bloom : nullptr) {
+        if (BloomEffect* bloom = postEffect_ ? postEffect_->bloom_ : nullptr) {
             // (A) 発光 RT に useBloom なものだけを描く（深度は renderTexture_ 描画時のものでテスト）
             previewBloomRT_->BeginRender(commandList, &dsv);
             srvManager_->PreDraw();
@@ -392,27 +392,27 @@ void EffectEditorWindow::ProcessPendingRemovals() {
         for (const auto& r : pendingRemovals_) {
             auto inRange = [](int i, size_t n) { return i >= 0 && i < static_cast<int>(n); };
             switch (r.kind) {
-            case EffectComponentEditable::Kind::Primitive:
+            case EffectComponentEditable::Kind::kPrimitive:
                 if (inRange(r.index, editBuffer_.primitives.size())) {
                     editBuffer_.primitives.erase(editBuffer_.primitives.begin() + r.index);
                 }
                 break;
-            case EffectComponentEditable::Kind::Particle:
+            case EffectComponentEditable::Kind::kParticle:
                 if (inRange(r.index, editBuffer_.particles.size())) {
                     editBuffer_.particles.erase(editBuffer_.particles.begin() + r.index);
                 }
                 break;
-            case EffectComponentEditable::Kind::Light:
+            case EffectComponentEditable::Kind::kLight:
                 if (inRange(r.index, editBuffer_.lights.size())) {
                     editBuffer_.lights.erase(editBuffer_.lights.begin() + r.index);
                 }
                 break;
-            case EffectComponentEditable::Kind::Sound:
+            case EffectComponentEditable::Kind::kSound:
                 if (inRange(r.index, editBuffer_.sounds.size())) {
                     editBuffer_.sounds.erase(editBuffer_.sounds.begin() + r.index);
                 }
                 break;
-            case EffectComponentEditable::Kind::Ribbon:
+            case EffectComponentEditable::Kind::kRibbon:
                 if (inRange(r.index, editBuffer_.ribbons.size())) {
                     editBuffer_.ribbons.erase(editBuffer_.ribbons.begin() + r.index);
                 }
@@ -434,12 +434,12 @@ void EffectEditorWindow::ProcessPendingDuplications() {
         auto inRange = [](int i, size_t n) { return i >= 0 && i < static_cast<int>(n); };
         for (const auto& r : pendingDuplications_) {
             switch (r.kind) {
-            case EffectComponentEditable::Kind::Primitive:
+            case EffectComponentEditable::Kind::kPrimitive:
                 if (inRange(r.index, editBuffer_.primitives.size())) {
                     editBuffer_.primitives.push_back(editBuffer_.primitives[r.index]);
                 }
                 break;
-            case EffectComponentEditable::Kind::Particle:
+            case EffectComponentEditable::Kind::kParticle:
                 if (inRange(r.index, editBuffer_.particles.size())) {
                     EffectParticleComponent copy = editBuffer_.particles[r.index];
                     // 同じグループ名だと 1フレーム1バーストで衝突し片方しか出ないので、
@@ -462,17 +462,17 @@ void EffectEditorWindow::ProcessPendingDuplications() {
                     editBuffer_.particles.push_back(copy);
                 }
                 break;
-            case EffectComponentEditable::Kind::Light:
+            case EffectComponentEditable::Kind::kLight:
                 if (inRange(r.index, editBuffer_.lights.size())) {
                     editBuffer_.lights.push_back(editBuffer_.lights[r.index]);
                 }
                 break;
-            case EffectComponentEditable::Kind::Sound:
+            case EffectComponentEditable::Kind::kSound:
                 if (inRange(r.index, editBuffer_.sounds.size())) {
                     editBuffer_.sounds.push_back(editBuffer_.sounds[r.index]);
                 }
                 break;
-            case EffectComponentEditable::Kind::Ribbon:
+            case EffectComponentEditable::Kind::kRibbon:
                 if (inRange(r.index, editBuffer_.ribbons.size())) {
                     editBuffer_.ribbons.push_back(editBuffer_.ribbons[r.index]);
                 }
@@ -513,22 +513,22 @@ void EffectEditorWindow::DrawDefinitionBar() {
     // 既存エフェクトのコンポーネントを「現在の編集」に追加（マージ）。
     // 例：Hit_Small 編集中に Aura のコンポーネント一式を取り込む。
     {
-        static std::string mergeSel;
-        if ((mergeSel.empty() || std::find(defs.begin(), defs.end(), mergeSel) == defs.end()) && !defs.empty()) {
-            mergeSel = defs.front();
+        static std::string sMergeSel;
+        if ((sMergeSel.empty() || std::find(defs.begin(), defs.end(), sMergeSel) == defs.end()) && !defs.empty()) {
+            sMergeSel = defs.front();
         }
         ImGui::SetNextItemWidth(kComboWidth);
-        if (ImGui::BeginCombo("##mergeSrc", mergeSel.c_str())) {
+        if (ImGui::BeginCombo("##mergeSrc", sMergeSel.c_str())) {
             for (const auto& name : defs) {
-                if (ImGui::Selectable(name.c_str(), name == mergeSel)) {
-                    mergeSel = name;
+                if (ImGui::Selectable(name.c_str(), name == sMergeSel)) {
+                    sMergeSel = name;
                 }
             }
             ImGui::EndCombo();
         }
         ImGui::SameLine();
         if (ImGui::SmallButton("Merge")) {
-            if (const EffectDef* src = em->FindDef(mergeSel)) {
+            if (const EffectDef* src = em->FindDef(sMergeSel)) {
                 for (const auto& c : src->primitives) editBuffer_.primitives.push_back(c);
                 for (const auto& c : src->particles)  editBuffer_.particles.push_back(c);
                 for (const auto& c : src->lights)     editBuffer_.lights.push_back(c);
@@ -618,12 +618,12 @@ void EffectEditorWindow::DrawPlaybackControls() {
         ImGui::SetTooltip("ON: distortion コンポーネントの歪みをプレビューに合成する。\n"
                           "エディタ自前の PostEffect を使うため、シーンの PostEffect 設定には影響されない。");
     }
-    if (previewDistortion_ && postEffect_ && postEffect_->distortion) {
+    if (previewDistortion_ && postEffect_ && postEffect_->distortion_) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(kComboWidth);
-        float strength = postEffect_->distortion->GetStrength();
+        float strength = postEffect_->distortion_->GetStrength();
         if (ImGui::DragFloat("Strength", &strength, 0.005f, 0.0f, 2.0f, "%.3f")) {
-            postEffect_->distortion->SetStrength(strength);
+            postEffect_->distortion_->SetStrength(strength);
         }
     }
 
@@ -633,12 +633,12 @@ void EffectEditorWindow::DrawPlaybackControls() {
         ImGui::SetTooltip("ON: Use Bloom にしたコンポーネントの発光をプレビューに合成する。\n"
                           "下の Intensity はプレビュー専用（シーンの強さは PostEffect ウィンドウで調整）。");
     }
-    if (previewBloom_ && postEffect_ && postEffect_->bloom) {
+    if (previewBloom_ && postEffect_ && postEffect_->bloom_) {
         ImGui::SameLine();
         ImGui::SetNextItemWidth(kComboWidth);
-        float intensity = postEffect_->bloom->GetIntensity();
+        float intensity = postEffect_->bloom_->GetIntensity();
         if (ImGui::DragFloat("Intensity##PreviewBloom", &intensity, 0.01f, 0.0f, 4.0f, "%.2f")) {
-            postEffect_->bloom->SetIntensity(intensity);
+            postEffect_->bloom_->SetIntensity(intensity);
         }
     }
 }
@@ -764,20 +764,20 @@ void EffectEditorWindow::SaveCurrent() {
 
 void EffectEditorWindow::AddComponent(EffectComponentEditable::Kind kind, int meshType) {
     switch (kind) {
-    case EffectComponentEditable::Kind::Primitive: {
+    case EffectComponentEditable::Kind::kPrimitive: {
         EffectPrimitiveComponent c{};
         c.meshType = meshType; // 置いた瞬間に形状確定
         editBuffer_.primitives.push_back(c);
         break;
     }
-    case EffectComponentEditable::Kind::Particle:  editBuffer_.particles.push_back({});  break;
-    case EffectComponentEditable::Kind::Light:     editBuffer_.lights.push_back({});     break;
-    case EffectComponentEditable::Kind::Sound:     editBuffer_.sounds.push_back({});     break;
-    case EffectComponentEditable::Kind::Ribbon: {
+    case EffectComponentEditable::Kind::kParticle:  editBuffer_.particles.push_back({});  break;
+    case EffectComponentEditable::Kind::kLight:     editBuffer_.lights.push_back({});     break;
+    case EffectComponentEditable::Kind::kSound:     editBuffer_.sounds.push_back({});     break;
+    case EffectComponentEditable::Kind::kRibbon: {
         // パレットは meshType に動き方（EffectRibbonMode）を載せる
         EffectRibbonComponent c{};
-        c.mode = (meshType == EffectRibbonMode::Beam) ? EffectRibbonMode::Beam : EffectRibbonMode::Trail;
-        if (c.mode == EffectRibbonMode::Beam) {
+        c.mode = (meshType == EffectRibbonMode::kBeam) ? EffectRibbonMode::kBeam : EffectRibbonMode::kTrail;
+        if (c.mode == EffectRibbonMode::kBeam) {
             // ビームの既定：根元から先まで同じ太さ、白い芯
             c.startWidth = kBeamPaletteWidth;
             c.endWidth = kBeamPaletteWidth;
@@ -817,7 +817,7 @@ void EffectEditorWindow::DuplicateComponent(EffectComponentEditable::Kind kind, 
 
 void EffectEditorWindow::RebuildEditables() {
     // 選択中の Editable があれば、その kind+index を覚えておいて再構築後に対応する Editable を再選択
-    EffectComponentEditable::Kind selKind = EffectComponentEditable::Kind::Primitive;
+    EffectComponentEditable::Kind selKind = EffectComponentEditable::Kind::kPrimitive;
     int selIndex = -1;
     if (selection_) {
         if (auto* sel = dynamic_cast<EffectComponentEditable*>(selection_->GetSelected())) {
@@ -828,19 +828,19 @@ void EffectEditorWindow::RebuildEditables() {
 
     editables_.clear();
     for (int i = 0; i < static_cast<int>(editBuffer_.primitives.size()); ++i) {
-        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::Primitive, i));
+        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::kPrimitive, i));
     }
     for (int i = 0; i < static_cast<int>(editBuffer_.particles.size()); ++i) {
-        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::Particle, i));
+        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::kParticle, i));
     }
     for (int i = 0; i < static_cast<int>(editBuffer_.lights.size()); ++i) {
-        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::Light, i));
+        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::kLight, i));
     }
     for (int i = 0; i < static_cast<int>(editBuffer_.sounds.size()); ++i) {
-        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::Sound, i));
+        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::kSound, i));
     }
     for (int i = 0; i < static_cast<int>(editBuffer_.ribbons.size()); ++i) {
-        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::Ribbon, i));
+        editables_.push_back(std::make_unique<EffectComponentEditable>(this, EffectComponentEditable::Kind::kRibbon, i));
     }
 
     // 選択復元

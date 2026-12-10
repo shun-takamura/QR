@@ -144,8 +144,8 @@ void PostEffect::Resize(uint32_t width, uint32_t height)
 			rt->Resize(width, height);
 		}
 	}
-	if (bloom) {
-		bloom->Resize(width, height);
+	if (bloom_) {
+		bloom_->Resize(width, height);
 	}
 }
 
@@ -290,7 +290,7 @@ void PostEffect::CreateRootSignatures()
 		outlineRootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), desc);
 	}
 
-	// ----- distortionRootSignature（color t0 + distortion t1 + depth t2 + cbuffer b0 + linear/point sampler） -----
+	// ----- distortionRootSignature（color t0 + distortion_ t1 + depth t2 + cbuffer b0 + linear/point sampler） -----
 	{
 		D3D12_DESCRIPTOR_RANGE colorRange[1] = {};
 		colorRange[0].BaseShaderRegister = kColorTextureRegister;
@@ -316,7 +316,7 @@ void PostEffect::CreateRootSignatures()
 		rootParameters[kDistortionRootParamColor].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 		rootParameters[kDistortionRootParamColor].DescriptorTable.pDescriptorRanges = colorRange;
 		rootParameters[kDistortionRootParamColor].DescriptorTable.NumDescriptorRanges = 1;
-		// [1] distortion (t1)
+		// [1] distortion_ (t1)
 		rootParameters[kDistortionRootParamDistortion].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
 		rootParameters[kDistortionRootParamDistortion].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
 		rootParameters[kDistortionRootParamDistortion].DescriptorTable.pDescriptorRanges = distortionRange;
@@ -497,37 +497,37 @@ void PostEffect::InitializeEffects()
 		};
 
 	// ----- 各エフェクトを登録 -----
-	grayscale = static_cast<GrayscaleEffect*>(registerEffect(std::make_unique<GrayscaleEffect>()));
-	gaussian = static_cast<GaussianEffect*>(registerEffect(std::make_unique<GaussianEffect>()));
-	sepia = static_cast<SepiaEffect*>(registerEffect(std::make_unique<SepiaEffect>()));
+	grayscale_ = static_cast<GrayscaleEffect*>(registerEffect(std::make_unique<GrayscaleEffect>()));
+	gaussian_ = static_cast<GaussianEffect*>(registerEffect(std::make_unique<GaussianEffect>()));
+	sepia_ = static_cast<SepiaEffect*>(registerEffect(std::make_unique<SepiaEffect>()));
 	// 画面の水滴はビネットより前（水滴もふちで暗くなるように）。ブルームはこの後でチェーンの先頭に入る
-	screenDroplet = static_cast<ScreenDropletEffect*>(registerEffect(std::make_unique<ScreenDropletEffect>()));
-	vignette = static_cast<VignetteEffect*>(registerEffect(std::make_unique<VignetteEffect>()));
-	smoothing = static_cast<SmoothingEffect*>(registerEffect(std::make_unique<SmoothingEffect>()));
+	screenDroplet_ = static_cast<ScreenDropletEffect*>(registerEffect(std::make_unique<ScreenDropletEffect>()));
+	vignette_ = static_cast<VignetteEffect*>(registerEffect(std::make_unique<VignetteEffect>()));
+	smoothing_ = static_cast<SmoothingEffect*>(registerEffect(std::make_unique<SmoothingEffect>()));
 	// RadialBlur は深度のマスクを読むので outline 用 RootSignature（並び順はここのまま）
 	{
 		auto rb = std::make_unique<RadialBlurEffect>();
 		rb->InitializeDepth(dxCore_, outlineRootSignature_.Get(), basePsoDesc_);
-		radialBlur = rb.get();
-		effectOrder_.push_back(radialBlur);
+		radialBlur_ = rb.get();
+		effectOrder_.push_back(radialBlur_);
 		effectOwners_.push_back(std::move(rb));
 	}
-	colorInvert = static_cast<ColorInvertEffect*>(registerEffect(std::make_unique<ColorInvertEffect>()));
-	precisionBlur = static_cast<PrecisionBlurEffect*>(registerEffect(std::make_unique<PrecisionBlurEffect>()));
+	colorInvert_ = static_cast<ColorInvertEffect*>(registerEffect(std::make_unique<ColorInvertEffect>()));
+	precisionBlur_ = static_cast<PrecisionBlurEffect*>(registerEffect(std::make_unique<PrecisionBlurEffect>()));
 
 	// ----- Outline系エフェクトの登録（outline用RootSignatureで初期化） -----
 	{
 		auto depthEffect = std::make_unique<OutlineDepthEffect>();
 		depthEffect->InitializeOutline(dxCore_, outlineRootSignature_.Get(), basePsoDesc_);
-		outlineDepth = depthEffect.get();
-		effectOrder_.push_back(outlineDepth);
+		outlineDepth_ = depthEffect.get();
+		effectOrder_.push_back(outlineDepth_);
 		effectOwners_.push_back(std::move(depthEffect));
 	}
 	{
 		auto normalEffect = std::make_unique<OutlineNormalEffect>();
 		normalEffect->InitializeOutline(dxCore_, outlineRootSignature_.Get(), basePsoDesc_);
-		outlineNormal = normalEffect.get();
-		effectOrder_.push_back(outlineNormal);
+		outlineNormal_ = normalEffect.get();
+		effectOrder_.push_back(outlineNormal_);
 		effectOwners_.push_back(std::move(normalEffect));
 	}
 
@@ -535,8 +535,8 @@ void PostEffect::InitializeEffects()
 	{
 		auto dissolveEffect = std::make_unique<DissolveEffect>();
 		dissolveEffect->InitializeMasked(dxCore_, outlineRootSignature_.Get(), basePsoDesc_);
-		dissolve = dissolveEffect.get();
-		effectOrder_.push_back(dissolve);
+		dissolve_ = dissolveEffect.get();
+		effectOrder_.push_back(dissolve_);
 		effectOwners_.push_back(std::move(dissolveEffect));
 	}
 
@@ -544,8 +544,8 @@ void PostEffect::InitializeEffects()
 	{
 		auto mg = std::make_unique<MaskedGrayscaleEffect>();
 		mg->InitializeMasked(dxCore_, outlineRootSignature_.Get(), basePsoDesc_, idMaskRT_.get());
-		maskedGrayscale = mg.get();
-		effectOrder_.push_back(maskedGrayscale);
+		maskedGrayscale_ = mg.get();
+		effectOrder_.push_back(maskedGrayscale_);
 		effectOwners_.push_back(std::move(mg));
 	}
 
@@ -553,8 +553,8 @@ void PostEffect::InitializeEffects()
 	{
 		auto mo = std::make_unique<MaskedOutlineEffect>();
 		mo->InitializeMaskedOutline(dxCore_, maskedOutlineRootSignature_.Get(), basePsoDesc_, idMaskRT_.get());
-		maskedOutline = mo.get();
-		effectOrder_.push_back(maskedOutline);
+		maskedOutline_ = mo.get();
+		effectOrder_.push_back(maskedOutline_);
 		effectOwners_.push_back(std::move(mo));
 	}
 
@@ -562,8 +562,8 @@ void PostEffect::InitializeEffects()
 	{
 		auto ls = std::make_unique<LightShaftEffect>();
 		ls->InitializeMasked(dxCore_, outlineRootSignature_.Get(), basePsoDesc_, idMaskRT_.get());
-		lightShaft = ls.get();
-		effectOrder_.push_back(lightShaft);
+		lightShaft_ = ls.get();
+		effectOrder_.push_back(lightShaft_);
 		effectOwners_.push_back(std::move(ls));
 	}
 
@@ -571,13 +571,13 @@ void PostEffect::InitializeEffects()
 	{
 		auto ge = std::make_unique<GlitchEffect>();
 		ge->InitializeMasked(dxCore_, outlineRootSignature_.Get(), basePsoDesc_, idMaskRT_.get());
-		glitch = ge.get();
-		effectOrder_.push_back(glitch);
+		glitch_ = ge.get();
+		effectOrder_.push_back(glitch_);
 		effectOwners_.push_back(std::move(ge));
 	}
 
 	// ----- Distortion（distortionRT_ を t1 に、scene depth を t2 に参照）-----
-	// 専用 RS を使う（color t0 + distortion t1 + depth t2 + cbuffer b0）
+	// 専用 RS を使う（color t0 + distortion_ t1 + depth t2 + cbuffer b0）
 	// per-instance の歪み強度を使う設計のため、グローバルストレングスは 1 で固定。
 	// 有効/無効は毎フレーム Game.cpp / EffectEditor から EffectManager の状態で自動切替する。
 	{
@@ -585,8 +585,8 @@ void PostEffect::InitializeEffects()
 		de->InitializeMasked(dxCore_, distortionRootSignature_.Get(), basePsoDesc_, distortionRT_.get());
 		de->SetStrength(1.0f);
 		de->SetEnabled(false); // 既定は OFF、毎フレーム自動切替
-		distortion = de.get();
-		effectOrder_.push_back(distortion);
+		distortion_ = de.get();
+		effectOrder_.push_back(distortion_);
 		effectOwners_.push_back(std::move(de));
 	}
 
@@ -595,8 +595,8 @@ void PostEffect::InitializeEffects()
 	{
 		auto mono = std::make_unique<MonochromeEffect>();
 		mono->InitializeDepth(dxCore_, outlineRootSignature_.Get(), basePsoDesc_);
-		monochrome = mono.get();
-		effectOrder_.push_back(monochrome);
+		monochrome_ = mono.get();
+		effectOrder_.push_back(monochrome_);
 		effectOwners_.push_back(std::move(mono));
 	}
 
@@ -607,8 +607,8 @@ void PostEffect::InitializeEffects()
 		auto be = std::make_unique<BloomEffect>();
 		be->InitializeBloom(dxCore_, srvManager_, basePsoDesc_, width_, height_);
 		be->SetEnabled(false);
-		bloom = be.get();
-		effectOrder_.insert(effectOrder_.begin(), bloom);
+		bloom_ = be.get();
+		effectOrder_.insert(effectOrder_.begin(), bloom_);
 		effectOwners_.push_back(std::move(be));
 	}
 }
@@ -686,20 +686,20 @@ void PostEffect::EndBloomPass(ID3D12GraphicsCommandList* commandList)
 void PostEffect::RunDistortionForPreview(ID3D12GraphicsCommandList* commandList,
 	uint32_t colorSrvIndex, uint32_t distortionSrvIndex)
 {
-	if (!distortion) {
+	if (!distortion_) {
 		return;
 	}
 
 	// strength を最新化
-	distortion->UpdateConstantBuffer();
+	distortion_->UpdateConstantBuffer();
 
-	// distortion 専用 RS：t0=color / t1=distortion / t2=depth / b0=cbuffer
+	// distortion_ 専用 RS：t0=color / t1=distortion_ / t2=depth / b0=cbuffer
 	commandList->SetGraphicsRootSignature(distortionRootSignature_.Get());
-	commandList->SetPipelineState(distortion->GetPipelineState());
+	commandList->SetPipelineState(distortion_->GetPipelineState());
 	srvManager_->SetGraphicsRootDescriptorTable(kDistortionRootParamColor, colorSrvIndex);
 	srvManager_->SetGraphicsRootDescriptorTable(kDistortionRootParamDistortion, distortionSrvIndex);
 	srvManager_->SetGraphicsRootDescriptorTable(kDistortionRootParamDepth, dxCore_->GetDepthSRVIndex());
-	commandList->SetGraphicsRootConstantBufferView(kDistortionRootParamParams, distortion->GetConstantBufferGPUAddress());
+	commandList->SetGraphicsRootConstantBufferView(kDistortionRootParamParams, distortion_->GetConstantBufferGPUAddress());
 
 	commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 	commandList->DrawInstanced(kFullscreenTriangleVertexCount, 1, 0, 0);
@@ -824,8 +824,8 @@ void PostEffect::Draw(ID3D12GraphicsCommandList* commandList, RenderTexture* out
 	}
 
 	// Bloom の縮小＋ぼかしはチェーンの前に済ませる（RTV を切り替えるので、Swapchain 出力なら戻す）
-	if (bloom && bloom->IsEnabled()) {
-		bloom->Prepare(commandList, bloomRT_->GetSRVIndex(), bloomRT_->GetWidth(), bloomRT_->GetHeight());
+	if (bloom_ && bloom_->IsEnabled()) {
+		bloom_->Prepare(commandList, bloomRT_->GetSRVIndex(), bloomRT_->GetWidth(), bloomRT_->GetHeight());
 		if (!useOutputTarget) {
 			dxCore_->RestoreSwapchainRenderTarget(commandList);
 			srvManager_->PreDraw();
@@ -906,14 +906,14 @@ void PostEffect::DrawEffect(ID3D12GraphicsCommandList* commandList, BaseFilterEf
 		effect->UpdateConstantBuffer();
 	}
 
-	if (effect == bloom) {
+	if (effect == bloom_) {
 		// Bloom: scene t0 + 縮小段 t1..t4 + ルート定数 b0（専用 RS、描画まで BloomEffect が行う）
-		bloom->Composite(commandList, input->GetSRVIndex());
+		bloom_->Composite(commandList, input->GetSRVIndex());
 		return;
 	}
 
-	if (effect == distortion) {
-		// Distortion: color t0, distortion t1, depth t2, cbuffer b0（専用 RS）
+	if (effect == distortion_) {
+		// Distortion: color t0, distortion_ t1, depth t2, cbuffer b0（専用 RS）
 		commandList->SetGraphicsRootSignature(distortionRootSignature_.Get());
 		commandList->SetPipelineState(effect->GetPipelineState());
 		srvManager_->SetGraphicsRootDescriptorTable(kDistortionRootParamColor, input->GetSRVIndex());
@@ -921,7 +921,7 @@ void PostEffect::DrawEffect(ID3D12GraphicsCommandList* commandList, BaseFilterEf
 		srvManager_->SetGraphicsRootDescriptorTable(kDistortionRootParamDepth, dxCore_->GetDepthSRVIndex());
 		commandList->SetGraphicsRootConstantBufferView(kDistortionRootParamParams, effect->GetConstantBufferGPUAddress());
 	}
-	else if (effect == maskedOutline) {
+	else if (effect == maskedOutline_) {
 		// MaskedOutline: color t0, scene depth t1, idMask t2, cbuffer b0（専用 RS）
 		commandList->SetGraphicsRootSignature(maskedOutlineRootSignature_.Get());
 		commandList->SetPipelineState(effect->GetPipelineState());
@@ -1021,8 +1021,8 @@ void PostEffect::ResetEffects()
 
 void PostEffect::Update(float deltaTime)
 {
-	if (monochrome) {
-		monochrome->Update(deltaTime);
+	if (monochrome_) {
+		monochrome_->Update(deltaTime);
 	}
 }
 
@@ -1045,10 +1045,10 @@ void PostEffect::ApplyDamageEffect(float damageRatio)
 
 	// グレースケール
 	if (damageRatio >= kDamageGrayscaleThreshold) {
-		grayscale->SetEnabled(true);
+		grayscale_->SetEnabled(true);
 	}
 	else {
-		grayscale->SetEnabled(false);
+		grayscale_->SetEnabled(false);
 	}
 }
 
@@ -1070,7 +1070,7 @@ void PostEffect::ShowImGui()
 
 		// Distortion / Bloom はエフェクト連動の自動制御なので、ON/OFF はユーザー操作の対象外。
 		// ImGui リストからは除外する（Bloom のパラメータは下に別枠で出す）。
-		if (effect == distortion || effect == bloom) {
+		if (effect == distortion_ || effect == bloom_) {
 			continue;
 		}
 
@@ -1107,10 +1107,10 @@ void PostEffect::ShowImGui()
 		std::swap(effectOrder_[moveFrom], effectOrder_[moveTo]);
 	}
 
-	if (bloom) {
+	if (bloom_) {
 		ImGui::SeparatorText("Bloom (エフェクト連動で自動 ON)");
 		ImGui::PushID("Bloom");
-		bloom->ShowImGui();
+		bloom_->ShowImGui();
 		ImGui::PopID();
 	}
 

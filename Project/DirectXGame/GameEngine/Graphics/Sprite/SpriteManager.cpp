@@ -127,7 +127,7 @@ void SpriteManager::CreateGraphicsPipelineState(BlendMode blendMode)
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID;
 
     // BlendStateの設定
-    static_assert(SpriteManager::kBlendModeScreen == BlendModeDesc::kScreen && SpriteManager::kBlendModeMultily == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    static_assert(SpriteManager::kBlendModeScreen == BlendModeDesc::kScreen && SpriteManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode_);
 
     // DepthStencilStateの設定

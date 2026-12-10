@@ -23,13 +23,13 @@ public:
     /// プリミティブの種類
     /// </summary>
     enum class PrimitiveType {
-        Plane,
-        Box,
-        Sphere,
-        Ring,
-        Cylinder,
-        Helix,
-        Hemisphere, // 末尾に追加（既存の保存値 0〜5 を保つため kCount の手前）
+        kPlane,
+        kBox,
+        kSphere,
+        kRing,
+        kCylinder,
+        kHelix,
+        kHemisphere, // 末尾に追加（既存の保存値 0〜5 を保つため kCount の手前）
         kCount,
     };
 
@@ -199,7 +199,7 @@ private:
     /// <summary>Texture（Sprite のドラッグ&ドロップ受け入れ）</summary>
     void DrawTextureInspector();
     PrimitiveMesh mesh_;
-    PrimitiveType primitiveType_ = PrimitiveType::Plane;
+    PrimitiveType primitiveType_ = PrimitiveType::kPlane;
     Camera* camera_ = nullptr;
     std::string name_;
     std::string textureFilePath_;
@@ -224,7 +224,7 @@ private:
     int   samplerMode_    = 0; // 0=WrapAll, 1=WrapU+ClampV, 2=ClampAll
 
     // このプリミティブの時間グループ（UV スクロール等の進行速度を切り替える）
-    TimeGroup timeGroup_ = TimeGroup::World;
+    TimeGroup timeGroup_ = TimeGroup::kWorld;
 
     // Inspector のスライダー編集中にメッシュを即時再生成すると、
     // 描画中コマンドリストが参照中のリソースが解放されて D3D12 ERROR #921 になる。

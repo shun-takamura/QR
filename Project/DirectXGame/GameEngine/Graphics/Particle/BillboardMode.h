@@ -11,14 +11,14 @@ namespace ArcanaEngine {
 // ビルボードモード
 // Primitive / CPU Particle / GPU Particle で共有
 enum class BillboardMode {
-    None,    // ビルボードなし（rotateで指定した向きのまま）
-    Full,    // カメラ正面を向く（screen-aligned）
-    YAxis,   // ワールドY軸固定で水平面内のみカメラを向く
+    kNone,    // ビルボードなし（rotateで指定した向きのまま）
+    kFull,    // カメラ正面を向く（screen-aligned）
+    kYAxis,   // ワールドY軸固定で水平面内のみカメラを向く
 };
 
 // ビルボードの種類の名前（添字 = BillboardMode の値）。保存・ImGui のコンボで共通に使う
 inline constexpr const char* kBillboardModeNames[] = { "None", "Full", "YAxis" };
-static_assert(std::size(kBillboardModeNames) == static_cast<std::size_t>(BillboardMode::YAxis) + 1,
+static_assert(std::size(kBillboardModeNames) == static_cast<std::size_t>(BillboardMode::kYAxis) + 1,
     "kBillboardModeNames が BillboardMode と合っていない");
 
 /// <summary>ビルボードの種類の名前を取得する</summary>

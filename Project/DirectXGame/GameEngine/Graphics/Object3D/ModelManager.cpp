@@ -69,8 +69,8 @@ ModelInstance* ModelManager::FindModel(const std::string& filePath)
 
 ModelManager* ModelManager::GetInstance()
 {
-	static ModelManager instance;
-	return &instance;
+	static ModelManager sInstance;
+	return &sInstance;
 }
 
 void ModelManager::Finalize()

@@ -53,7 +53,7 @@ namespace {
 	const char* StateName(PlayerWingUnit::State state) {
 		// 状態の名前（添字 = State の値）
 		static constexpr const char* kStateNames[] = { "Hidden", "Deploying", "Deployed", "Stowing", "Burning" };
-		static_assert(std::size(kStateNames) == static_cast<std::size_t>(PlayerWingUnit::State::Burning) + 1, "kStateNames が State と合っていない");
+		static_assert(std::size(kStateNames) == static_cast<std::size_t>(PlayerWingUnit::State::kBurning) + 1, "kStateNames が State と合っていない");
 		return EnumNameTable::ToName(kStateNames, state);
 	}
 }
@@ -78,7 +78,7 @@ void PlayerWingUnit::Deploy(float delay) {
 	if (!wings_) {
 		return;
 	}
-	state_ = State::Deploying;
+	state_ = State::kDeploying;
 	stateTime_ = 0.0f;
 	delay_ = (std::max)(delay, 0.0f);
 	// たたんだ形（Deploy の最初のコマ）で待つ。待っている間は半径 0 なので見えない
@@ -90,22 +90,22 @@ void PlayerWingUnit::Deploy(float delay) {
 }
 
 void PlayerWingUnit::Stow() {
-	if (!wings_ || state_ == State::Hidden || state_ == State::Stowing) {
+	if (!wings_ || state_ == State::kHidden || state_ == State::kStowing) {
 		return;
 	}
-	state_ = State::Stowing;
+	state_ = State::kStowing;
 	stateTime_ = 0.0f;
 	wings_->PlayAnimation(kStowClip, 0.0f);
 	wings_->SetLoop(false);
 }
 
 void PlayerWingUnit::Burn(float seconds) {
-	if (!wings_ || state_ == State::Hidden || state_ == State::Burning) {
+	if (!wings_ || state_ == State::kHidden || state_ == State::kBurning) {
 		return;
 	}
 	// 開いた形のまま焼く（展開・収納の途中なら、そのコマで止めて焼く）
 	wings_->Pause();
-	state_ = State::Burning;
+	state_ = State::kBurning;
 	stateTime_ = 0.0f;
 	delay_ = 0.0f;
 	burnSeconds_ = (std::max)(seconds, kMinBurnSeconds);
@@ -125,7 +125,7 @@ void PlayerWingUnit::CollectJointPositions(std::vector<Vector3>& out) const {
 }
 
 void PlayerWingUnit::Hide() {
-	state_ = State::Hidden;
+	state_ = State::kHidden;
 	stateTime_ = 0.0f;
 	delay_ = 0.0f;
 	dissolving_ = false;
@@ -144,13 +144,13 @@ void PlayerWingUnit::ShowDeployed() {
 	wings_->PlayAnimation(kDeployClip, 0.0f);
 	wings_->SetLoop(false);
 	wings_->SetAnimationTime(kPastEndAnimationTime);
-	state_ = State::Deployed;
+	state_ = State::kDeployed;
 	stateTime_ = 0.0f;
 	delay_ = 0.0f;
 }
 
 bool PlayerWingUnit::IsDrawn() const {
-	return wings_ && state_ != State::Hidden && body_ && body_->GetVisible();
+	return wings_ && state_ != State::kHidden && body_ && body_->GetVisible();
 }
 
 void PlayerWingUnit::ApplyDissolve(float radiusRatio) {
@@ -191,7 +191,7 @@ void PlayerWingUnit::Update(AnimatedObject3DInstance* body, float deltaTime) {
 	if (!wings_) {
 		return;
 	}
-	if (!body || state_ == State::Hidden) {
+	if (!body || state_ == State::kHidden) {
 		wings_->SetVisible(false);
 		return;
 	}
@@ -199,7 +199,7 @@ void PlayerWingUnit::Update(AnimatedObject3DInstance* body, float deltaTime) {
 	float radiusRatio = 1.0f;
 	float burnProgress = -1.0f;   // 0 以上なら焼け落ちの見えている割合
 	switch (state_) {
-	case State::Deploying:
+	case State::kDeploying:
 		if (delay_ > 0.0f) {
 			delay_ -= deltaTime;
 			if (delay_ > 0.0f) {
@@ -211,10 +211,10 @@ void PlayerWingUnit::Update(AnimatedObject3DInstance* body, float deltaTime) {
 		stateTime_ += deltaTime;
 		radiusRatio = dissolveInSeconds_ > kMinDissolveSeconds ? Easing::SmoothStep01(stateTime_ / dissolveInSeconds_) : 1.0f;
 		if (radiusRatio >= 1.0f && !wings_->IsPlaying()) {
-			state_ = State::Deployed;
+			state_ = State::kDeployed;
 		}
 		break;
-	case State::Stowing:
+	case State::kStowing:
 		stateTime_ += deltaTime;
 		radiusRatio = dissolveOutSeconds_ > kMinDissolveSeconds ? 1.0f - Easing::SmoothStep01(stateTime_ / dissolveOutSeconds_) : 0.0f;
 		if (radiusRatio <= 0.0f) {
@@ -222,7 +222,7 @@ void PlayerWingUnit::Update(AnimatedObject3DInstance* body, float deltaTime) {
 			return;
 		}
 		break;
-	case State::Burning:
+	case State::kBurning:
 		stateTime_ += deltaTime;
 		burnProgress = 1.0f - Easing::SmoothStep01(stateTime_ / burnSeconds_);
 		if (burnProgress <= 0.0f) {

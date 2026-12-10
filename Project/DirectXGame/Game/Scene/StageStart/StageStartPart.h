@@ -66,16 +66,16 @@ public:
 class StageStartPart {
 public:
 	enum class State {
-		Descent,      // ③IN：縦穴の続きを降りてカタパルトで止まる
-		Inspection,   // S1 機体確認（F4）
-		Launch,       // S2 発進（F5）
-		WhiteOut,     // S3 射出口の白（F5）
-		CloudTop,     // S4 雲の上 → レールのカメラ（F6）
-		Finished,     // レールへ渡した
+		kDescent,      // ③IN：縦穴の続きを降りてカタパルトで止まる
+		kInspection,   // S1 機体確認（F4）
+		kLaunch,       // S2 発進（F5）
+		kWhiteOut,     // S3 射出口の白（F5）
+		kCloudTop,     // S4 雲の上 → レールのカメラ（F6）
+		kFinished,     // レールへ渡した
 	};
 	enum class View {
-		FirstPerson,
-		ThirdPerson,
+		kFirstPerson,
+		kThirdPerson,
 	};
 
 	/// <summary>施設・コクピット・灯り・機体確認・表示板などの部品を作る</summary>
@@ -192,7 +192,7 @@ public:
 	ArcanaEngine::Vector3 GetSkyViewOffset() const;
 
 	/// <summary>デバッグ：HUB を通らずに来たとき（Debug の初期シーンなど）にどこから始めるか（StagePlay.json、Debug ビルドだけ効く）</summary>
-	enum class DebugStart { CloudTop, Descent, Inspection };
+	enum class DebugStart { kCloudTop, kDescent, kInspection };
 	/// <summary>HUB を通らずに来たとき（Debug の初期シーンなど）にどこから始めるかを返す（StagePlay.json、Debug ビルドだけ効く）</summary>
 	/// <returns>始める所</returns>
 	DebugStart GetDebugStart() const { return debugStart_; }
@@ -213,7 +213,7 @@ private:
 	/// <summary>演出を終えてレールへ渡す（機体を隠し、灯りを返し、ステージの環境へ戻す）</summary>
 	void Finish();
 	// 機体確認（S1、F4）：項目を確認中 → 全部 CLEAR（カタパルトのネオンを点け直す）→ LAUNCH READY（SPACE でブースト）
-	enum class InspectionStep { Checking, PowerUp, Ready };
+	enum class InspectionStep { kChecking, kPowerUp, kReady };
 	/// <summary>機体確認：項目を確認中 → 全部 CLEAR（ネオンを点け直す）→ LAUNCH READY を進める</summary>
 	/// <param name="input">入力</param>
 	/// <param name="deltaTime">経過 [秒]</param>
@@ -258,7 +258,7 @@ private:
 	void UpdateDescent(float deltaTime);
 	// 三人称の機体の姿勢：Stand（直立のループ）→ Ignite（前傾へ、1 回）→ Catapult（前傾の保持のループ）
 	// → 射出口でけり出す（Launch、1 回。最後のコマ＝飛ぶ姿勢で止める。Fly は使わない＝2026-10-19 ユーザー決定）
-	enum class MechPose { Stand, Ignite, Catapult, Launch };
+	enum class MechPose { kStand, kIgnite, kCatapult, kLaunch };
 	/// <summary>三人称の機体の姿勢のクリップを再生する</summary>
 	/// <param name="pose">姿勢</param>
 	void PlayMechPose(MechPose pose);
@@ -310,17 +310,17 @@ private:
 
 	bool active_ = false;
 	bool lightsHeld_ = false;
-	State state_ = State::Finished;
-	View view_ = View::FirstPerson;
+	State state_ = State::kFinished;
+	View view_ = View::kFirstPerson;
 	float stateTime_ = 0.0f;
-	InspectionStep inspectionStep_ = InspectionStep::Checking;
+	InspectionStep inspectionStep_ = InspectionStep::kChecking;
 	float powerUpStartTime_ = 0.0f;   // ネオンの点け直し（＝カタパルトの充電）を始めた stateTime_（タコメーターが出る時刻）
 	float inspectionStepTime_ = 0.0f;
 	int checklistClearedCount_ = 0;   // 前のフレームまでに CLEAR になった機体確認の項目の数（増えたら音を鳴らす）
 	StageStartHandoff handoff_;
 	std::string currentIblPath_;
 	float lcdScroll_ = 0.0f;
-	MechPose mechPose_ = MechPose::Stand;
+	MechPose mechPose_ = MechPose::kStand;
 	float mechTravel_ = 0.0f;      // 発進（F5）で機体と固定台が溝に沿って前へ走った距離 [m]
 	bool holdChecking_ = false;     // ImGui：全部 CLEAR になっても機体確認から先へ進めない（スラスターの確認用。保存しない）
 	float previewTravel_ = 0.0f;    // ImGui のプレビュー（保存しない）。F5 の前に見送りの画角を確かめる
@@ -405,5 +405,5 @@ private:
 	float mechScale_ = 10.625f;                   // 新モデル（全高 1.694m）を HubMech と同じ 18m に。足の中心が固定台 (±3.0, 0, 1.2) に乗る
 	// HUB を通らずに来たら雲の上から（F5 の作業中は機体確認の頭からにしていた。2026-10-19 F5 の終わりに戻した。
 	// カタパルトを試すときは ImGui の Debug Start (no HUB) を inspection に）
-	DebugStart debugStart_ = DebugStart::CloudTop;
+	DebugStart debugStart_ = DebugStart::kCloudTop;
 };

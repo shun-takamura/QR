@@ -80,7 +80,7 @@ class AnimatedObject3DInstance : public IImGuiEditable {
     float animationTime_ = 0.0f;       // 現在の再生時刻（秒）
     bool isPlaying_ = true;            // 再生中フラグ
     bool visible_   = true;            // 描画フラグ（false で Draw をスキップ。全構成で有効）
-    TimeGroup timeGroup_ = TimeGroup::World;  // Scene::UpdateDynamicAnimated で進める時間（既定はシーンのワールド）
+    TimeGroup timeGroup_ = TimeGroup::kWorld;  // Scene::UpdateDynamicAnimated で進める時間（既定はシーンのワールド）
     bool isLoop_ = true;               // ループ再生フラグ
     float playbackSpeed_ = 1.0f;       // 再生速度（1.0が等倍）
 

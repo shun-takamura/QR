@@ -18,9 +18,9 @@ class ScreenDropletEffect : public BaseFilterEffect
 {
 public:
     enum class Mode {
-        Gravity, // 水面すれすれ
-        Radial,  // 雲の縦穴
-        Count,
+        kGravity, // 水面すれすれ
+        kRadial,  // 雲の縦穴
+        kCount,
     };
 
     /// <summary>見た目と濡れ具合の追いかけ方の調整値（モードごとに 1 組）</summary>
@@ -154,8 +154,8 @@ private:
     /// <returns>今のモードの Settings への参照</returns>
     const Settings& Current() const { return settings_[static_cast<int>(mode_)]; }
 
-    Settings settings_[static_cast<int>(Mode::Count)];
-    Mode mode_ = Mode::Gravity;
+    Settings settings_[static_cast<int>(Mode::kCount)];
+    Mode mode_ = Mode::kGravity;
     float wetness_ = 0.0f;
     float sizeWetness_ = 0.0f; // 大きさに使う濡れ具合（上がる時は wetness_ と同じ、下がる時は sizeDryTime でゆっくり）
     float time_ = 0.0f;

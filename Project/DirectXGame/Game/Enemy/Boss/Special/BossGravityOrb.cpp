@@ -51,7 +51,7 @@ namespace {
 		{ &BossGravityOrb::Tuning::aftermathTime, nullptr },                               // Aftermath
 		{ nullptr, nullptr },                                                              // Done
 	};
-	static_assert(std::size(kPhaseDurations) == static_cast<std::size_t>(BossGravityOrb::Phase::Done) + 1,
+	static_assert(std::size(kPhaseDurations) == static_cast<std::size_t>(BossGravityOrb::Phase::kDone) + 1,
 		"kPhaseDurations が Phase と合っていない");
 
 	// 調整値の float と JSON のキー・ImGui の名前の組
@@ -96,7 +96,7 @@ void BossGravityOrb::Finalize() {
 	// monochrome が破棄済みのフィルタを指したまま）ので、Abort で戻さずに手持ちを捨てるだけにする
 	rocks_.Clear();
 	fx_.Discard();
-	phase_ = Phase::Idle;
+	phase_ = Phase::kIdle;
 	phaseTimer_ = 0.0f;
 	rocks_.Finalize();
 	host_ = nullptr;
@@ -116,7 +116,7 @@ bool BossGravityOrb::Begin(const Vector3& bossPosition, const Vector3& arenaCent
 	bossPosition_ = bossPosition;
 	bobTime_ = 0.0f;
 	rocks_.Place(center_, groundY, arenaRadius, rng_);
-	EnterPhase(Phase::Rise);
+	EnterPhase(Phase::kRise);
 	return true;
 }
 
@@ -127,7 +127,7 @@ void BossGravityOrb::Abort() {
 	if (wasRunning && host_) {
 		host_->SetGravityOrbSkyDark(false);
 	}
-	phase_ = Phase::Idle;
+	phase_ = Phase::kIdle;
 	phaseTimer_ = 0.0f;
 }
 
@@ -165,25 +165,25 @@ void BossGravityOrb::EnterPhase(Phase phase) {
 	phase_ = phase;
 	phaseTimer_ = 0.0f;
 	switch (phase) {
-	case Phase::Rise:
+	case Phase::kRise:
 		fx_.StartDebris(center_);
 		break;
-	case Phase::RocksRise:
+	case Phase::kRocksRise:
 		rocks_.BeginRise(tuning_.rocksRiseTime);
 		SoundManager::GetInstance()->Play2DSound(kRocksRiseSound);
 		break;
-	case Phase::Crumble:
+	case Phase::kCrumble:
 		rocks_.Crumble();
 		break;
-	case Phase::Drop:
+	case Phase::kDrop:
 		rocks_.Drop();
 		break;
-	case Phase::Charge:
+	case Phase::kCharge:
 		orbStart_ = { bossPosition_.x, bossPosition_.y + tuning_.orbOffsetY, bossPosition_.z };
 		orbPosition_ = orbStart_;
 		fx_.StartCharge(orbStart_);
 		break;
-	case Phase::Fall:
+	case Phase::kFall:
 		orbStart_ = orbPosition_;
 		fx_.Release(orbStart_);
 		fx_.SetDark(true);
@@ -192,20 +192,20 @@ void BossGravityOrb::EnterPhase(Phase phase) {
 		}
 		Shake(tuning_.releaseShake);
 		break;
-	case Phase::Impact:
+	case Phase::kImpact:
 		// 着地の瞬間はエフェクト（小さな爆発）だけ。モノクロ②・閃光・揺れは impactDelay 後に Update で出す
 		orbPosition_ = center_;
 		fx_.Land(center_);
 		impactBurstDone_ = false;
 		break;
-	case Phase::Whiteout:
+	case Phase::kWhiteout:
 		fx_.Explode(center_);
 		fx_.StopDebris();
 		JudgePlayer();  // 破片を飛ばす前に、盾が立っている状態で判定する
 		rocks_.Sweep(center_);
 		Shake(tuning_.explosionShake);
 		break;
-	case Phase::Aftermath:
+	case Phase::kAftermath:
 		rocks_.CrumbleShield();
 		fx_.Aftermath(center_);
 		fx_.SetDark(false);
@@ -222,14 +222,14 @@ void BossGravityOrb::UpdateBossPosition() {
 	const Vector3 hover{ center_.x, groundY_ + tuning_.bossHoverHeight + std::sin(bobTime_ * kBossBobSpeed) * tuning_.bossBob,
 		center_.z };
 	switch (phase_) {
-	case Phase::Rise:
+	case Phase::kRise:
 		bossPosition_ = Lerp(bossStart_, hover, Easing::SmoothStep01(GetPhaseProgress()));
 		break;
-	case Phase::Aftermath:
+	case Phase::kAftermath:
 		bossPosition_ = Lerp(hover, { center_.x, bossStart_.y, center_.z }, Easing::SmoothStep01(GetPhaseProgress()));
 		break;
-	case Phase::Idle:
-	case Phase::Done:
+	case Phase::kIdle:
+	case Phase::kDone:
 		break;
 	default:
 		bossPosition_ = hover;
@@ -238,10 +238,10 @@ void BossGravityOrb::UpdateBossPosition() {
 }
 
 void BossGravityOrb::UpdateOrb() {
-	if (phase_ == Phase::Charge) {
+	if (phase_ == Phase::kCharge) {
 		orbPosition_ = { bossPosition_.x, bossPosition_.y + tuning_.orbOffsetY, bossPosition_.z };
 		fx_.SetOrbPosition(orbPosition_);
-	} else if (phase_ == Phase::Fall) {
+	} else if (phase_ == Phase::kFall) {
 		const float t = GetPhaseProgress();
 		const float e = t * kOrbLinearPart + t * t * (1.0f - kOrbLinearPart);
 		orbPosition_ = Lerp(orbStart_, center_, e);
@@ -286,7 +286,7 @@ void BossGravityOrb::Update(float dt) {
 	UpdateBossPosition();
 	UpdateOrb();
 	// 着地の小さな爆発の後にモノクロ②・閃光（段階の切り替えより先に見るので、爆発より前に必ず出る）
-	if (phase_ == Phase::Impact && !impactBurstDone_ && phaseTimer_ >= tuning_.impactDelay) {
+	if (phase_ == Phase::kImpact && !impactBurstDone_ && phaseTimer_ >= tuning_.impactDelay) {
 		fx_.ImpactBurst();
 		Shake(tuning_.impactShake);
 		impactBurstDone_ = true;
@@ -376,7 +376,7 @@ void BossGravityOrb::OnImGui() {
 			changed |= ImGui::DragFloat(field.label, &(tuning_.*field.member), field.speed, 0.0f, 100.0f, "%.2f");
 		}
 		float total = 0.0f;
-		for (int p = static_cast<int>(Phase::Rise); p <= static_cast<int>(Phase::Aftermath); ++p) total += PhaseDuration(static_cast<Phase>(p));
+		for (int p = static_cast<int>(Phase::kRise); p <= static_cast<int>(Phase::kAftermath); ++p) total += PhaseDuration(static_cast<Phase>(p));
 		const float escape = tuning_.crumbleTime + tuning_.dropTime + tuning_.chargeTime + tuning_.fallTime
 			+ tuning_.impactDelay + tuning_.impactTime;
 		ImGui::Text("全体 %.1f s / 盾が分かってから爆発まで %.1f s", total, escape);

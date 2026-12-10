@@ -29,10 +29,10 @@ void DrawPrefabs() {
     // ============================================
     {
         // 初回だけ自動スキャン
-        static bool prefabScanned = false;
-        if (!prefabScanned) {
+        static bool sPrefabScanned = false;
+        if (!sPrefabScanned) {
             PrefabManager::GetInstance()->Rescan();
-            prefabScanned = true;
+            sPrefabScanned = true;
         }
         ImGui::TextUnformatted("Prefabs:");
         ImGui::SameLine();
@@ -44,7 +44,7 @@ void DrawPrefabs() {
             ImGui::TextDisabled("(none in %s)", PrefabManager::GetPrefabDir());
         } else {
             // 削除確認ポップアップ対象（ループ中に Rescan() すると参照が無効化されるため遅延処理する）
-            static std::string prefabToDelete;
+            static std::string sPrefabToDelete;
             for (const auto& p : prefabs) {
                 ImGui::PushID(p.name.c_str());
                 ImGui::Button(p.name.c_str());
@@ -60,18 +60,18 @@ void DrawPrefabs() {
                 }
                 ImGui::SameLine();
                 if (ImGui::SmallButton("x")) {
-                    prefabToDelete = p.name;
+                    sPrefabToDelete = p.name;
                     ImGui::OpenPopup("Delete Prefab?");
                 }
                 if (ImGui::BeginPopupModal("Delete Prefab?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                    ImGui::Text("Delete prefab \"%s\" ?", prefabToDelete.c_str());
+                    ImGui::Text("Delete prefab \"%s\" ?", sPrefabToDelete.c_str());
                     ImGui::TextDisabled("This deletes the .json file and cannot be undone.");
                     ImGui::Separator();
                     if (ImGui::Button("Delete", ImVec2(kConfirmButtonWidth, 0))) {
-                        if (PrefabManager::Delete(prefabToDelete)) {
+                        if (PrefabManager::Delete(sPrefabToDelete)) {
                             PrefabManager::GetInstance()->Rescan();
                         }
-                        prefabToDelete.clear();
+                        sPrefabToDelete.clear();
                         ImGui::CloseCurrentPopup();
                         ImGui::EndPopup();
                         ImGui::PopID();
@@ -79,7 +79,7 @@ void DrawPrefabs() {
                     }
                     ImGui::SameLine();
                     if (ImGui::Button("Cancel", ImVec2(kConfirmButtonWidth, 0))) {
-                        prefabToDelete.clear();
+                        sPrefabToDelete.clear();
                         ImGui::CloseCurrentPopup();
                     }
                     ImGui::EndPopup();
@@ -104,10 +104,10 @@ void DrawSplines() {
             EntityTag tag;
         };
         const SplineKind kinds[] = {
-            { "PlayerRail",   EntityTag::PlayerRailSpline },
-            { "EnemyPath",    EntityTag::EnemyPathSpline },
-            { "FloatingPath", EntityTag::FloatingPathSpline },
-            { "CameraPath",   EntityTag::CameraPathSpline },
+            { "PlayerRail",   EntityTag::kPlayerRailSpline },
+            { "EnemyPath",    EntityTag::kEnemyPathSpline },
+            { "FloatingPath", EntityTag::kFloatingPathSpline },
+            { "CameraPath",   EntityTag::kCameraPathSpline },
         };
         for (size_t i = 0; i < std::size(kinds); ++i) {
             if (i > 0) {

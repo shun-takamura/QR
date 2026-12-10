@@ -15,10 +15,10 @@ class HubCameraTrack {
 public:
 	// 区間の進み方（キーに入るまでの区間に付ける）
 	enum class Ease : int {
-		Linear = 0,
-		InOut,
-		In,     // ゆっくり出て加速
-		Out,    // 減速して止まる
+		kLinear = 0,
+		kInOut,
+		kIn,     // ゆっくり出て加速
+		kOut,    // 減速して止まる
 		kCount,
 	};
 
@@ -28,7 +28,7 @@ public:
 		ArcanaEngine::Vector3 eye = { 0.0f, 0.0f, 0.0f };
 		float yawDegrees = 0.0f;     // 0 = +Z（機体の正面の向き）。振り返りは 180 → 360 のように巻き戻さずに書く
 		float pitchDegrees = 0.0f;
-		Ease ease = Ease::Linear;
+		Ease ease = Ease::kLinear;
 		bool walk = false;           // このキーに入るまでの区間は歩く（頭が上下する）
 	};
 

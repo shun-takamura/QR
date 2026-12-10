@@ -17,9 +17,9 @@ class GlitchEffect : public BaseFilterEffect
 {
 public:
 	enum class MaskMode : int {
-		Screen = 0,   // 画面全体
-		Inside = 1,   // ID マスクが 0 でない所だけ（例：機体だけ）
-		Outside = 2,  // ID マスクが 0 の所だけ（例：機体を残して周りの神殿だけ）
+		kScreen = 0,   // 画面全体
+		kInside = 1,   // ID マスクが 0 でない所だけ（例：機体だけ）
+		kOutside = 2,  // ID マスクが 0 の所だけ（例：機体を残して周りの神殿だけ）
 	};
 
 	/// <summary>Glitch.PS の PSO を outline 用ルートシグネチャで作り、定数バッファを作る</summary>
@@ -119,7 +119,7 @@ private:
 	};
 
 	float intensity_ = 0.0f;
-	MaskMode maskMode_ = MaskMode::Screen;
+	MaskMode maskMode_ = MaskMode::kScreen;
 	float time_ = 0.0f;
 	Params params_;
 	DirectXCore* dxCore_ = nullptr;

@@ -49,7 +49,7 @@ private:
 	struct SmootingParamsCB
 	{
 		int kernelSize = 3;     // offset: 0
-		float _padding[3];      // offset: 4-15
+		float padding[3];      // offset: 4-15
 	};
 
 	int kernelSize_ = 3;

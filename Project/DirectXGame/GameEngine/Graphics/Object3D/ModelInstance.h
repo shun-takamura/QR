@@ -90,8 +90,8 @@ class ModelInstance
 	// ロード状態
 	//==============================
 	// GPUPending = BeginGPUAsync でバッファを作って DirectStorage に積んだが、まだ仕上げていない（描かない）
-	enum class LoadState { Unloaded, CPUReady, GPUPending, GPUReady };
-	LoadState loadState_ = LoadState::Unloaded;
+	enum class LoadState { kUnloaded, kCPUReady, kGPUPending, kGPUReady };
+	LoadState loadState_ = LoadState::kUnloaded;
 
 	//==============================
 	// メンバ変数
@@ -268,13 +268,13 @@ public:
 	// ロード状態の確認
 	/// <summary>CPU フェーズが終わったか</summary>
 	/// <returns>CPUReady 以降なら true</returns>
-	bool IsCPUReady() const { return loadState_ >= LoadState::CPUReady; }
+	bool IsCPUReady() const { return loadState_ >= LoadState::kCPUReady; }
 	/// <summary>描ける状態か</summary>
 	/// <returns>GPUReady なら true</returns>
-	bool IsGPUReady() const { return loadState_ == LoadState::GPUReady; }
+	bool IsGPUReady() const { return loadState_ == LoadState::kGPUReady; }
 	/// <summary>GPU の転送待ちか</summary>
 	/// <returns>GPUPending なら true</returns>
-	bool IsGPUPending() const { return loadState_ == LoadState::GPUPending; }
+	bool IsGPUPending() const { return loadState_ == LoadState::kGPUPending; }
 
 private:
 	/// <summary>全インデックスを 1 回で描く（ID パス・影のパス。PSO とルートシグネチャはパス側で設定済み。GPU の準備前は何もしない）</summary>

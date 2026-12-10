@@ -172,12 +172,12 @@ namespace {
             return true;
         }
         switch (a.meshType) {
-        case EffectMeshType::Ring: return !RingEq(a.ringParams, b.ringParams);
-        case EffectMeshType::Cylinder: return !CylEq(a.cylinderParams, b.cylinderParams);
-        case EffectMeshType::Helix: return !HelixEq(a.helixParams, b.helixParams);
-        case EffectMeshType::Beam: return !BeamEq(a.beamParams, b.beamParams);
-        case EffectMeshType::Lightning: return !LightningEq(a.lightningParams, b.lightningParams);
-        case EffectMeshType::Frame: return !FrameEq(a.frameParams, b.frameParams);
+        case EffectMeshType::kRing: return !RingEq(a.ringParams, b.ringParams);
+        case EffectMeshType::kCylinder: return !CylEq(a.cylinderParams, b.cylinderParams);
+        case EffectMeshType::kHelix: return !HelixEq(a.helixParams, b.helixParams);
+        case EffectMeshType::kBeam: return !BeamEq(a.beamParams, b.beamParams);
+        case EffectMeshType::kLightning: return !LightningEq(a.lightningParams, b.lightningParams);
+        case EffectMeshType::kFrame: return !FrameEq(a.frameParams, b.frameParams);
         default: return false; // Plane/Box/Sphere/Hemisphere は meshType + texture のみ
         }
     }
@@ -279,7 +279,7 @@ namespace {
     /// <param name="rc">Ribbon の定義</param>
     /// <returns>点の数</returns>
     uint32_t RibbonCapacity(const EffectRibbonComponent& rc) {
-        const uint32_t n = (rc.mode == EffectRibbonMode::Beam) ? rc.beamSegments + 1 : rc.maxPoints;
+        const uint32_t n = (rc.mode == EffectRibbonMode::kBeam) ? rc.beamSegments + 1 : rc.maxPoints;
         return (std::clamp)(n, kRibbonMinPoints, kRibbonMaxPoints);
     }
 
@@ -323,14 +323,14 @@ namespace {
     /// <summary>Primitive のレンダラの置き場</summary>
     /// <returns>鍵 → 置いてあるレンダラ</returns>
     RendererPoolMap<EffectPrimitiveComponent>& PrimitiveRendererPool() {
-        static RendererPoolMap<EffectPrimitiveComponent> pool;
-        return pool;
+        static RendererPoolMap<EffectPrimitiveComponent> sPool;
+        return sPool;
     }
     /// <summary>Ribbon のレンダラの置き場</summary>
     /// <returns>鍵 → 置いてあるレンダラ</returns>
     RendererPoolMap<EffectRibbonComponent>& RibbonRendererPool() {
-        static RendererPoolMap<EffectRibbonComponent> pool;
-        return pool;
+        static RendererPoolMap<EffectRibbonComponent> sPool;
+        return sPool;
     }
 
     /// <summary>置き場の鍵</summary>
@@ -467,7 +467,7 @@ Vector3 EffectInstance::RotateByWorld(const Vector3& v) const {
 }
 
 Vector3 EffectInstance::AnchoredOffset(const Vector3& offset, int beamAnchor) const {
-    if (beamAnchor != EffectBeamAnchor::BeamEnd) {
+    if (beamAnchor != EffectBeamAnchor::kBeamEnd) {
         return offset;
     }
     // ビームの先：Ribbon の Beam が 1 本でもあればその長さ（倍率込み）、無ければ渡された長さ
@@ -475,7 +475,7 @@ Vector3 EffectInstance::AnchoredOffset(const Vector3& offset, int beamAnchor) co
     float length = ResolveBeamLength(0.0f);
     for (size_t i = 0; i < def_.ribbons.size(); ++i) {
         const EffectRibbonComponent& rc = def_.ribbons[i];
-        if (rc.mode != EffectRibbonMode::Beam) {
+        if (rc.mode != EffectRibbonMode::kBeam) {
             continue;
         }
         const float extend = (i < ribbons_.size()) ? Easing::SmoothStep01(ribbons_[i].extend) : 1.0f;
@@ -515,7 +515,7 @@ void EffectInstance::EnsureRibbonRenderer(size_t index, uint32_t capacity) {
         rt.capacity = capacity;
         rt.meshMode = rc.mode;
         rt.vertices.assign(static_cast<size_t>(capacity) * kRibbonVertsPerPoint, MeshVertex{});
-        if (rc.mode != EffectRibbonMode::Trail) {
+        if (rc.mode != EffectRibbonMode::kTrail) {
             rt.points.clear();
         }
     }
@@ -691,7 +691,7 @@ void EffectInstance::UpdateRibbons(Camera* camera, const GroupDt& groupDt) {
         const Vector3 forward = SafeNormalize(RotateByWorld(kBeamForward), kBeamForward, kRibbonTinyLength);
 
         drawPoints.clear();
-        const bool alive = (rc.mode == EffectRibbonMode::Beam)
+        const bool alive = (rc.mode == EffectRibbonMode::kBeam)
             ? BuildBeamPoints(rc, rt, dt, capacity, head, forward, drawPoints)
             : BuildTrailPoints(rc, rt, dt, capacity, head, drawPoints);
         if (!alive) {
@@ -856,7 +856,7 @@ void EffectInstance::AnimatePrimitive(size_t index, float local, float life, flo
     }
     rt.renderer->SetRotateQuaternion(finalQ);
     // ビームの先に付ける分（ビームと同じ向きで前へ進める）
-    if (pc.beamAnchor == EffectBeamAnchor::BeamEnd) {
+    if (pc.beamAnchor == EffectBeamAnchor::kBeamEnd) {
         const Vector3 shift = RotateByWorld(AnchoredOffset({ 0.0f, 0.0f, 0.0f }, pc.beamAnchor));
         offset = Add(offset, shift);
     }
@@ -1035,7 +1035,7 @@ void EffectInstance::UpdateParticles(const GroupDt& groupDt) {
         // 出し終わり：新しく出さない（出ている粒子はそのまま寿命で消える）
         if (releasing_) { rt.burstFired = true; continue; }
         // ビームの先に付ける分（offset は従来どおり回さず、ビームの先へ進む分だけエフェクトの向きで回す）
-        const Vector3 anchorShift = (pc.beamAnchor == EffectBeamAnchor::BeamEnd)
+        const Vector3 anchorShift = (pc.beamAnchor == EffectBeamAnchor::kBeamEnd)
             ? RotateByWorld(AnchoredOffset({ 0.0f, 0.0f, 0.0f }, pc.beamAnchor))
             : Vector3{ 0.0f, 0.0f, 0.0f };
 
@@ -1104,7 +1104,7 @@ void EffectInstance::UpdateLights() {
 
         // 開始：スロット確保
         if (!rt.started) {
-            if (lc.kind == EffectLightKind::Spot) {
+            if (lc.kind == EffectLightKind::kSpot) {
                 rt.slot = lm->AcquireSpotLight();
                 rt.isSpot = true;
             } else {
@@ -1207,7 +1207,7 @@ void EffectInstance::Update(Camera* camera, float deltaTime) {
         }
         return EngineTime::ScaledDeltaTime(static_cast<TimeGroup>(tg), deltaTime);
     };
-    const float masterDt = groupDt(static_cast<int>(TimeGroup::World));
+    const float masterDt = groupDt(static_cast<int>(TimeGroup::kWorld));
     elapsedTime_ += masterDt;
     orbitClock_  += masterDt; // ループでリセットしない（GPU orbit と同じく連続）
 

@@ -27,8 +27,8 @@ namespace {
 }
 
 TransitionManager* TransitionManager::GetInstance() {
-	static TransitionManager instance;
-	return &instance;
+	static TransitionManager sInstance;
+	return &sInstance;
 }
 
 void TransitionManager::Initialize(SpriteManager* spriteManager, DirectXCore* dxCore,
@@ -61,26 +61,26 @@ void TransitionManager::Initialize(SpriteManager* spriteManager, DirectXCore* dx
 	// デフォルトのトランジションを登録
 	auto stripe = std::make_unique<StripeTransition>();
 	stripe->Initialize(spriteManager, dxCore, screenWidth, screenHeight);
-	RegisterTransition(TransitionType::Stripe, std::move(stripe));
+	RegisterTransition(TransitionType::kStripe, std::move(stripe));
 
 	auto fade = std::make_unique<FadeTransition>();
 	fade->Initialize(spriteManager, dxCore, screenWidth, screenHeight);
-	RegisterTransition(TransitionType::Fade, std::move(fade));
+	RegisterTransition(TransitionType::kFade, std::move(fade));
 
 	auto ink = std::make_unique<InkTransition>();
 	ink->Initialize(spriteManager, dxCore, screenWidth, screenHeight);
-	RegisterTransition(TransitionType::Ink, std::move(ink));
+	RegisterTransition(TransitionType::kInk, std::move(ink));
 
 	auto featherLand = std::make_unique<FeatherLandTransition>();
 	featherLand->Initialize(spriteManager, dxCore, screenWidth, screenHeight);
-	RegisterTransition(TransitionType::FeatherLand, std::move(featherLand));
+	RegisterTransition(TransitionType::kFeatherLand, std::move(featherLand));
 
 	auto featherRise = std::make_unique<FeatherRiseTransition>();
 	featherRise->Initialize(spriteManager, dxCore, screenWidth, screenHeight);
-	RegisterTransition(TransitionType::FeatherRise, std::move(featherRise));
+	RegisterTransition(TransitionType::kFeatherRise, std::move(featherRise));
 
 	// 履歴の初期化
-	lastRecord_ = { TransitionType::None, "", "", "" };
+	lastRecord_ = { TransitionType::kNone, "", "", "" };
 
 	LoadTuning();
 }
@@ -150,7 +150,7 @@ bool TransitionManager::IsSkippable() const {
 		return false;
 	}
 	// 何度も見るトランジションだけ（死ぬたびに見る羽根の着水）
-	return currentTransition_->GetType() == TransitionType::FeatherLand;
+	return currentTransition_->GetType() == TransitionType::kFeatherLand;
 }
 
 void TransitionManager::RequestSkip() {
@@ -243,7 +243,7 @@ void TransitionManager::StartCoveredByScene(TransitionType revealType,
 		it = transitions_.find(revealType);
 	}
 	if (it == transitions_.end()) {
-		it = transitions_.find(TransitionType::Fade);
+		it = transitions_.find(TransitionType::kFade);
 		playReveal = false;
 	}
 	if (it == transitions_.end()) {
@@ -293,19 +293,19 @@ bool TransitionManager::IsTransitioning() const {
 }
 
 TransitionState TransitionManager::GetPhase() const {
-	return IsTransitioning() ? currentTransition_->GetState() : TransitionState::None;
+	return IsTransitioning() ? currentTransition_->GetState() : TransitionState::kNone;
 }
 
 bool TransitionManager::IsCovering() const {
 	const TransitionState phase = GetPhase();
-	return phase == TransitionState::FadeIn || phase == TransitionState::Hold;
+	return phase == TransitionState::kFadeIn || phase == TransitionState::kHold;
 }
 
 TransitionType TransitionManager::GetCurrentTransitionType() const {
 	if (currentTransition_) {
 		return currentTransition_->GetType();
 	}
-	return TransitionType::None;
+	return TransitionType::kNone;
 }
 
 std::vector<TransitionType> TransitionManager::GetAvailableTransitions() const {
@@ -332,13 +332,13 @@ void TransitionManager::OnImGui() {
 	ImGui::Separator();
 
 	// StripeTransitionのOnImGuiを呼ぶ
-	auto* stripe = GetTransition<StripeTransition>(TransitionType::Stripe);
+	auto* stripe = GetTransition<StripeTransition>(TransitionType::kStripe);
 	if (stripe) {
 		stripe->OnImGui();
 	}
 
 	// 欄ごとに ID を分ける（どの欄にも「Hold Duration」等の同じ名前の項目があるため）
-	if (auto* ink = GetTransition<InkTransition>(TransitionType::Ink)) {
+	if (auto* ink = GetTransition<InkTransition>(TransitionType::kInk)) {
 		ImGui::Separator();
 		ImGui::PushID("Ink");
 		if (ImGui::CollapsingHeader("Ink", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -346,7 +346,7 @@ void TransitionManager::OnImGui() {
 		}
 		ImGui::PopID();
 	}
-	if (auto* featherLand = GetTransition<FeatherLandTransition>(TransitionType::FeatherLand)) {
+	if (auto* featherLand = GetTransition<FeatherLandTransition>(TransitionType::kFeatherLand)) {
 		ImGui::Separator();
 		ImGui::PushID("FeatherLand");
 		if (ImGui::CollapsingHeader("FeatherLand")) {
@@ -354,7 +354,7 @@ void TransitionManager::OnImGui() {
 		}
 		ImGui::PopID();
 	}
-	if (auto* featherRise = GetTransition<FeatherRiseTransition>(TransitionType::FeatherRise)) {
+	if (auto* featherRise = GetTransition<FeatherRiseTransition>(TransitionType::kFeatherRise)) {
 		ImGui::Separator();
 		ImGui::PushID("FeatherRise");
 		if (ImGui::CollapsingHeader("FeatherRise")) {

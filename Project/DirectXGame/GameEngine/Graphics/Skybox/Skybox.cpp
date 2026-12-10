@@ -150,7 +150,7 @@ void Skybox::Update(float deltaTime)
         worldViewProjectionMatrix = worldMatrix;
     }
 
-    transformationMatrixData_->WVP = worldViewProjectionMatrix;
+    transformationMatrixData_->wvp = worldViewProjectionMatrix;
 }
 
 void Skybox::Draw(DirectXCore* dxCore)
@@ -246,11 +246,11 @@ void Skybox::CreateVertexData()
 void Skybox::CreateVertexBuffer(DirectXCore* dxCore)
 {
     // 頂点バッファリソース作成
-    UINT vertexBufferSize = sizeof(VertexData_Skybox) * kVertexCount;
+    UINT vertexBufferSize = sizeof(SkyboxVertexData) * kVertexCount;
     vertexBuffer_ = dxCore->CreateBufferResource(vertexBufferSize);
 
     // 頂点バッファにデータを書き込む
-    VertexData_Skybox* vertexData = nullptr;
+    SkyboxVertexData* vertexData = nullptr;
     vertexBuffer_->Map(0, nullptr, reinterpret_cast<void**>(&vertexData));
     std::memcpy(vertexData, vertices_, vertexBufferSize);
     vertexBuffer_->Unmap(0, nullptr);
@@ -258,7 +258,7 @@ void Skybox::CreateVertexBuffer(DirectXCore* dxCore)
     // 頂点バッファビューの設定
     vertexBufferView_.BufferLocation = vertexBuffer_->GetGPUVirtualAddress();
     vertexBufferView_.SizeInBytes = vertexBufferSize;
-    vertexBufferView_.StrideInBytes = sizeof(VertexData_Skybox);
+    vertexBufferView_.StrideInBytes = sizeof(SkyboxVertexData);
 }
 
 void Skybox::CreateIndexBuffer(DirectXCore* dxCore)
@@ -291,7 +291,7 @@ void Skybox::CreateTransformationMatrixResource(DirectXCore* dxCore)
     transformationMatrixResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformationMatrixData_));
 
     // 最初の Update までは描かれないよう 0 行列を書き込む（単位行列だと画面の真ん中に大きく出る）
-    transformationMatrixData_->WVP = MakeZero4x4();
+    transformationMatrixData_->wvp = MakeZero4x4();
 }
 
 void Skybox::CreateMaterialResource(DirectXCore* dxCore)

@@ -42,7 +42,7 @@ public:
         float     debug;                                // 1=影係数をグレースケール出力（デバッグ）
         float     maxBlur;                              // ボケ半径の上限（UV）。washout防止
         float     fadeRadius;                           // penumbra がこの値で影が消える（距離フェード）。0で無効
-        float     pad_;
+        float     pad;
     };
 
     /// <summary>深度の Texture2DArray（DSV ×カスケード数・SRV）・受光用 CB（b5）・シャドウ専用のルートシグネチャと PSO を作る</summary>

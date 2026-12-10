@@ -177,11 +177,11 @@ namespace {
 	/// <returns>吸着してよければ true</returns>
 	bool IsSnapTarget(const Object3DInstance* obj) {
 		const GameplayComponents& g = Gameplay::Of(obj);
-		if (g.GetTag() == EntityTag::Terrain) {
+		if (g.GetTag() == EntityTag::kTerrain) {
 			return true;
 		}
 		// 敵の部品・球もタグなしだが、プレハブから出した物なので外す
-		return g.GetTag() == EntityTag::None && g.GetPrefabName().empty();
+		return g.GetTag() == EntityTag::kNone && g.GetPrefabName().empty();
 	}
 }
 

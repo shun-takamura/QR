@@ -75,27 +75,27 @@ void SpriteInstance::Update()
 
     const DirectX::TexMetadata& metadata =
         TextureManager::GetInstance()->GetMetaData(textureFilePath_);
-    float tex_left = textureLeftTop_.x / metadata.width;
-    float tex_right = (textureLeftTop_.x + textureSize_.x) / metadata.width;
-    float tex_top = textureLeftTop_.y / metadata.height;
-    float tex_bottom = (textureLeftTop_.y + textureSize_.y) / metadata.height;
+    float texLeft = textureLeftTop_.x / metadata.width;
+    float texRight = (textureLeftTop_.x + textureSize_.x) / metadata.width;
+    float texTop = textureLeftTop_.y / metadata.height;
+    float texBottom = (textureLeftTop_.y + textureSize_.y) / metadata.height;
 
     // 左下
     vertexData_[0].pos = { left, bottom, 0.0f, 1.0f };           // ← position → pos
-    vertexData_[0].texcoord = { tex_left, tex_bottom };
+    vertexData_[0].texcoord = { texLeft, texBottom };
     // normal行を削除
 
     // 左上
     vertexData_[1].pos = { left, top, 0.0f, 1.0f };
-    vertexData_[1].texcoord = { tex_left, tex_top };
+    vertexData_[1].texcoord = { texLeft, texTop };
 
     // 右下
     vertexData_[2].pos = { right, bottom, 0.0f, 1.0f };
-    vertexData_[2].texcoord = { tex_right, tex_bottom };
+    vertexData_[2].texcoord = { texRight, texBottom };
 
     // 右上
     vertexData_[3].pos = { right, top, 0.0f, 1.0f };
-    vertexData_[3].texcoord = { tex_right, tex_top };
+    vertexData_[3].texcoord = { texRight, texTop };
 
     // インデックス
     indexData_[0] = 0;
@@ -105,11 +105,11 @@ void SpriteInstance::Update()
     indexData_[4] = 3;
     indexData_[5] = 2;
 
-    transform.scale = { size_.x, size_.y, 1.0f };
-    transform.rotate = { 0.0f, 0.0f, rotation_ };
-    transform.translate = { position_.x, position_.y, 0.0f };
+    transform_.scale = { size_.x, size_.y, 1.0f };
+    transform_.rotate = { 0.0f, 0.0f, rotation_ };
+    transform_.translate = { position_.x, position_.y, 0.0f };
 
-    Matrix4x4 worldMatrix = MakeAffineMatrix(transform);
+    Matrix4x4 worldMatrix = MakeAffineMatrix(transform_);
     Matrix4x4 viewMatrix = MakeIdentity4x4();
     Matrix4x4 projectionMatrix = MakeOrthographicMatrix(
         0.0f, 0.0f,
@@ -119,8 +119,8 @@ void SpriteInstance::Update()
     );
     Matrix4x4 wvpMatrix = Multiply(worldMatrix, Multiply(viewMatrix, projectionMatrix));
 
-    transformationMatrixData_->World = worldMatrix;
-    transformationMatrixData_->WVP = wvpMatrix;
+    transformationMatrixData_->world = worldMatrix;
+    transformationMatrixData_->wvp = wvpMatrix;
 }
 
 void SpriteInstance::Draw()
@@ -241,8 +241,8 @@ void SpriteInstance::CreateTransformationMatrixBuffer()
     transformationMatrixResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformationMatrixData_));
 
     // 最初の Update までは描かれないよう 0 行列を書き込む（単位行列だと画面の中央付近に一瞬出る）
-    transformationMatrixData_->World = MakeZero4x4();
-    transformationMatrixData_->WVP = MakeZero4x4();
+    transformationMatrixData_->world = MakeZero4x4();
+    transformationMatrixData_->wvp = MakeZero4x4();
 }
 
 #ifdef USE_IMGUI

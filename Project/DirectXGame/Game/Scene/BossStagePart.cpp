@@ -145,7 +145,7 @@ void BossStagePart::Enter() {
 	bossSpawned_    = true;
 
 	// カメラ初期姿勢：プレイヤーからボス方向を向いて開始（フリーモード）。
-	camMode_   = BossCamMode::Free;
+	camMode_   = BossCamMode::kFree;
 	snapTimer_ = -1.0f;
 	float y, p;
 	if (ComputeBossYawPitch(y, p)) { camYaw_ = y; camPitch_ = p; }
@@ -320,7 +320,7 @@ void BossStagePart::Update(float worldDt) {
 		if (brain_) {
 			brain_->RequestStagger(partStaggerSeconds_);
 		}
-		lootDrops_.DropFrom("boss_arm", brokenPos, LootSource::PartBreak);   // リザルトの「部位破壊報酬」
+		lootDrops_.DropFrom("boss_arm", brokenPos, LootSource::kPartBreak);   // リザルトの「部位破壊報酬」
 	}
 	lootDrops_.Update(worldDt);
 
@@ -528,7 +528,7 @@ bool BossStagePart::IsAimingAtBoss() const {
 	if (!boss_ || !camera_) {
 		return false;
 	}
-	if (camMode_ == BossCamMode::LockOn) {
+	if (camMode_ == BossCamMode::kLockOn) {
 		return true;
 	}
 	const Vector3* bp = boss_->GetEditableTranslate();
@@ -646,7 +646,7 @@ void BossStagePart::RequestTargetSnap() {
 }
 
 void BossStagePart::ToggleCamMode() {
-	camMode_ = (camMode_ == BossCamMode::Free) ? BossCamMode::LockOn : BossCamMode::Free;
+	camMode_ = (camMode_ == BossCamMode::kFree) ? BossCamMode::kLockOn : BossCamMode::kFree;
 }
 
 void BossStagePart::SyncYawPitchFromCamera() {
@@ -673,7 +673,7 @@ void BossStagePart::UpdateCamera(float dt, float stickX, float stickY, float mou
 	camPitch_ = std::clamp(camPitch_ + lookPitchDelta, pitchMin_, pitchMax_);
 
 	// 2) ロックオン：ボス方向へ弱いバネで緩く追従（低ゲイン＝ラグ/低精度）。手動ナッジが上に乗る。
-	if (camMode_ == BossCamMode::LockOn) {
+	if (camMode_ == BossCamMode::kLockOn) {
 		float y, p;
 		if (ComputeBossYawPitch(y, p)) {
 			float dy = y - camYaw_;
@@ -867,7 +867,7 @@ void BossStagePart::OnImGuiTuning(bool& changed) {
 		}
 
 		ImGui::SeparatorText("Camera");
-		ImGui::Text("Mode: %s", (camMode_ == BossCamMode::LockOn) ? "LockOn" : "Free");
+		ImGui::Text("Mode: %s", (camMode_ == BossCamMode::kLockOn) ? "LockOn" : "Free");
 		ImGui::TextDisabled("L1/中ボタン 短押し=ターゲット / 長押し=Free⇔LockOn");
 		ImGui::DragFloat("Look Sens (Stick)", &lookSensStick_, 0.05f, 0.0f, 10.0f, "%.2f");
 		if (ImGui::IsItemDeactivatedAfterEdit()) {

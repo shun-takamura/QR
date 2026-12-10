@@ -91,8 +91,8 @@ int ShieldDef::ReduceDamage(int damage) const {
 }
 
 ShieldCatalog* ShieldCatalog::GetInstance() {
-	static ShieldCatalog instance;
-	return &instance;
+	static ShieldCatalog sInstance;
+	return &sInstance;
 }
 
 ShieldCatalog::ShieldCatalog() {

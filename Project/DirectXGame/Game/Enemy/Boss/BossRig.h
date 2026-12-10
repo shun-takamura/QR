@@ -37,7 +37,7 @@ public:
 /// </summary>
 class BossRig {
 public:
-	enum class Side { Left = 0, Right = 1 };
+	enum class Side { kLeft = 0, kRight = 1 };
 
 	/// <summary>部位・破片の出し入れを頼む相手を受け取る</summary>
 	/// <param name="host">実体の出し入れを取り次ぐホスト（BossStagePart）</param>
@@ -69,7 +69,7 @@ public:
 	bool IsArmAlive(Side side) const;
 	/// <summary>腕が 1 本でも残っているか</summary>
 	/// <returns>どちらかの腕が残っていれば true</returns>
-	bool HasAnyArm() const { return IsArmAlive(Side::Left) || IsArmAlive(Side::Right); }
+	bool HasAnyArm() const { return IsArmAlive(Side::kLeft) || IsArmAlive(Side::kRight); }
 	/// <summary>拳の中心のワールド位置を求める</summary>
 	/// <param name="side">左右どちらの腕か</param>
 	/// <returns>拳の中心（ワールド）。腕が無い・壊れていれば本体の中心</returns>

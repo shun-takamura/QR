@@ -20,13 +20,13 @@ public:
     /// ログカテゴリ（＝出力ファイル）
     /// </summary>
     enum class Category {
-        Input,    // input.log   入力アクションの押下/解放
-        State,    // state.log   フレーム/座標/HP/シーン
-        Event,    // event.log   DEATH/GAMEOVER/SCENE_CHANGE/MOVE_BLOCKED
-        Gfx,      // gfx.log     DirectX警告・デバイスロスト等
-        Error,    // error.log   一般エラー
-        Session,  // session.log KPI・診断・一般INFO（セッション全体の流れ）
-        Profile,  // profile.log P.E.P.P.E.R.の区間別CPU/GPU時間（高頻度・USE_PEPPER時のみ）
+        kInput,    // input.log   入力アクションの押下/解放
+        kState,    // state.log   フレーム/座標/HP/シーン
+        kEvent,    // event.log   DEATH/GAMEOVER/SCENE_CHANGE/MOVE_BLOCKED
+        kGfx,      // gfx.log     DirectX警告・デバイスロスト等
+        kError,    // error.log   一般エラー
+        kSession,  // session.log KPI・診断・一般INFO（セッション全体の流れ）
+        kProfile,  // profile.log P.E.P.P.E.R.の区間別CPU/GPU時間（高頻度・USE_PEPPER時のみ）
         kCount
     };
 
@@ -34,12 +34,12 @@ public:
     /// ログレベル（値が小さいほど深刻）
     /// </summary>
     enum class Level {
-        Critical,
-        Error,
-        Warn,
-        Info,
-        Debug,
-        Trace
+        kCritical,
+        kError,
+        kWarn,
+        kInfo,
+        kDebug,
+        kTrace
     };
 
     /// <summary>

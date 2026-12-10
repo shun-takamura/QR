@@ -66,12 +66,12 @@ private:
 
 	// §10.2 の ①〜⑥
 	enum class Phase {
-		Idle,         // ① 待機：ロゴが浮遊、PRESS ANY BUTTON
-		LogoVanish,   // ② ロゴが消える（大きな波を出し続ける）
-		DoorOutline,  // ③ 扉の線画（カメラが減速を始める）
-		DoorForm,     // ④ 扉が実体化
-		Ready,        // ⑤ 扉の正面で止まり、メニューを出す
-		Enter,        // ⑥ 扉が開いて HUB へ
+		kIdle,         // ① 待機：ロゴが浮遊、PRESS ANY BUTTON
+		kLogoVanish,   // ② ロゴが消える（大きな波を出し続ける）
+		kDoorOutline,  // ③ 扉の線画（カメラが減速を始める）
+		kDoorForm,     // ④ 扉が実体化
+		kReady,        // ⑤ 扉の正面で止まり、メニューを出す
+		kEnter,        // ⑥ 扉が開いて HUB へ
 	};
 
 	/// <summary>演出を ① 待機（ロゴだけ見える状態）に戻す</summary>
@@ -186,7 +186,7 @@ private:
 	// ⑤ の「ゲーム終了」にカーソルが乗っている / キーで選んでいる
 	bool quitFocused_ = false;
 
-	Phase phase_ = Phase::Idle;
+	Phase phase_ = Phase::kIdle;
 	float phaseTime_ = 0.0f;                 // 今のフェーズに入ってからの秒
 	// シーン開始からの経過秒（ロゴ登場・浮遊・点滅の基準）
 	float elapsed_ = 0.0f;

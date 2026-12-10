@@ -83,10 +83,10 @@ void GameOverScene::Initialize() {
 	hasBossCheckpoint_ = GetGameSession()->GetBossRetryState()->HasCheckpoint();
 	options_.clear();
 	if (hasBossCheckpoint_) {
-		options_.push_back(Option::BossRetry);
+		options_.push_back(Option::kBossRetry);
 	}
-	options_.push_back(Option::Restart);
-	options_.push_back(Option::Withdraw);
+	options_.push_back(Option::kRestart);
+	options_.push_back(Option::kWithdraw);
 	selectedIndex_ = 0;
 
 	// デモモード：この周で何回目の死亡か（retriesPerLap を超えたら「引き上げる」）
@@ -114,7 +114,7 @@ void GameOverScene::Finalize() {
 }
 
 void GameOverScene::StartFlow() {
-	step_ = Step::Emerge;
+	step_ = Step::kEmerge;
 	stepTime_ = 0.0f;
 	pullTimer_ = 0.0f;
 	tickFired_ = false;
@@ -132,21 +132,21 @@ void GameOverScene::SkipToChoose() {
 		vessel_->SetDifficulty01(difficultyAfter01_, false);
 	}
 	tickFired_ = true;
-	step_ = Step::Choose;
+	step_ = Step::kChoose;
 	stepTime_ = 0.0f;
 }
 
 void GameOverScene::UpdateFlow(float deltaTime) {
 	const bool transitioning = SceneManager::GetInstance()->IsTransitioning();
 	switch (step_) {
-	case Step::Emerge:
+	case Step::kEmerge:
 		// 着水の波紋の中から浮かび上がる間は待つ。カメラが引き終わってから減らす（動いている間は減ったのが見えない）
 		if (transitioning) {
 			break;
 		}
 		stepTime_ += deltaTime;
 		if (pullTimer_ >= pullDelay_ + pullSeconds_ + drainDelay_) {
-			step_ = Step::Drain;
+			step_ = Step::kDrain;
 			stepTime_ = 0.0f;
 			// 針の動き・液面の減り・昇る糸を同時に始める（2026-10-24 ユーザー）。下げますか？とは聞かない
 			vessel_->SetDifficulty01(difficultyAfter01_, false);
@@ -156,7 +156,7 @@ void GameOverScene::UpdateFlow(float deltaTime) {
 			}
 		}
 		break;
-	case Step::Drain: {
+	case Step::kDrain: {
 		stepTime_ += deltaTime;
 		const float t = drainSeconds_ > kNearZero ? std::clamp(stepTime_ / drainSeconds_, 0.0f, 1.0f) : 1.0f;
 		// 始めからすっと下がり、最後だけゆるめる（ease-out。smoothstep は出だしが溜まって糸だけ先に見えた）
@@ -170,39 +170,39 @@ void GameOverScene::UpdateFlow(float deltaTime) {
 		}
 		if (t >= 1.0f) {
 			vessel_->StopRelease();
-			step_ = Step::Tick;
+			step_ = Step::kTick;
 			stepTime_ = 0.0f;
 		}
 		break;
 	}
-	case Step::Tick:
+	case Step::kTick:
 		// 液体の揺れが収まるのを待つ
 		stepTime_ += deltaTime;
 		if (stepTime_ >= tickSettleSeconds_) {
-			step_ = Step::Choose;
+			step_ = Step::kChoose;
 			stepTime_ = 0.0f;
 		}
 		break;
-	case Step::Choose:
+	case Step::kChoose:
 		stepTime_ += deltaTime;
 		optionsAlpha_ = optionsFadeSeconds_ > kNearZero ? (std::min)(optionsAlpha_ + deltaTime / optionsFadeSeconds_, 1.0f) : 1.0f;
 		break;
-	case Step::Rise: {
+	case Step::kRise: {
 		stepTime_ += deltaTime;
 		optionsAlpha_ = optionsFadeOutSeconds_ > kNearZero ? (std::max)(optionsAlpha_ - deltaTime / optionsFadeOutSeconds_, 0.0f) : 0.0f;
 		// 球の光が強まる（賭けたエーテルで機体を組み直す）
 		const float t = riseSeconds_ > kNearZero ? std::clamp(stepTime_ / riseSeconds_, 0.0f, 1.0f) : 1.0f;
 		vessel_->SetGlowBoost(1.0f + (riseGlowBoost_ - 1.0f) * Easing::SmoothStep01(t));
 		if (t >= 1.0f) {
-			step_ = Step::Leaving;
-			if (chosen_ == Option::BossRetry) {
+			step_ = Step::kLeaving;
+			if (chosen_ == Option::kBossRetry) {
 				GetGameSession()->GetBossRetryState()->RequestBossRetry();
 			}
 			SceneManager::GetInstance()->ChangeScene("STAGEPLAY");
 		}
 		break;
 	}
-	case Step::Return: {
+	case Step::kReturn: {
 		stepTime_ += deltaTime;
 		optionsAlpha_ = optionsFadeOutSeconds_ > kNearZero ? (std::max)(optionsAlpha_ - deltaTime / optionsFadeOutSeconds_, 0.0f) : 0.0f;
 		// 残ったエーテルが支柱を伝って泉へ下りる（＝手元に戻る）
@@ -212,13 +212,13 @@ void GameOverScene::UpdateFlow(float deltaTime) {
 			vessel_->GetPillarFlow()->StopDescend();
 		}
 		if (stepTime_ >= returnSeconds_ + returnTailSeconds_) {
-			step_ = Step::Leaving;
+			step_ = Step::kLeaving;
 			// ポーズの「ステージセレクトに戻る」（⑩）と同じく、コクピットの起動から
 			SceneManager::GetInstance()->ChangeScene("STAGESELECT");
 		}
 		break;
 	}
-	case Step::Leaving:
+	case Step::kLeaving:
 		optionsAlpha_ = optionsFadeOutSeconds_ > kNearZero ? (std::max)(optionsAlpha_ - deltaTime / optionsFadeOutSeconds_, 0.0f) : 0.0f;
 		break;
 	}
@@ -227,7 +227,7 @@ void GameOverScene::UpdateFlow(float deltaTime) {
 
 void GameOverScene::UpdateCamera(float deltaTime) {
 	// トランジションの間は近い位置のまま（着水の波紋 → 液面の波紋へつなぐ）。明けたら遅れて引く
-	if (SceneManager::GetInstance()->IsTransitioning() && step_ == Step::Emerge) {
+	if (SceneManager::GetInstance()->IsTransitioning() && step_ == Step::kEmerge) {
 		pullTimer_ = 0.0f;
 	} else {
 		pullTimer_ += deltaTime;
@@ -243,15 +243,15 @@ void GameOverScene::EmitCursorRing() {
 void GameOverScene::Confirm(Option option) {
 	chosen_ = option;
 	stepTime_ = 0.0f;
-	if (option == Option::Withdraw) {
+	if (option == Option::kWithdraw) {
 		GetGameSession()->GetEtherState()->Withdraw();
 		returnFillFrom_ = fillAfter_;
 		vessel_->GetPillarFlow()->BeginDescend();
-		step_ = Step::Return;
+		step_ = Step::kReturn;
 	} else {
 		// 再挑戦は糸も粒も出さない（2026-10-24 ユーザー）。光が強まるだけ
 		vessel_->Splash(kRetrySplashStrength);
-		step_ = Step::Rise;
+		step_ = Step::kRise;
 	}
 }
 
@@ -267,19 +267,19 @@ void GameOverScene::UpdateChoose() {
 	if (!actions || options_.empty()) {
 		return;
 	}
-	const bool confirmed = actions->IsTriggered(static_cast<int>(Action::MenuConfirm));
+	const bool confirmed = actions->IsTriggered(static_cast<int>(Action::kMenuConfirm));
 	// マウス（Debug のビューポート窓・Release の黒帯の換算は UIPointer）
 	const UIPointer pointer = UIPointer::FromInput(GetInput());
 	const bool clicked = pointer.valid && pointer.clicked;
 
 	// 減る〜カチッの途中で決定かクリックをしたら、選択肢まで早送り（押した 1 回は選ばない）
-	if (step_ == Step::Emerge || step_ == Step::Drain || step_ == Step::Tick) {
+	if (step_ == Step::kEmerge || step_ == Step::kDrain || step_ == Step::kTick) {
 		if (confirmed || clicked) {
 			SkipToChoose();
 		}
 		return;
 	}
-	if (step_ != Step::Choose) {
+	if (step_ != Step::kChoose) {
 		return;
 	}
 	if (UpdateAttract()) {
@@ -302,10 +302,10 @@ void GameOverScene::UpdateChoose() {
 
 	// 選択肢は横に並べる（対等に並べる＝§3）
 	const int count = static_cast<int>(options_.size());
-	const bool next = actions->IsTriggered(static_cast<int>(Action::MenuDown))
-		|| actions->IsTriggered(static_cast<int>(Action::MenuRight));
-	const bool prev = actions->IsTriggered(static_cast<int>(Action::MenuUp))
-		|| actions->IsTriggered(static_cast<int>(Action::MenuLeft));
+	const bool next = actions->IsTriggered(static_cast<int>(Action::kMenuDown))
+		|| actions->IsTriggered(static_cast<int>(Action::kMenuRight));
+	const bool prev = actions->IsTriggered(static_cast<int>(Action::kMenuUp))
+		|| actions->IsTriggered(static_cast<int>(Action::kMenuLeft));
 	if (next) {
 		selectedIndex_ = (selectedIndex_ + 1) % count;
 		EmitCursorRing();
@@ -345,7 +345,7 @@ bool GameOverScene::UpdateAttract() {
 	if (!attract->IsEnabled() || optionsAlpha_ < 1.0f) {
 		return false;
 	}
-	const Option want = attractWithdraw_ ? Option::Withdraw : Option::Restart;
+	const Option want = attractWithdraw_ ? Option::kWithdraw : Option::kRestart;
 	int target = 0;
 	for (size_t i = 0; i < options_.size(); ++i) {
 		if (options_[i] == want) {
@@ -353,18 +353,18 @@ bool GameOverScene::UpdateAttract() {
 		}
 	}
 	switch (attractMenu_.Advance(GetDxCore()->GetDeltaTime(), attract->GetSettings().menuWait, attract->GetSettings().menuConfirmDelay)) {
-	case AttractMenuTimer::Step::MoveCursor:
+	case AttractMenuTimer::Step::kMoveCursor:
 		if (selectedIndex_ != target) {
 			selectedIndex_ = target;
 			SoundManager::GetInstance()->Play2DSound("se_ui_cursor");
 			EmitCursorRing();
 		}
 		return true;
-	case AttractMenuTimer::Step::Confirm:
+	case AttractMenuTimer::Step::kConfirm:
 		selectedIndex_ = target;
 		SoundManager::GetInstance()->Play2DSound("se_ui_decide");
 		attractMenu_.Reset();
-		if (want == Option::Withdraw) {
+		if (want == Option::kWithdraw) {
 			// 一周の終わり：数え直し、次の周は視点を入れ替える（一人称 ↔ 三人称）
 			attract->FinishLap();
 		}
@@ -378,9 +378,9 @@ bool GameOverScene::UpdateAttract() {
 const char* GameOverScene::OptionLabel(Option option) const {
 	// 「あきらめる」のような負けを感じさせる言葉は使わない（§3）。「引き上げる」＝賭け分を手元に引き上げる
 	switch (option) {
-	case Option::BossRetry: return "ボス戦から";
-	case Option::Restart:   return hasBossCheckpoint_ ? "はじめから" : "もう一度";
-	case Option::Withdraw:  return "引き上げる";
+	case Option::kBossRetry: return "ボス戦から";
+	case Option::kRestart:   return hasBossCheckpoint_ ? "はじめから" : "もう一度";
+	case Option::kWithdraw:  return "引き上げる";
 	}
 	return "";
 }

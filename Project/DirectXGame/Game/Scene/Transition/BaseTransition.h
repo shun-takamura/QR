@@ -13,23 +13,23 @@ class JsonValue;
 /// トランジションの状態
 /// </summary>
 enum class TransitionState {
-	None,		// 何もしていない
-	FadeIn,		// 画面を覆う
-	Hold,		// 完全に覆われた状態（ここでシーンを差し替える）
-	FadeOut		// 覆いが消えていく
+	kNone,		// 何もしていない
+	kFadeIn,		// 画面を覆う
+	kHold,		// 完全に覆われた状態（ここでシーンを差し替える）
+	kFadeOut		// 覆いが消えていく
 };
 
 /// <summary>
 /// トランジションの種類を識別するID
 /// </summary>
 enum class TransitionType {
-	None,
-	Stripe,			// スマブラ風斜めストライプ
-	Fade,			// フェードイン/アウト
-	Circle,			// 円形ワイプ
-	Ink,			// 墨の雫（画面を水面に見立てて黒が広がる）
-	FeatherLand,	// 羽根の着水（死亡 → ゲームオーバー）
-	FeatherRise,	// 羽根の飛翔（リトライ → ステージ）
+	kNone,
+	kStripe,			// スマブラ風斜めストライプ
+	kFade,			// フェードイン/アウト
+	kCircle,			// 円形ワイプ
+	kInk,			// 墨の雫（画面を水面に見立てて黒が広がる）
+	kFeatherLand,	// 羽根の着水（死亡 → ゲームオーバー）
+	kFeatherRise,	// 羽根の飛翔（リトライ → ステージ）
 	// 今後追加するトランジションはここに追加
 };
 
@@ -183,7 +183,7 @@ private:
 	void Finish();
 
 	// 状態
-	TransitionState state_ = TransitionState::None;
+	TransitionState state_ = TransitionState::kNone;
 	bool isTransitioning_ = false;
 
 	// タイミング

@@ -15,21 +15,21 @@ class Camera;
 
 /// <summary>
 /// エフェクトのメッシュの形（EffectDef の meshType / EffectPrimitiveRenderer::Initialize の primitiveType に入る値）。
-/// エフェクトの JSON に数字で保存しているので、並びを変えない（足すときは Count の手前に）
+/// エフェクトの JSON に数字で保存しているので、並びを変えない（足すときは kCount の手前に）
 /// </summary>
 namespace EffectMeshType {
     enum : int {
-        Plane,
-        Box,
-        Sphere,
-        Ring,
-        Cylinder,
-        Helix,
-        Beam,
-        Lightning,
-        Hemisphere,
-        Frame,
-        Count,
+        kPlane,
+        kBox,
+        kSphere,
+        kRing,
+        kCylinder,
+        kHelix,
+        kBeam,
+        kLightning,
+        kHemisphere,
+        kFrame,
+        kCount,
     };
 }
 

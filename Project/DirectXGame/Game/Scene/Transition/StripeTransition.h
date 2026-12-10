@@ -22,8 +22,8 @@ public:
 	void Draw() override;
 
 	/// <summary>トランジションの種類を返す</summary>
-	/// <returns>TransitionType::Stripe</returns>
-	TransitionType GetType() const override { return TransitionType::Stripe; }
+	/// <returns>TransitionType::kStripe</returns>
+	TransitionType GetType() const override { return TransitionType::kStripe; }
 	/// <summary>トランジション名を返す</summary>
 	/// <returns>"Stripe"</returns>
 	std::string GetName() const override { return "Stripe"; }

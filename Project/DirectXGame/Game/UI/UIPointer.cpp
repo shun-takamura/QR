@@ -45,7 +45,7 @@ UIPointer UIPointer::FromInput(InputManager* input) {
 #endif
 
 	pointer.valid = true;
-	pointer.clicked = mouse->IsButtonTriggered(MouseInput::Button::Left);
-	pointer.pressed = mouse->IsButtonPressed(MouseInput::Button::Left);
+	pointer.clicked = mouse->IsButtonTriggered(MouseInput::Button::kLeft);
+	pointer.pressed = mouse->IsButtonPressed(MouseInput::Button::kLeft);
 	return pointer;
 }

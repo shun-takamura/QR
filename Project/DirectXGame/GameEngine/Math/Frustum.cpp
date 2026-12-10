@@ -18,16 +18,16 @@ Frustum Frustum::FromViewProjection(const Matrix4x4& viewProjection) {
 	const Vector4 col2 = MatrixColumn(viewProjection, 2);
 	const Vector4 col3 = MatrixColumn(viewProjection, 3);
 
-	Vector4 raw[PlaneCount];
-	raw[Left]   = Add(col0, col3);   // clip.x >= -clip.w
-	raw[Right]  = Subtract(col3, col0);   // clip.x <=  clip.w
-	raw[Bottom] = Add(col1, col3);   // clip.y >= -clip.w
-	raw[Top]    = Subtract(col3, col1);   // clip.y <=  clip.w
-	raw[Near]   = col2;              // clip.z >= 0      （深度[0,1]規約）
-	raw[Far]    = Subtract(col3, col2);   // clip.z <= clip.w
+	Vector4 raw[kPlaneCount];
+	raw[kLeft]   = Add(col0, col3);   // clip.x >= -clip.w
+	raw[kRight]  = Subtract(col3, col0);   // clip.x <=  clip.w
+	raw[kBottom] = Add(col1, col3);   // clip.y >= -clip.w
+	raw[kTop]    = Subtract(col3, col1);   // clip.y <=  clip.w
+	raw[kNear]   = col2;              // clip.z >= 0      （深度[0,1]規約）
+	raw[kFar]    = Subtract(col3, col2);   // clip.z <= clip.w
 
 	Frustum f;
-	for (int i = 0; i < PlaneCount; ++i) {
+	for (int i = 0; i < kPlaneCount; ++i) {
 		const Vector3 normal{ raw[i].x, raw[i].y, raw[i].z };
 		const float len = Length(normal);
 		// 正規化して初めて「符号付き距離」になる＝球half径との比較が成立する
@@ -39,7 +39,7 @@ Frustum Frustum::FromViewProjection(const Matrix4x4& viewProjection) {
 }
 
 bool Frustum::IntersectsSphere(const Vector3& center, float radius) const {
-	for (int i = 0; i < PlaneCount; ++i) {
+	for (int i = 0; i < kPlaneCount; ++i) {
 		const Plane& p = planes_[i];
 		const float dist = Dot(p.normal, center) + p.d;
 		// どれか1枚でも外側に半径以上離れていれば交差しない

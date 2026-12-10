@@ -161,7 +161,7 @@ void BeamShieldRenderer::DrawImpl(const Camera& camera, bool bloomPass)
 {
 	const BeamShieldAppearance& a = appearance_;
 	TransformForGPU& t = bloomPass ? *bloomTransformData_ : *transformData_;
-	t.WVP = Multiply(world_, camera.GetViewProjectionMatrix());
+	t.wvp = Multiply(world_, camera.GetViewProjectionMatrix());
 	// 形の外側に、縁のゆらぎ（被弾の光りで広がる分も）と縁のにじみの余白を取る
 	const float margin = a.edgeNoiseAmp * (1.0f + a.flashEdgeNoise) + a.edgeWidth + kQuadEdgeBleedMargin;
 	t.quadRect[0] = -a.halfWidth - margin;

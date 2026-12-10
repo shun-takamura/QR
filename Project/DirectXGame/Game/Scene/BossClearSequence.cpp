@@ -48,7 +48,7 @@ namespace {
 }
 
 void BossClearSequence::Begin(const Vector3& bossCenter, float groundY, const Camera& camera, float clearTimeSec) {
-	stage_ = Stage::HitStop;
+	stage_ = Stage::kHitStop;
 	time_ = 0.0f;
 	stageTime_ = 0.0f;
 	captureRequest_ = true;   // このフレーム（UI を描かない最初のフレーム）を撮る
@@ -74,7 +74,7 @@ void BossClearSequence::Begin(const Vector3& bossCenter, float groundY, const Ca
 }
 
 void BossClearSequence::Reset() {
-	stage_ = Stage::Idle;
+	stage_ = Stage::kIdle;
 	time_ = 0.0f;
 	stageTime_ = 0.0f;
 	captureRequest_ = false;
@@ -86,28 +86,28 @@ void BossClearSequence::Reset() {
 }
 
 void BossClearSequence::Update(float uiDt) {
-	if (stage_ == Stage::Idle) {
+	if (stage_ == Stage::kIdle) {
 		return;
 	}
 	time_ += uiDt;
 	stageTime_ += uiDt;
 
 	switch (stage_) {
-	case Stage::HitStop:
+	case Stage::kHitStop:
 		if (stageTime_ >= hitStopTime_) {
-			stage_ = Stage::Slow;
+			stage_ = Stage::kSlow;
 			stageTime_ = 0.0f;
 			burstTimer_ = 0.0f;
 		}
 		break;
-	case Stage::Slow:
+	case Stage::kSlow:
 		burstTimer_ -= uiDt;
 		if (burstTimer_ <= 0.0f) {
 			pending_.push_back({ time_, RandomAround(burstRadius_, burstHeight_), false });
 			burstTimer_ += (std::max)(burstInterval_, kMinBurstInterval);
 		}
 		if (stageTime_ >= slowTime_) {
-			stage_ = Stage::Collapse;
+			stage_ = Stage::kCollapse;
 			stageTime_ = 0.0f;
 			collapseEvent_ = true;
 			collapseTime_ = time_;
@@ -119,22 +119,22 @@ void BossClearSequence::Update(float uiDt) {
 			}
 		}
 		break;
-	case Stage::Collapse:
+	case Stage::kCollapse:
 		if (stageTime_ >= bannerDelay_) {
-			stage_ = Stage::Banner;
+			stage_ = Stage::kBanner;
 			stageTime_ = 0.0f;
 			banner_.Start(clearTime_);
 		}
 		break;
-	case Stage::Banner:
+	case Stage::kBanner:
 		banner_.Update(uiDt);
 		if (stageTime_ >= bannerHold_) {
-			stage_ = Stage::Done;
+			stage_ = Stage::kDone;
 			stageTime_ = 0.0f;
 			finishedEvent_ = true;
 		}
 		break;
-	case Stage::Done:
+	case Stage::kDone:
 		banner_.Update(uiDt);
 		break;
 	default:
@@ -144,11 +144,11 @@ void BossClearSequence::Update(float uiDt) {
 
 float BossClearSequence::GetWorldTimeScale() const {
 	switch (stage_) {
-	case Stage::HitStop: return 0.0f;
-	case Stage::Slow:    return slowScale_;
-	case Stage::Collapse:
-	case Stage::Banner:
-	case Stage::Done: {
+	case Stage::kHitStop: return 0.0f;
+	case Stage::kSlow:    return slowScale_;
+	case Stage::kCollapse:
+	case Stage::kBanner:
+	case Stage::kDone: {
 		if (collapseTime_ < 0.0f || restoreTime_ <= kNearZero) {
 			return 1.0f;
 		}
@@ -212,7 +212,7 @@ Vector3 BossClearSequence::RandomAround(float radius, float height) {
 
 float BossClearSequence::ShakeAmplitude() const {
 	float amp = 0.0f;
-	if (stage_ == Stage::HitStop && time_ > 0.0f) {
+	if (stage_ == Stage::kHitStop && time_ > 0.0f) {
 		amp = hitStopShake_;
 	}
 	if (collapseTime_ >= 0.0f && collapseShakeTime_ > kNearZero) {
@@ -238,15 +238,15 @@ void BossClearSequence::ComputeShot(Vector3& outEye, Vector3& outLook, float t) 
 }
 
 void BossClearSequence::ApplyCamera(Camera& camera) const {
-	if (stage_ == Stage::Idle) {
+	if (stage_ == Stage::kIdle) {
 		return;
 	}
 
 	// ① はその場（撮った絵と同じ構図）、② で寄る、③ 以降は寄った構図のまま
 	float blend = 0.0f;
-	if (stage_ == Stage::Slow) {
+	if (stage_ == Stage::kSlow) {
 		blend = Easing::SmoothStep01(slowTime_ > kNearZero ? stageTime_ / slowTime_ : 1.0f);
-	} else if (stage_ != Stage::HitStop) {
+	} else if (stage_ != Stage::kHitStop) {
 		blend = 1.0f;
 	}
 
@@ -283,7 +283,7 @@ void BossClearSequence::ApplyCamera(Camera& camera) const {
 }
 
 void BossClearSequence::DrawOverlay(float screenW, float screenH) const {
-	if (stage_ == Stage::Idle) {
+	if (stage_ == Stage::kIdle) {
 		return;
 	}
 	TextRenderer* tr = TextRenderer::GetInstance();

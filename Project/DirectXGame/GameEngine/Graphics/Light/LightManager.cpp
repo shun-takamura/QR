@@ -32,8 +32,8 @@ namespace {
 }
 
 LightManager* LightManager::GetInstance() {
-    static LightManager instance;
-    return &instance;
+    static LightManager sInstance;
+    return &sInstance;
 }
 
 void LightManager::Initialize(DirectXCore* dxCore) {

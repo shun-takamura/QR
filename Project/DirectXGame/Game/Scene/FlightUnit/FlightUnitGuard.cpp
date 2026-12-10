@@ -98,7 +98,7 @@ void FlightUnitGuard::InitializeModels(Object3DManager* object3DManager, DirectX
 void FlightUnitGuard::Initialize(IFlightUnitHost* host, Camera* camera) {
 	FlightUnitSkill::Initialize(host, camera);
 	vis_ = std::make_unique<EffectPrimitiveRenderer>();
-	vis_->Initialize(EffectMeshType::Sphere, DefaultTextures::kWhite);
+	vis_->Initialize(EffectMeshType::kSphere, DefaultTextures::kWhite);
 	vis_->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
 	vis_->SetDepthWrite(false);
 	vis_->SetCullBackface(false);

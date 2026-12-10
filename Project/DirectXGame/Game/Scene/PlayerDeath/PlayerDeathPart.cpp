@@ -72,7 +72,7 @@ void PlayerDeathPart::Initialize(IPlayerDeathHost* host) {
 
 void PlayerDeathPart::Finalize() {
 	StopEffects();
-	state_ = State::Idle;
+	state_ = State::kIdle;
 	player_ = nullptr;
 }
 
@@ -91,13 +91,13 @@ void PlayerDeathPart::Begin(Kind kind, AnimatedObject3DInstance* player, bool pr
 	elapsed_ = 0.0f;
 	wingBurnTime_ = -1.0f;
 	strands_->Reset();
-	if (kind_ == Kind::Boss) {
+	if (kind_ == Kind::kBoss) {
 		// 両ひざをついてうなだれる。その間にスラスターが咳き込んで止まる（§1.2）
 		BuildCoughSchedule();
 		player_->PlayAnimation(kKneelClip, kneelFadeSeconds_);
 		player_->SetLoop(false);
 	}
-	Enter(PreludeSeconds() > 0.0f ? State::Prelude : State::Glow);
+	Enter(PreludeSeconds() > 0.0f ? State::kPrelude : State::kGlow);
 }
 
 void PlayerDeathPart::Cancel() {
@@ -107,7 +107,7 @@ void PlayerDeathPart::Cancel() {
 	StopEffects();
 	strands_->Reset();
 	RestorePlayer();
-	state_ = State::Idle;
+	state_ = State::kIdle;
 	stateTime_ = 0.0f;
 	wingBurnTime_ = -1.0f;
 }
@@ -136,7 +136,7 @@ void PlayerDeathPart::BuildCoughSchedule() {
 			const float p = (t - coughStart_) / span;
 			const float length = (coughPuffLong_ + (coughPuffShort_ - coughPuffLong_) * p) * (kPuffLengthJitterMin + kPuffLengthJitterRange * unit(random_));
 			const bool large = unit(random_) < coughLargeChance_ * (1.0f - p);
-			puffs.push_back({ t, (std::min)(t + length, coughEnd_), large ? MechThrusters::Size::Large : MechThrusters::Size::Small });
+			puffs.push_back({ t, (std::min)(t + length, coughEnd_), large ? MechThrusters::Size::kLarge : MechThrusters::Size::kSmall });
 			const float gap = (coughGapShort_ + (coughGapLong_ - coughGapShort_) * p) * (kGapJitterMin + kGapJitterRange * unit(random_));
 			t += (std::max)(length + gap, kMinCoughStep);   // 調整値が 0 でも先へ進む
 		}
@@ -144,18 +144,18 @@ void PlayerDeathPart::BuildCoughSchedule() {
 }
 
 bool PlayerDeathPart::GetThrusterSizes(MechThrusters::Sizes& out) const {
-	if (!IsActive() || kind_ != Kind::Boss) {
+	if (!IsActive() || kind_ != Kind::kBoss) {
 		return false;
 	}
-	out = MechThrusters::All(MechThrusters::Size::Off);
-	if (state_ != State::Prelude) { // 光り始めからは止まったまま
+	out = MechThrusters::All(MechThrusters::Size::kOff);
+	if (state_ != State::kPrelude) { // 光り始めからは止まったまま
 		return true;
 	}
 	for (int i = 0; i < MechThrusters::kCount; ++i) {
 		const std::vector<Puff>& puffs = coughs_[i];
 		// 咳き込み始めるまではいつもの中（ニュートラル）で噴く
 		if (puffs.empty() || stateTime_ < puffs.front().start) {
-			out[i] = stateTime_ < coughEnd_ ? MechThrusters::Size::Medium : MechThrusters::Size::Off;
+			out[i] = stateTime_ < coughEnd_ ? MechThrusters::Size::kMedium : MechThrusters::Size::kOff;
 			continue;
 		}
 		for (const Puff& puff : puffs) {
@@ -169,7 +169,7 @@ bool PlayerDeathPart::GetThrusterSizes(MechThrusters::Sizes& out) const {
 }
 
 float PlayerDeathPart::PreludeSeconds() const {
-	return kind_ == Kind::Boss ? preludeBossSeconds_ : preludeRailSeconds_;
+	return kind_ == Kind::kBoss ? preludeBossSeconds_ : preludeRailSeconds_;
 }
 
 void PlayerDeathPart::Enter(State state) {
@@ -177,23 +177,23 @@ void PlayerDeathPart::Enter(State state) {
 	stateTime_ = 0.0f;
 	EffectManager* em = EffectManager::GetInstance();
 	switch (state) {
-	case State::Glow:
+	case State::kGlow:
 		if (player_) {
 			lightHandle_ = PlayEther(kLightEffect, player_->GetTranslate());
 		}
 		// シューティング：羽根が開いた形のまま焼け落ちる（オレンジの縁のディゾルブ＋羽根の関節から焼ける羽根の粒子）。
 		// 機体のエーテル化と同時に進める（§1.1）
-		if (kind_ == Kind::Rail && host_) {
+		if (kind_ == Kind::kRail && host_) {
 			host_->BurnPlayerWings(wingBurnSeconds_);
 			wingBurnTime_ = 0.0f;
 		}
 		break;
-	case State::Unravel:
+	case State::kUnravel:
 		if (player_) {
 			ascendHandle_ = PlayEther(kAscendEffect, player_->GetTranslate());
 		}
 		break;
-	case State::Linger:
+	case State::kLinger:
 		// 機体はほどけ切った。影のパスはディゾルブを見ないので、隠して影も消す
 		if (player_) {
 			player_->ClearDissolve();
@@ -205,13 +205,13 @@ void PlayerDeathPart::Enter(State state) {
 			ascendHandle_ = 0;
 		}
 		break;
-	case State::Finished:
+	case State::kFinished:
 		StopEffects();
 		if (preview_) {
 			// 調整用：ゲームオーバーへは行かず元に戻す（羽根は StagePlay がレールの間に出し直す）
 			strands_->Reset();
 			RestorePlayer();
-			state_ = State::Idle;
+			state_ = State::kIdle;
 		} else if (host_) {
 			host_->FinishPlayerDeath();
 		}
@@ -345,22 +345,22 @@ void PlayerDeathPart::Update(float deltaTime) {
 	strands_->Update(deltaTime);
 
 	switch (state_) {
-	case State::Prelude:
+	case State::kPrelude:
 		// ボス戦の膝つきはクリップが進め、スラスターの咳き込みは StagePlay が GetThrusterSizes で引く
 		if (stateTime_ >= PreludeSeconds()) {
-			Enter(State::Glow);
+			Enter(State::kGlow);
 		}
 		break;
-	case State::Glow:
+	case State::kGlow:
 		if (stateTime_ >= glowSeconds_) {
-			Enter(State::Unravel);
+			Enter(State::kUnravel);
 		}
 		break;
-	case State::Unravel: {
+	case State::kUnravel: {
 		float minY = 0.0f;
 		float maxY = 0.0f;
 		if (!RefreshBody(minY, maxY)) {
-			Enter(State::Linger);
+			Enter(State::kLinger);
 			break;
 		}
 		const float s = player_->GetScale().x;
@@ -372,13 +372,13 @@ void PlayerDeathPart::Update(float deltaTime) {
 		ApplyDissolve(planeHeight_);
 		EmitStrands(planeHeight_, deltaTime);
 		if (u >= 1.0f) {
-			Enter(State::Linger);
+			Enter(State::kLinger);
 		}
 		break;
 	}
-	case State::Linger:
+	case State::kLinger:
 		if (stateTime_ >= lingerSeconds_) {
-			Enter(State::Finished);
+			Enter(State::kFinished);
 		}
 		break;
 	default:
@@ -408,12 +408,12 @@ void PlayerDeathPart::ApplyCamera(Camera& camera) const {
 	if (!IsActive() || !player_) {
 		return;
 	}
-	const float blendSeconds = kind_ == Kind::Boss ? bossCamOrbitSeconds_ : cameraBlendSeconds_;
+	const float blendSeconds = kind_ == Kind::kBoss ? bossCamOrbitSeconds_ : cameraBlendSeconds_;
 	const float w = blendSeconds > kMinSeconds ? Easing::SmoothStep01(elapsed_ / blendSeconds) : 1.0f;
 	if (w <= 0.0f) {
 		return;
 	}
-	if (kind_ == Kind::Boss) {
+	if (kind_ == Kind::kBoss) {
 		ApplyBossCamera(camera, w);
 	} else {
 		ApplyRailCamera(camera, w);
@@ -487,10 +487,10 @@ void PlayerDeathPart::ApplyRailCamera(Camera& camera, float w) const {
 Vector3 PlayerDeathPart::GetBodyGlow() const {
 	float k = 0.0f;
 	switch (state_) {
-	case State::Glow:
+	case State::kGlow:
 		k = glowSeconds_ > kMinSeconds ? Easing::SmoothStep01(stateTime_ / glowSeconds_) : 1.0f;
 		break;
-	case State::Unravel:
+	case State::kUnravel:
 		k = 1.0f;
 		break;
 	default:

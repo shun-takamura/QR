@@ -88,13 +88,13 @@ public:
 	void OnImGui();
 
 private:
-	enum class State { Thrown, Reflected };
+	enum class State { kThrown, kReflected };
 
 	struct Ball {
 		BallId id = kInvalidBall;
 		ArcanaEngine::IImGuiEditable* entity = nullptr;
 		ArcanaEngine::IImGuiEditable* owner = nullptr;   // 投げた敵（打ち返した球が向かう先）
-		State state = State::Thrown;
+		State state = State::kThrown;
 		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };
 		ArcanaEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f };
 		float life = 0.0f;

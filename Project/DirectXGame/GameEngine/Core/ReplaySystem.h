@@ -21,8 +21,8 @@ class InputManager;
 class ReplaySystem {
 public:
     enum class Mode {
-        Record,  // 通常プレイ：dt と入力を記録
-        Replay,  // 再生：記録から dt と入力を供給
+        kRecord,  // 通常プレイ：dt と入力を記録
+        kReplay,  // 再生：記録から dt と入力を供給
     };
 
     /// <summary>唯一のインスタンス</summary>
@@ -89,7 +89,7 @@ private:
         uint16_t btns = 0;                       // ボタンビット
     };
 
-    Mode     mode_ = Mode::Record;
+    Mode     mode_ = Mode::kRecord;
     uint64_t frame_ = 0;          // Record 用の出力フレーム番号
     uint32_t seed_ = 0;
 

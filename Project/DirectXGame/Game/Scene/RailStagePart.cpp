@@ -105,8 +105,8 @@ namespace {
 	bool IsCameraRelativeWave(const WaveEntry& we, const PrefabDef* pdef) {
 		return we.useCameraOffset ||
 			(pdef && pdef->hasMovement &&
-				(pdef->movementType == MovementType::ScreenHover ||
-				 pdef->movementType == MovementType::Static));
+				(pdef->movementType == MovementType::kScreenHover ||
+				 pdef->movementType == MovementType::kStatic));
 	}
 }
 
@@ -227,7 +227,7 @@ void RailStagePart::ReloadWaveNow() {
 	// 現在時刻で組み直す（既存の敵を掃除し、今いるべき敵を新しい定義で復元）
 	Seek(GetStageSeconds());
 	MarkWaveFileSynced();  // 読み直した内容が最新＝直後に再検出しない
-	LogBuffer::GetInstance()->Add("Wave reloaded: " + wavePath_, LogBuffer::Level::Info);
+	LogBuffer::GetInstance()->Add("Wave reloaded: " + wavePath_, LogBuffer::Level::kInfo);
 }
 
 bool RailStagePart::UpdateCamera(InputActionMap* actions, float scaledDt, float seekMaxSec) {
@@ -241,14 +241,14 @@ bool RailStagePart::UpdateCamera(InputActionMap* actions, float scaledDt, float 
 	if (cameraRotKeys_.size() > 1) {
 		std::sort(cameraRotKeys_.begin(), cameraRotKeys_.end(),
 			[](const std::unique_ptr<CameraRotKey>& a, const std::unique_ptr<CameraRotKey>& b) {
-				return a->t < b->t;
+				return a->t_ < b->t_;
 			});
 	}
 
 	// Aim オーサリング：ゲームを完全フリーズ（全 TimeGroup を 0）しつつ Update 自体は通常どおり回す。
 	if (aimAuthoring_ && !prevAimAuthoring_) {
 		// 立ち上がり：現在の TimeScale を退避し、見回し開始姿勢を現在のカメラから seed
-		for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+		for (int i = 0; i < static_cast<int>(TimeGroup::kCount); ++i) {
 			prevTimeScales_[i] = host_->GetTimeScale(static_cast<TimeGroup>(i));
 		}
 		if (railAim_ && camera_) {
@@ -257,7 +257,7 @@ bool RailStagePart::UpdateCamera(InputActionMap* actions, float scaledDt, float 
 		}
 	} else if (!aimAuthoring_ && prevAimAuthoring_) {
 		// 立ち下がり：退避した TimeScale を復元
-		for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+		for (int i = 0; i < static_cast<int>(TimeGroup::kCount); ++i) {
 			host_->SetTimeScale(static_cast<TimeGroup>(i), prevTimeScales_[i]);
 		}
 	}
@@ -265,7 +265,7 @@ bool RailStagePart::UpdateCamera(InputActionMap* actions, float scaledDt, float 
 
 	if (aimAuthoring_) {
 		// フリーズ維持（毎フレーム 0 を当てる）
-		for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+		for (int i = 0; i < static_cast<int>(TimeGroup::kCount); ++i) {
 			host_->SetTimeScale(static_cast<TimeGroup>(i), 0.0f);
 		}
 	}
@@ -406,7 +406,7 @@ void RailStagePart::UpdateWaveAndEnemies(float worldDt) {
 					} else {
 						LogBuffer::GetInstance()->Add(
 							std::string("Wave: spline not found: ") + we.splineId,
-							LogBuffer::Level::Warning);
+							LogBuffer::Level::kWarning);
 					}
 				}
 
@@ -421,7 +421,7 @@ void RailStagePart::UpdateWaveAndEnemies(float worldDt) {
 				&& we.retreatSec >= 0.0f && nowSec >= we.retreatSec) {
 				const PrefabDef* rdef = PrefabManager::GetInstance()->Find(we.prefab);
 				const bool placedStatic = !we.positions.empty() && !we.useCameraOffset &&
-					rdef && rdef->hasMovement && rdef->movementType == MovementType::Static;
+					rdef && rdef->hasMovement && rdef->movementType == MovementType::kStatic;
 				if (we.enemyType == "Obstacle" || placedStatic) {
 					// 谷の障害物・地形に置いた砲台は退場の動きを持たないので、カメラが通り過ぎた後（retreat_sec）にそのまま消す。
 					// 後ろに残った物を描き続けないため（14 番 §4.6）。撃破ではないので崩さず・加点しない
@@ -670,12 +670,12 @@ void RailStagePart::VisitCameraTuning(Self& self, const Visitor& v) {
 		}
 		cam.Elements("rotKeys", self.cameraRotKeys_.size(), [&self](size_t i, const auto& key) {
 			auto& rotKey = *self.cameraRotKeys_[i];
-			key("t", rotKey.t);
-			key("rotate", rotKey.rotate);
+			key("t", rotKey.t_);
+			key("rotate", rotKey.rotate_);
 			if constexpr (Visitor::kIsReader) {
-				rotKey.easeToNext = ReadEffectCurve(key.Json()["ease"], rotKey.easeToNext);
+				rotKey.easeToNext_ = ReadEffectCurve(key.Json()["ease"], rotKey.easeToNext_);
 			} else {
-				key.Json()["ease"] = MakeEffectCurve(rotKey.easeToNext);
+				key.Json()["ease"] = MakeEffectCurve(rotKey.easeToNext_);
 			}
 		});
 		cam.Section("waterClamp", [&self](const auto& wc) {
@@ -747,7 +747,7 @@ bool RailStagePart::OnViewportPrefabDrop(const std::string& prefabName, float re
 	RebuildWaveRuntimeState();
 	LogBuffer::GetInstance()->Add(
 		"Wave: added entry '" + prefabName + "' at " + std::to_string(e.triggerSec) + "s",
-		LogBuffer::Level::Info);
+		LogBuffer::Level::kInfo);
 	return true;
 #else
 	(void)prefabName; (void)relX; (void)relY;
@@ -864,12 +864,12 @@ void RailStagePart::OnImGuiTuning(bool& changed) {
 			std::snprintf(recLabel, sizeof(recLabel), "現在のカメラ向きを記録 (t=%.2f)", p);
 			if (ImGui::Button(recLabel) && camera_) {
 				auto key = std::make_unique<CameraRotKey>();
-				key->t = p;
-				key->rotate = camera_->GetRotate();
+				key->t_ = p;
+				key->rotate_ = camera_->GetRotate();
 				CameraRotKey* raw = key.get();
 				cameraRotKeys_.push_back(std::move(key));
 				std::sort(cameraRotKeys_.begin(), cameraRotKeys_.end(),
-					[](const std::unique_ptr<CameraRotKey>& a, const std::unique_ptr<CameraRotKey>& b) { return a->t < b->t; });
+					[](const std::unique_ptr<CameraRotKey>& a, const std::unique_ptr<CameraRotKey>& b) { return a->t_ < b->t_; });
 				ImGuiManager::GetInstance()->SetSelected(raw);
 				changed = true;
 			}
@@ -879,13 +879,13 @@ void RailStagePart::OnImGuiTuning(bool& changed) {
 			for (int i = 0; i < static_cast<int>(cameraRotKeys_.size()); ++i) {
 				CameraRotKey* k = cameraRotKeys_[i].get();
 				ImGui::PushID(i);
-				Vector3 d = RadToDeg(k->rotate);
+				Vector3 d = RadToDeg(k->rotate_);
 				char label[96];
-				std::snprintf(label, sizeof(label), "t=%.2f  (p%.0f y%.0f r%.0f)", k->t, d.x, d.y, d.z);
+				std::snprintf(label, sizeof(label), "t=%.2f  (p%.0f y%.0f r%.0f)", k->t_, d.x, d.y, d.z);
 				const bool isSel = (ImGuiManager::GetInstance()->GetSelected() == k);
 				if (ImGui::Selectable(label, isSel)) {
 					ImGuiManager::GetInstance()->SetSelected(k);
-					railCamera_->SetProgress(k->t);
+					railCamera_->SetProgress(k->t_);
 				}
 				ImGui::SameLine();
 				if (ImGui::SmallButton("x")) {
@@ -914,9 +914,9 @@ void RailStagePart::OnImGuiTuning(bool& changed) {
 void RailStagePart::SaveWaveToDisk() {
 	if (WaveDefIO::SaveToFile(wavePath_, currentWave_)) {
 		MarkWaveFileSynced();  // 自分の保存で再読込を誘発しない（反響防止）
-		LogBuffer::GetInstance()->Add("Wave saved: " + wavePath_, LogBuffer::Level::Info);
+		LogBuffer::GetInstance()->Add("Wave saved: " + wavePath_, LogBuffer::Level::kInfo);
 	} else {
-		LogBuffer::GetInstance()->Add("Wave save FAILED: " + wavePath_, LogBuffer::Level::Warning);
+		LogBuffer::GetInstance()->Add("Wave save FAILED: " + wavePath_, LogBuffer::Level::kWarning);
 	}
 }
 

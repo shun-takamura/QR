@@ -11,7 +11,7 @@ public:
     /// <param name="start">始点の値</param>
     /// <param name="end">終点の値</param>
     /// <param name="type">イージングの種類</param>
-    Interpolator(const T& start, const T& end, Easing::Type type = Easing::Type::Linear)
+    Interpolator(const T& start, const T& end, Easing::Type type = Easing::Type::kLinear)
         : start_(start), end_(end), type_(type) {
     }
 
@@ -52,7 +52,7 @@ public:
 private:
     T start_{};
     T end_{};
-    Easing::Type type_ = Easing::Type::Linear;
+    Easing::Type type_ = Easing::Type::kLinear;
 };
 
 } // namespace ArcanaEngine

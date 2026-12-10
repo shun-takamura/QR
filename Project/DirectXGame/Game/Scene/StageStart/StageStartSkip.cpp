@@ -119,7 +119,7 @@ void StageStartSkip::Draw(float screenWidth, float alpha) const {
 	// 右端にそろえる：全体の幅（キーの枠 or 円形のゲージ ＋ 間 ＋ SKIP）を先に測る
 	const bool showKey = !pressed_ && GetProgress() <= 0.0f;
 	// SkipIntro に割り当てたキー（最後に使った機器）。パッドの A/B/X/Y はボタンの色、それ以外は白
-	const InputPromptLabel keyLabel = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::SkipIntro)) : InputPromptLabel{};
+	const InputPromptLabel keyLabel = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::kSkipIntro)) : InputPromptLabel{};
 	const std::string& key = keyLabel.text;
 	const float leadW = showKey ? tr->MeasureWidth(key, textScale_) + kKeyBoxPaddingX : (ringRadius_ + ringDot_) * 2.0f;
 	const float totalW = leadW + kItemGap + tr->MeasureWidth("SKIP", textScale_);

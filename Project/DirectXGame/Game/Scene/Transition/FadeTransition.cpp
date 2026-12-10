@@ -65,7 +65,7 @@ void FadeTransition::OnFinished() {
 
 void FadeTransition::Draw() {
 	// トランジション中でなければ描画しない
-	if (!IsTransitioning() && GetState() == TransitionState::None) {
+	if (!IsTransitioning() && GetState() == TransitionState::kNone) {
 		return;
 	}
 

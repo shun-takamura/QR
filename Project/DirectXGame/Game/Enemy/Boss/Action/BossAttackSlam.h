@@ -11,7 +11,7 @@
 /// プレイヤーの真上に着地すると衝撃波が発生と同時に当たって理不尽なので、手前 params_.landShortDistance に降りる。
 /// </summary>
 class BossAttackSlam : public BossActionState {
-	enum class Phase { Crouch, Jump, Recover, Done };
+	enum class Phase { kCrouch, kJump, kRecover, kDone };
 
 public:
 	/// <summary>叩きつけを作る</summary>
@@ -24,7 +24,7 @@ public:
 	/// <summary>沈み込みから始め、戻す高さとして今の高さを控える</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnEnter(BossStateContext& ctx) override {
-		phase_ = Phase::Crouch;
+		phase_ = Phase::kCrouch;
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
 		if (const ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
@@ -39,9 +39,9 @@ public:
 		ctx.billboardToPlayer = true;
 		timer_ += dt;
 		ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr;
-		if (!bp) { phase_ = Phase::Done; return; }
+		if (!bp) { phase_ = Phase::kDone; return; }
 
-		if (phase_ == Phase::Crouch) {
+		if (phase_ == Phase::kCrouch) {
 			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, crouchTime_);
 			SetArms(ctx, kCrouchRaise, kCrouchSwing, kCrouchSmoothTime); // 両腕を振り上げる
 			float t = (crouchTime_ > kMinDuration) ? (timer_ / crouchTime_) : 1.0f;
@@ -50,11 +50,11 @@ public:
 			}
 			bp->y = baselineY_ - params_.crouchDepth * std::sin(ArcanaEngine::kPi * 0.5f * t);
 			if (t >= 1.0f) {
-				if (!BeginJump(ctx)) { bp->y = baselineY_; phase_ = Phase::Done; return; }
-				phase_ = Phase::Jump;
+				if (!BeginJump(ctx)) { bp->y = baselineY_; phase_ = Phase::kDone; return; }
+				phase_ = Phase::kJump;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Jump) {
+		} else if (phase_ == Phase::kJump) {
 			float t = (params_.jumpDuration > kMinDuration) ? (timer_ / params_.jumpDuration) : 1.0f;
 			if (t > 1.0f) {
 				t = 1.0f;
@@ -73,16 +73,16 @@ public:
 			if (t >= 1.0f) {
 				bp->y = baselineY_;
 				FireShockwave(ctx, *bp);
-				phase_ = Phase::Recover;
+				phase_ = Phase::kRecover;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Recover) {
+		} else if (phase_ == Phase::kRecover) {
 			// 叩きつけた腕を少しの間そのまま（地面を叩いた手応え）
 			if (timer_ < params_.recoverTime * 0.5f) {
 				SetArms(ctx, kLandRaise, kLandSwing, kLandSmoothTime);
 			}
 			if (timer_ >= params_.recoverTime) {
-				phase_ = Phase::Done;
+				phase_ = Phase::kDone;
 			}
 		}
 	}
@@ -91,7 +91,7 @@ public:
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnExit(BossStateContext& ctx) override {
 		// 途中中断でも沈み込み/空中の高さを残さない
-		if (phase_ != Phase::Recover && phase_ != Phase::Done) {
+		if (phase_ != Phase::kRecover && phase_ != Phase::kDone) {
 			if (ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 				bp->y = baselineY_;
 			}
@@ -100,7 +100,7 @@ public:
 
 	/// <summary>叩きつけが終わったか</summary>
 	/// <returns>硬直まで終わったら true（ボスが無い・跳べなかった時も true）</returns>
-	bool IsFinished() const override { return phase_ == Phase::Done; }
+	bool IsFinished() const override { return phase_ == Phase::kDone; }
 
 private:
 	// 沈み込み：両腕を振り上げる構え [rad]
@@ -163,8 +163,8 @@ private:
 		if (!ctx.rig) {
 			return;
 		}
-		ctx.rig->SetArmTarget(BossRig::Side::Left, raise, swing, smoothTime);
-		ctx.rig->SetArmTarget(BossRig::Side::Right, raise, swing, smoothTime);
+		ctx.rig->SetArmTarget(BossRig::Side::kLeft, raise, swing, smoothTime);
+		ctx.rig->SetArmTarget(BossRig::Side::kRight, raise, swing, smoothTime);
 	}
 
 	/// <summary>着地点から自機の胸の高さを水平に広がる衝撃波リングを撃ち、音を鳴らす</summary>
@@ -183,7 +183,7 @@ private:
 		}
 	}
 
-	Phase phase_ = Phase::Crouch;
+	Phase phase_ = Phase::kCrouch;
 	float timer_ = 0.0f;
 
 	int   waveBulletCount_ = 24;

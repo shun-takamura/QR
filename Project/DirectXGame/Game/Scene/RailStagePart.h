@@ -289,7 +289,7 @@ private:
 	std::unique_ptr<RailCameraController> railCamera_;
 	std::unique_ptr<RailAimController> railAim_;
 	bool aimAuthoring_ = false, prevAimAuthoring_ = false;
-	float prevTimeScales_[static_cast<int>(ArcanaEngine::TimeGroup::Count)] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	float prevTimeScales_[static_cast<int>(ArcanaEngine::TimeGroup::kCount)] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	float railCameraSpeed_ = 1.0f / 120.0f;
 
 	// 大河の上でカメラと自機を水面より下へ入れない（11_LowAltitudeFlight.md L4）。

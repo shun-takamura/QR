@@ -23,8 +23,8 @@ namespace {
 }
 
 CollisionManager* CollisionManager::GetInstance() {
-	static CollisionManager instance;
-	return &instance;
+	static CollisionManager sInstance;
+	return &sInstance;
 }
 
 bool CollisionManager::GetWorldData(IImGuiEditable* e, const Collider& c, WorldData& out) {
@@ -115,13 +115,13 @@ void CollisionManager::Update() {
 				{
 					DamageDealer& dda = Gameplay::Of(a).GetDamageDealer();
 					HP&           hpb = Gameplay::Of(b).GetHP();
-					if (dda.enabled && hpb.enabled && tb != EntityTag::Player) {
+					if (dda.enabled && hpb.enabled && tb != EntityTag::kPlayer) {
 						hpb.TakeDamage(dda.damage);
 					}
 
 					DamageDealer& ddb = Gameplay::Of(b).GetDamageDealer();
 					HP&           hpa = Gameplay::Of(a).GetHP();
-					if (ddb.enabled && hpa.enabled && ta != EntityTag::Player) {
+					if (ddb.enabled && hpa.enabled && ta != EntityTag::kPlayer) {
 						hpa.TakeDamage(ddb.damage);
 					}
 				}
@@ -169,13 +169,13 @@ void CollisionManager::DrawDebug() {
 		}
 
 		switch (c.shape) {
-		case ColliderShape::Sphere:
+		case ColliderShape::kSphere:
 			DebugDraw::Sphere(w.center, c.radius, color, kDebugShapeSegments);
 			break;
-		case ColliderShape::OBB:
+		case ColliderShape::kOBB:
 			DebugDraw::OBB(w.center, w.axes, c.halfExtents, color);
 			break;
-		case ColliderShape::Capsule:
+		case ColliderShape::kCapsule:
 			DebugDraw::Capsule(w.center, w.axes, c.capsuleHeight, c.capsuleRadius, color, kDebugShapeSegments);
 			break;
 		}

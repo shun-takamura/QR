@@ -62,7 +62,7 @@ public:
 	void CompleteNow();
 	/// <summary>先読みの途中か</summary>
 	/// <returns>途中なら true</returns>
-	bool IsBusy() const { return stage_ != Stage::Idle && stage_ != Stage::Done; }
+	bool IsBusy() const { return stage_ != Stage::kIdle && stage_ != Stage::kDone; }
 	/// <summary>読み終えた割合（デバッグ表示用。段階ごとの目安）</summary>
 	/// <returns>0〜1</returns>
 	float GetProgress() const;
@@ -104,7 +104,7 @@ private:
 		size_t Count() const { return shaders.size() + textures.size() + models.size() + animatedModels.size() + animations.size(); }
 	};
 
-	enum class Stage { Idle, CpuTextures, GpuTextures, WaitTextures, CpuModels, GpuModels, WaitModels, Done };
+	enum class Stage { kIdle, kCpuTextures, kGpuTextures, kWaitTextures, kCpuModels, kGpuModels, kWaitModels, kDone };
 
 	/// <summary>シーン名からマニフェストのパスを作る</summary>
 	/// <param name="sceneName">シーンの名前</param>
@@ -152,7 +152,7 @@ private:
 	// 先読み
 	std::string sceneName_;
 	Manifest manifest_;
-	Stage stage_ = Stage::Idle;
+	Stage stage_ = Stage::kIdle;
 	std::thread worker_;
 	std::atomic<bool> workerDone_ = false;
 	size_t nextTexture_ = 0;

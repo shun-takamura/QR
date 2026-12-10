@@ -47,7 +47,7 @@ void TitleDemoMovie::Initialize(SpriteManager* spriteManager, InputManager* inpu
 	blackSprite_->SetSize({ static_cast<float>(WindowsApplication::kUIWidth), static_cast<float>(WindowsApplication::kUIHeight) });
 	blackSprite_->SetColor({ 0.0f, 0.0f, 0.0f, 0.0f });
 
-	state_ = State::Idle;
+	state_ = State::kIdle;
 	idleTime_ = 0.0f;
 	graceTime_ = 0.0f;
 	hasLastTime_ = false;
@@ -64,7 +64,7 @@ void TitleDemoMovie::Finalize() {
 void TitleDemoMovie::LoadTuning() {
 	JsonValue loaded;
 	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
-		LogBuffer::GetInstance()->Add(std::string("TitleDemoMovie: JSON が無いか読めない: ") + kTuningPath, LogBuffer::Level::Warning);
+		LogBuffer::GetInstance()->Add(std::string("TitleDemoMovie: JSON が無いか読めない: ") + kTuningPath, LogBuffer::Level::kWarning);
 		return;
 	}
 	const JsonValue& root = loaded;
@@ -79,12 +79,12 @@ void TitleDemoMovie::SaveTuning() const {
 
 template <class Self, class Visitor>
 void TitleDemoMovie::VisitTuning(Self& self, const Visitor& visitor) {
-	visitor("idleSeconds", self.idleSeconds);
-	visitor("fadeInSeconds", self.fadeInSeconds);
-	visitor("movieFadeInSeconds", self.movieFadeInSeconds);
-	visitor("returnFadeSeconds", self.returnFadeSeconds);
-	visitor("inputGraceSeconds", self.inputGraceSeconds);
-	visitor("moviePath", self.moviePath);
+	visitor("idleSeconds", self.idleSeconds_);
+	visitor("fadeInSeconds", self.fadeInSeconds_);
+	visitor("movieFadeInSeconds", self.movieFadeInSeconds_);
+	visitor("returnFadeSeconds", self.returnFadeSeconds_);
+	visitor("inputGraceSeconds", self.inputGraceSeconds_);
+	visitor("moviePath", self.moviePath_);
 }
 
 bool TitleDemoMovie::AnyActivity() const {
@@ -119,17 +119,17 @@ void TitleDemoMovie::ChangeState(State next) {
 }
 
 void TitleDemoMovie::StartNow() {
-	if (state_ != State::Idle) {
+	if (state_ != State::kIdle) {
 		return;
 	}
 	// 映像はフェードの後で開く（裏で再生が進んで冒頭が欠けないように）。ここでは在るかだけ見る
-	if (!std::filesystem::exists(moviePath)) {
-		LogBuffer::GetInstance()->Add("TitleDemoMovie: 動画が無い: " + moviePath, LogBuffer::Level::Warning);
+	if (!std::filesystem::exists(moviePath_)) {
+		LogBuffer::GetInstance()->Add("TitleDemoMovie: 動画が無い: " + moviePath_, LogBuffer::Level::kWarning);
 		idleTime_ = 0.0f;
 		return;
 	}
 	movieTime_ = 0.0f;
-	ChangeState(State::FadeIn);
+	ChangeState(State::kFadeIn);
 }
 
 void TitleDemoMovie::Update(bool canIdle, bool ignoreActivity) {
@@ -147,54 +147,54 @@ void TitleDemoMovie::Update(bool canIdle, bool ignoreActivity) {
 	graceTime_ = (std::max)(0.0f, graceTime_ - dt);
 
 	switch (state_) {
-	case State::Idle:
+	case State::kIdle:
 		if (!canIdle || activity) {
 			idleTime_ = 0.0f;
 			return;
 		}
 		idleTime_ += dt;
-		if (idleTime_ >= idleSeconds) {
+		if (idleTime_ >= idleSeconds_) {
 			StartNow();
 		}
 		return;
 
-	case State::FadeIn:
-	case State::Playing: {
-		if (state_ == State::FadeIn && stateTime_ >= fadeInSeconds) {
-			ChangeState(State::Playing);
-			player_->Start(moviePath, kMovieTextureName);
+	case State::kFadeIn:
+	case State::kPlaying: {
+		if (state_ == State::kFadeIn && stateTime_ >= fadeInSeconds_) {
+			ChangeState(State::kPlaying);
+			player_->Start(moviePath_, kMovieTextureName);
 		}
-		if (state_ == State::Playing && player_->HasFrame()) {
+		if (state_ == State::kPlaying && player_->HasFrame()) {
 			movieTime_ += dt;
 		}
 		// 触った・映像が読めなくなった・タイトルが別の所へ動いた → タイトルへ戻る
-		const bool failed = (state_ == State::Playing) && player_->HasFailed();
+		const bool failed = (state_ == State::kPlaying) && player_->HasFailed();
 		if (activity || failed || !canIdle) {
 			if (failed) {
-				LogBuffer::GetInstance()->Add("TitleDemoMovie: 動画を読めない: " + moviePath, LogBuffer::Level::Warning);
+				LogBuffer::GetInstance()->Add("TitleDemoMovie: 動画を読めない: " + moviePath_, LogBuffer::Level::kWarning);
 			}
 			// フェードインの途中なら、今の黒の濃さから戻す
-			const float alpha = (state_ == State::FadeIn) ? Easing::Progress01(stateTime_, fadeInSeconds) : 1.0f;
+			const float alpha = (state_ == State::kFadeIn) ? Easing::Progress01(stateTime_, fadeInSeconds_) : 1.0f;
 			player_->Stop();
-			ChangeState(State::FadeOut);
-			stateTime_ = (1.0f - alpha) * returnFadeSeconds;
+			ChangeState(State::kFadeOut);
+			stateTime_ = (1.0f - alpha) * returnFadeSeconds_;
 		}
 		return;
 	}
 
-	case State::FadeOut:
+	case State::kFadeOut:
 		// 戻る途中に触っても数えない（戻るきっかけの続きの入力）
-		if (stateTime_ >= returnFadeSeconds) {
-			ChangeState(State::Idle);
+		if (stateTime_ >= returnFadeSeconds_) {
+			ChangeState(State::kIdle);
 			idleTime_ = 0.0f;
-			graceTime_ = inputGraceSeconds;
+			graceTime_ = inputGraceSeconds_;
 		}
 		return;
 	}
 }
 
 bool TitleDemoMovie::BlocksTitleInput() const {
-	return state_ != State::Idle || graceTime_ > 0.0f;
+	return state_ != State::kIdle || graceTime_ > 0.0f;
 }
 
 void TitleDemoMovie::UpdateMovieSprite() {
@@ -221,24 +221,24 @@ void TitleDemoMovie::UpdateMovieSprite() {
 	movieSprite_->SetSize({ w, h });
 	movieSprite_->SetTextureLeftTop({ 0.0f, 0.0f });
 	movieSprite_->SetTextureSize({ movieW, movieH });
-	movieSprite_->SetColor({ 1.0f, 1.0f, 1.0f, Easing::Progress01(movieTime_, movieFadeInSeconds) });
+	movieSprite_->SetColor({ 1.0f, 1.0f, 1.0f, Easing::Progress01(movieTime_, movieFadeInSeconds_) });
 }
 
 void TitleDemoMovie::Draw() {
-	if (state_ == State::Idle || !blackSprite_) {
+	if (state_ == State::kIdle || !blackSprite_) {
 		return;
 	}
 
 	float blackAlpha = 1.0f;
-	if (state_ == State::FadeIn) {
-		blackAlpha = Easing::Progress01(stateTime_, fadeInSeconds);
+	if (state_ == State::kFadeIn) {
+		blackAlpha = Easing::Progress01(stateTime_, fadeInSeconds_);
 	}
-	if (state_ == State::FadeOut) {
-		blackAlpha = 1.0f - Easing::Progress01(stateTime_, returnFadeSeconds);
+	if (state_ == State::kFadeOut) {
+		blackAlpha = 1.0f - Easing::Progress01(stateTime_, returnFadeSeconds_);
 	}
 
 	// 新しいフレームをテクスチャへ（コピーをコマンドリストに積むので描画の前に）
-	const bool showMovie = (state_ == State::Playing);
+	const bool showMovie = (state_ == State::kPlaying);
 	if (showMovie) {
 		player_->UpdateTexture();
 		UpdateMovieSprite();

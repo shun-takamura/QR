@@ -189,8 +189,8 @@ void StripeTransition::UpdateStripePositions() {
 
 		float x, y;
 
-		if (GetState() == TransitionState::FadeOut ||
-			(GetState() == TransitionState::None && !IsTransitioning())) {
+		if (GetState() == TransitionState::kFadeOut ||
+			(GetState() == TransitionState::kNone && !IsTransitioning())) {
 			// はけ：覆っている状態から左下へ
 			float startX = (spacing + spacingOffset_) * i - sweepX;
 			float startY = baseY;

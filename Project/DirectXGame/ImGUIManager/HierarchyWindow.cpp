@@ -28,8 +28,8 @@ void HierarchyWindow::OnDraw() {
     Scene* scene = manager_->GetActiveScene();
 
     // 検索フィルター
-    static char searchBuffer[kSearchBufferSize] = "";
-    ImGui::InputText("Search", searchBuffer, sizeof(searchBuffer));
+    static char sSearchBuffer[kSearchBufferSize] = "";
+    ImGui::InputText("Search", sSearchBuffer, sizeof(sSearchBuffer));
     ImGui::Separator();
 
     ImGui::Text("Objects: %d", static_cast<int>(editables.size()));
@@ -55,9 +55,9 @@ void HierarchyWindow::OnDraw() {
         std::string typeName = editable->GetTypeName();
 
         // 検索フィルター
-        if (searchBuffer[0] != '\0') {
-            if (name.find(searchBuffer) == std::string::npos &&
-                typeName.find(searchBuffer) == std::string::npos) {
+        if (sSearchBuffer[0] != '\0') {
+            if (name.find(sSearchBuffer) == std::string::npos &&
+                typeName.find(sSearchBuffer) == std::string::npos) {
                 return;
             }
         }

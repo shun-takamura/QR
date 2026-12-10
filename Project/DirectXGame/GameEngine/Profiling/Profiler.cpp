@@ -46,8 +46,8 @@ namespace {
 }
 
 Profiler* Profiler::GetInstance() {
-    static Profiler instance;
-    return &instance;
+    static Profiler sInstance;
+    return &sInstance;
 }
 
 Profiler::Profiler() {
@@ -260,7 +260,7 @@ void Profiler::FlushWindow() {
             << " file=" << BaseName(w.file)
             << " line=" << w.line;
         SessionLogger::GetInstance()->Write(
-            SessionLogger::Category::Profile, SessionLogger::Level::Trace, oss.str());
+            SessionLogger::Category::kProfile, SessionLogger::Level::kTrace, oss.str());
     }
 
     // カウンタ行（DrawCall 回数など。時間ではないので別フォーマット）
@@ -277,7 +277,7 @@ void Profiler::FlushWindow() {
             << " avg_per_frame=" << std::setprecision(kAveragePrecision) << avgPerFrame
             << " max_per_frame=" << wc.maxPerFrame;
         SessionLogger::GetInstance()->Write(
-            SessionLogger::Category::Profile, SessionLogger::Level::Trace, oss.str());
+            SessionLogger::Category::kProfile, SessionLogger::Level::kTrace, oss.str());
     }
 
     // ゲージ行（RAM/VRAM/オブジェクト数など。現在値のレベル）
@@ -293,7 +293,7 @@ void Profiler::FlushWindow() {
             << " max=" << g.maxv
             << " avg=" << avg;
         SessionLogger::GetInstance()->Write(
-            SessionLogger::Category::Profile, SessionLogger::Level::Trace, oss.str());
+            SessionLogger::Category::kProfile, SessionLogger::Level::kTrace, oss.str());
     }
 
     // ---- ライブ表示用スナップショットを作る（クリア前に確定値をコピー）----

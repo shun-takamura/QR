@@ -53,7 +53,7 @@ public:
 	/// <param name="enemyPrefab">倒れた敵のプレハブの名前</param>
 	/// <param name="pos">倒れた位置（ワールド）</param>
 	/// <param name="source">拾ったときの出どころ（ボスの部位破壊は PartBreak。リザルトで分けて見せる）</param>
-	void DropFrom(const std::string& enemyPrefab, const ArcanaEngine::Vector3& pos, LootSource source = LootSource::Stage);
+	void DropFrom(const std::string& enemyPrefab, const ArcanaEngine::Vector3& pos, LootSource source = LootSource::kStage);
 	/// <summary>落ちている物を弾けさせてから自機へ吸い寄せ、collectRadius まで来たら拾う</summary>
 	/// <param name="dt">経過 [秒]</param>
 	void Update(float dt);
@@ -72,7 +72,7 @@ private:
 		ArcanaEngine::IImGuiEditable* entity = nullptr;
 		std::string itemId;   // LootLedger の id（エーテルは "Ether"）
 		int amount = 1;
-		LootSource source = LootSource::Stage;
+		LootSource source = LootSource::kStage;
 		ArcanaEngine::Vector3 offset{};     // 吸い寄せる先からのずれ
 		ArcanaEngine::Vector3 velocity{};   // 弾けた勢い
 		ArcanaEngine::Vector3 rotate{};

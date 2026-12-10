@@ -26,11 +26,11 @@ class LaunchChecklist;
 class LaunchControlBoard : public CockpitScreenBoard {
 public:
 	enum class Status {
-		Checking,   // 項目を確認中
-		PowerUp,    // 全部 CLEAR：カタパルトのネオンを点け直している
-		Charging,   // 射出口まで点いた：カタパルトを充電中（F5）
-		Ready,      // 充電済み（CHARGED）：SPACE の長押しはタコメーター（LaunchTachometer）に出す
-		Launch,     // 発進（F5）
+		kChecking,   // 項目を確認中
+		kPowerUp,    // 全部 CLEAR：カタパルトのネオンを点け直している
+		kCharging,   // 射出口まで点いた：カタパルトを充電中（F5）
+		kReady,      // 充電済み（CHARGED）：SPACE の長押しはタコメーター（LaunchTachometer）に出す
+		kLaunch,     // 発進（F5）
 	};
 
 	/// <summary>調整値を既定にする</summary>
@@ -115,7 +115,7 @@ private:
 	static void VisitTuning(Self& self, const Visitor& v);
 
 	const LaunchChecklist* checklist_ = nullptr;
-	Status status_ = Status::Checking;
+	Status status_ = Status::kChecking;
 	float statusTime_ = 0.0f;
 	bool cablePurged_ = false;
 };

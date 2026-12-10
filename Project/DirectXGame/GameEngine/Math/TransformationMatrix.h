@@ -4,9 +4,9 @@
 namespace ArcanaEngine {
 
 typedef struct TransformationMatrix {
-	Matrix4x4 WVP;
-	Matrix4x4 World;
-	Matrix4x4 WorldInverseTranspose;
+	Matrix4x4 wvp;
+	Matrix4x4 world;
+	Matrix4x4 worldInverseTranspose;
 }TransformationMatrix;
 
 } // namespace ArcanaEngine

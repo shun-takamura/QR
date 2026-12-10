@@ -62,68 +62,68 @@ namespace {
     // TimeGroup のスライダーのラベルのバッファの大きさ [byte]
     constexpr int kTimeGroupLabelBufferSize = 32;
 }
-EditorHostHooks ImGuiManager::hostHooks_{};
+EditorHostHooks ImGuiManager::sHostHooks{};
 
 ImGuiManager* ImGuiManager::GetInstance() {
-    static ImGuiManager instance;
-    return &instance;
+    static ImGuiManager sInstance;
+    return &sInstance;
 }
 
 void ImGuiManager::SetHostHooks(const EditorHostHooks& hooks) {
-    hostHooks_ = hooks;
+    sHostHooks = hooks;
 }
 
 Scene* ImGuiManager::GetActiveScene() const {
-    return hostHooks_.getActiveScene ? hostHooks_.getActiveScene() : nullptr;
+    return sHostHooks.getActiveScene ? sHostHooks.getActiveScene() : nullptr;
 }
 
 const char* ImGuiManager::GetActiveSceneName() const {
-    return hostHooks_.getActiveSceneName ? hostHooks_.getActiveSceneName() : nullptr;
+    return sHostHooks.getActiveSceneName ? sHostHooks.getActiveSceneName() : nullptr;
 }
 
 PostEffect* ImGuiManager::GetHostPostEffect() const {
-    return hostHooks_.getPostEffect ? hostHooks_.getPostEffect() : nullptr;
+    return sHostHooks.getPostEffect ? sHostHooks.getPostEffect() : nullptr;
 }
 
 Framework* ImGuiManager::GetHostFramework() const {
-    return hostHooks_.getFramework ? hostHooks_.getFramework() : nullptr;
+    return sHostHooks.getFramework ? sHostHooks.getFramework() : nullptr;
 }
 
 int ImGuiManager::GetEntityGroupCount() const {
-    if (!hostHooks_.getEntityGroupCount) {
+    if (!sHostHooks.getEntityGroupCount) {
         return 1;
     }
-    const int n = hostHooks_.getEntityGroupCount();
+    const int n = sHostHooks.getEntityGroupCount();
     return (n > 0) ? n : 1;
 }
 
 int ImGuiManager::GetEntityGroup(IImGuiEditable* e) const {
-    if (!hostHooks_.getEntityGroup || !e) {
+    if (!sHostHooks.getEntityGroup || !e) {
         return 0;
     }
-    const int g = hostHooks_.getEntityGroup(e);
+    const int g = sHostHooks.getEntityGroup(e);
     return (g >= 0 && g < GetEntityGroupCount()) ? g : 0;
 }
 
 const char* ImGuiManager::GetEntityGroupName(int group) const {
-    if (!hostHooks_.getEntityGroupName) {
+    if (!sHostHooks.getEntityGroupName) {
         return "All";
     }
-    const char* n = hostHooks_.getEntityGroupName(group);
+    const char* n = sHostHooks.getEntityGroupName(group);
     return (n && *n) ? n : "(unnamed)";
 }
 
 void ImGuiManager::GetEntityGroupColor(int group, float& r, float& g, float& b, float& a) const {
-    if (hostHooks_.getEntityGroupColor) {
-        hostHooks_.getEntityGroupColor(group, r, g, b, a);
+    if (sHostHooks.getEntityGroupColor) {
+        sHostHooks.getEntityGroupColor(group, r, g, b, a);
         return;
     }
     r = kDefaultGroupColorR; g = kDefaultGroupColorG; b = kDefaultGroupColorB; a = 1.0f;
 }
 
 void ImGuiManager::SetEntityGroup(IImGuiEditable* e, int group) {
-    if (hostHooks_.setEntityGroup && e) {
-        hostHooks_.setEntityGroup(e, group);
+    if (sHostHooks.setEntityGroup && e) {
+        sHostHooks.setEntityGroup(e, group);
     }
 }
 
@@ -131,8 +131,8 @@ Collider* ImGuiManager::GetEntityCollider(IImGuiEditable* e) const {
     if (!e) {
         return nullptr;
     }
-    if (hostHooks_.getCollider) {
-        return hostHooks_.getCollider(e);
+    if (sHostHooks.getCollider) {
+        return sHostHooks.getCollider(e);
     }
     return &CollisionSystem::GetInstance()->ColliderOf(e);
 }
@@ -203,7 +203,7 @@ namespace {
     /// <param name="scene">シーン</param>
     /// <param name="scale">速さ</param>
     void SetAllTimeScales(Scene* scene, float scale) {
-        for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+        for (int i = 0; i < static_cast<int>(TimeGroup::kCount); ++i) {
             scene->SetTimeScale(static_cast<TimeGroup>(i), scale);
         }
     }
@@ -370,15 +370,15 @@ void ImGuiManager::DrawHighlightsPanel() {
         return;
     }
     // PostEffect トグル
-    if (auto* pe = GetHostPostEffect(); pe && pe->maskedGrayscale) {
-        bool en = pe->maskedGrayscale->IsEnabled();
+    if (auto* pe = GetHostPostEffect(); pe && pe->maskedGrayscale_) {
+        bool en = pe->maskedGrayscale_->IsEnabled();
         if (ImGui::Checkbox("Enable MaskedGrayscale", &en)) {
-            pe->maskedGrayscale->SetEnabled(en);
+            pe->maskedGrayscale_->SetEnabled(en);
         }
-        float intensity = pe->maskedGrayscale->GetIntensity();
+        float intensity = pe->maskedGrayscale_->GetIntensity();
         if (ImGui::SliderFloat("Intensity", &intensity, 0.0f, 1.0f)) {
-            pe->maskedGrayscale->SetIntensity(intensity);
-            pe->maskedGrayscale->UpdateConstantBuffer();
+            pe->maskedGrayscale_->SetIntensity(intensity);
+            pe->maskedGrayscale_->UpdateConstantBuffer();
         }
     }
     ImGui::Separator();
@@ -423,9 +423,9 @@ void ImGuiManager::DrawTimeControlPanel() {
     ImGui::Separator();
 
     // ===== シーンの切り替え（中身はホストが描く） =====
-    if (hostHooks_.drawSceneSwitcher &&
+    if (sHostHooks.drawSceneSwitcher &&
         ImGui::CollapsingHeader("Scene Switch", ImGuiTreeNodeFlags_DefaultOpen)) {
-        hostHooks_.drawSceneSwitcher();
+        sHostHooks.drawSceneSwitcher();
     }
 
     DrawSceneTimeline(scene);
@@ -501,7 +501,7 @@ void ImGuiManager::DrawGlobalTimeScale() {
 void ImGuiManager::DrawSceneTimeGroups(Scene* scene) {
     if (ImGui::CollapsingHeader("Scene Time Groups", ImGuiTreeNodeFlags_DefaultOpen)) {
         if (scene) {
-            for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+            for (int i = 0; i < static_cast<int>(TimeGroup::kCount); ++i) {
                 TimeGroup g = static_cast<TimeGroup>(i);
                 float s = scene->GetTimeScale(g);
                 char label[kTimeGroupLabelBufferSize];
@@ -523,14 +523,14 @@ void ImGuiManager::DrawSceneTimeGroups(Scene* scene) {
             if (ImGui::Button("UI Only")) {
                 // World/Player/Effect を止めて UI だけ動かす（ポーズ表現の雛形）
                 SetAllTimeScales(scene, 0.0f);
-                scene->SetTimeScale(TimeGroup::UI, 1.0f);
+                scene->SetTimeScale(TimeGroup::kUI, 1.0f);
             }
 
             ImGui::Spacing();
             ImGui::Text("dt World=%.4f Player=%.4f UI=%.4f",
-                scene->GetScaledDeltaTime(TimeGroup::World),
-                scene->GetScaledDeltaTime(TimeGroup::Player),
-                scene->GetScaledDeltaTime(TimeGroup::UI));
+                scene->GetScaledDeltaTime(TimeGroup::kWorld),
+                scene->GetScaledDeltaTime(TimeGroup::kPlayer),
+                scene->GetScaledDeltaTime(TimeGroup::kUI));
         } else {
             ImGui::TextDisabled("No active scene.");
         }

@@ -103,7 +103,7 @@ private:
         kBlendModeSubtract,
 
         // 乗算 Src*0+Dest*Src
-        kBlendModeMultily,
+        kBlendModeMultiply,
 
         // スクリーン Src*(1-Dest)+Dest*1
         kBlendModeScreen,

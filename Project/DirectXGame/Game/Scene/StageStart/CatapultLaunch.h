@@ -16,10 +16,10 @@ class JsonValue;
 class CatapultLaunch {
 public:
 	enum class Phase {
-		Idle,        // 機体確認の途中（まだ充電しない）
-		Charging,    // カタパルトを充電中
-		Charged,     // 充電済み：SPACE でスラスターの出力を上げる
-		Launching,   // 射出中（前へ加速）
+		kIdle,        // 機体確認の途中（まだ充電しない）
+		kCharging,    // カタパルトを充電中
+		kCharged,     // 充電済み：SPACE でスラスターの出力を上げる
+		kLaunching,   // 射出中（前へ加速）
 	};
 
 	/// <summary>Idle に戻し、出力を 0 にする</summary>
@@ -41,13 +41,13 @@ public:
 	float GetPhaseTime() const { return phaseTime_; }
 	/// <summary>充電が済んでいるかを返す</summary>
 	/// <returns>Charged か Launching なら true</returns>
-	bool IsCharged() const { return phase_ == Phase::Charged || phase_ == Phase::Launching; }
+	bool IsCharged() const { return phase_ == Phase::kCharged || phase_ == Phase::kLaunching; }
 	/// <summary>スラスターの出力を返す</summary>
 	/// <returns>0〜1（射出中は 1）</returns>
 	float GetThrust() const { return thrust_; }
 	/// <summary>出力が 100% になったかを返す（このフレームに射出を始めてよい）</summary>
 	/// <returns>なったら true</returns>
-	bool IsThrustFull() const { return phase_ == Phase::Charged && thrust_ >= 1.0f; }
+	bool IsThrustFull() const { return phase_ == Phase::kCharged && thrust_ >= 1.0f; }
 	/// <summary>一度でも出力を上げ始めたかを返す（機体を前傾にする）</summary>
 	/// <returns>上げ始めたら true</returns>
 	bool HasThrustStarted() const { return thrustStarted_; }
@@ -75,13 +75,13 @@ public:
 	float GetMaxSpeed() const;
 	/// <summary>給電ケーブルをパージする所（射出口までの cablePurgeRatio）まで進んだかを返す</summary>
 	/// <returns>進んだら true</returns>
-	bool ShouldPurgeCable() const { return phase_ == Phase::Launching && GetTravel() >= exitTravel_ * cablePurgeRatio_; }
+	bool ShouldPurgeCable() const { return phase_ == Phase::kLaunching && GetTravel() >= exitTravel_ * cablePurgeRatio_; }
 	/// <summary>射出口に着いたかを返す</summary>
 	/// <returns>着いたら true</returns>
-	bool HasReachedExit() const { return phase_ == Phase::Launching && phaseTime_ >= launchSeconds_; }
+	bool HasReachedExit() const { return phase_ == Phase::kLaunching && phaseTime_ >= launchSeconds_; }
 	/// <summary>射出口を過ぎてからの秒を返す</summary>
 	/// <returns>経過 [秒]（過ぎていなければ負）</returns>
-	float GetTimeSinceExit() const { return phase_ == Phase::Launching ? phaseTime_ - launchSeconds_ : -1.0f; }
+	float GetTimeSinceExit() const { return phase_ == Phase::kLaunching ? phaseTime_ - launchSeconds_ : -1.0f; }
 
 	/// <summary>射出の揺れの強さを返す</summary>
 	/// <returns>揺れの強さ</returns>
@@ -100,7 +100,7 @@ public:
 	void OnImGui();
 
 private:
-	Phase phase_ = Phase::Idle;
+	Phase phase_ = Phase::kIdle;
 	float phaseTime_ = 0.0f;
 	float thrust_ = 0.0f;
 	bool thrustStarted_ = false;

@@ -8,7 +8,7 @@ namespace ArcanaEngine {
 /// WVPのみ
 /// </summary>
 struct SkyboxTransformationMatrix {
-    Matrix4x4 WVP;
+    Matrix4x4 wvp;
 };
 
 } // namespace ArcanaEngine

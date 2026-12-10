@@ -24,7 +24,7 @@ namespace {
     constexpr uint8_t kWhiteChannel = 255;
 }
 
-uint32_t TextureManager::kSRVIndexTop = 1;
+uint32_t TextureManager::sSRVIndexTop = 1;
 
 void TextureManager::Initialize(SpriteManager* spriteManager, DirectXCore* dxCore, SRVManager* srvManager)
 {
@@ -45,7 +45,7 @@ void TextureManager::RegisterExternalTexture(const std::string& name, ID3D12Reso
     data.srvIndex = srvIndex;
     data.srvHandleCPU = srvManager_->GetCPUDescriptorHandle(srvIndex);
     data.srvHandleGPU = srvManager_->GetGPUDescriptorHandle(srvIndex);
-    data.loadState = TextureData::LoadState::GPUReady;
+    data.loadState = TextureData::LoadState::kGPUReady;
     if (resource) {
         const D3D12_RESOURCE_DESC desc = resource->GetDesc();
         data.metadata = {};
@@ -130,7 +130,7 @@ void TextureManager::CreateSolidColorTexture(const std::string& name, uint8_t r,
     );
 
     // 同期で完了するパスなので GPUReady 状態に遷移させる
-    textureData.loadState = TextureData::LoadState::GPUReady;
+    textureData.loadState = TextureData::LoadState::kGPUReady;
 
     OutputDebugStringA(("TextureManager: Created solid color texture: " + name + "\n").c_str());
 }
@@ -288,7 +288,7 @@ void TextureManager::CreateDynamicTexture(const std::string& name, uint32_t widt
     );
 
     // 同期で完了するパスなので GPUReady 状態に遷移させる
-    textureData.loadState = TextureData::LoadState::GPUReady;
+    textureData.loadState = TextureData::LoadState::kGPUReady;
 
     OutputDebugStringA("TextureManager: Dynamic texture created successfully\n");
 }
@@ -407,7 +407,7 @@ void TextureManager::LoadTextureCPU(const std::string& filePath, bool linear)
         }
         it->second.metadata = mipImages.GetMetadata();
         it->second.cpuImage = std::move(mipImages);
-        it->second.loadState = TextureData::LoadState::CPUReady;
+        it->second.loadState = TextureData::LoadState::kCPUReady;
     }
 }
 
@@ -421,7 +421,7 @@ bool TextureManager::ClaimTextureSlot(const std::string& filePath, bool linear)
         }
         // プレースホルダエントリを置いて多重ロードを防ぐ
         TextureData& slot = textureDatas[filePath];
-        slot.loadState = TextureData::LoadState::Unloaded;
+        slot.loadState = TextureData::LoadState::kUnloaded;
         slot.isLinear = linear;
     }
     return true;
@@ -445,7 +445,7 @@ bool TextureManager::TryRegisterDirectStorageTexture(const std::string& filePath
             if (loc->GetPackEntryInfoEx(filePath, packOffset,
                                         uncompressedSize, compressedSize, compression)) {
                 // DDS ヘッダーは pack 上で常に raw 格納 (148B)。
-                // Open() の AssetHandle.size_ は compressed_size を指しているが、
+                // Open() の AssetHandle.size_ は compressedSize を指しているが、
                 // 先頭 148B は uncompressed 領域なので普通に ReadAt 可能。
                 AssetHandle h = loc->Open(filePath);
                 uint8_t headerBytes[kDDSHeaderReadBufferSize]{};
@@ -487,7 +487,7 @@ bool TextureManager::TryRegisterDirectStorageTexture(const std::string& filePath
                                     static_cast<uint32_t>(uncompressedSize - info.payloadOffset);
                                 it->second.dsUncompressedSize = it->second.dsPayloadSize;
                             }
-                            it->second.loadState = TextureData::LoadState::CPUReady;
+                            it->second.loadState = TextureData::LoadState::kCPUReady;
                             {
                                 char dbg[kDStorageLogBufferSize];
                                 sprintf_s(dbg,
@@ -580,19 +580,19 @@ void TextureManager::LoadTextureGPU(const std::string& filePath)
         if (it == textureDatas.end()) {
             return;
         }
-        if (it->second.loadState == TextureData::LoadState::GPUReady) {
+        if (it->second.loadState == TextureData::LoadState::kGPUReady) {
             return;
         }
         data = &it->second;
-        assert((data->loadState == TextureData::LoadState::CPUReady
-                || data->loadState == TextureData::LoadState::GPUPending)
+        assert((data->loadState == TextureData::LoadState::kCPUReady
+                || data->loadState == TextureData::LoadState::kGPUPending)
                && "LoadTextureGPU called before LoadTextureCPU");
     }
     // ※ unordered_map は要素を挿入してもポインタ無効化しないため
     //   ロック外で data を経由して触ってよい（同じエントリへは他から触らない契約）
 
     // 裏の先読みが DirectStorage へ送ったまま：そこまでの転送を待って仕上げる
-    if (data->loadState == TextureData::LoadState::GPUPending) {
+    if (data->loadState == TextureData::LoadState::kGPUPending) {
         DStorageManager::GetInstance()->SubmitAndWait();
         FinishDirectStorageTexture(*data);
         return;
@@ -641,7 +641,7 @@ void TextureManager::LoadTextureGPU(const std::string& filePath)
 
     // CPU 側 ScratchImage はもう不要、解放
     data->cpuImage = DirectX::ScratchImage{};
-    data->loadState = TextureData::LoadState::GPUReady;
+    data->loadState = TextureData::LoadState::kGPUReady;
 }
 
 void TextureManager::CreateDirectStorageTexture(TextureData& data, const std::string& filePath)
@@ -715,7 +715,7 @@ void TextureManager::CreateDirectStorageTexture(TextureData& data, const std::st
             static_cast<UINT>(data.metadata.mipLevels));
     }
 
-    data.loadState = TextureData::LoadState::GPUPending;
+    data.loadState = TextureData::LoadState::kGPUPending;
 }
 
 void TextureManager::FinishDirectStorageTexture(TextureData& data)
@@ -731,7 +731,7 @@ void TextureManager::FinishDirectStorageTexture(TextureData& data)
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_GENERIC_READ;
     dxCore_->GetCommandList()->ResourceBarrier(1, &barrier);
 
-    data.loadState = TextureData::LoadState::GPUReady;
+    data.loadState = TextureData::LoadState::kGPUReady;
 }
 
 bool TextureManager::BeginTextureGPUAsync(const std::string& filePath)
@@ -743,7 +743,7 @@ bool TextureManager::BeginTextureGPUAsync(const std::string& filePath)
         if (it == textureDatas.end()) {
             return false;
         }
-        if (it->second.loadState != TextureData::LoadState::CPUReady) {
+        if (it->second.loadState != TextureData::LoadState::kCPUReady) {
             return false;
         }
         data = &it->second;
@@ -763,7 +763,7 @@ void TextureManager::FinishTextureGPU(const std::string& filePath)
     {
         std::lock_guard<std::mutex> lock(textureDatasMutex_);
         auto it = textureDatas.find(filePath);
-        if (it == textureDatas.end() || it->second.loadState != TextureData::LoadState::GPUPending) {
+        if (it == textureDatas.end() || it->second.loadState != TextureData::LoadState::kGPUPending) {
             return;
         }
         data = &it->second;
@@ -776,7 +776,7 @@ bool TextureManager::IsCPUReady(const std::string& filePath) const
     std::lock_guard<std::mutex> lock(textureDatasMutex_);
     auto it = textureDatas.find(filePath);
     return it != textureDatas.end()
-        && it->second.loadState >= TextureData::LoadState::CPUReady;
+        && it->second.loadState >= TextureData::LoadState::kCPUReady;
 }
 
 bool TextureManager::IsGPUReady(const std::string& filePath) const
@@ -784,7 +784,7 @@ bool TextureManager::IsGPUReady(const std::string& filePath) const
     std::lock_guard<std::mutex> lock(textureDatasMutex_);
     auto it = textureDatas.find(filePath);
     return it != textureDatas.end()
-        && it->second.loadState == TextureData::LoadState::GPUReady;
+        && it->second.loadState == TextureData::LoadState::kGPUReady;
 }
 
 // =====================================================================
@@ -822,9 +822,9 @@ void TextureManager::LoadTextureLinear(const std::string& filePath)
 
 TextureManager* TextureManager::GetInstance()
 {
-    static TextureManager instance;
+    static TextureManager sInstance;
 
-    return &instance;
+    return &sInstance;
 }
 
 const DirectX::TexMetadata& TextureManager::GetMetaData(const std::string& filePath)
@@ -838,8 +838,8 @@ const DirectX::TexMetadata& TextureManager::GetMetaData(const std::string& fileP
 
     // 見つからない場合は停止
     assert(0);
-    static DirectX::TexMetadata dummy{};
-    return dummy;
+    static DirectX::TexMetadata sDummy{};
+    return sDummy;
 }
 
 uint32_t TextureManager::GetSrvIndex(const std::string& filePath)

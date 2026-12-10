@@ -62,7 +62,7 @@ void HubMechModel::Initialize(Object3DManager* object3DManager, SkinningComputeM
 
 void HubMechModel::ApplyArm() {
 	if (!armLoaded_ || loadedArm_ != pose_.arm) {
-		body_->PlayAnimation(pose_.arm == ArmClip::Offer ? kOfferClip : kRetractClip, 0.0f);
+		body_->PlayAnimation(pose_.arm == ArmClip::kOffer ? kOfferClip : kRetractClip, 0.0f);
 		body_->SetLoop(false);
 		loadedArm_ = pose_.arm;
 		armLoaded_ = true;
@@ -158,7 +158,7 @@ void HubMechModel::OnImGui() {
 	}
 	ImGui::Checkbox("Draw Body", &drawBody_);
 	ImGui::DragFloat("Body Scale", &bodyScale_, 0.01f, 0.1f, 100.0f);
-	ImGui::Text("Arm: %s %.2f s / Chest Open %.2f", pose_.arm == ArmClip::Offer ? "Offer" : "Retract",
+	ImGui::Text("Arm: %s %.2f s / Chest Open %.2f", pose_.arm == ArmClip::kOffer ? "Offer" : "Retract",
 		pose_.armTime, pose_.chestOpen);
 	ImGui::SeparatorText("Chest Opening (hexagon dissolve)");
 	ImGui::DragFloat3("Center (from origin)", &chestCenter_.x, 0.01f);

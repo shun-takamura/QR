@@ -13,8 +13,8 @@ namespace {
 }
 
 LogBuffer* LogBuffer::GetInstance() {
-    static LogBuffer instance;
-    return &instance;
+    static LogBuffer sInstance;
+    return &sInstance;
 }
 
 void LogBuffer::Add(const std::string& message, Level level) {

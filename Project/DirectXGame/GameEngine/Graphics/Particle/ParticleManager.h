@@ -28,7 +28,7 @@ struct Particle {
     Vector4 color;
     float lifeTime;
     float currentTime;
-    BillboardMode billboardMode = BillboardMode::Full;
+    BillboardMode billboardMode = BillboardMode::kFull;
 };
 
 // AABB
@@ -46,8 +46,8 @@ struct AccelerationField {
 
 // GPU送信用の行列データ
 struct ParticleForGPU {
-    Matrix4x4 WVP;
-    Matrix4x4 World;
+    Matrix4x4 wvp;
+    Matrix4x4 world;
     Vector4 color;
 };
 
@@ -75,7 +75,7 @@ struct ParticleGroup {
     ParticleForGPU* instancingData;
 
     // このグループの時間グループ（World/Player/UI 別倍率）
-    TimeGroup timeGroup = TimeGroup::World;
+    TimeGroup timeGroup = TimeGroup::kWorld;
 };
 
 /// <summary>

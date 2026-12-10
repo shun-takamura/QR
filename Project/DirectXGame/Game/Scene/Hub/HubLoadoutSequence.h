@@ -18,11 +18,11 @@ class JsonValue;
 class HubLoadoutSequence {
 public:
 	enum class Phase {
-		Idle,
-		Entering,   // コクピット → 機体設定
-		Browsing,   // 装備を選んでいる
-		Leaving,    // 機体設定 → コクピット
-		Finished,   // コクピットに戻り切った（持ち主がコクピットの状態へ戻す）
+		kIdle,
+		kEntering,   // コクピット → 機体設定
+		kBrowsing,   // 装備を選んでいる
+		kLeaving,    // 機体設定 → コクピット
+		kFinished,   // コクピットに戻り切った（持ち主がコクピットの状態へ戻す）
 	};
 
 	/// <summary>ある時刻の見え方</summary>
@@ -33,7 +33,7 @@ public:
 		float uiTime = -1.0f;           // 装備の UI が出始めてからの秒（負はまだ）
 		float uiCollapse = 0.0f;        // 装備の UI の潰れ 0..1（出るとき）
 		float glitch = 0.0f;            // ノイズの強さ 0..1
-		ArcanaEngine::GlitchEffect::MaskMode glitchMask = ArcanaEngine::GlitchEffect::MaskMode::Screen;
+		ArcanaEngine::GlitchEffect::MaskMode glitchMask = ArcanaEngine::GlitchEffect::MaskMode::kScreen;
 		bool inputEnabled = false;      // 装備の UI の入力を受け付ける
 	};
 
@@ -59,10 +59,10 @@ public:
 	Phase GetPhase() const { return phase_; }
 	/// <summary>行き来か機体設定の途中かを返す</summary>
 	/// <returns>Idle・Finished 以外なら true</returns>
-	bool IsActive() const { return phase_ != Phase::Idle && phase_ != Phase::Finished; }
+	bool IsActive() const { return phase_ != Phase::kIdle && phase_ != Phase::kFinished; }
 	/// <summary>コクピットに戻り切ったかを返す（持ち主がコクピットの状態へ戻す）</summary>
 	/// <returns>Finished なら true</returns>
-	bool IsFinished() const { return phase_ == Phase::Finished; }
+	bool IsFinished() const { return phase_ == Phase::kFinished; }
 	/// <summary>今の時刻の見え方（カメラの内外・神殿の表示・UI の出と潰れ・ノイズ）を求める</summary>
 	/// <returns>見え方</returns>
 	View Evaluate() const;
@@ -144,7 +144,7 @@ private:
 	/// <returns>時刻 [秒]</returns>
 	float LeaveEnd() const { return leaveCutTime_ + consoleReturnDelay_ + consoleCollapseSeconds_; }
 
-	Phase phase_ = Phase::Idle;
+	Phase phase_ = Phase::kIdle;
 	float time_ = 0.0f;         // 今の段階に入ってからの秒
 	float uiTime_ = -1.0f;      // 装備の UI が出てからの秒（出る段階でも数え続ける）
 	float swapTime_ = -1.0f;    // 付け替えのノイズの経過（負は無し）
