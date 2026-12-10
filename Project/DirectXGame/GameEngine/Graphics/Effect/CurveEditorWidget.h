@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ArcanaEngine {
+
 struct EffectCurve;
 
 namespace EffectUI {
@@ -17,3 +19,5 @@ namespace EffectUI {
     bool DrawCurveEditor(const char* id, EffectCurve& curve);
 
 } // namespace EffectUI
+
+} // namespace ArcanaEngine

@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 長さ・間隔の下限（0 で割らないように）
 	constexpr float kMinLength = 1e-3f;

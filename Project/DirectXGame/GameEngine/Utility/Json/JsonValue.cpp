@@ -2,6 +2,8 @@
 
 #include <cassert>
 
+namespace ArcanaEngine {
+
 namespace {
 	// 読み取り専用アクセスで存在しないキーを返すときに使う共有のNull値
 	const JsonValue kNullSentinel{};
@@ -279,3 +281,5 @@ void JsonValue::Push(JsonValue value) {
 const JsonValue& JsonValue::Null() {
 	return kNullSentinel;
 }
+
+} // namespace ArcanaEngine

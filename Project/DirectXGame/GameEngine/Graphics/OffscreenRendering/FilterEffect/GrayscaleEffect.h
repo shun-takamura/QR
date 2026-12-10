@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// グレースケールエフェクト
 /// 画面を白黒にする（BT.709方式）
@@ -57,3 +59,5 @@ private:
 
 	float intensity_ = 1.0f;
 };
+
+} // namespace ArcanaEngine

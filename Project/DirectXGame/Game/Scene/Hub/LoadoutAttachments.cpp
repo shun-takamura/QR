@@ -13,6 +13,8 @@
 #include "Json/JsonTuningIO.h"
 #include "Score/GameSession.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 背中のユニットの狙いを体の中心から前へ置く距離（モデルの拡大率 1 のとき）[m]
 	constexpr float kAimForwardDistance = 100.0f;

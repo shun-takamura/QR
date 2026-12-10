@@ -5,6 +5,8 @@
 #include <array>
 #include <memory>
 
+namespace ArcanaEngine {
+
 class RenderTexture;
 class SRVManager;
 
@@ -162,3 +164,5 @@ private:
 	Vector3 tint_ = { 1.0f, 1.0f, 1.0f };
 	Vector4 levelWeights_ = { 1.0f, 0.8f, 0.6f, 0.4f };
 };
+
+} // namespace ArcanaEngine

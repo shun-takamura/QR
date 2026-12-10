@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 板ポリ（幅 2 × 高さ 1、表が -Z）。タイトルのロゴ・HUB の HatchSign と共有
 	constexpr const char* kBoardModelDir = "Resources/Models/TitleLogo";

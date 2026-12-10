@@ -1,6 +1,8 @@
 #pragma once
 #include "IImGuiWindow.h"
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class RenderTexture;
 class SRVManager;
@@ -61,3 +63,5 @@ private:
     ImVec2 imageScreenSize_ = ImVec2(0, 0);
     bool isHovered_ = false;
 };
+
+} // namespace ArcanaEngine

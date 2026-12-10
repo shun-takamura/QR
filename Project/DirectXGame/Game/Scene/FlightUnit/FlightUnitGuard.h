@@ -2,7 +2,9 @@
 #include "FlightUnitPart.h"
 #include <array>
 
+namespace ArcanaEngine {
 class EffectPrimitiveRenderer;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 防御系（20_Loadout.md §3.2）。
@@ -21,7 +23,7 @@ public:
 	/// <summary>シーンへの窓口とカメラを受け取り、バリアの球の描画物を作る</summary>
 	/// <param name="host">シーンへの窓口</param>
 	/// <param name="camera">カメラ</param>
-	void Initialize(IFlightUnitHost* host, Camera* camera) override;
+	void Initialize(IFlightUnitHost* host, ArcanaEngine::Camera* camera) override;
 	/// <summary>耐久力付きのバリアを張る（耐久力＝HP の上限 × 割合。戻る途中なら今の開き具合から出ていく）</summary>
 	/// <returns>張れたら true</returns>
 	bool Activate() override;
@@ -56,14 +58,14 @@ public:
 	/// <summary>2 基のユニットのパーツのモデルを読み込む</summary>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
-	void InitializeModels(Object3DManager* object3DManager, DirectXCore* dxCore) override;
+	void InitializeModels(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore) override;
 	/// <summary>ユニットの行列を作る（背中で閉じた形と、開いて回る形の間を離れ具合で補間する）</summary>
 	/// <param name="backpackWorld">バックパックのワールド行列</param>
-	void UpdateModels(const Matrix4x4& backpackWorld) override;
+	void UpdateModels(const ArcanaEngine::Matrix4x4& backpackWorld) override;
 	/// <summary>ユニットを描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="idPass">true なら ID マスクへ描く</param>
-	void DrawModels(DirectXCore* dxCore, bool idPass) override;
+	void DrawModels(ArcanaEngine::DirectXCore* dxCore, bool idPass) override;
 
 	/// <summary>クールタイムが明けていれば被ダメージを軽減する（弾は消さない＝ジャスト回避は普段どおり起きる）</summary>
 	/// <param name="damage">難易度の倍率の後のダメージ</param>
@@ -76,13 +78,13 @@ public:
 
 	/// <summary>クールタイムのバーの色を返す</summary>
 	/// <returns>色（RGBA 0〜1）</returns>
-	Vector4 GetColor() const override { return color_; }
+	ArcanaEngine::Vector4 GetColor() const override { return color_; }
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">この系統の欄</param>
-	void LoadTuning(const JsonValue& node) override;
+	void LoadTuning(const ArcanaEngine::JsonValue& node) override;
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先（この系統の欄）</param>
-	void SaveTuning(JsonValue& node) const override;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const override;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -101,7 +103,7 @@ private:
 	/// <summary>ユニットの回る位置（自機のまわりの、奥が上がるように傾けた輪）を求める</summary>
 	/// <param name="unit">ユニットの番号 0/1</param>
 	/// <returns>ワールド座標</returns>
-	Vector3 OrbitPosition(int unit) const;
+	ArcanaEngine::Vector3 OrbitPosition(int unit) const;
 
 	// ----- モデル -----
 	// パーツ：0=Main, 1=FrontRight, 2=BackRight, 3=FrontLeft, 4=BackLeft（3・4 は 1・2 の鏡写しで置く）
@@ -109,13 +111,13 @@ private:
 	static constexpr int kTunedParts = 3;
 	static constexpr int kUnitCount = 2;
 	struct Unit {
-		std::array<std::unique_ptr<Object3DInstance>, kPartCount> parts;
+		std::array<std::unique_ptr<ArcanaEngine::Object3DInstance>, kPartCount> parts;
 		bool placed = false;
 	};
 	std::array<Unit, kUnitCount> units_;
-	Transform stowMounts_[kUnitCount];         // 背中に付ける所（[自機の左, 右]。バックパックのローカル。左右は別々に調整する）
-	Transform closedParts_[kTunedParts];       // 閉じたときのパーツ（ユニットのローカル。+Z が表、自機から見て右が -X）
-	Transform openParts_[kTunedParts];         // 開いたときのパーツ
+	ArcanaEngine::Transform stowMounts_[kUnitCount];         // 背中に付ける所（[自機の左, 右]。バックパックのローカル。左右は別々に調整する）
+	ArcanaEngine::Transform closedParts_[kTunedParts];       // 閉じたときのパーツ（ユニットのローカル。+Z が表、自機から見て右が -X）
+	ArcanaEngine::Transform openParts_[kTunedParts];         // 開いたときのパーツ
 	float orbitRadius_ = 2.1f;
 	float orbitHeight_ = 0.0f;
 	float orbitTilt_ = 0.35f;     // 輪の傾き（ラジアン。カメラから見て奥が上がる）
@@ -141,7 +143,7 @@ private:
 	float maxHpScale_[3]      = { 1.05f, 1.10f, 1.15f };   // 常時：HP の上限
 	float barrierRadius_ = 2.0f;
 	float contactHitInterval_ = 0.3f;   // 弾でない攻撃（突進・近接の判定）が続けて当たっても、この間は 1 回分だけ減らす
-	Vector4 color_{ 0.40f, 0.70f, 1.00f, 1.0f };
+	ArcanaEngine::Vector4 color_{ 0.40f, 0.70f, 1.00f, 1.0f };
 	float barrierAlpha_ = 0.25f;
 	float flashDuration_ = 0.25f;       // 常時の軽減が効いたときにバリアを一瞬見せる
 	float lowDurabilityRatio_ = 0.25f;  // 耐久がこの割合を切ったらバリアを点滅させる
@@ -157,5 +159,5 @@ private:
 	float passiveTimer_ = 0.0f;   // 残り（0 で次の被弾を軽減できる）
 	float flashTimer_ = 0.0f;
 	float hitFlash_ = 0.0f;       // バリアが受けたときに明るくする
-	std::unique_ptr<EffectPrimitiveRenderer> vis_;
+	std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> vis_;
 };

@@ -11,6 +11,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 操作盤がたたまれる長さの初期値 [秒]
 	constexpr float kDefaultConsoleCollapseSeconds = 0.35f;

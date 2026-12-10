@@ -2,16 +2,19 @@
 #include "BoneSocket.h"
 #include <memory>
 
+namespace ArcanaEngine {
 class AnimatedObject3DInstance;
 class BeamShieldRenderer;
 class Camera;
 class DirectXCore;
-class FlightUnitPart;
 class Object3DInstance;
 class Object3DManager;
-class PlayerWingUnit;
 class SkinningComputeManager;
 class SRVManager;
+} // namespace ArcanaEngine
+
+class FlightUnitPart;
+class PlayerWingUnit;
 class GameSession;
 struct MainWeaponDef;
 struct ShieldDef;
@@ -47,32 +50,32 @@ public:
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
 	/// <param name="camera">描画に使うカメラ</param>
-	void Initialize(Object3DManager* object3DManager, SkinningComputeManager* skinningComputeManager,
-		DirectXCore* dxCore, SRVManager* srvManager, Camera* camera);
+	void Initialize(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::SkinningComputeManager* skinningComputeManager,
+		ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, ArcanaEngine::Camera* camera);
 	/// <summary>LoadoutState に合わせて付け直す（付け替えた直後に呼ぶ）</summary>
 	void Rebuild();
 	/// <summary>手・背中のボーンに装備を付けて行列を作る。body のスケルトンを更新した後に呼ぶ</summary>
 	/// <param name="body">機体の本体</param>
 	/// <param name="deltaTime">羽根・ビームの時間の経過 [秒]</param>
-	void Update(AnimatedObject3DInstance* body, float deltaTime);
+	void Update(ArcanaEngine::AnimatedObject3DInstance* body, float deltaTime);
 
 	/// <summary>不透明の物（武器・盾・背中のユニット・羽根）を描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void Draw(DirectXCore* dxCore);
+	void Draw(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>半透明の物（ビームシールド）を描く。不透明物の後。ルートシグネチャを替える</summary>
 	/// <param name="camera">描画に使うカメラ</param>
-	void DrawTransparent(const Camera& camera);
+	void DrawTransparent(const ArcanaEngine::Camera& camera);
 	/// <summary>発光パスに描く物があるかを返す</summary>
 	/// <returns>ビームシールドか羽根が光っていれば true</returns>
 	bool HasBloom() const;
 	/// <summary>発光パスでビームシールドと羽根を描く（本体が見えている間だけ）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="camera">描画に使うカメラ</param>
-	void DrawBloom(DirectXCore* dxCore, const Camera& camera);
+	void DrawBloom(ArcanaEngine::DirectXCore* dxCore, const ArcanaEngine::Camera& camera);
 	/// <summary>ID マスクへ描く（ノイズを機体だけ・機体以外・替えた部分だけにかけるため）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="part">描く部分</param>
-	void DrawIdPass(DirectXCore* dxCore, Part part);
+	void DrawIdPass(ArcanaEngine::DirectXCore* dxCore, Part part);
 
 	/// <summary>飛行ユニットを返す（装備画面が付けていない系統の値も読む）</summary>
 	/// <returns>飛行ユニット。Initialize 前は nullptr</returns>
@@ -91,16 +94,16 @@ private:
 	/// <returns>ビームの盾を付けていて本体が見えていれば true</returns>
 	bool IsShieldBeamShown() const;
 
-	DirectXCore* dxCore_ = nullptr;
-	Object3DManager* object3DManager_ = nullptr;
-	Camera* camera_ = nullptr;
-	AnimatedObject3DInstance* body_ = nullptr;   // 最後に Update で受け取った体（参照のみ）
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::Object3DManager* object3DManager_ = nullptr;
+	ArcanaEngine::Camera* camera_ = nullptr;
+	ArcanaEngine::AnimatedObject3DInstance* body_ = nullptr;   // 最後に Update で受け取った体（参照のみ）
 
-	std::unique_ptr<Object3DInstance> weapon_;
-	std::unique_ptr<Object3DInstance> shield_;
-	std::unique_ptr<BeamShieldRenderer> beamShield_;
-	BoneSocket weaponSocket_;
-	BoneSocket shieldSocket_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> weapon_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> shield_;
+	std::unique_ptr<ArcanaEngine::BeamShieldRenderer> beamShield_;
+	ArcanaEngine::BoneSocket weaponSocket_;
+	ArcanaEngine::BoneSocket shieldSocket_;
 	// Rebuild の時点の定義（付け替えはノイズの山で入れ替えるので、LoadoutState が先に変わっても握りは今のモデルのまま）
 	const MainWeaponDef* weaponDef_ = nullptr;
 	const ShieldDef* shieldDef_ = nullptr;

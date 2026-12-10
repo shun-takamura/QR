@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <string_view>
 
+namespace ArcanaEngine {
+
 namespace Utf8 {
 
 	// これ未満の先頭バイトは 1 バイト（ASCII）
@@ -90,3 +92,5 @@ namespace Utf8 {
 	}
 
 } // namespace Utf8
+
+} // namespace ArcanaEngine

@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <string>
 
+namespace ArcanaEngine {
+
 namespace {
     // 名前の入力欄のバッファの大きさ [byte]
     constexpr int kNameBufferSize = 256;
@@ -120,3 +122,5 @@ void InspectorWindow::OnDraw() {
 
 #endif // DEBUG
 }
+
+} // namespace ArcanaEngine

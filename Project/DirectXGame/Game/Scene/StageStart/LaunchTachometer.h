@@ -1,10 +1,12 @@
 #pragma once
 #include "Cockpit/CockpitScreenBoard.h"
 
+namespace ArcanaEngine {
 class Object3DManager;
 class DirectXCore;
 class SRVManager;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// スラスターの出力のタコメーター（16_StageStart.md §3.2、F5）。2026-10-19 ユーザー決定：SPACE はスラスターの出力で、
@@ -34,7 +36,7 @@ public:
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void Initialize(Object3DManager* object3DManager, DirectXCore* dxCore, SRVManager* srvManager);
+	void Initialize(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager);
 
 	/// <summary>表示の状態を設定する</summary>
 	/// <param name="thrust">出力 0〜1</param>
@@ -48,10 +50,10 @@ public:
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "tachometer"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 

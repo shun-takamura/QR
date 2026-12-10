@@ -30,6 +30,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	/// <summary>装備画面の細かい配置（UI 座標 1600×900 の [px]）・色の濃さ・回る輪の速さ（Hub.json の loadoutScreen.layout）</summary>
 	struct LoadoutLayout {

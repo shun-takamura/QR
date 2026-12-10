@@ -13,6 +13,8 @@
 #include "Vector2.h"
 #include "BillboardMode.h"
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class Camera;
 
@@ -403,3 +405,5 @@ private:
     // t1 に常時バインドする既定マスク（white1x1）。マスク未設定時のフォールバック。
     uint32_t whiteSrvIndex_ = 0;
 };
+
+} // namespace ArcanaEngine

@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// アセットのパスを、pack の中かファイルかに振り分けて読み込む。
 /// シングルトンにする理由：アセットの読み込み元（pack かファイルか）をプロセス全体で 1 つに決めるため。
@@ -167,3 +169,5 @@ private:
 	/// <returns>見つかったら true</returns>
 	bool FindPackEntry(const std::string& path, PackEntry& out) const;
 };
+
+} // namespace ArcanaEngine

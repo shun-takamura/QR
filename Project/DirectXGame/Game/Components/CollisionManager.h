@@ -2,9 +2,11 @@
 
 #include <vector>
 
+namespace ArcanaEngine {
 class IImGuiEditable;
 struct Collider;
 namespace CollisionGeometry { struct WorldData; }
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 球コライダーの登録・判定を一元管理する（シングルトン）。
@@ -21,10 +23,10 @@ public:
 
 	/// <summary>判定の対象に登録する（登録済み・nullptr なら何もしない）</summary>
 	/// <param name="e">登録するエンティティ</param>
-	void Register(IImGuiEditable* e);
+	void Register(ArcanaEngine::IImGuiEditable* e);
 	/// <summary>判定の対象から外す</summary>
 	/// <param name="e">外すエンティティ</param>
-	void Unregister(IImGuiEditable* e);
+	void Unregister(ArcanaEngine::IImGuiEditable* e);
 
 	/// <summary>
 	/// 全ペアの衝突判定を実施。SceneManager から毎フレーム呼ばれる。
@@ -45,7 +47,7 @@ public:
 	/// <param name="c">エンティティのコライダー</param>
 	/// <param name="out">判定の中心・軸の書き込み先</param>
 	/// <returns>取れたら true</returns>
-	static bool GetWorldData(IImGuiEditable* e, const Collider& c, CollisionGeometry::WorldData& out);
+	static bool GetWorldData(ArcanaEngine::IImGuiEditable* e, const ArcanaEngine::Collider& c, ArcanaEngine::CollisionGeometry::WorldData& out);
 
 	//====================
 	// グローバル設定（Debug 用）
@@ -67,6 +69,6 @@ private:
 	CollisionManager(const CollisionManager&) = delete;
 	CollisionManager& operator=(const CollisionManager&) = delete;
 
-	std::vector<IImGuiEditable*> entities_;
+	std::vector<ArcanaEngine::IImGuiEditable*> entities_;
 	bool drawDebugEnabled_ = true;
 };

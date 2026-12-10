@@ -3,6 +3,9 @@
 #include "PepperMacros.h"
 #include "Cloud/CloudLayer.h"
 #include "MathUtility.h"
+
+namespace ArcanaEngine {
+
 namespace {
     // 定数バッファの大きさを 256 バイト境界へ切り上げるためのマスク（256 - 1）
     constexpr int kConstantBufferAlignMask = 255;
@@ -309,3 +312,5 @@ void Skybox::CreateMaterialResource(DirectXCore* dxCore)
     materialData_->padding[1] = 0.0f;
     materialData_->padding[2] = 0.0f;
 }
+
+} // namespace ArcanaEngine

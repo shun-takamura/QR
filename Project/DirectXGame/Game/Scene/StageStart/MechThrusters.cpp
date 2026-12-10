@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 大きさごとのエフェクトの名前の JSON のキー（添字 = MechThrusters::Size の値。Off は書かない）
 	constexpr const char* kEffectKeys[MechThrusters::kSizeCount] = { nullptr, "smallEffect", "mediumEffect", "largeEffect" };

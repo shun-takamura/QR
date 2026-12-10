@@ -8,6 +8,8 @@
 #include "Vector2.h"
 #include <string>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class Camera;
 
@@ -232,3 +234,5 @@ private:
     /// <summary>形状ごとのパラメータからメッシュを再生成（Ring/Cylinder/Helix のみ。他の形状は何もしない）</summary>
     void RegenerateGeometry();
 };
+
+} // namespace ArcanaEngine

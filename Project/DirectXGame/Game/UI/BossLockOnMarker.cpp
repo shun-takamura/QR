@@ -15,6 +15,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 中心を指す三角（下向き＝上に置いた時に中心を指す）と中心の輪。gen_lockon_textures.py で作る
 	constexpr const char* kChevronTexture = "Resources/Textures/lockon_chevron.dds";

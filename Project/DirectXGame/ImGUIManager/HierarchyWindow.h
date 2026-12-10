@@ -3,6 +3,8 @@
 #include "IImGuiEditable.h"
 #include <vector>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class ImGuiManager;
 
@@ -26,3 +28,5 @@ protected:
 private:
     ImGuiManager* manager_;
 };
+
+} // namespace ArcanaEngine

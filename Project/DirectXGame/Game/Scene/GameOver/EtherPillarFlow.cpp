@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 道（高さと半径の並び）に要る点の数
 	constexpr int kMinProfilePoints = 2;

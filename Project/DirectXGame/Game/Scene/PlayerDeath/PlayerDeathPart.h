@@ -7,10 +7,13 @@
 #include <random>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class DirectXCore;
 class JsonValue;
 class AnimatedObject3DInstance;
+} // namespace ArcanaEngine
+
 class EtherStrands;
 
 /// <summary>
@@ -25,7 +28,7 @@ public:
 	virtual void BurnPlayerWings(float seconds) = 0;
 	/// <summary>羽根の関節のワールド位置（焼け落ちの粒子を出す所）を集める。羽根が見えていなければ空</summary>
 	/// <param name="out">位置を追加する先</param>
-	virtual void CollectWingBurnPoints(std::vector<Vector3>& out) = 0;
+	virtual void CollectWingBurnPoints(std::vector<ArcanaEngine::Vector3>& out) = 0;
 	/// <summary>死亡演出を終えたのでゲームオーバー画面へ移る</summary>
 	virtual void FinishPlayerDeath() = 0;
 	/// <summary>自機をいまのフェーズの姿勢（クリップ）へ戻す（プレビューの終わり・途中で打ち切ったとき。ボス戦の膝つきの後始末）</summary>
@@ -72,7 +75,7 @@ public:
 	/// <param name="kind">Rail（シューティング）か Boss（ボス戦）</param>
 	/// <param name="player">自機</param>
 	/// <param name="preview">調整用（終わってもゲームオーバーへ行かず、自機を元に戻す）</param>
-	void Begin(Kind kind, AnimatedObject3DInstance* player, bool preview = false);
+	void Begin(Kind kind, ArcanaEngine::AnimatedObject3DInstance* player, bool preview = false);
 	/// <summary>途中で打ち切って自機を元に戻す（シーク・調整のやり直し）</summary>
 	void Cancel();
 	/// <summary>段階を進め、関節の位置からほどける高さと糸の根元を決める。自機のスケルトンの Update の後に呼ぶ</summary>
@@ -80,13 +83,13 @@ public:
 	void Update(float deltaTime);
 	/// <summary>糸（加算・半透明）を描く。不透明物の後に呼ぶ（PrimitivePipeline に切り替える）</summary>
 	/// <param name="camera">描画に使うカメラ</param>
-	void Draw(Camera* camera);
+	void Draw(ArcanaEngine::Camera* camera);
 	/// <summary>ディゾルブの縁と糸を光らせている間かを返す</summary>
 	/// <returns>光らせていれば true</returns>
 	bool HasBloom() const;
 	/// <summary>発光パスでディゾルブの縁（自機が見えている間）と糸を描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void DrawBloom(DirectXCore* dxCore);
+	void DrawBloom(ArcanaEngine::DirectXCore* dxCore);
 
 	/// <summary>演出の途中かを返す（StagePlay は操作を受け付けず・被弾させない）</summary>
 	/// <returns>Idle 以外なら true</returns>
@@ -103,24 +106,24 @@ public:
 	/// 毎フレーム、元のカメラの姿勢に掛け直す（積み重ならない）。重みは 0 から上がるので始まりは元のカメラのまま
 	/// </summary>
 	/// <param name="camera">元の姿勢を置いたカメラ（書き換える）</param>
-	void ApplyCamera(Camera& camera) const;
+	void ApplyCamera(ArcanaEngine::Camera& camera) const;
 	/// <summary>死亡中のスラスターの大きさを返す（ボス戦だけ。咳き込み→止まる）</summary>
 	/// <param name="out">4 基の大きさの受け取り先</param>
 	/// <returns>false なら StagePlay はいつもどおり動かす</returns>
 	bool GetThrusterSizes(MechThrusters::Sizes& out) const;
 	/// <summary>自機の下地の発光に足す量を返す（StagePlay の ApplyPlayerLook が足す）</summary>
 	/// <returns>エーテルの色 × 光る強さ（Glow で上がり、Unravel で最大、ほかは 0）</returns>
-	Vector3 GetBodyGlow() const;
+	ArcanaEngine::Vector3 GetBodyGlow() const;
 	/// <summary>エーテルの色（仮。19 番 §6）を返す</summary>
 	/// <returns>RGB 0〜1</returns>
-	const Vector3& GetEtherColor() const { return etherColor_; }
+	const ArcanaEngine::Vector3& GetEtherColor() const { return etherColor_; }
 
 	/// <summary>調整値（StagePlay.json の "playerDeath"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値とプレビューの ImGui を表示する</summary>
 	void OnImGui();
 
@@ -147,7 +150,7 @@ private:
 	/// <param name="effectName">エフェクトの名前</param>
 	/// <param name="position">再生する位置（ワールド）</param>
 	/// <returns>エフェクトのハンドル</returns>
-	uint64_t PlayEther(const char* effectName, const Vector3& position) const;
+	uint64_t PlayEther(const char* effectName, const ArcanaEngine::Vector3& position) const;
 	/// <summary>光と昇る粒のエフェクトを止める</summary>
 	void StopEffects();
 	/// <summary>羽根が燃えている間、羽根の関節から焼ける羽根の粒子を出す</summary>
@@ -160,11 +163,11 @@ private:
 	/// <summary>シューティングの死亡中のカメラを掛ける（自機へ寄り、昇る糸を追って見上げる）</summary>
 	/// <param name="camera">元の姿勢を置いたカメラ（書き換える）</param>
 	/// <param name="w">元のカメラからの重み 0〜1</param>
-	void ApplyRailCamera(Camera& camera, float w) const;
+	void ApplyRailCamera(ArcanaEngine::Camera& camera, float w) const;
 	/// <summary>ボス戦の死亡中のカメラを掛ける（自機のまわりを回って正面・低めへ回り込む）</summary>
 	/// <param name="camera">元の姿勢を置いたカメラ（書き換える）</param>
 	/// <param name="w">元のカメラからの重み 0〜1</param>
-	void ApplyBossCamera(Camera& camera, float w) const;
+	void ApplyBossCamera(ArcanaEngine::Camera& camera, float w) const;
 	/// <summary>見上げ：ほどけ始め（Prelude＋Glow の後）から注視点の高さを from から lookTo へ上げる</summary>
 	/// <param name="from">始めの高さ [m]（拡大率を掛ける前）</param>
 	/// <returns>今の高さ [m]（拡大率を掛ける前）</returns>
@@ -178,7 +181,7 @@ private:
 	};
 
 	IPlayerDeathHost* host_ = nullptr;
-	AnimatedObject3DInstance* player_ = nullptr;   // 参照のみ（シーンの動的な一覧 GetDynamicAnimated が持つ）
+	ArcanaEngine::AnimatedObject3DInstance* player_ = nullptr;   // 参照のみ（シーンの動的な一覧 GetDynamicAnimated が持つ）
 	std::unique_ptr<EtherStrands> strands_;
 
 	Kind kind_ = Kind::Rail;
@@ -193,9 +196,9 @@ private:
 	float strandCarry_ = 0.0f;   // 1 フレームに出す本数の端数の繰り越し
 
 	// 関節のワールド位置（毎フレーム取り直す）と親の番号（糸の根元を骨の線分の上から選ぶ）
-	std::vector<Vector3> jointPositions_;
+	std::vector<ArcanaEngine::Vector3> jointPositions_;
 	std::vector<int32_t> jointParents_;
-	std::vector<Vector3> wingPoints_;
+	std::vector<ArcanaEngine::Vector3> wingPoints_;
 	std::array<std::vector<Puff>, MechThrusters::kCount> coughs_;
 	std::mt19937 random_{ 20261021u };
 
@@ -203,7 +206,7 @@ private:
 	uint64_t lightHandle_ = 0;
 
 	// 調整値（長さは体の大きさ 1 のとき。体の拡大率を掛ける）
-	Vector3 etherColor_ = { 0.0f, 0.641f, 1.0f };   // エーテルの水色（19 番 §4.3）。器の液体・HUB の六角形のディゾルブと同じ
+	ArcanaEngine::Vector3 etherColor_ = { 0.0f, 0.641f, 1.0f };   // エーテルの水色（19 番 §4.3）。器の液体・HUB の六角形のディゾルブと同じ
 	float preludeRailSeconds_ = 0.0f;
 	float preludeBossSeconds_ = 2.4f;   // G3：膝つき（クリップ 2.0s）＋うなだれたまま。スラスターの咳き込みもこの間
 	float glowSeconds_ = 0.6f;

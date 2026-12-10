@@ -7,6 +7,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
     // ResetParams で戻す既定値（ぼけない内側の半径・ぼけが強まる幅・最大のぼけ [px]・周辺の暗さ）
     constexpr float kDefaultInnerRadius = 0.35f;
@@ -95,3 +98,5 @@ void PrecisionBlurEffect::SetMaxBlurPx(float px) {
 void PrecisionBlurEffect::SetVignette(float v) {
     vignette_ = std::clamp(v, 0.0f, 1.0f);
 }
+
+} // namespace ArcanaEngine

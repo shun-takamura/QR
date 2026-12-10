@@ -3,7 +3,9 @@
 #include "Vector3.h"
 #include <vector>
 
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ボスの必殺技 GravityOrb の演出（モンスターハンターワールドのムフェト・ジーヴァの流れ）。
@@ -29,32 +31,32 @@ public:
 
 	/// <summary>小さながれきを地面から浮かせ始める（反重力）</summary>
 	/// <param name="center">中心（ボスの真下の地面）</param>
-	void StartDebris(const Vector3& center);
+	void StartDebris(const ArcanaEngine::Vector3& center);
 	/// <summary>浮いているがれきを止める（閃光で吹き飛ぶ）</summary>
 	void StopDebris();
 	/// <summary>球を溜め始める</summary>
 	/// <param name="position">球の位置</param>
-	void StartCharge(const Vector3& position);
+	void StartCharge(const ArcanaEngine::Vector3& position);
 	/// <summary>球を放つ（溜めを止め、落ちる球と光の柱を出し、モノクロ①と閃光）</summary>
 	/// <param name="position">球の位置</param>
-	void Release(const Vector3& position);
+	void Release(const ArcanaEngine::Vector3& position);
 	/// <summary>溜め・落下中の球の位置を動かす</summary>
 	/// <param name="position">球の位置</param>
-	void SetOrbPosition(const Vector3& position);
+	void SetOrbPosition(const ArcanaEngine::Vector3& position);
 	/// <summary>球が着地した瞬間（落ちる球と光の柱を消し、着地のエフェクトだけ出す）</summary>
 	/// <param name="position">着地点</param>
-	void Land(const Vector3& position);
+	void Land(const ArcanaEngine::Vector3& position);
 	/// <summary>着地の小さな爆発の後（モノクロ②と白い閃光）</summary>
 	void ImpactBurst();
 	/// <summary>爆発して画面を白く覆う</summary>
 	/// <param name="position">爆発の中心</param>
-	void Explode(const Vector3& position);
+	void Explode(const ArcanaEngine::Vector3& position);
 	/// <summary>白が晴れた後の火の粉</summary>
 	/// <param name="position">中心</param>
-	void Aftermath(const Vector3& position);
+	void Aftermath(const ArcanaEngine::Vector3& position);
 	/// <summary>盾の岩が着地した土煙</summary>
 	/// <param name="position">盾の岩の位置</param>
-	void RockLanded(const Vector3& position);
+	void RockLanded(const ArcanaEngine::Vector3& position);
 	/// <summary>世界を暗くする／戻す（平行光源の強さ）</summary>
 	/// <param name="dark">暗くするなら true</param>
 	void SetDark(bool dark);
@@ -76,10 +78,10 @@ public:
 
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">"fx" のノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">"fx" のノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui</summary>
 	/// <param name="changed">値を変えたら true にする</param>
 	void OnImGui(bool& changed);
@@ -108,9 +110,9 @@ private:
 	};
 
 	/// <summary>エフェクトを出す（定義が無ければ何もしない）</summary>
-	EffectHandle PlayFx(const char* name, const Vector3& position) const;
+	ArcanaEngine::EffectHandle PlayFx(const char* name, const ArcanaEngine::Vector3& position) const;
 	/// <summary>ループのエフェクトを止める</summary>
-	void StopFx(EffectHandle& handle) const;
+	void StopFx(ArcanaEngine::EffectHandle& handle) const;
 	/// <summary>名前のモノクロの並びを再生する。無ければ release 用／impact 用の既定の並び</summary>
 	void PlayMonochrome(const char* name, bool impact) const;
 	/// <summary>白い閃光を足す</summary>
@@ -118,10 +120,10 @@ private:
 	float FlashAlpha(const Flash& flash) const;
 
 	Tuning tuning_;
-	EffectHandle debris_ = kInvalidEffectHandle;
-	EffectHandle charge_ = kInvalidEffectHandle;
-	EffectHandle orb_ = kInvalidEffectHandle;
-	EffectHandle pillar_ = kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle debris_ = ArcanaEngine::kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle charge_ = ArcanaEngine::kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle orb_ = ArcanaEngine::kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle pillar_ = ArcanaEngine::kInvalidEffectHandle;
 	std::vector<Flash> flashes_;
 
 	// 平行光源の明るさ（暗くし始めたときの値を覚えて戻す）

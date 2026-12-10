@@ -16,6 +16,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 
 	// 自機の新モデル（rig_player_mech.py --body-clips で書き出して cook。StageStartPart と同じもの）

@@ -25,7 +25,7 @@ public:
 	/// <summary>予兆から始める（タイマーを 0 に、自機の方を向く）</summary>
 	/// <param name="entity">ボス（使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void OnEnter([[maybe_unused]] IImGuiEditable* entity, EnemyContext& ctx) override {
+	void OnEnter([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		phase_ = Phase::Telegraph;
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
@@ -35,7 +35,7 @@ public:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">ボス</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void Update(float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update(float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		ctx.billboardToPlayer = true; // 常にプレイヤーを向く（静止ボス）
 		timer_ += dt;
 
@@ -69,16 +69,16 @@ private:
 	/// <summary>ボスの位置から自機へ向けて追尾つきの弾を 1 発撃つ</summary>
 	/// <param name="entity">ボス</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void FireAtPlayer(IImGuiEditable* entity, EnemyContext& ctx) {
+	void FireAtPlayer(ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) {
 		if (!entity || !ctx.player || !ctx.scene) {
 			return;
 		}
-		const Vector3* bp = entity->GetEditableTranslate();
-		const Vector3* pp = ctx.player->GetEditableTranslate();
+		const ArcanaEngine::Vector3* bp = entity->GetEditableTranslate();
+		const ArcanaEngine::Vector3* pp = ctx.player->GetEditableTranslate();
 		if (!bp || !pp) {
 			return;
 		}
-		Vector3 d{ pp->x - bp->x, pp->y - bp->y, pp->z - bp->z };
+		ArcanaEngine::Vector3 d{ pp->x - bp->x, pp->y - bp->y, pp->z - bp->z };
 		const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 		if (len < kNearZeroLength) {
 			return;

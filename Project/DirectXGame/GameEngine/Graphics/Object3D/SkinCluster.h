@@ -8,6 +8,8 @@
 #include <array>
 #include <cstdint>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 struct Skeleton;
 struct ModelData;
@@ -102,3 +104,5 @@ SkinCluster CreateSkinCluster(
 /// <param name="skinCluster">更新する SkinCluster</param>
 /// <param name="skeleton">今の姿勢の骨</param>
 void UpdateSkinCluster(SkinCluster& skinCluster, const Skeleton& skeleton);
+
+} // namespace ArcanaEngine

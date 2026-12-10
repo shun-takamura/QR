@@ -9,7 +9,7 @@ struct LootItemDef {
 	std::string id;           // 集計・必要素材の表が持つ名前（変えない）
 	std::string displayName;  // 画面に出す名前
 	std::string prefab;       // 落ちている間に見せるプレハブ（当たり判定なし）
-	Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f };  // 拾ったときの表示・リザルトの印の色
+	ArcanaEngine::Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f };  // 拾ったときの表示・リザルトの印の色
 	float scale = 0.5f;       // 落ちている間の大きさ
 	float spinSpeed = 3.0f;   // 回る速さ [rad/s]
 	std::string description;  // リザルトの説明欄（"\n" で改行。23_StageClear.md §2）
@@ -90,7 +90,7 @@ public:
 	/// <summary>レア度の色を取得する（Loot.json の rarityColors。1 白 → 2 緑 → 3 青 → 4 紫 → 5 橙）</summary>
 	/// <param name="rarity">レア度（1 から）</param>
 	/// <returns>色。表に無いレア度はレア度 1 の色</returns>
-	Vector4 GetRarityColor(int rarity) const;
+	ArcanaEngine::Vector4 GetRarityColor(int rarity) const;
 
 	/// <summary>Resources/Json/Tuning/Loot.json を読む</summary>
 	/// <returns>読めたら true。ファイルが無い・パースに失敗したら false</returns>
@@ -109,7 +109,7 @@ private:
 	LootTable boss_;
 	LootMotionParams motion_;
 	// レア度の色（添字 = レア度 - 1）。Loot.json の rarityColors で書き換える
-	std::vector<Vector4> rarityColors_ = {
+	std::vector<ArcanaEngine::Vector4> rarityColors_ = {
 		{ 0.92f, 0.92f, 0.92f, 1.0f }, { 0.55f, 0.95f, 0.55f, 1.0f }, { 0.45f, 0.75f, 1.0f, 1.0f },
 		{ 0.8f, 0.55f, 1.0f, 1.0f }, { 1.0f, 0.62f, 0.25f, 1.0f },
 	};

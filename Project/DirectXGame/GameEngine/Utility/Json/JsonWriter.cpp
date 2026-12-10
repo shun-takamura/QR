@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <fstream>
 
+namespace ArcanaEngine {
+
 namespace {
 
 	// これ未満の文字は制御文字として \uXXXX で書く
@@ -186,3 +188,5 @@ bool JsonWriter::WriteFile(const std::string& filePath, const JsonValue& value, 
 	ofs.write(text.data(), static_cast<std::streamsize>(text.size()));
 	return ofs.good();
 }
+
+} // namespace ArcanaEngine

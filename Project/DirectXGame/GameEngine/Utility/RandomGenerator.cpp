@@ -1,5 +1,7 @@
 #include "RandomGenerator.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // 見た目用の生成器の種を作るとき、セッションのシードに混ぜる値（ゲーム用と別の並びにするため。値に意味はない）
     constexpr uint32_t kVisualStreamSalt = 0x9E3779B9u;
@@ -45,3 +47,5 @@ float RandomGenerator::NextVisualFloat(float min, float max) {
 uint32_t RandomGenerator::NextVisualSeed() {
     return static_cast<uint32_t>(visualEngine_());
 }
+
+} // namespace ArcanaEngine

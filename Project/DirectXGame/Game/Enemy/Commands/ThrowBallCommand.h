@@ -18,7 +18,7 @@ public:
 	/// <param name="dt">経過時間 [秒]（時刻は ctx.stageTimeSec で数えるので使わない）</param>
 	/// <param name="entity">CreateBall</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void Update([[maybe_unused]] float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update([[maybe_unused]] float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		ctx.billboardToPlayer = true;
 		if (!entity || !ctx.scene || !ctx.player || ctx.shootIntervalSec <= 0.0f) {
 			return;
@@ -37,7 +37,7 @@ public:
 	/// <summary>出している予兆を消す（逃げ出す時）</summary>
 	/// <param name="entity">敵（使わない）</param>
 	/// <param name="ctx">敵の入力（使わない）</param>
-	void OnExit([[maybe_unused]] IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
+	void OnExit([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
 		notice_.Cancel();
 	}
 

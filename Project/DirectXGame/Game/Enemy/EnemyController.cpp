@@ -1,5 +1,7 @@
 #include "EnemyController.h"
 
+using namespace ArcanaEngine;
+
 void EnemyController::Init(IImGuiEditable* entity, int waveEntryIndex, bool billboardToPlayer,
 	const EnemyWaveParams& params, std::vector<std::unique_ptr<IEnemyCommand>> cmds) {
 	entity_            = entity;

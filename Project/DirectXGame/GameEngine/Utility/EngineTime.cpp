@@ -1,6 +1,8 @@
 #include "EngineTime.h"
 #include "ITimeScaleProvider.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // 現在の供給元（所有はしない。寿命はゲーム側が管理）
     ITimeScaleProvider* g_provider = nullptr;
@@ -17,3 +19,5 @@ namespace EngineTime {
     }
 
 } // namespace EngineTime
+
+} // namespace ArcanaEngine

@@ -6,6 +6,8 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 
+namespace ArcanaEngine {
+
 Animation LoadAnimationFile(const std::string& directoryPath, const std::string& filename)
 {
     Animation animation;  // 今回作るアニメーション
@@ -108,3 +110,5 @@ Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, floa
 
     return (*keyframes.rbegin()).value;
 }
+
+} // namespace ArcanaEngine

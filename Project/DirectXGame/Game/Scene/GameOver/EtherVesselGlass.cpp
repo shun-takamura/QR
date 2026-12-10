@@ -11,6 +11,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/EtherVesselGlass.json";
 	// G4 の gen_ether_vessel.py が書く寸法（手で直さない）

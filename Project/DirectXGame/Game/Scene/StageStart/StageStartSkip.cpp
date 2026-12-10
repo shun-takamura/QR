@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// Vector2 の JSON 配列に要る要素の数
 	constexpr int kVector2ComponentCount = 2;

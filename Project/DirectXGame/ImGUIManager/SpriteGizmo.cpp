@@ -2,6 +2,8 @@
 #include "IImGuiEditable.h"
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
     // Y 軸のハンドルの番号（0=中心, 1=X の次）
     constexpr int kHandleAxisY = 2;
@@ -120,3 +122,5 @@ void SpriteGizmo::Draw(IImGuiEditable* selected,
         }
     }
 }
+
+} // namespace ArcanaEngine

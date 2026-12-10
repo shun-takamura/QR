@@ -18,6 +18,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 時間の長さの下限 [秒]（これ以下ならすぐ終わったものとして扱う）
 	constexpr float kMinSeconds = 1e-3f;

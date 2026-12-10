@@ -19,7 +19,7 @@ class IBossState;
 struct BossMeleeParams {
 	float activeDuration = 0.25f; // 判定が出ている時間 [秒]（腕で薙ぐ時は薙ぐ時間以上に延ばす）
 	float recoverTime = 0.5f;     // 硬直 [秒]
-	Vector3 hitLocalOffset = { 0.0f, 0.0f, 4.0f }; // 判定のアンカーからの前方オフセット（間合い）
+	ArcanaEngine::Vector3 hitLocalOffset = { 0.0f, 0.0f, 4.0f }; // 判定のアンカーからの前方オフセット（間合い）
 
 	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
 	/// <param name="v">JsonTuning::Reader か Writer</param>
@@ -76,7 +76,7 @@ struct BossChargeParams {
 	float dashDuration = 0.6f;                      // 突進の時間 [秒]
 	float overshoot = 6.0f;                         // プレイヤー位置からさらに進む距離 [m]
 	float recoverTime = 0.8f;                       // 硬直 [秒]
-	Vector3 hitLocalOffset = { 0.0f, -1.6f, 1.5f }; // 判定の位置（胴の中心は脚の分だけ高い＝地面から 3.4m なので、自機の胸の高さまで下げる）
+	ArcanaEngine::Vector3 hitLocalOffset = { 0.0f, -1.6f, 1.5f }; // 判定の位置（胴の中心は脚の分だけ高い＝地面から 3.4m なので、自機の胸の高さまで下げる）
 
 	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
 	/// <param name="v">JsonTuning::Reader か Writer</param>
@@ -246,7 +246,7 @@ struct BossBrain {
 	bool  standDown      = false;    // true の間は次の行動を選ばない（自機の死亡演出の間。19 番 G3）
 	int   gravityOrbUses = 0;        // 必殺技 GravityOrb の HP のしきい値をいくつ使ったか
 	// 行動の抽選用。種はゲーム用の乱数からもらう（同じシードなら同じ行動の並びになり、リプレイで再現できる）
-	std::mt19937 rng{ RandomGenerator::GetInstance()->NextSeed() };
+	std::mt19937 rng{ ArcanaEngine::RandomGenerator::GetInstance()->NextSeed() };
 
 	// 選び方の調整値（BossAttack.json）
 	BossTuning tuning;
@@ -258,16 +258,16 @@ struct BossBrain {
 /// </summary>
 struct BossStateContext {
 	BossBrain*      brain  = nullptr; // 状態をまたぐ共有データ（BossStateMachine が持つ）
-	IImGuiEditable* boss   = nullptr;
-	IImGuiEditable* player = nullptr;
+	ArcanaEngine::IImGuiEditable* boss   = nullptr;
+	ArcanaEngine::IImGuiEditable* player = nullptr;
 	GameScene*      scene  = nullptr;
 	bool billboardToPlayer = true; // out: プレイヤー方向を向くか（ビルボード制御）
 
 	// out: ボス本体に重ねる色（rgb）と重み（a、0 で元の色）。予兆の点滅に使う。毎フレーム 0 から始まる
-	Vector4 tint{ 0.0f, 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector4 tint{ 0.0f, 0.0f, 0.0f, 0.0f };
 
 	// アリーナ（突進/跳躍の着地点をこの円内へ収める）。radius <= 0 なら制限なし
-	Vector3 arenaCenter{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 arenaCenter{ 0.0f, 0.0f, 0.0f };
 	float   arenaRadius = 0.0f;
 
 	// 手足（無ければ null）。攻撃は腕の構えを指示し、近接の判定は拳に付ける
@@ -275,9 +275,9 @@ struct BossStateContext {
 };
 
 // 予兆の点滅色：弾幕系（撃つ攻撃）は黄
-inline constexpr Vector3 kBossBarrageTelegraphTint{ 1.0f, 0.9f, 0.2f };
+inline constexpr ArcanaEngine::Vector3 kBossBarrageTelegraphTint{ 1.0f, 0.9f, 0.2f };
 // 予兆の点滅色：近接系（体で来る攻撃）は白
-inline constexpr Vector3 kBossMeleeTelegraphTint{ 1.0f, 1.0f, 1.0f };
+inline constexpr ArcanaEngine::Vector3 kBossMeleeTelegraphTint{ 1.0f, 1.0f, 1.0f };
 
 /// <summary>
 /// 予兆の点滅色を ctx.tint へ書く。溜めの終わりに近づくほど濃く・速く点滅させ、「もうすぐ来る」を伝える
@@ -286,7 +286,7 @@ inline constexpr Vector3 kBossMeleeTelegraphTint{ 1.0f, 1.0f, 1.0f };
 /// <param name="color">点滅させる色（rgb）</param>
 /// <param name="timer">溜めの経過時間 [秒]</param>
 /// <param name="duration">溜めの全体の長さ [秒]</param>
-inline void SetBossTelegraphTint(BossStateContext& ctx, const Vector3& color, float timer, float duration) {
+inline void SetBossTelegraphTint(BossStateContext& ctx, const ArcanaEngine::Vector3& color, float timer, float duration) {
 	// これより短い溜めは最初から溜め終わりとみなす [秒]
 	constexpr float kMinDuration = 1e-4f;
 	// 溜めの始めの点滅の速さ [回/秒]
@@ -299,7 +299,7 @@ inline void SetBossTelegraphTint(BossStateContext& ctx, const Vector3& color, fl
 	constexpr float kAlphaAdd = 0.65f;
 	const float t = (duration > kMinDuration) ? (std::min)(timer / duration, 1.0f) : 1.0f;
 	const float freqHz = kBlinkStartHz + kBlinkAddHz * t;
-	const float blink = 0.5f + 0.5f * std::cos(kTwoPi * freqHz * timer);
+	const float blink = 0.5f + 0.5f * std::cos(ArcanaEngine::kTwoPi * freqHz * timer);
 	ctx.tint = { color.x, color.y, color.z, (kAlphaStart + kAlphaAdd * t) * blink };
 }
 
@@ -307,7 +307,7 @@ inline void SetBossTelegraphTint(BossStateContext& ctx, const Vector3& color, fl
 /// <param name="ctx">アリーナの中心と半径を持つコンテキスト</param>
 /// <param name="p">収める位置（円の外なら円周上へ書き換える）</param>
 /// <param name="margin">円の縁から内側へ空ける幅 [m]</param>
-inline void ClampToBossArena(const BossStateContext& ctx, Vector3& p, float margin = 2.0f) {
+inline void ClampToBossArena(const BossStateContext& ctx, ArcanaEngine::Vector3& p, float margin = 2.0f) {
 	// これより中心に近いときは収めない（向きが決まらない）[m]
 	constexpr float kNearZeroDistance = 1e-4f;
 	if (ctx.arenaRadius <= 0.0f) {
@@ -402,7 +402,7 @@ protected:
 /// ボス中心は地面より高いので、水平に撃つと地上のプレイヤーの頭上を抜ける。pitch を全弾に掛けて揃える。
 /// </summary>
 struct BossAimInfo {
-	Vector3 origin{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 origin{ 0.0f, 0.0f, 0.0f };
 	float yaw = 0.0f;
 	float pitch = 0.0f;
 	float distXZ = 0.0f;
@@ -418,8 +418,8 @@ inline BossAimInfo ComputeBossAim(const BossStateContext& ctx, float targetHeigh
 	if (!ctx.boss || !ctx.player) {
 		return info;
 	}
-	const Vector3* bp = ctx.boss->GetEditableTranslate();
-	const Vector3* pp = ctx.player->GetEditableTranslate();
+	const ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate();
+	const ArcanaEngine::Vector3* pp = ctx.player->GetEditableTranslate();
 	if (!bp || !pp) {
 		return info;
 	}
@@ -437,7 +437,7 @@ inline BossAimInfo ComputeBossAim(const BossStateContext& ctx, float targetHeigh
 /// <param name="yaw">水平方位 [ラジアン]（+Z 基準・右回り）</param>
 /// <param name="pitch">仰角 [ラジアン]（上向き正）</param>
 /// <returns>単位方向ベクトル</returns>
-inline Vector3 BossDirFromYawPitch(float yaw, float pitch) {
+inline ArcanaEngine::Vector3 BossDirFromYawPitch(float yaw, float pitch) {
 	const float cp = std::cos(pitch);
 	return { cp * std::sin(yaw), std::sin(pitch), cp * std::cos(yaw) };
 }
@@ -451,30 +451,30 @@ inline Vector3 BossDirFromYawPitch(float yaw, float pitch) {
 /// <param name="ctx">ボスと自機を持つコンテキスト（自機が無ければ forward は +Z）</param>
 /// <param name="localOffset">右/上/前のローカルオフセット [m]</param>
 /// <returns>アンカーのワールド位置</returns>
-inline Vector3 ResolveBossHitAnchor(const BossStateContext& ctx, const Vector3& localOffset) {
+inline ArcanaEngine::Vector3 ResolveBossHitAnchor(const BossStateContext& ctx, const ArcanaEngine::Vector3& localOffset) {
 	// これより短い水平距離では向きを決めない（+Z のまま）[m]
 	constexpr float kNearZeroLength = 1e-4f;
-	Vector3 origin{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 origin{ 0.0f, 0.0f, 0.0f };
 	if (ctx.boss) {
-		if (const Vector3* bp = ctx.boss->GetEditableTranslate()) {
+		if (const ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate()) {
 			origin = *bp;
 		}
 	}
 
-	Vector3 fwd{ 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector3 fwd{ 0.0f, 0.0f, 1.0f };
 	if (ctx.boss && ctx.player) {
-		const Vector3* bp = ctx.boss->GetEditableTranslate();
-		const Vector3* pp = ctx.player->GetEditableTranslate();
+		const ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate();
+		const ArcanaEngine::Vector3* pp = ctx.player->GetEditableTranslate();
 		if (bp && pp) {
-			Vector3 d{ pp->x - bp->x, 0.0f, pp->z - bp->z };
+			ArcanaEngine::Vector3 d{ pp->x - bp->x, 0.0f, pp->z - bp->z };
 			const float len = std::sqrt(d.x * d.x + d.z * d.z);
 			if (len > kNearZeroLength) {
 				fwd = { d.x / len, 0.0f, d.z / len };
 			}
 		}
 	}
-	constexpr Vector3 kWorldUp{ 0.0f, 1.0f, 0.0f };
-	const Vector3 right{ kWorldUp.y * fwd.z - kWorldUp.z * fwd.y, kWorldUp.z * fwd.x - kWorldUp.x * fwd.z, kWorldUp.x * fwd.y - kWorldUp.y * fwd.x };
+	constexpr ArcanaEngine::Vector3 kWorldUp{ 0.0f, 1.0f, 0.0f };
+	const ArcanaEngine::Vector3 right{ kWorldUp.y * fwd.z - kWorldUp.z * fwd.y, kWorldUp.z * fwd.x - kWorldUp.x * fwd.z, kWorldUp.x * fwd.y - kWorldUp.y * fwd.x };
 
 	return {
 		origin.x + right.x * localOffset.x + kWorldUp.x * localOffset.y + fwd.x * localOffset.z,

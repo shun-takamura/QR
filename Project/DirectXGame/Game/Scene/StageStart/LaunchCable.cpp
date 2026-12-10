@@ -15,6 +15,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 長さがこれ以下のベクトルは向きを決めない
 	constexpr float kMinNormalizeLength = 1e-6f;

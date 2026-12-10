@@ -2,6 +2,8 @@
 #include "IImGuiWindow.h"
 #include "../debug/LogBuffer.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ログ表示ウィンドウ
 /// </summary>
@@ -71,3 +73,5 @@ private:
 
     bool autoScroll_;
 };
+
+} // namespace ArcanaEngine

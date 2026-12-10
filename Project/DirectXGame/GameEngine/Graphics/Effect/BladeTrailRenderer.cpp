@@ -14,6 +14,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	enum RootParam : UINT {
 		kRootTransform = 0, // VS b0
@@ -298,3 +300,5 @@ bool BladeTrailRenderer::EditAppearance(BladeTrailAppearance& a)
 #endif
 	return changed;
 }
+
+} // namespace ArcanaEngine

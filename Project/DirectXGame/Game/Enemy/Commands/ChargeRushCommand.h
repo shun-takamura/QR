@@ -30,7 +30,7 @@ public:
 	/// <summary>スプラインの終端待ち（Approach）から始める</summary>
 	/// <param name="entity">敵（使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void OnEnter(IImGuiEditable* entity, EnemyContext& ctx) override {
+	void OnEnter(ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		phase_        = Phase::Approach;
 		chargeTimer_  = 0.0f;
 		rushTraveled_ = 0.0f;
@@ -43,7 +43,7 @@ public:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">敵</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先（切り離し・自由移動・接触ダメージを書く）</param>
-	void Update(float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update(float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		// Approach: スプライン終端に到達するまで待機
 		if (phase_ == Phase::Approach) {
 			ctx.billboardToPlayer = true;
@@ -59,10 +59,10 @@ public:
 			ctx.billboardToPlayer = true;
 			// 完了時の突進方向をプレイヤー方向で固定
 			if (entity && ctx.player) {
-				Vector3* pos  = entity->GetEditableTranslate();
-				Vector3* ppos = ctx.player->GetEditableTranslate();
+				ArcanaEngine::Vector3* pos  = entity->GetEditableTranslate();
+				ArcanaEngine::Vector3* ppos = ctx.player->GetEditableTranslate();
 				if (pos && ppos) {
-					Vector3 d{ ppos->x - pos->x, ppos->y - pos->y, ppos->z - pos->z };
+					ArcanaEngine::Vector3 d{ ppos->x - pos->x, ppos->y - pos->y, ppos->z - pos->z };
 					const float len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 					if (len > kNearZeroLength) {
 						rushDir_ = { d.x / len, d.y / len, d.z / len };
@@ -98,7 +98,7 @@ private:
 	/// <summary>口（頭骨と顎）を開く・閉じる目標を書く（動かすのは EnemyRigPart）</summary>
 	/// <param name="entity">Rusher のコア</param>
 	/// <param name="open">開くなら true</param>
-	static void SetMouthOpen(IImGuiEditable* entity, bool open) {
+	static void SetMouthOpen(ArcanaEngine::IImGuiEditable* entity, bool open) {
 		if (entity) {
 			Gameplay::Of(entity).GetRigState().openTarget = open ? 1.0f : 0.0f;
 		}
@@ -112,5 +112,5 @@ private:
 	float   rushSpeed_      = 55.0f;
 	float   rushMaxDistance_ = 120.0f;
 	float   rushTraveled_   = 0.0f;
-	Vector3 rushDir_{ 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector3 rushDir_{ 0.0f, 0.0f, 1.0f };
 };

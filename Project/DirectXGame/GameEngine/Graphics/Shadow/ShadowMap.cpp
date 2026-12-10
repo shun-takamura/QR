@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
     // シャドウの深度バイアス（深度の整数単位）と、斜面に応じたバイアス
     constexpr INT kDepthBias = 5000;
@@ -385,3 +387,5 @@ void ShadowMap::OnImGui()
     }
 #endif
 }
+
+} // namespace ArcanaEngine

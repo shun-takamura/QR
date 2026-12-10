@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <string_view>
 
+using namespace ArcanaEngine;
+
 using LoadoutUi::Format;
 using LoadoutUi::kPercentScale;
 

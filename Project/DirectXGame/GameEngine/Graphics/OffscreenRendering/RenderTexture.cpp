@@ -2,6 +2,8 @@
 #include "DirectXCore.h"
 #include "SRVManager.h"
 
+namespace ArcanaEngine {
+
 void RenderTexture::Initialize(
 	DirectXCore* dxCore,
 	SRVManager* srvManager,
@@ -213,3 +215,5 @@ void RenderTexture::Finalize()
 	resource_.Reset();
 	rtvHeap_.Reset();
 }
+
+} // namespace ArcanaEngine

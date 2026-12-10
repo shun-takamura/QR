@@ -10,6 +10,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/EtherState.json";
 	// 純度の刻み（0.1 単位）

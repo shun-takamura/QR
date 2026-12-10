@@ -3,6 +3,8 @@
 #include <vector>
 #include <mutex>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ログメッセージを保持するバッファクラス（シングルトン）
 /// シングルトンにする理由：ログを 1 つのバッファに集め、ImGui の Console ウィンドウで見られるようにするため。
@@ -64,3 +66,5 @@ private:
 
     std::string GetCurrentTimestamp() const;
 };
+
+} // namespace ArcanaEngine

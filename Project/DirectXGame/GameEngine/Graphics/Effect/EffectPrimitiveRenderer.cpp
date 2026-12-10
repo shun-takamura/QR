@@ -5,6 +5,8 @@
 #include "RandomGenerator.h"
 #include <format>
 
+namespace ArcanaEngine {
+
 namespace {
     // 種 0（毎回違う形）の雷は、この数の形を作って共有し、出すたびにどれかを選ぶ
     // （弾の尾が 1 発で 20 本の雷を作り、1 本ごとに頂点バッファを作って重かった。2026-12-09）
@@ -171,3 +173,5 @@ void EffectPrimitiveRenderer::DrawDistortionPassPreview() {
     }
     mesh_.DrawDistortionPassPreview(distortionTextureSrvIndex_);
 }
+
+} // namespace ArcanaEngine

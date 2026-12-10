@@ -8,6 +8,8 @@
 #include <mutex>
 #include <filesystem>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class ImGuiManager;
 class Scene;
@@ -182,3 +184,5 @@ private:
     /// <summary>自動保存の差分基準を現在のシーン内容に合わせる（読込直後に呼び、読込を編集と誤検出しない）。</summary>
     void ResetSceneContentBaseline();
 };
+
+} // namespace ArcanaEngine

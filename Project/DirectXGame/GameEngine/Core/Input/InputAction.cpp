@@ -4,6 +4,8 @@
 #include "MouseInput.h"
 #include "ControllerInput.h"
 
+namespace ArcanaEngine {
+
 const InputActionMap::Slots InputActionMap::kEmptySlots{};
 
 namespace {
@@ -437,3 +439,5 @@ InputPromptLabel InputActionMap::GetActionPrompt(int actionId, InputDeviceKind k
 InputPromptLabel InputActionMap::GetActionPrompt(int actionId) const {
 	return GetActionPrompt(actionId, GetLastDevice());
 }
+
+} // namespace ArcanaEngine

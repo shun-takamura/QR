@@ -1,6 +1,8 @@
 #include "ModelManager.h"
 #include <thread>
 
+namespace ArcanaEngine {
+
 void ModelManager::Initialize(DirectXCore* dxCore)
 {
 	modelCore_ = std::make_unique<ModelCore>();
@@ -213,3 +215,5 @@ void ModelManager::FlushGPUUpload(DirectXCore* dxCore, int maxItems)
 		}
 	}
 }
+
+} // namespace ArcanaEngine

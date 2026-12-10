@@ -6,6 +6,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 機体の方（−Z）を向く yaw [度]
 	constexpr float kFaceMechYawDegrees = 180.0f;

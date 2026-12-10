@@ -11,6 +11,8 @@
 
 #include <string_view>
 
+using namespace ArcanaEngine;
+
 namespace {
     // シーン名と作り方の組
     struct SceneEntry {

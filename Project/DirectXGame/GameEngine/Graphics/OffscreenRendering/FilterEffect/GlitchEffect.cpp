@@ -9,6 +9,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ずれ方が変わる間隔の下限 [s]（0 で割らないため）
 	constexpr float kMinJitterInterval = 0.001f;
@@ -106,3 +109,5 @@ uint32_t GlitchEffect::GetMaskTextureSRVIndex() const
 {
 	return idMaskRT_ ? idMaskRT_->GetSRVIndex() : 0u;
 }
+
+} // namespace ArcanaEngine

@@ -17,6 +17,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 色の 1 成分の最大値（0〜255）
 	constexpr int kColorChannelMax = 255;

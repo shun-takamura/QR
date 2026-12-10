@@ -6,6 +6,8 @@
 
 #include "PhysicalBinding.h"
 
+namespace ArcanaEngine {
+
 class KeyboardInput;
 class MouseInput;
 class ControllerInput;
@@ -218,3 +220,5 @@ private:
 	bool prevLeftTriggerOn_ = false;   // 前フレームに左トリガーがデッドゾーンを超えていたか
 	bool prevRightTriggerOn_ = false;  // 前フレームに右トリガーがデッドゾーンを超えていたか
 };
+
+} // namespace ArcanaEngine

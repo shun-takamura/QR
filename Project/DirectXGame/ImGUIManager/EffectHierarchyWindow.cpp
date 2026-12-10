@@ -4,6 +4,8 @@
 #include "Effect/EffectComponentEditable.h"
 #include "imgui.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // ウィンドウの初めの大きさ [px]
     constexpr int kInitialWidth = 260;
@@ -83,3 +85,5 @@ void EffectHierarchyWindow::OnDraw() {
     drawGroup("Ribbons",    EffectComponentEditable::Kind::Ribbon);
 #endif
 }
+
+} // namespace ArcanaEngine

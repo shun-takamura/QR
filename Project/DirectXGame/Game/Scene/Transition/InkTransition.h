@@ -14,7 +14,7 @@
 class InkTransition : public BaseTransition {
 public:
 	struct Settings {
-		Vector2 dropCenter = { 0.5f, 0.45f };  // 雫が落ちる点（画面 UV）
+		ArcanaEngine::Vector2 dropCenter = { 0.5f, 0.45f };  // 雫が落ちる点（画面 UV）
 		float dropTime = 0.25f;                // 着水までの秒数
 		float spreadTime = 1.9f;               // 着水から真っ黒になるまでの秒数
 		float spreadEase = 2.2f;               // 広がりの緩急（大きいほど最初に速く広がって後で粘る）
@@ -33,7 +33,7 @@ public:
 		float wispAmount = 0.8f;               // 縁のちぎれの強さ
 		float edgeWidth = 0.18f;               // 濃い芯から縁までの幅（半径に対する割合）
 		float flowSpeed = 0.06f;               // ノイズの流れる速さ（墨が水中でうごめく）
-		Vector3 thinColor = { 0.10f, 0.12f, 0.18f }; // 薄い所の色（少し青みのある墨色）
+		ArcanaEngine::Vector3 thinColor = { 0.10f, 0.12f, 0.18f }; // 薄い所の色（少し青みのある墨色）
 
 		// 墨の中の濃淡（初めは濃い所と薄い所が混ざり、だんだん真っ黒が増える）
 		float toneScale = 3.0f;                // 濃淡の模様の大きさ（大きいほど細かい）
@@ -103,10 +103,10 @@ public:
 
 	/// <summary>調整値を JSON から読む（Resources/Json/Tuning/Transition.json の GetName() の欄）</summary>
 	/// <param name="json">このトランジションの欄</param>
-	void LoadTuning(const JsonValue& json) override;
+	void LoadTuning(const ArcanaEngine::JsonValue& json) override;
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="json">書き込み先（このトランジションの欄）</param>
-	void SaveTuning(JsonValue& json) const override;
+	void SaveTuning(ArcanaEngine::JsonValue& json) const override;
 
 protected:
 	/// <summary>墨の進みと開く側の濃さを戻し、水面を平らにする</summary>
@@ -130,7 +130,7 @@ private:
 	// InkTransition.PS.hlsl の InkParams と 1:1（144 バイト）
 	struct ParamsForGPU {
 		ScreenWaterSurface::ConstantsForGPU water;
-		Vector2 dropCenter;
+		ArcanaEngine::Vector2 dropCenter;
 		float inkRadius;       // 墨の半径（画面の幅に対する割合）。着水前は負
 		float edgeSoftness;
 		float coverage;        // 1 なら全面黒（取り込んだ画面を読まない）
@@ -149,7 +149,7 @@ private:
 		float flowSpeed;
 		float shadowStrength;
 		float padding0;
-		Vector3 thinColor;
+		ArcanaEngine::Vector3 thinColor;
 		float padding1;
 		float toneScale;
 		float toneMin;

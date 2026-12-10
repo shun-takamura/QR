@@ -4,6 +4,8 @@
 #include "Json/JsonVector.h"
 #include "Json/JsonTuningIO.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Loot.json";
 	// レア度の上限

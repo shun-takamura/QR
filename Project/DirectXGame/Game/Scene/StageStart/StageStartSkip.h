@@ -2,7 +2,9 @@
 #include "Vector2.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
 class InputActionMap;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// スタート演出のスキップ（16_StageStart.md、F5）。2026-10-19 ユーザー決定：
@@ -38,7 +40,7 @@ public:
 	bool IsDone() const { return done_; }
 	/// <summary>案内に出すキーを引く入力アクションを渡す（最後に使った機器に合わせて表示が変わる）</summary>
 	/// <param name="actions">入力アクション（nullptr ならキーの名前を出さない）</param>
-	void SetActionMap(const InputActionMap* actions) { actions_ = actions; }
+	void SetActionMap(const ArcanaEngine::InputActionMap* actions) { actions_ = actions; }
 
 	/// <summary>画面の右上に UI を積む（TextRenderer。Flush はシーン）</summary>
 	/// <param name="screenWidth">画面の幅 [px]</param>
@@ -51,16 +53,16 @@ private:
 	float held_ = 0.0f;
 	bool done_ = false;
 	bool pressed_ = false;   // 今押している（UI の切り替え）
-	const InputActionMap* actions_ = nullptr;   // 案内のキーの名前を引く（持ち主は InputManager）
+	const ArcanaEngine::InputActionMap* actions_ = nullptr;   // 案内のキーの名前を引く（持ち主は InputManager）
 
 	// 調整値
 	float holdSeconds_ = 1.5f;
-	Vector2 margin_ = { 28.0f, 24.0f };       // 画面の右上からの余白 [px]（右端にそろえる）
+	ArcanaEngine::Vector2 margin_ = { 28.0f, 24.0f };       // 画面の右上からの余白 [px]（右端にそろえる）
 	float textScale_ = 0.75f;
 	float outline_ = 2.0f;                    // 黒の縁取りの太さ
 	float ringRadius_ = 15.0f;                // 円形のゲージの半径 [px]
 	int ringSegments_ = 28;
 	float ringDot_ = 4.0f;                    // ゲージの四角の大きさ [px]
-	Vector4 color_ = { 1.0f, 1.0f, 1.0f, 1.0f };
-	Vector4 outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector4 color_ = { 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 outlineColor_ = { 0.0f, 0.0f, 0.0f, 1.0f };
 };

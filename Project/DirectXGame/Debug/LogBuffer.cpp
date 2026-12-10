@@ -3,6 +3,8 @@
 #include <iomanip>
 #include <sstream>
 
+namespace ArcanaEngine {
+
 namespace {
     // 1 秒のミリ秒の数
     constexpr int kMillisecondsPerSecond = 1000;
@@ -51,3 +53,5 @@ std::string LogBuffer::GetCurrentTimestamp() const {
 
     return oss.str();
 }
+
+} // namespace ArcanaEngine

@@ -16,6 +16,8 @@
 #include <unordered_map>
 #include <utility>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 索引の格子の 1 マスの大きさ（ローカルの XZ）[m]。谷の岩・壁の三角形が 1〜4 マスに収まるくらい
 	constexpr float kCellSize = 8.0f;

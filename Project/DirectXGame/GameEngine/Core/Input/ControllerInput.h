@@ -3,6 +3,8 @@
 #include <Windows.h>
 #include <XInput.h>
 
+namespace ArcanaEngine {
+
 #pragma comment(lib,"xinput.lib")
 
 /// <summary>
@@ -212,3 +214,5 @@ private:
 	float leftTrigger_ = 0.0f;      // 左トリガー（補正済み、0.0~1.0）
 	float rightTrigger_ = 0.0f;     // 右トリガー（補正済み、0.0~1.0）
 };
+
+} // namespace ArcanaEngine

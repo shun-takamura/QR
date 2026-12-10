@@ -2,6 +2,8 @@
 #include "BaseFilterEffect.h"
 #include "Matrix4x4.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// Depth + Normal-from-depth 併用アウトラインエフェクト
 /// 深度値の差からシルエットエッジを、深度から再構築した法線の差から折れ目エッジを取り、合成する
@@ -84,3 +86,5 @@ private:
 	float depthThreshold_ = 0.0f;
 	float normalThreshold_ = 0.0f;
 };
+
+} // namespace ArcanaEngine

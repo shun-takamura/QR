@@ -27,6 +27,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// カメラの位置の既定（後ろへ下げる距離）[m]
 	constexpr float kDefaultCameraZ = 10.0f;

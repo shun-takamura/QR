@@ -4,6 +4,8 @@
 #include "Effect/EffectDef.h"                // EffectRibbonMode
 #include "imgui.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // ウィンドウの初めの大きさ [px]
     constexpr int kInitialWidth = 180;
@@ -84,3 +86,5 @@ void EffectPaletteWindow::OnDraw() {
     ribbonSource("Beam (ビーム)",  EffectRibbonMode::Beam);
 #endif
 }
+
+} // namespace ArcanaEngine

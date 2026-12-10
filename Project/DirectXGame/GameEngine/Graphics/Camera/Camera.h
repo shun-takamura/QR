@@ -4,6 +4,8 @@
 #include"MathUtility.h"
 #include"WindowsApplication.h"
 
+namespace ArcanaEngine {
+
 class Camera
 {
 	Transform transform_;
@@ -142,3 +144,4 @@ public:
 	float GetFarClip() const      { return farClip_; }
 };
 
+} // namespace ArcanaEngine

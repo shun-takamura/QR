@@ -11,6 +11,8 @@
 #include <format>
 #include <fstream>
 
+namespace ArcanaEngine {
+
 namespace TextureLoadBenchmark {
 
 std::vector<std::string> LoadOrCreateList(const std::string& listPath) {
@@ -131,3 +133,5 @@ LoadProfiler::BenchResult Run(DirectXCore* dxCore, const std::vector<std::string
 }
 
 } // namespace TextureLoadBenchmark
+
+} // namespace ArcanaEngine

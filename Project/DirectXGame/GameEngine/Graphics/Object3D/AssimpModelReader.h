@@ -5,6 +5,9 @@
 struct aiNode;
 struct aiMesh;
 struct aiScene;
+
+namespace ArcanaEngine {
+
 struct Node;
 struct ModelData;
 struct MaterialData;
@@ -33,3 +36,5 @@ namespace AssimpModelReader {
 	/// <param name="out">パスを入れる先</param>
 	void ReadDiffuseTexture(const aiScene* scene, const std::string& modelFilePath, MaterialData& out);
 }
+
+} // namespace ArcanaEngine

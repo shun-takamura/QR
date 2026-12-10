@@ -3,6 +3,8 @@
 
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
 	// 平面の法線の長さがこれ以下なら正規化しない（0 で割らない）
 	constexpr float kMinPlaneNormalLength = 1e-8f;
@@ -52,3 +54,5 @@ float Frustum::SignedDistance(PlaneIndex index, const Vector3& point) const {
 	const Plane& p = planes_[index];
 	return Dot(p.normal, point) + p.d;
 }
+
+} // namespace ArcanaEngine

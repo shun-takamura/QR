@@ -2,6 +2,8 @@
 #include "WindowsApplication.h"
 #include <cassert>
 
+namespace ArcanaEngine {
+
 namespace {
 	// DirectInput のボタン状態で「押されている」を表すビット
 	constexpr int kButtonPressedBit = 0x80;
@@ -208,3 +210,5 @@ bool MouseInput::IsButtonReleased(Button button) const {
 	return ((currentState_.rgbButtons[index] & kButtonPressedBit) == 0) &&
 		((previousState_.rgbButtons[index] & kButtonPressedBit) != 0);
 }
+
+} // namespace ArcanaEngine

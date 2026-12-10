@@ -36,19 +36,19 @@ struct SceneEntityDesc {
 	std::string prefabName;
 
 	// 3D 共通のトランスフォーム
-	Vector3 scale{ 1.0f, 1.0f, 1.0f };
-	Vector3 rotate{};
-	Vector3 translate{};
+	ArcanaEngine::Vector3 scale{ 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3 rotate{};
+	ArcanaEngine::Vector3 translate{};
 
 	// Primitive
 	int         primitiveType = 0;
 	std::string texture;
 
 	// Sprite
-	Vector2 spritePos{};
+	ArcanaEngine::Vector2 spritePos{};
 
 	// Spline
-	std::vector<Vector3> points;
+	std::vector<ArcanaEngine::Vector3> points;
 };
 
 /// <summary>シーン 1 枚分の記述。</summary>

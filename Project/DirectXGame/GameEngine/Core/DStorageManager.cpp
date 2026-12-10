@@ -4,6 +4,8 @@
 #include <cassert>
 #include <filesystem>
 
+namespace ArcanaEngine {
+
 namespace {
 	// DirectStorage のステージングバッファの大きさ [byte]（256MB。8K cubemap を 1 回で通すため）
 	constexpr int kStagingBufferSizeBytes = 256 * 1024 * 1024;
@@ -299,3 +301,5 @@ void DStorageManager::EndBatchAndWait()
 	inBatch_ = false;
 	SubmitAndWait();
 }
+
+} // namespace ArcanaEngine

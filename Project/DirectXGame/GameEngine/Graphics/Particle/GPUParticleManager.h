@@ -16,6 +16,8 @@
 #include <utility>
 #include <array>
 
+namespace ArcanaEngine {
+
 struct Material;
 
 class Camera;
@@ -639,3 +641,5 @@ private:
     /// <param name="after">遷移後の状態</param>
     void TransitionParticle(GPUParticleGroup& g, D3D12_RESOURCE_STATES before, D3D12_RESOURCE_STATES after);
 };
+
+} // namespace ArcanaEngine

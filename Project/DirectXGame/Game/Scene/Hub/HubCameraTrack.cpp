@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 区間の始まりと終わりの値の差がこれより小さければ補間せず始まりの値を返す
 	constexpr float kMinSegmentDelta = 1e-4f;

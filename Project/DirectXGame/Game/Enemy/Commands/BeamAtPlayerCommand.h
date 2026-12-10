@@ -17,7 +17,7 @@ public:
 	/// <param name="dt">経過時間 [秒]（時刻は ctx.stageTimeSec で数えるので使わない）</param>
 	/// <param name="entity">砲台のコア</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void Update([[maybe_unused]] float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update([[maybe_unused]] float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		if (!entity || !ctx.scene) {
 			return;
 		}
@@ -38,7 +38,7 @@ public:
 		}
 		lastShotIdx_ = shotIdx;
 		// 画面外から撃たれると理不尽なので、画面内にいる時だけ撃つ（飛ばした回は溜めない）
-		if (const Vector3* pos = entity->GetEditableTranslate()) {
+		if (const ArcanaEngine::Vector3* pos = entity->GetEditableTranslate()) {
 			if (!ctx.CanAttackFrom(*pos)) {
 				return;
 			}

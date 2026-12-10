@@ -5,6 +5,8 @@
 #include <string>
 #include "imgui.h"
 
+namespace ArcanaEngine {
+
 namespace ImGuiInput {
 
 	/// <summary>std::string を編集する 1 行の入力欄（N 文字の作業用の配列にコピーして InputText に渡し、変わったら書き戻す）</summary>
@@ -23,4 +25,6 @@ namespace ImGuiInput {
 	}
 
 }
+
+} // namespace ArcanaEngine
 #endif

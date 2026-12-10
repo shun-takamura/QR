@@ -2,6 +2,8 @@
 #include<memory>
 #include <string>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class Scene;
 
@@ -21,3 +23,5 @@ public:
 	/// <returns>生成したシーン（知らない名前なら nullptr）</returns>
 	virtual std::unique_ptr<Scene> CreateScene(const std::string& sceneName) = 0;
 };
+
+} // namespace ArcanaEngine

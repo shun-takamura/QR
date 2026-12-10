@@ -24,11 +24,11 @@ public:
 	void OnEnter(BossStateContext& ctx) override {
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = false;
-		if (const Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+		if (const ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 			baseY_ = bp->y;
 		}
 		if (ctx.scene) {
-			if (Camera* cam = ctx.scene->GetCamera()) {
+			if (ArcanaEngine::Camera* cam = ctx.scene->GetCamera()) {
 				cam->Shake(params_.shakeIntensity, params_.shakeDuration);
 			}
 		}
@@ -42,16 +42,16 @@ public:
 		ctx.billboardToPlayer = false;
 		const float t = (duration_ > kEpsilon) ? (std::min)(timer_ / duration_, 1.0f) : 1.0f;
 		// 沈み込み → 戻る。左右に揺れる（揺れは終わりに向けて小さくする）
-		if (Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
-			bp->y = baseY_ - params_.sinkDepth * std::sin(kPi * t);
+		if (ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+			bp->y = baseY_ - params_.sinkDepth * std::sin(ArcanaEngine::kPi * t);
 		}
 		if (ctx.boss) {
-			if (const Vector3* r = ctx.boss->GetEditableRotate()) {
+			if (const ArcanaEngine::Vector3* r = ctx.boss->GetEditableRotate()) {
 				const float sway = std::sin(timer_ * params_.swaySpeed) * params_.swayAmplitude * (1.0f - t);
 				ctx.boss->SetRotate({ r->x, r->y + sway, r->z });
 			}
 		}
-		const float blink = 0.5f + 0.5f * std::cos(2.0f * kPi * params_.blinkHz * timer_);
+		const float blink = 0.5f + 0.5f * std::cos(2.0f * ArcanaEngine::kPi * params_.blinkHz * timer_);
 		ctx.tint = { 1.0f, 1.0f, 1.0f, blink * (1.0f - t) * params_.blinkStrength };
 		// 腕は前へ少し上げて内側へ垂らす
 		if (ctx.rig) {
@@ -63,7 +63,7 @@ public:
 	/// <summary>高さを元へ戻し、また自機の方を向くようにする</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnExit(BossStateContext& ctx) override {
-		if (Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+		if (ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
 			bp->y = baseY_;
 		}
 		ctx.billboardToPlayer = true;

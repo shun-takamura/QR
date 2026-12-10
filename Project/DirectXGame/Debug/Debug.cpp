@@ -4,6 +4,8 @@
 #include <wrl.h>
 #include "SessionLogger.h"
 
+namespace ArcanaEngine {
+
 #pragma comment(lib, "dxguid.lib")
 
 namespace Debug {
@@ -45,3 +47,5 @@ namespace Debug {
     }
 
 }
+
+} // namespace ArcanaEngine

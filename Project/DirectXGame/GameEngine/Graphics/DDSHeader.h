@@ -3,6 +3,8 @@
 #include <cstring>
 #include <dxgiformat.h>
 
+namespace ArcanaEngine {
+
 // =====================================================================
 // DDS ファイルヘッダー解析ユーティリティ
 //
@@ -203,3 +205,5 @@ inline bool ParseDDS(const void* data, size_t size, ParsedDDS& out) {
 }
 
 } // namespace DDS
+
+} // namespace ArcanaEngine

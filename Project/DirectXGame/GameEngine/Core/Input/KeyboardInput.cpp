@@ -1,5 +1,7 @@
 ﻿#include "KeyboardInput.h"
 
+namespace ArcanaEngine {
+
 void KeyboardInput::Initialize(WindowsApplication* winApp, IDirectInput8* directInput) {
 	assert(winApp);
 	assert(directInput);
@@ -65,3 +67,5 @@ bool KeyboardInput::TriggerKey(BYTE keyNum)
 
 	return false;
 }
+
+} // namespace ArcanaEngine

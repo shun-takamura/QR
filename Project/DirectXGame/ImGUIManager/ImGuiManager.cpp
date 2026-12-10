@@ -42,6 +42,7 @@
 
 #include <algorithm>
 
+namespace ArcanaEngine {
 
 namespace {
     // ホストがグループの色を決めないときの色（灰色）
@@ -703,3 +704,5 @@ void ImGuiManager::SetViewportRenderTexture(RenderTexture* renderTexture) {
     }
 #endif // _DEBUG
 }
+
+} // namespace ArcanaEngine

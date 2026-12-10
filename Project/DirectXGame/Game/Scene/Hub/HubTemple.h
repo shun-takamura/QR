@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Object3DInstance;
 class Object3DManager;
 class DirectXCore;
@@ -14,6 +15,7 @@ class JsonValue;
 class WaterSurface;
 class WaterReflection;
 class AnimatedObject3DInstance;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// HUB の神殿（17_HubScene.md §2 / H1・H2）。パルテナの神殿に寄せた虹色の聖堂と、金の天球儀の輪。
@@ -33,32 +35,32 @@ public:
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void Initialize(Object3DManager* object3DManager, DirectXCore* dxCore, SRVManager* srvManager);
+	void Initialize(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager);
 	/// <summary>輪・針・歯車を回し、床の時間を進める</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
 	void Update(float deltaTime);
 
 	/// <summary>床に映す物を足す（機体など）</summary>
 	/// <param name="target">映す物</param>
-	void AddReflectionTarget(Object3DInstance* target);
+	void AddReflectionTarget(ArcanaEngine::Object3DInstance* target);
 	/// <summary>床に映す物から外す（コクピットの中で機体の本体を隠している間など）</summary>
 	/// <param name="target">外す物</param>
-	void RemoveReflectionTarget(Object3DInstance* target);
+	void RemoveReflectionTarget(ArcanaEngine::Object3DInstance* target);
 	/// <summary>
 	/// アニメーションする物（機体の本体＝自機の新モデル）を床に映す。外す口は無いので、隠すときは
 	/// AnimatedObject3DInstance::SetVisible(false)（映り込みの描画も表示フラグを見る）
 	/// </summary>
 	/// <param name="target">映す物</param>
-	void AddReflectionTarget(AnimatedObject3DInstance* target);
+	void AddReflectionTarget(ArcanaEngine::AnimatedObject3DInstance* target);
 	/// <summary>床の反射 RT を描く。シーン RT を貼る前に呼ぶ（呼んだ後は RTV/DSV が反射 RT のままなので貼り直すこと）</summary>
 	/// <param name="camera">シーンのカメラ</param>
-	void RenderReflection(const Camera& camera);
+	void RenderReflection(const ArcanaEngine::Camera& camera);
 	/// <summary>神殿の不透明物を描く（Object3D の DrawSetting・BindLights の後）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void Draw(DirectXCore* dxCore);
+	void Draw(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>鏡の床を描く。不透明物を描いた後に呼ぶ（ルートシグネチャを替えるので、後で Object3D を描くなら DrawSetting し直す）</summary>
 	/// <param name="camera">シーンのカメラ</param>
-	void DrawFloor(const Camera& camera);
+	void DrawFloor(const ArcanaEngine::Camera& camera);
 
 	/// <summary>
 	/// 床に八角形の穴を開ける / 閉じる（③ のリフト。16_StageStart.md §2）。
@@ -75,10 +77,10 @@ public:
 
 	/// <summary>調整値（Hub.json の "temple"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -89,8 +91,8 @@ public:
 
 private:
 	struct Ring {
-		std::unique_ptr<Object3DInstance> object;
-		Vector3 center;
+		std::unique_ptr<ArcanaEngine::Object3DInstance> object;
+		ArcanaEngine::Vector3 center;
 		float tiltY = 0.0f;           // 度。輪の面の法線（ローカル X）を Y → Z の順に倒す
 		float tiltZ = 0.0f;
 		float spinDegPerSec = 0.0f;   // 輪の面の中の回転
@@ -98,8 +100,8 @@ private:
 	};
 	// 時計の門の動く部分（針・歯車）。門の面（XY）の中で Z 軸まわりに回る
 	struct GateMover {
-		std::unique_ptr<Object3DInstance> object;
-		Vector3 offset;               // 門の中心からの位置（z は奥行き。− が手前）
+		std::unique_ptr<ArcanaEngine::Object3DInstance> object;
+		ArcanaEngine::Vector3 offset;               // 門の中心からの位置（z は奥行き。− が手前）
 		float scale = 1.0f;           // 歯車は半径 1 のモデルを (scale, scale, 1) に
 		float spinDegPerSec = 0.0f;
 		float angle = 0.0f;
@@ -110,19 +112,19 @@ private:
 	/// <summary>床の調整値（フレネルの F0・反射の強さ・環境光）を鏡の床へ反映する</summary>
 	void ApplyFloorParams();
 
-	std::unique_ptr<Object3DInstance> shell_;
-	std::unique_ptr<Object3DInstance> gate_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> shell_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> gate_;
 	std::vector<GateMover> gateMovers_;
 	std::array<Ring, 4> rings_;
-	std::unique_ptr<Object3DInstance> doorFrame_;
-	std::unique_ptr<Object3DInstance> doorLeafL_;
-	std::unique_ptr<Object3DInstance> doorLeafR_;
-	std::unique_ptr<WaterSurface> floor_;
-	std::unique_ptr<WaterReflection> reflection_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> doorFrame_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> doorLeafL_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> doorLeafR_;
+	std::unique_ptr<ArcanaEngine::WaterSurface> floor_;
+	std::unique_ptr<ArcanaEngine::WaterReflection> reflection_;
 	std::string iblPath_;
 
 	// 調整値（Hub.json の "temple"）
-	Vector3 doorPosition_ = { 0.0f, 10.6f, 19.6f };   // 扉の台座の中心（時計の門の通り道、踊り場の上）
+	ArcanaEngine::Vector3 doorPosition_ = { 0.0f, 10.6f, 19.6f };   // 扉の台座の中心（時計の門の通り道、踊り場の上）
 	float doorScale_ = 2.0f;      // タイトルの扉は人の大きさ（高さ 3.2m）。神殿に合わせて大きくする
 	// 扉の環境光（IBL）の強さ。マテリアルはタイトルと共有なので、タイトルの値（大理石 0.25・金 0.56）を上書きする
 	float doorMarbleEnv_ = 1.0f;

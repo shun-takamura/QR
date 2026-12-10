@@ -19,6 +19,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kCircleTexture = "Resources/Textures/circle.dds";
 	// これより短い時間・距離は 0 とみなす

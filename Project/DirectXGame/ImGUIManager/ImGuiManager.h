@@ -10,6 +10,11 @@
 #include "SpriteGizmo.h"
 #include "IEditorSelection.h"
 
+struct HWND__;
+typedef HWND__* HWND;
+
+namespace ArcanaEngine {
+
 // 前方宣言
 class IImGuiWindow;
 class IImGuiEditable;
@@ -25,8 +30,6 @@ class GPUParticleManager;
 class Scene;
 class PostEffect;
 class Framework;
-struct HWND__;
-typedef HWND__* HWND;
 
 /// <summary>
 /// エディタ核（エンジン）がホストアプリの実体へ触るための注入フック（依存性の逆転）。
@@ -369,3 +372,5 @@ private:
 
     bool isInitialized_ = false;
 };
+
+} // namespace ArcanaEngine

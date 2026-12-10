@@ -15,6 +15,8 @@
 
 #include <filesystem>
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kDefaultPath = "Resources/Json/Setting/keyconfig.default.json";
 	constexpr const char* kUserPath    = "Resources/Json/Setting/keyconfig.user.json";

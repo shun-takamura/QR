@@ -48,14 +48,14 @@ static_assert(std::size(kMovementTypeNames) == static_cast<std::size_t>(Movement
 /// <param name="m">移動方法</param>
 /// <returns>名前（不明なら "SplineFollow"）</returns>
 inline const char* MovementTypeToStr(MovementType m) {
-	return EnumNameTable::ToName(kMovementTypeNames, m, kMovementTypeNames[static_cast<std::size_t>(MovementType::SplineFollow)]);
+	return ArcanaEngine::EnumNameTable::ToName(kMovementTypeNames, m, kMovementTypeNames[static_cast<std::size_t>(MovementType::SplineFollow)]);
 }
 /// <summary>JSON の文字列から移動方法を読む</summary>
 /// <param name="s">移動方法の文字列</param>
 /// <param name="fallback">どれにも当たらない時の値</param>
 /// <returns>移動方法。読めなければ fallback</returns>
 inline MovementType MovementTypeFromStr(const std::string& s, MovementType fallback = MovementType::SplineFollow) {
-	return EnumNameTable::FromName(kMovementTypeNames, s, fallback);
+	return ArcanaEngine::EnumNameTable::FromName(kMovementTypeNames, s, fallback);
 }
 
 /// <summary>
@@ -67,7 +67,7 @@ struct PrefabLook {
 	bool    overrideMaterial       = false;         // true なら金属度・粗さを下の値に替える
 	float   metallic               = 0.0f;          // 金属度 0..1
 	float   roughness              = 0.5f;          // 粗さ 0..1
-	Vector3 colorScale{ 1.0f, 1.0f, 1.0f };         // 色の倍率（マテリアルの色に掛ける。1 で元の色）
+	ArcanaEngine::Vector3 colorScale{ 1.0f, 1.0f, 1.0f };         // 色の倍率（マテリアルの色に掛ける。1 で元の色）
 };
 
 /// <summary>
@@ -96,23 +96,23 @@ struct PrefabDef {
 	PrefabLook  look;            // 質感の上書き
 
 	// ----- Primitive 用 -----
-	PrimitivePrefabParams primitiveParams;
+	ArcanaEngine::PrimitivePrefabParams primitiveParams;
 
 	// ----- 分類 -----
 	EntityTag tag = EntityTag::None;
 
 	// ----- デフォルト Transform（配置時に適用、Translate は配置位置） -----
-	Vector3 defaultScale{ 1.0f, 1.0f, 1.0f };
-	Vector3 defaultRotate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 defaultScale{ 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3 defaultRotate{ 0.0f, 0.0f, 0.0f };
 
 	// ----- コライダー（オプション） -----
 	bool          hasCollider = false;
-	ColliderShape colliderShape = ColliderShape::Sphere;
-	Vector3       colliderOffset{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::ColliderShape colliderShape = ArcanaEngine::ColliderShape::Sphere;
+	ArcanaEngine::Vector3       colliderOffset{ 0.0f, 0.0f, 0.0f };
 	// Sphere
 	float         colliderRadius = 1.0f;
 	// OBB
-	Vector3       colliderHalfExtents{ 0.5f, 0.5f, 0.5f };
+	ArcanaEngine::Vector3       colliderHalfExtents{ 0.5f, 0.5f, 0.5f };
 	// Capsule
 	float         colliderCapsuleRadius = 0.5f;
 	float         colliderCapsuleHeight = 1.0f;
@@ -153,7 +153,7 @@ struct PrefabDef {
 	float         meleeStartup        = 0.05f;            // 入力から判定発生までの時間 [sec]
 	float         meleeActiveDuration = 0.20f;            // 判定の持続時間 [sec]
 	float         meleeRecovery       = 0.15f;            // 判定終了から次の行動までの後隙 [sec]
-	Vector3       meleeOffset{ 0.0f, 0.0f, 2.0f };        // aim 基準オフセット 右(X)/上(Y)/前(Z)
+	ArcanaEngine::Vector3       meleeOffset{ 0.0f, 0.0f, 2.0f };        // aim 基準オフセット 右(X)/上(Y)/前(Z)
 	float         meleeComboWindow    = 0.40f;            // 後隙後の次段入力の受付猶予 [sec]
 	float         meleeCleanWindow     = 0.08f;           // 本あて扱いの秒数
 	float         meleeCleanMultiplier = 1.5f;            // 本あて倍率
@@ -200,9 +200,9 @@ struct PrefabDef {
 	std::string   weaponModelDir;   // 例: "Resources/Models/Player/Bullet"
 	std::string   weaponModelFile;  // 例: "playerBullet.mesh"
 	std::string   weaponBone;       // 追従ボーン名 例: "mixamorig:RightHand"
-	Vector3       weaponOffsetTranslate{ 0.0f, 0.0f, 0.0f };
-	Vector3       weaponOffsetRotate{ 0.0f, 0.0f, 0.0f };
-	Vector3       weaponOffsetScale{ 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3       weaponOffsetTranslate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3       weaponOffsetRotate{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3       weaponOffsetScale{ 1.0f, 1.0f, 1.0f };
 
 	// ----- エフェクトスロット -----
 	// スロット名 → EffectManager 登録名（charge1 / charge2 / hit / death など）。

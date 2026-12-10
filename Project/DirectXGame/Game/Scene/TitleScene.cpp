@@ -43,6 +43,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// タイトルの調整値（ImGui の「Title Tuning」で保存 / 読み直し）
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/Title.json";

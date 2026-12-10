@@ -7,4 +7,4 @@
 #include "Physics/Collider.h"
 
 // 旧名互換（マクロ衝突や旧コード互換のため当面残す）
-using SphereCollider = Collider;
+using SphereCollider = ArcanaEngine::Collider;

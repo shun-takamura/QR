@@ -11,6 +11,8 @@
 #include"SRVManager.h"
 #include<cassert>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// テクスチャの読み込み・GPU への転送・SRV の割り当てを行い、パスで引けるようにする。
 /// シングルトンにする理由：テクスチャ（と SRV）をパスごとに 1 つだけ持ち、どの描画クラス・シーンからも同じ物を引くため。
@@ -250,3 +252,5 @@ public:
 	void Finalize();
 
 };
+
+} // namespace ArcanaEngine

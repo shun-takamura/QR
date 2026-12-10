@@ -7,6 +7,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
     // ResetParams で戻すセピアの色の G と B の既定値（R は 1）
     constexpr float kDefaultSepiaColorG = 0.691f;
@@ -77,3 +80,5 @@ void  SepiaEffect::SetSepiaColor(float r, float g, float b) {
 void SepiaEffect::SetIntensity(float intensity) {
     intensity_ = std::clamp(intensity, 0.0f, 1.0f);
 }
+
+} // namespace ArcanaEngine

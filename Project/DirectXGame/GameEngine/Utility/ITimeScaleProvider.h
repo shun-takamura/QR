@@ -2,6 +2,8 @@
 
 #include "TimeGroup.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// グループ別のスケール済みデルタタイムを供給する側のインターフェース。
 /// エンジン（パーティクル等）はこの抽象だけに依存し、具体的なシーン実装
@@ -18,3 +20,5 @@ public:
     /// <returns>スケール済みの経過時間 [秒]</returns>
     virtual float GetScaledDeltaTime(TimeGroup g) const = 0;
 };
+
+} // namespace ArcanaEngine

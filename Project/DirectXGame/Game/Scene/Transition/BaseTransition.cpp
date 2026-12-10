@@ -4,6 +4,8 @@
 #include "DirectXCore.h"
 #include <algorithm>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// DirectXCore が無いときに 1 フレームの時間を出すのに使うフレームレート [fps]
 	constexpr float kFallbackFrameRate = 60.0f;

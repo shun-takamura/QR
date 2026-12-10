@@ -11,6 +11,8 @@
 #include "MeshAssetReader.h"
 #include "AssimpModelReader.h"
 
+namespace ArcanaEngine {
+
 namespace {
 	// マテリアルの既定値（光沢度・粗さ・視差のレイヤー数の下限と上限）
 	constexpr float kDefaultShininess = 50.0f;
@@ -612,3 +614,5 @@ MaterialData ModelInstance::LoadMaterialTemplateFile(const std::string& director
 	return materialData;
 
 }
+
+} // namespace ArcanaEngine

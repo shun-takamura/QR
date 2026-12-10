@@ -7,6 +7,7 @@
 #include <random>
 
 // 前方宣言
+namespace ArcanaEngine {
 class DebugCamera;
 class Object3DInstance;
 class Skybox;
@@ -16,6 +17,8 @@ class AnimatedModelInstance;
 class AnimatedObject3DInstance;
 class GPUParticleManager;
 class IImGuiEditable;
+} // namespace ArcanaEngine
+
 class SplineCurveActor;
 
 class DemoScene :public GameScene
@@ -53,13 +56,13 @@ public:
 
 	/// <summary>シーンのカメラを取得</summary>
 	/// <returns>シーンのカメラ</returns>
-	Camera* GetCamera() override { return camera_.get(); }
+	ArcanaEngine::Camera* GetCamera() override { return camera_.get(); }
 
 #ifdef USE_IMGUI
 	/// <summary>動的オブジェクト判定。GameScene の判定に加えてアニメーションモデル（sneakWalk）も対象にする</summary>
 	/// <param name="editable">調べるエンティティ</param>
 	/// <returns>シーンの動的オブジェクトなら true</returns>
-	bool IsDynamicObject(IImGuiEditable* editable) const override;
+	bool IsDynamicObject(ArcanaEngine::IImGuiEditable* editable) const override;
 #endif
 
 protected:
@@ -77,23 +80,23 @@ private:
 	// 動的エンティティ群（Object3D / Sprite / Animated / Spline / Primitive）は GameScene に集約済み
 
 	// アニメーション付きモデル
-	std::unique_ptr<AnimatedModelInstance> sneakWalk;
-	std::unique_ptr<AnimatedObject3DInstance> sneakWalkInstance_;
+	std::unique_ptr<ArcanaEngine::AnimatedModelInstance> sneakWalk;
+	std::unique_ptr<ArcanaEngine::AnimatedObject3DInstance> sneakWalkInstance_;
 
 	// 天球(Skybox)
-	std::unique_ptr<Skybox> skybox_;
+	std::unique_ptr<ArcanaEngine::Skybox> skybox_;
 
 	// カメラ
-	std::unique_ptr<Camera> camera_;
+	std::unique_ptr<ArcanaEngine::Camera> camera_;
 
 	// Primitiveメッシュ（動作確認用）
-	std::unique_ptr<PrimitiveMesh> testPrimitive_;
-	std::unique_ptr<PrimitiveMesh> testPrimitiveBox_;
+	std::unique_ptr<ArcanaEngine::PrimitiveMesh> testPrimitive_;
+	std::unique_ptr<ArcanaEngine::PrimitiveMesh> testPrimitiveBox_;
 
 	// Plane版HitEffect用の1枚分のデータ
 	struct HitEffectPlane {
-		std::unique_ptr<PrimitiveMesh> mesh;
-		Vector3 initialScale;       // 初期スケール（縦長）
+		std::unique_ptr<ArcanaEngine::PrimitiveMesh> mesh;
+		ArcanaEngine::Vector3 initialScale;       // 初期スケール（縦長）
 		float lifeTime = 0.6f;      // 寿命
 		float currentTime = 0.0f;   // 現在の経過時間
 	};

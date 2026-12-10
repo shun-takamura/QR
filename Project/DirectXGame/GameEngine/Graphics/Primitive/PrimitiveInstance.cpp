@@ -5,6 +5,8 @@
 #include "EngineTime.h"
 #include "imgui.h"
 
+namespace ArcanaEngine {
+
 const char* PrimitiveInstance::PrimitiveTypeToString(PrimitiveType type) {
     switch (type) {
     case PrimitiveType::Plane:    return "Plane";
@@ -419,3 +421,5 @@ void PrimitiveInstance::DrawTextureInspector() {
     }
 }
 #endif
+
+} // namespace ArcanaEngine

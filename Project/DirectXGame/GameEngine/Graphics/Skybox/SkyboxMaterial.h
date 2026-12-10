@@ -1,6 +1,8 @@
 #pragma once
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// Skybox用のマテリアルデータ
 /// color:   全体着色（テクスチャに乗算）
@@ -11,3 +13,5 @@ struct SkyboxMaterial {
     float   blendT;
     float   padding[3];
 };
+
+} // namespace ArcanaEngine

@@ -6,8 +6,10 @@
 #include <utility>
 #include <vector>
 
+namespace ArcanaEngine {
 class AnimatedObject3DInstance;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 自機のアニメの状態。JSON（Resources/Json/Tuning/PlayerAnim/*.json の "states"）のキーと 1 対 1（kStateKeys）。
@@ -72,10 +74,10 @@ class PlayerAnimPart {
 public:
 	/// <summary>鳴らす相手を受け取り、JSON を読む</summary>
 	/// <param name="player">自機（nullptr なら何もしない）</param>
-	void Initialize(AnimatedObject3DInstance* player);
+	void Initialize(ArcanaEngine::AnimatedObject3DInstance* player);
 	/// <summary>鳴らす相手を替える（シーンの読み込みで自機を作り直した時）</summary>
 	/// <param name="player">自機</param>
-	void SetPlayer(AnimatedObject3DInstance* player) { player_ = player; currentKey_ = kNoKey; }
+	void SetPlayer(ArcanaEngine::AnimatedObject3DInstance* player) { player_ = player; currentKey_ = kNoKey; }
 	/// <summary>Resources/Json/Tuning/PlayerAnim/*.json を全部読み直す（読み直した後は今のクリップを鳴らし直す）</summary>
 	void LoadTuning();
 
@@ -93,7 +95,7 @@ public:
 	void SetRailGlide(bool glide) { railGlide_ = glide; }
 	/// <summary>地上の移動（自機の向きから見た向き。x=右、y=前、長さ 0〜1）。走りの向きを選ぶのに使う</summary>
 	/// <param name="localMove">移動</param>
-	void SetGroundMove(Vector2 localMove) { groundMove_ = localMove; }
+	void SetGroundMove(ArcanaEngine::Vector2 localMove) { groundMove_ = localMove; }
 
 	/// <summary>押している間の状態を始める・終える（毎フレーム呼んでよい）</summary>
 	/// <param name="state">状態（押している間の種類）</param>
@@ -180,7 +182,7 @@ private:
 	/// <summary>JSON の 1 ファイルの "states" と設定を読む</summary>
 	/// <param name="root">ファイルの中身</param>
 	/// <param name="fileName">ファイル名（重なりの警告に使う）</param>
-	void ReadFile(const JsonValue& root, const std::string& fileName);
+	void ReadFile(const ArcanaEngine::JsonValue& root, const std::string& fileName);
 	/// <summary>状態のクリップが空なら fallback をたどる</summary>
 	/// <param name="state">状態</param>
 	/// <returns>クリップのある状態（無ければ Count）</returns>
@@ -211,7 +213,7 @@ private:
 	/// <returns>長さ</returns>
 	static float ClipDuration(const std::string& path);
 
-	AnimatedObject3DInstance* player_ = nullptr;
+	ArcanaEngine::AnimatedObject3DInstance* player_ = nullptr;
 	std::array<StateDef, kStateCount> defs_{};
 	std::array<bool, kStateCount> held_{};
 	std::array<uint32_t, kStateCount> heldOrder_{};
@@ -220,7 +222,7 @@ private:
 
 	PlayerAnimMode mode_ = PlayerAnimMode::Rail;
 	bool railGlide_ = false;
-	Vector2 groundMove_{ 0.0f, 0.0f };
+	ArcanaEngine::Vector2 groundMove_{ 0.0f, 0.0f };
 
 	// 近接（MeleeComboPart）
 	bool meleeActive_ = false;

@@ -44,15 +44,22 @@
 #include <utility>
 #include <cstdint>
 
+namespace ArcanaEngine {
+class InputActionMap;
 class Camera;
-struct DamageDealer;
 class Skybox;
-class SplineCurveActor;
 class AnimatedObject3DInstance;
 class Object3DInstance;
-class Reticle;
 class SpriteInstance;
 class LightningRuntime;
+class BeamShieldRenderer;
+class BeamBladeRenderer;
+class BladeTrailRenderer;
+} // namespace ArcanaEngine
+
+struct DamageDealer;
+class SplineCurveActor;
+class Reticle;
 class RailStagePart;
 class BossStagePart;
 class BossLockOnMarker;
@@ -60,9 +67,6 @@ class BossArenaWater;
 class RiverWater;
 class CloudTopIntro;
 class PlayerWingUnit;
-class BeamShieldRenderer;
-class BeamBladeRenderer;
-class BladeTrailRenderer;
 
 /// <summary>
 /// ステージプレイシーン
@@ -116,7 +120,7 @@ public:
 
 	/// <summary>シーンのカメラを取得</summary>
 	/// <returns>シーンのカメラ</returns>
-	Camera* GetCamera() override;
+	ArcanaEngine::Camera* GetCamera() override;
 
 	/// <summary>発光パス（スタート演出の照明の帯・ネオン・コクピットの灯り、羽根のディゾルブの縁、死亡演出の光）があるか</summary>
 	/// <returns>発光させる物があれば true</returns>
@@ -148,7 +152,7 @@ protected:
 	/// <param name="entity">調べるエンティティ</param>
 	/// <param name="tag">そのエンティティのタグ</param>
 	/// <returns>true なら保存しない</returns>
-	bool ShouldSkipOnSave(const IImGuiEditable* entity, EntityTag tag) const override;
+	bool ShouldSkipOnSave(const ArcanaEngine::IImGuiEditable* entity, EntityTag tag) const override;
 	/// <summary>復元しないエントリか（過去の汚れた save 対策：一時オブジェクト・ランタイム敵が混ざっていても復元しない）</summary>
 	/// <param name="desc">読んだエントリ</param>
 	/// <returns>true なら復元しない</returns>
@@ -167,7 +171,7 @@ private:
 	/// <summary>Pause アクションでポーズを開閉し、ポーズ中はメニューだけを動かす</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <returns>ポーズを開閉したフレーム・ポーズ中は true（ゲームを進めない）</returns>
-	bool HandlePauseInput(class InputActionMap* actions);
+	bool HandlePauseInput(ArcanaEngine::InputActionMap* actions);
 	/// <summary>後回しにした初期化：③IN の降下の間だけ 1 フレーム数 ms ずつ進め、それ以外の段階へ進んだら残りを全部済ませる</summary>
 	void AdvanceDeferredInit();
 #ifdef _DEBUG
@@ -177,28 +181,28 @@ private:
 #endif
 	/// <summary>ステージ進行ステートマシン（Rail → Landing → Boss）。遷移の条件だけを見る（入った時の処理は OnStagePhaseChanged）</summary>
 	/// <param name="actions">アクションの入力</param>
-	void UpdateStagePhase(class InputActionMap* actions);
+	void UpdateStagePhase(ArcanaEngine::InputActionMap* actions);
 	/// <summary>段階が変わったフレームに 1 回：前の段階の片付けと、次の段階に入る処理</summary>
 	void OnStagePhaseChanged();
 	/// <summary>ボス戦の毎フレーム（ボス AI・HP バー・撃破 → STAGE CLEAR の段取り）</summary>
 	void UpdateBossBattle();
 	/// <summary>ボスの登場ムービーを進め、咆哮の音を鳴らす（再生中でなければ何もしない）</summary>
 	/// <param name="actions">入力アクション（スキップの長押しを読む。入力を止める前の本物）</param>
-	void UpdateBossIntro(class InputActionMap* actions);
+	void UpdateBossIntro(ArcanaEngine::InputActionMap* actions);
 	/// <summary>自機を置く前の基準カメラ（精密射撃の FOV・カメラ行列・デバッグカメラ）</summary>
 	/// <param name="actions">アクションの入力</param>
-	void UpdateBaseCamera(class InputActionMap* actions);
+	void UpdateBaseCamera(ArcanaEngine::InputActionMap* actions);
 	/// <summary>自機の移動（ボス戦は地上、それ以外はカメラ空間のオフセット）と、自機を置いた後で上書きするカメラ</summary>
 	/// <param name="actions">アクションの入力</param>
-	void UpdatePlayerMovement(class InputActionMap* actions);
+	void UpdatePlayerMovement(ArcanaEngine::InputActionMap* actions);
 	/// <summary>移動入力（WASD / 左スティック）を読む</summary>
 	/// <returns>移動入力（x=右, y=上。-1..1）</returns>
-	Vector2 ReadMoveInput() const;
+	ArcanaEngine::Vector2 ReadMoveInput() const;
 	/// <summary>ボス戦：地上の移動・回避・分身カウンター → 向き → カメラ</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1）</param>
 	/// <param name="dt">経過時間 [秒]（Player グループ）</param>
-	void UpdateBossPlayerMovement(class InputActionMap* actions, Vector2 moveDelta, float dt);
+	void UpdateBossPlayerMovement(ArcanaEngine::InputActionMap* actions, ArcanaEngine::Vector2 moveDelta, float dt);
 	/// <summary>
 	/// ボス戦：必殺技の間はボスの体の高さまで浮き、終わったら床へ降りる（2026-11-30 ユーザー）。
 	/// 自機の高さは地上の移動が毎フレーム床に戻すので、その後で浮く分を足す
@@ -213,12 +217,12 @@ private:
 	/// <param name="playerPos">自機の位置</param>
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="aimFacing">true ならカメラの向き（弾の飛ぶ向き）へ回す</param>
-	void UpdateBossPlayerFacing(Vector2 moveDelta, const Vector3& playerPos, float dt, bool aimFacing);
+	void UpdateBossPlayerFacing(ArcanaEngine::Vector2 moveDelta, const ArcanaEngine::Vector3& playerPos, float dt, bool aimFacing);
 	/// <summary>ボス戦の移動の入力（カメラから見た右・奥）を、地上の向き（yaw）にする</summary>
 	/// <param name="moveDelta">移動入力（-1..1）</param>
 	/// <param name="outYaw">向き [rad]（入力がある時だけ書く）</param>
 	/// <returns>入力があれば true</returns>
-	bool MoveInputToBossYaw(Vector2 moveDelta, float& outYaw) const;
+	bool MoveInputToBossYaw(ArcanaEngine::Vector2 moveDelta, float& outYaw) const;
 	/// <summary>自機をボスの体（球の判定）の外へ水平に押し出す（大技のスーパーアーマー中、吹き飛ばずにめり込むのを防ぐ）</summary>
 	void PushPlayerOutOfBoss();
 	/// <summary>ジャスト回避の派生で向く先（ボスの本体、いなければ回避した攻撃の持ち主）への地上の向き</summary>
@@ -227,17 +231,17 @@ private:
 	bool CounterTargetYaw(float& outYaw) const;
 	/// <summary>ジャスト回避の派生で狙う相手（ボス戦はボスの本体、それ以外は回避した攻撃の持ち主）</summary>
 	/// <returns>相手（いなければ nullptr）</returns>
-	IImGuiEditable* CounterFocusEntity() const;
+	ArcanaEngine::IImGuiEditable* CounterFocusEntity() const;
 	/// <summary>ボス戦のカメラ（右スティック・マウスの look、L1 の短押し/長押し）と、その上に重ねる演出カメラ</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="playerPos">自機の位置</param>
 	/// <param name="dt">経過時間 [秒]</param>
-	void UpdateBossCamera(class InputActionMap* actions, const Vector3& playerPos, float dt);
+	void UpdateBossCamera(ArcanaEngine::InputActionMap* actions, const ArcanaEngine::Vector3& playerPos, float dt);
 	/// <summary>レール：慣性付きの移動 → 回避 → 画面端・床で止める → ワールドに置く → 演出カメラ</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1）</param>
 	/// <param name="dt">経過時間 [秒]（Player グループ）</param>
-	void UpdateRailPlayerMovement(class InputActionMap* actions, Vector2 moveDelta, float dt);
+	void UpdateRailPlayerMovement(ArcanaEngine::InputActionMap* actions, ArcanaEngine::Vector2 moveDelta, float dt);
 	/// <summary>
 	/// 速度で動かした候補のオフセットを、コライダーが画面端（+ マージン）と水面の床を越えない軸だけ採用する。
 	/// 拒否した軸は速度もゼロに（壁にぶつかった扱い）
@@ -255,10 +259,10 @@ private:
 	/// 体の中心まわりに回ったように足元の位置をずらす
 	/// </summary>
 	/// <returns>自機の足元のワールド位置</returns>
-	Vector3 ComputeRailPlayerWorldPos();
+	ArcanaEngine::Vector3 ComputeRailPlayerWorldPos();
 	/// <summary>自機を置いた後に上書きするカメラ（精密射撃・ジャスト回避・必殺技・雲の上・死亡演出）</summary>
 	/// <param name="worldPos">自機のワールド位置</param>
-	void ApplyRailOverrideCameras(const Vector3& worldPos);
+	void ApplyRailOverrideCameras(const ArcanaEngine::Vector3& worldPos);
 	/// <summary>道中の環境（空・ライト・フォグのセクション、大河、画面の水滴、区間ごとのストリーミング）</summary>
 	void UpdateStageEnvironment();
 	/// <summary>Skybox の演出（必殺技の暗転・ボス戦の空）と更新。カメラが確定した後に呼ぶ</summary>
@@ -272,15 +276,15 @@ private:
 	/// <summary>雲の上の回り込み・死亡演出・着陸・ボスの登場ムービー・撃破の間は入力を止める</summary>
 	/// <param name="actions">本物の入力</param>
 	/// <returns>操作を受け付ける間は actions、止める間は何も押されていない入力</returns>
-	class InputActionMap* FilterInputForCutscenes(class InputActionMap* actions);
+	ArcanaEngine::InputActionMap* FilterInputForCutscenes(ArcanaEngine::InputActionMap* actions);
 	/// <summary>闘技場の水（足場の床・海）を World 時間で進める（闘技場が見える間だけ）</summary>
 	void UpdateBossArenaWater();
 	/// <summary>カメラ・盾・移動・環境・空・動的エンティティ・自機の付属物・エフェクトを進める</summary>
 	/// <param name="actions">入力</param>
-	void UpdateWorldAndEntities(class InputActionMap* actions);
+	void UpdateWorldAndEntities(ArcanaEngine::InputActionMap* actions);
 	/// <summary>ジャスト回避・回復・照準・射撃・戦闘と必殺技・自機のアニメ・Wave と敵を進める</summary>
 	/// <param name="actions">入力</param>
-	void UpdatePlayerActionsAndEnemies(class InputActionMap* actions);
+	void UpdatePlayerActionsAndEnemies(ArcanaEngine::InputActionMap* actions);
 	void UpdateAimTarget();
 	// UpdateAimTarget で敵を調べた結果
 	struct AimScan {
@@ -289,32 +293,32 @@ private:
 		float bestT = (std::numeric_limits<float>::max)();
 		float hitEnemyRadius = 0.0f;
 		// 軽ホーミング用：レティクル中心から最近の敵（画面距離）
-		IImGuiEditable* nearestLocal = nullptr;
+		ArcanaEngine::IImGuiEditable* nearestLocal = nullptr;
 		float nearestPx = (std::numeric_limits<float>::max)();
 		float nearestDist = 0.0f;               // nearestLocal までのカメラ距離（非ロック射撃の収束深度）
-		IImGuiEditable* lockedLocal = nullptr;  // ロックオン対象（強ホーミング用）
-		Vector3 desiredTarget{};                // 自機が向く点
+		ArcanaEngine::IImGuiEditable* lockedLocal = nullptr;  // ロックオン対象（強ホーミング用）
+		ArcanaEngine::Vector3 desiredTarget{};                // 自機が向く点
 	};
 	/// <summary>1 体の敵（Enemy / Boss、球のコライダーだけ）がレティクルに重なるかを調べ、結果を更新する</summary>
 	/// <param name="e">調べる物（敵でなければ何もしない）</param>
 	/// <param name="pos">その物の位置</param>
 	/// <param name="camPos">カメラの位置</param>
 	/// <param name="scan">更新する結果</param>
-	void ScanAimEnemy(IImGuiEditable* e, const Vector3& pos, const Vector3& camPos, AimScan& scan) const;
+	void ScanAimEnemy(ArcanaEngine::IImGuiEditable* e, const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& camPos, AimScan& scan) const;
 	/// <summary>弾の発射先を決める（非ロック時は近くの敵の深さへ収束、ボス戦はカメラ前方）</summary>
 	/// <param name="scan">敵を調べた結果</param>
 	/// <param name="camPos">カメラの位置</param>
 	/// <param name="rayDir">レティクルの ray の向き（正規化済み）</param>
-	void ResolveFiringTarget(const AimScan& scan, const Vector3& camPos, const Vector3& rayDir);
+	void ResolveFiringTarget(const AimScan& scan, const ArcanaEngine::Vector3& camPos, const ArcanaEngine::Vector3& rayDir);
 	/// <summary>自機の向き：狙う点をなめらかに追い、段階・演出ごとの決まった向きを優先する</summary>
 	/// <param name="desiredTarget">狙う点（ワールド）</param>
-	void UpdatePlayerFacing(const Vector3& desiredTarget);
+	void UpdatePlayerFacing(const ArcanaEngine::Vector3& desiredTarget);
 	/// <summary>ロックオン中の見た目：敵を囲む大きさと、弱近接 1 段目が届くか（届くなら近接用の絵）</summary>
 	/// <param name="hitEnemy">レティクルが敵に掛かっているか</param>
 	/// <param name="distToEnemy">カメラから敵の中心までの距離 [m]</param>
 	/// <param name="enemyRadius">敵のコライダーの半径 [m]</param>
 	/// <param name="enemyCenter">敵の中心（ワールド）</param>
-	void UpdateReticleLockDisplay(bool hitEnemy, float distToEnemy, float enemyRadius, const Vector3& enemyCenter);
+	void UpdateReticleLockDisplay(bool hitEnemy, float distToEnemy, float enemyRadius, const ArcanaEngine::Vector3& enemyCenter);
 	/// <summary>
 	/// 近接 1 段目のプレハブの判定球（半径・オフセット）を、今の狙いの向きで自機の前に置いた「近接が届く範囲」。
 	/// レティクルの近接表示と、CreateBall の球を打ち返す判定の両方が使う
@@ -322,11 +326,11 @@ private:
 	/// <param name="outCenter">球の中心（ワールド）</param>
 	/// <param name="outRadius">球の半径 [m]</param>
 	/// <returns>求められたら true（プレハブが無い・自機がいない時は false）</returns>
-	bool ComputeMeleeReachSphere(Vector3& outCenter, float& outRadius) const;
+	bool ComputeMeleeReachSphere(ArcanaEngine::Vector3& outCenter, float& outRadius) const;
 	/// <summary>射撃とチャージ（必殺技・行動ロック・被弾後の射撃禁止の間は撃たない）</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="gameFrozen">World が止まっているか（エディタの一時停止など）</param>
-	void UpdateShooting(class InputActionMap* actions, bool gameFrozen);
+	void UpdateShooting(ArcanaEngine::InputActionMap* actions, bool gameFrozen);
 	/// <summary>射撃ボタンを離している間にチャージを進める（1 段目＝外側のレティクルとエフェクト、2 段目＝差し替え）</summary>
 	/// <param name="dtP">経過時間 [秒]（Player グループ）</param>
 	void UpdateChargeLevel(float dtP);
@@ -338,15 +342,15 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="worldDt">世界の経過時間 [秒]</param>
 	/// <param name="gameFrozen">World が止まっているか</param>
-	void UpdateCombatAndSpecial(class InputActionMap* actions, float worldDt, bool gameFrozen);
+	void UpdateCombatAndSpecial(ArcanaEngine::InputActionMap* actions, float worldDt, bool gameFrozen);
 	/// <summary>state.log：SUNDAY のハング検知・スタック判定の基準（フレーム末尾の位置・HP・シーン）を書く</summary>
 	void WriteFrameStateLog();
 
 	/// <summary>雲海の降下の縦穴をレールの降下区間から拾い直す（シーン読み込みでレールが差し替わった後に呼ぶ）</summary>
 	void RebuildCloudShaft();
 
-	std::unique_ptr<Camera> camera_;
-	std::unique_ptr<Skybox> skybox_;
+	std::unique_ptr<ArcanaEngine::Camera> camera_;
+	std::unique_ptr<ArcanaEngine::Skybox> skybox_;
 
 	// STG（Rail）専用ロジック一式（レールカメラ駆動・Wave/敵スポーン・Seek再構築）。
 	// StagePlayScene は IRailStageHost 経由でのみこれを操作する。
@@ -365,7 +369,7 @@ private:
 	/// <param name="initialT">スプラインの始めの位置（0〜1）</param>
 	/// <param name="waveEntryIndex">Wave のエントリ番号</param>
 	/// <returns>出した敵。出せなければ nullptr</returns>
-	IImGuiEditable* SpawnEnemyOnSpline(const std::string& prefabName, SplineCurveActor* spline,
+	ArcanaEngine::IImGuiEditable* SpawnEnemyOnSpline(const std::string& prefabName, SplineCurveActor* spline,
 		float speed, bool removeAtEnd, float initialT, int waveEntryIndex) override {
 		return GameScene::SpawnEnemyOnSpline(prefabName, spline, speed, removeAtEnd, initialT, waveEntryIndex);
 	}
@@ -373,7 +377,7 @@ private:
 	/// <param name="prefabName">プレハブ名</param>
 	/// <param name="pos">置く位置（ワールド）</param>
 	/// <returns>出した実体。出せなければ nullptr</returns>
-	IImGuiEditable* SpawnEnemyAt(const std::string& prefabName, const Vector3& pos) override {
+	ArcanaEngine::IImGuiEditable* SpawnEnemyAt(const std::string& prefabName, const ArcanaEngine::Vector3& pos) override {
 		return GameScene::SpawnEnemyAt(prefabName, pos);
 	}
 	/// <summary>
@@ -389,7 +393,7 @@ private:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="player">自機</param>
 	/// <param name="stageTimeSec">ステージの経過時間 [秒]</param>
-	void UpdateEnemyControllers(float dt, IImGuiEditable* player, float stageTimeSec) override {
+	void UpdateEnemyControllers(float dt, ArcanaEngine::IImGuiEditable* player, float stageTimeSec) override {
 		GameScene::UpdateEnemyControllers(dt, player, stageTimeSec);
 	}
 	/// <summary>HP が尽きた動的エンティティを死亡エフェクト付きで破棄する（GameScene::SweepDeadEntities の委譲。IBossStageHost も満たす）</summary>
@@ -404,26 +408,26 @@ private:
 	/// アップキャストができない）ため、定義は .cpp（完全型あり）に置く。
 	/// </summary>
 	/// <returns>自機。いなければ nullptr</returns>
-	IImGuiEditable* GetPlayer() const override;
+	ArcanaEngine::IImGuiEditable* GetPlayer() const override;
 	/// <summary>時間グループの進む速さの倍率を返す（IRailStageHost / IFlightUnitHost を満たす）</summary>
 	/// <param name="g">対象の時間グループ</param>
 	/// <returns>倍率（1 で通常）</returns>
-	float GetTimeScale(TimeGroup g) const override { return Scene::GetTimeScale(g); }
+	float GetTimeScale(ArcanaEngine::TimeGroup g) const override { return ArcanaEngine::Scene::GetTimeScale(g); }
 	/// <summary>時間グループの進む速さの倍率を設定する（IRailStageHost / IFlightUnitHost / ISpecialMoveHost を満たす）</summary>
 	/// <param name="g">対象の時間グループ</param>
 	/// <param name="scale">倍率（0 で停止、1 で通常）</param>
-	void SetTimeScale(TimeGroup g, float scale) override { Scene::SetTimeScale(g, scale); }
+	void SetTimeScale(ArcanaEngine::TimeGroup g, float scale) override { ArcanaEngine::Scene::SetTimeScale(g, scale); }
 	/// <summary>movingEnemies_ の中から (entity, waveEntryIndex) を列挙する（キー記録用）</summary>
 	/// <param name="fn">敵と Wave のエントリ番号を受け取る関数</param>
-	void ForEachMovingEnemy(const std::function<void(IImGuiEditable*, int)>& fn) override { ForEachMovingEnemyEntry(fn); }
+	void ForEachMovingEnemy(const std::function<void(ArcanaEngine::IImGuiEditable*, int)>& fn) override { ForEachMovingEnemyEntry(fn); }
 	/// <summary>カメラ相対（ScreenHover/Static）敵を movingEnemies_ へ登録する（spline=null/speed=0固定）</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="waveEntryIndex">Wave のエントリ番号</param>
-	void RegisterStationaryMovingEnemy(IImGuiEditable* entity, int waveEntryIndex) override { AddStationaryMovingEnemy(entity, waveEntryIndex); }
+	void RegisterStationaryMovingEnemy(ArcanaEngine::IImGuiEditable* entity, int waveEntryIndex) override { AddStationaryMovingEnemy(entity, waveEntryIndex); }
 	/// <summary>対応する movingEnemies_ エントリへコントローラを紐付ける</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="ctrl">その敵のコントローラ</param>
-	void LinkEnemyController(IImGuiEditable* entity, EnemyController* ctrl) override { AttachControllerToMovingEnemy(entity, ctrl); }
+	void LinkEnemyController(ArcanaEngine::IImGuiEditable* entity, EnemyController* ctrl) override { AttachControllerToMovingEnemy(entity, ctrl); }
 	/// <summary>
 	/// waveEntryIndex_ が一致するコントローラへ退避を指示する。
 	/// EnemyController の完全型が必要なため定義は .cpp（Enemy/EnemyController.h を include 済み）
@@ -448,12 +452,12 @@ private:
 	/// </summary>
 	/// <param name="defaultPoints">無い時に作るスプラインの制御点</param>
 	/// <returns>走行スプライン</returns>
-	SplineCurveActor* EnsureCameraPathSpline(const std::vector<Vector3>& defaultPoints) override;
+	SplineCurveActor* EnsureCameraPathSpline(const std::vector<ArcanaEngine::Vector3>& defaultPoints) override;
 	/// <summary>Seek() 用：既存 STG エンティティ（弾/近接判定/敵/コントローラ）を一括破棄する</summary>
 	void ClearWaveRuntimeState() override;
 	/// <summary>谷の障害物が崩れた部品・落とし物・ボスの手足を消す（GameScene::DestroyDynamicEntity の委譲。IBossStageHost も満たす）</summary>
 	/// <param name="entity">消す実体</param>
-	void DestroyEntity(IImGuiEditable* entity) override { DestroyDynamicEntity(entity); }
+	void DestroyEntity(ArcanaEngine::IImGuiEditable* entity) override { DestroyDynamicEntity(entity); }
 
 	// ----- IBossStageHost 実装（RegisterEnemyController/UpdateEnemyControllers/SweepDeadEntities/
 	//        GetPlayer は IRailStageHost と同一シグネチャのため上の override 1つで両方を満たす）-----
@@ -461,7 +465,7 @@ private:
 	/// <param name="prefabName">プレハブ名</param>
 	/// <param name="pos">置く位置（ワールド）</param>
 	/// <returns>出した実体。出せなければ nullptr</returns>
-	IImGuiEditable* SpawnPrefabAt(const std::string& prefabName, const Vector3& pos) override {
+	ArcanaEngine::IImGuiEditable* SpawnPrefabAt(const std::string& prefabName, const ArcanaEngine::Vector3& pos) override {
 		return GameScene::SpawnEnemyAt(prefabName, pos);
 	}
 	/// <summary>Enemy/Boss/Terrain タグの動的エンティティ＋敵コントローラを一括破棄（Reset/シーン再入用。定義は .cpp）</summary>
@@ -512,7 +516,7 @@ private:
 	// 自機のスラスター 4 基（カタパルトと同じ部品・同じポイント制。16_StageStart.md §2.7）。
 	// 値で持つのは Initialize の前に LoadTuningFromJson が読むため。playerMoveInput_ はそのフレームの移動の入力（-1..1）
 	MechThrusters playerThrusters_{ MechThrusters::Preset::Player };
-	Vector2 playerMoveInput_{ 0.0f, 0.0f };
+	ArcanaEngine::Vector2 playerMoveInput_{ 0.0f, 0.0f };
 	/// <summary>雲の上の回り込み（CloudTopIntro）の途中か（この間は操作を止める）</summary>
 	/// <returns>途中なら true</returns>
 	bool IsCloudTopIntroActive() const;
@@ -526,7 +530,7 @@ private:
 	void BurnPlayerWings(float seconds) override;
 	/// <summary>羽根の関節のワールド位置（焼け落ちの粒子を出す所）を集める。羽根が見えていなければ空</summary>
 	/// <param name="out">位置を追加する先</param>
-	void CollectWingBurnPoints(std::vector<Vector3>& out) override;
+	void CollectWingBurnPoints(std::vector<ArcanaEngine::Vector3>& out) override;
 	/// <summary>死亡演出を終えた：ゲームオーバー画面へ</summary>
 	void FinishPlayerDeath() override;
 	/// <summary>自機をいまのフェーズの姿勢（クリップ）へ戻す（プレビューの終わり・途中で打ち切ったとき。ボス戦の膝つきの後始末）</summary>
@@ -546,42 +550,42 @@ private:
 	// ----- IFlightUnitHost 実装（private override。FlightUnitPart 経由のみ。GetPlayer/GetTimeScale/SetTimeScale は上の override で満たす）-----
 	/// <summary>自機の体の中心（ファンネル・バリアの基準）を返す</summary>
 	/// <returns>ワールド座標</returns>
-	Vector3 GetFlightUnitAnchor() const override { return SpecialPlayerCenter(); }
+	ArcanaEngine::Vector3 GetFlightUnitAnchor() const override { return SpecialPlayerCenter(); }
 	/// <summary>レティクルが重なっている敵を返す</summary>
 	/// <returns>ロックオン中の生きている敵。無ければ nullptr</returns>
-	IImGuiEditable* GetReticleTarget() const override { return IsSpecialTargetAlive(lockedEnemy_) ? lockedEnemy_ : nullptr; }
+	ArcanaEngine::IImGuiEditable* GetReticleTarget() const override { return IsSpecialTargetAlive(lockedEnemy_) ? lockedEnemy_ : nullptr; }
 	/// <summary>レティクルの狙いの点を返す</summary>
 	/// <returns>弾の発射先（ワールド座標）</returns>
-	Vector3 GetReticleAimPoint() const override { return firingTarget_; }
+	ArcanaEngine::Vector3 GetReticleAimPoint() const override { return firingTarget_; }
 	/// <summary>画面に映っている敵（Enemy / Boss。敵弾は含めない）を集める</summary>
 	/// <param name="out">敵を追加する先</param>
-	void CollectOnScreenEnemies(std::vector<IImGuiEditable*>& out) override;
+	void CollectOnScreenEnemies(std::vector<ArcanaEngine::IImGuiEditable*>& out) override;
 	/// <summary>敵がまだ生きているかを返す（IFlightUnitHost / ISpecialMoveHost を満たす）</summary>
 	/// <param name="e">調べる敵</param>
 	/// <returns>生きていれば true</returns>
-	bool IsEnemyAlive(IImGuiEditable* e) const override { return IsSpecialTargetAlive(e); }
+	bool IsEnemyAlive(ArcanaEngine::IImGuiEditable* e) const override { return IsSpecialTargetAlive(e); }
 	/// <summary>自機の通常弾と同じ弾を撃つ</summary>
 	/// <param name="from">撃ち出す位置（ワールド）</param>
 	/// <param name="dir">撃つ向き（ワールド）</param>
 	/// <param name="homingTarget">強ホーミングで追う敵。nullptr ならまっすぐ飛ぶ</param>
 	/// <param name="damageScale">自機の攻撃力に掛ける倍率</param>
-	void FireSupportBullet(const Vector3& from, const Vector3& dir, IImGuiEditable* homingTarget, float damageScale) override;
+	void FireSupportBullet(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir, ArcanaEngine::IImGuiEditable* homingTarget, float damageScale) override;
 	/// <summary>球の中の敵弾を消し、そのダメージの合計を返す（IFlightUnitHost / ISpecialMoveHost を満たす）</summary>
 	/// <param name="center">球の中心（ワールド）</param>
 	/// <param name="radius">球の半径 [m]</param>
 	/// <returns>消した敵弾のダメージの合計（難易度の倍率の前）</returns>
-	int AbsorbEnemyBulletsInSphere(const Vector3& center, float radius) override;
+	int AbsorbEnemyBulletsInSphere(const ArcanaEngine::Vector3& center, float radius) override;
 	/// <summary>ファンネル大のビームを撃ち始める</summary>
 	/// <param name="from">根元（ワールド）</param>
 	/// <param name="dir">向き（ワールド）</param>
 	/// <param name="damageScale">自機の攻撃力に掛ける倍率（ビームの 1 回のダメージは更に damageScale を掛ける）</param>
 	/// <returns>ビームの番号（0 なら撃てなかった）</returns>
-	uint32_t FireSupportBeam(const Vector3& from, const Vector3& dir, float damageScale) override;
+	uint32_t FireSupportBeam(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir, float damageScale) override;
 	/// <summary>ファンネル大のビームの根元と向きを付け直す</summary>
 	/// <param name="id">FireSupportBeam が返した番号</param>
 	/// <param name="from">根元（ワールド）</param>
 	/// <param name="dir">向き（ワールド）</param>
-	void SetSupportBeamPose(uint32_t id, const Vector3& from, const Vector3& dir) override;
+	void SetSupportBeamPose(uint32_t id, const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir) override;
 	/// <summary>ファンネル大のビームが撃っている途中かを返す</summary>
 	/// <param name="id">FireSupportBeam が返した番号</param>
 	/// <returns>途中なら true</returns>
@@ -593,7 +597,7 @@ private:
 	/// <param name="to">線分の終点（ワールド）</param>
 	/// <param name="radius">線分の太さ（半径）[m]</param>
 	/// <param name="out">当たった敵を追加する先</param>
-	void CollectBeamHits(const Vector3& from, const Vector3& to, float radius, std::vector<PlayerBeamHit>& out) override;
+	void CollectBeamHits(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float radius, std::vector<PlayerBeamHit>& out) override;
 	/// <summary>ビームが敵に当たった（GameScene::ApplyPlayerBeamHit）</summary>
 	/// <param name="hit">当たった敵</param>
 	/// <param name="damage">入れるダメージ</param>
@@ -607,7 +611,7 @@ public:
 	/// <summary>Turret がビームを撃ち始める（予兆から）</summary>
 	/// <param name="owner">撃つ敵</param>
 	/// <returns>ビームの番号（撃てなければ 0）</returns>
-	uint32_t StartEnemyBeam(IImGuiEditable* owner) override;
+	uint32_t StartEnemyBeam(ArcanaEngine::IImGuiEditable* owner) override;
 	/// <summary>敵のビームが予兆か撃っている途中か</summary>
 	/// <param name="id">StartEnemyBeam が返した番号</param>
 	/// <returns>途中なら true</returns>
@@ -615,30 +619,30 @@ public:
 	/// <summary>CreateBall が抱えている球を投げる</summary>
 	/// <param name="owner">投げる敵</param>
 	/// <returns>投げたら true</returns>
-	bool ThrowEnemyBall(IImGuiEditable* owner) override;
+	bool ThrowEnemyBall(ArcanaEngine::IImGuiEditable* owner) override;
 	/// <summary>この実体が CreateBall の投げた球か</summary>
 	/// <param name="e">調べる実体</param>
 	/// <returns>球なら true</returns>
-	bool IsEnemyBallEntity(const IImGuiEditable* e) const override;
+	bool IsEnemyBallEntity(const ArcanaEngine::IImGuiEditable* e) const override;
 private:
 	// ----- IEnemyRigHost 実装（private override。EnemyRigPart / EnemyBeamPart / EnemyBallPart 経由のみ）-----
-	IImGuiEditable* SpawnRigEntity(const std::string& prefab, const Vector3& pos) override { return SpawnPrefabAt(prefab, pos); }
-	void DestroyRigEntity(IImGuiEditable* e) override { DestroyDynamicEntity(e); }
-	bool IsRigEntityAlive(IImGuiEditable* e) const override { return IsSpecialTargetAlive(e); }
-	void CollectRigEnemies(std::vector<IImGuiEditable*>& out) override;
-	bool FindNearestSurface(const Vector3& pos, float maxDistance, Vector3& outPoint, Vector3& outNormal) override;
-	Vector3 GetRigPlayerAimPoint() const override;
-	Vector3 GetRigCameraPos() const override;
-	Vector3 GetRigCameraForward() const override;
-	bool GetRigPlayerMeleeReach(Vector3& outCenter, float& outRadius) const override;
-	void ForEachRigPlayerMelee(const std::function<void(IImGuiEditable* melee)>& fn) override;
-	void CollectRigEnemiesOnSegment(const Vector3& from, const Vector3& to, float radius, std::vector<PlayerBeamHit>& out) override {
+	ArcanaEngine::IImGuiEditable* SpawnRigEntity(const std::string& prefab, const ArcanaEngine::Vector3& pos) override { return SpawnPrefabAt(prefab, pos); }
+	void DestroyRigEntity(ArcanaEngine::IImGuiEditable* e) override { DestroyDynamicEntity(e); }
+	bool IsRigEntityAlive(ArcanaEngine::IImGuiEditable* e) const override { return IsSpecialTargetAlive(e); }
+	void CollectRigEnemies(std::vector<ArcanaEngine::IImGuiEditable*>& out) override;
+	bool FindNearestSurface(const ArcanaEngine::Vector3& pos, float maxDistance, ArcanaEngine::Vector3& outPoint, ArcanaEngine::Vector3& outNormal) override;
+	ArcanaEngine::Vector3 GetRigPlayerAimPoint() const override;
+	ArcanaEngine::Vector3 GetRigCameraPos() const override;
+	ArcanaEngine::Vector3 GetRigCameraForward() const override;
+	bool GetRigPlayerMeleeReach(ArcanaEngine::Vector3& outCenter, float& outRadius) const override;
+	void ForEachRigPlayerMelee(const std::function<void(ArcanaEngine::IImGuiEditable* melee)>& fn) override;
+	void CollectRigEnemiesOnSegment(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float radius, std::vector<PlayerBeamHit>& out) override {
 		CollectEnemiesOnSegment(from, to, radius, out);
 	}
 	void DamageRigEnemy(const PlayerBeamHit& hit, int damage, const std::string& hitEffect) override {
 		ApplyPlayerBeamHit(hit, damage, hitEffect, true);
 	}
-	void ForEachRigEntityOfPrefab(const std::string& prefab, const std::function<void(IImGuiEditable* e)>& fn) override;
+	void ForEachRigEntityOfPrefab(const std::string& prefab, const std::function<void(ArcanaEngine::IImGuiEditable* e)>& fn) override;
 	/// <summary>敵の部品・ビーム・球を進める（敵の動きの後・弾の前）</summary>
 	/// <param name="dt">経過時間 [秒]（World）</param>
 	void UpdateEnemyRigs(float dt);
@@ -664,9 +668,9 @@ private:
 		int attackPower = 0;
 		float timer = 0.0f;                  // 判定が出てから [秒]（自機の時間）
 		bool fired = false;
-		Vector3 origin{ 0.0f, 0.0f, 0.0f };  // 放つ所（刃の根元）
-		Vector3 dir{ 0.0f, 0.0f, 1.0f };     // 飛ぶ向き（レティクルへ）
-		Vector3 span{ 1.0f, 0.0f, 0.0f };    // 斬撃の三日月の幅（刃の向き）
+		ArcanaEngine::Vector3 origin{ 0.0f, 0.0f, 0.0f };  // 放つ所（刃の根元）
+		ArcanaEngine::Vector3 dir{ 0.0f, 0.0f, 1.0f };     // 飛ぶ向き（レティクルへ）
+		ArcanaEngine::Vector3 span{ 1.0f, 0.0f, 0.0f };    // 斬撃の三日月の幅（刃の向き）
 		PlayerBeamPart::BeamId beamId = PlayerBeamPart::kInvalidBeam;
 		uint64_t chargeHandle = 0;           // 溜めのエフェクト（付いていかせる）
 		uint64_t endHandle = 0;              // 収束のエフェクト（付いていかせ、消えたらこの飛び道具を終える）
@@ -680,7 +684,7 @@ private:
 	/// <summary>技の飛び道具の溜め・収束のエフェクトを置く所（放つ所の meleeLaunchChargeOffset_ 前）</summary>
 	/// <param name="l">飛び道具</param>
 	/// <returns>ワールド座標</returns>
-	Vector3 MeleeLaunchFront(const PendingMeleeLaunch& l) const;
+	ArcanaEngine::Vector3 MeleeLaunchFront(const PendingMeleeLaunch& l) const;
 	/// <summary>技の飛び道具を放つ（Wave＝飛ぶ斬撃、Beam＝MeleeB4 のビーム）</summary>
 	/// <param name="l">放つ物</param>
 	void FireMeleeLaunch(PendingMeleeLaunch& l);
@@ -698,7 +702,7 @@ private:
 	LootPickupLog lootLog_;
 	/// <summary>飛行ユニットの毎フレーム（RB の入力・技・クールタイム。時間を握る演出・World 停止の間は止める）</summary>
 	/// <param name="actions">アクションの入力</param>
-	void UpdateFlightUnit(class InputActionMap* actions);
+	void UpdateFlightUnit(ArcanaEngine::InputActionMap* actions);
 	/// <summary>自機の攻撃力（メイン武器の加算・攻撃系の補正込み）。射撃・近接・支援射撃で使う</summary>
 	/// <returns>攻撃力</returns>
 	int ScaledPlayerAttack() const;
@@ -711,7 +715,7 @@ private:
 	float ShieldMoveSpeedScale() const;
 	/// <summary>盾を構えるボタン（ShieldGuard）を見て、このフレームに構えるかを決める（回避・近接・必殺技・ジャスト回避の間は構えない）</summary>
 	/// <param name="actions">アクションの入力</param>
-	void UpdateShieldGuard(class InputActionMap* actions);
+	void UpdateShieldGuard(ArcanaEngine::InputActionMap* actions);
 	/// <summary>付けている盾がビームシールドで、いま描くか</summary>
 	/// <returns>描くなら true</returns>
 	bool IsShieldBeamVisible() const;
@@ -723,7 +727,7 @@ private:
 	bool IsBladeTrailVisible() const;
 	/// <summary>STG の自機を照準へ向ける（上の基準はカメラの上。体の中心まわりのずらしは位置を作るときに掛ける）</summary>
 	/// <param name="toAim">自機から狙う点への向き（ワールド）</param>
-	void ApplyRailAimRotation(const Vector3& toAim);
+	void ApplyRailAimRotation(const ArcanaEngine::Vector3& toAim);
 	/// <summary>自機の判定の姿勢（中心＝体の中心・軸＝自機の回転。STG の移動状態は前傾）を Gameplay に入れる。敵弾・接触・デバッグ描画が同じものを使う</summary>
 	void UpdatePlayerColliderPose();
 
@@ -745,7 +749,7 @@ private:
 	// GravityOrb で空を暗くしているか（Skybox の着色の切り替えを 1 回だけ出す）
 	bool gravityOrbSkyDark_ = false;
 	// IBossGravityOrbHost
-	IImGuiEditable* GetGravityOrbPlayer() const override;
+	ArcanaEngine::IImGuiEditable* GetGravityOrbPlayer() const override;
 	float GetGravityOrbGroundY() const override;
 	void OnGravityOrbPlayerHit(float damageRatio) override;
 	void ShakeGravityOrbCamera(float intensity, float duration) override;
@@ -755,31 +759,31 @@ private:
 
 	// プレイヤー：シーンの動的な一覧（GetDynamicAnimated）が所有、ここは参照用ポインタ
 	// カメラのローカル空間で playerLocalOffset_ の位置に毎フレ配置する
-	AnimatedObject3DInstance* player_ = nullptr;
+	ArcanaEngine::AnimatedObject3DInstance* player_ = nullptr;
 
 	// 武器（ソケット追従）：プレイヤーの手ボーンに毎フレ追従させる。
 	// シーンの動的な一覧には入れず、順序制御のため明示的に Update/Draw する。
-	std::unique_ptr<Object3DInstance> weapon_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> weapon_;
 	// 武器のランタイム追従ヘルパ。追従先ボーン/オフセット/enabled は毎フレ
 	// player の WeaponParams コンポーネント（Inspector 編集・プレハブ保存）から同期する。
 	// メイン武器（MainWeapon.json）がモデルを持つときは、オフセットはその武器の grip を使う。
-	BoneSocket weaponSocket_;
+	ArcanaEngine::BoneSocket weaponSocket_;
 	// 銃口のワールド座標（UpdatePlayerAttachments で武器の行列から求める。武器のモデルが無ければ hasWeaponMuzzle_ = false）
-	Vector3 weaponMuzzle_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 weaponMuzzle_{ 0.0f, 0.0f, 0.0f };
 	bool hasWeaponMuzzle_ = false;
 	/// <summary>弾・チャージビームを撃ち出す所（銃口。武器のモデルが無ければ自機の位置）</summary>
 	/// <returns>ワールド座標</returns>
-	Vector3 PlayerShotOrigin() const;
+	ArcanaEngine::Vector3 PlayerShotOrigin() const;
 	// 盾（左手のソケット追従、20 番 §2）。構成は付けている盾（Shield.json）の model / grip
-	std::unique_ptr<Object3DInstance> shield_;
-	BoneSocket shieldSocket_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> shield_;
+	ArcanaEngine::BoneSocket shieldSocket_;
 	// ビームシールドの本体（発生装置のモデルは shield_。ビームの盾を初めて付けたときに作る）
-	std::unique_ptr<BeamShieldRenderer> beamShield_;
+	std::unique_ptr<ArcanaEngine::BeamShieldRenderer> beamShield_;
 	// メイン武器のビームの刃（20 番 §1.2。刃のある武器を初めて付けたときに作る）。近接の間だけ伸びる
-	std::unique_ptr<BeamBladeRenderer> weaponBlade_;
+	std::unique_ptr<ArcanaEngine::BeamBladeRenderer> weaponBlade_;
 	// 刃の軌跡（24 番 §12。刃と一緒に作る）。自機の時間で進むので、ヒットストップ中は振った弧が止まって残る
-	std::unique_ptr<BladeTrailRenderer> bladeTrail_;
-	BladeTrailAppearance bladeTrailLook_;   // StagePlay.json "melee"."bladeTrail"
+	std::unique_ptr<ArcanaEngine::BladeTrailRenderer> bladeTrail_;
+	ArcanaEngine::BladeTrailAppearance bladeTrailLook_;   // StagePlay.json "melee"."bladeTrail"
 	// 飛ぶビームの刃（24 番 §14）：刃に判定を付けた振りのたびに、振った面の傾きの三日月の刃をレティクルへ飛ばす。
 	// 射撃弾との違い：遅い（60m/s）・曲がらない・大きい・威力が高い。近くでは近接の判定と両方入る。StagePlay.json "melee"."bladeWave"
 	std::string bladeWavePrefab_ = "PlayerBladeWave";
@@ -793,10 +797,10 @@ private:
 	// シーン停止中（エディタ Pause = SceneTimeScale==0）だけレティクル照準追従を止め、
 	// この向きで固定する。武器ソケットの確認・編集をしやすくする。再生中は通常照準。
 	// 位置（クリップ追従）には影響しない。
-	Vector3 fixedPlayerFacing_{ 0.0f, 0.0f, 0.0f }; // 停止中の固定向き（rad, +Z正面）
+	ArcanaEngine::Vector3 fixedPlayerFacing_{ 0.0f, 0.0f, 0.0f }; // 停止中の固定向き（rad, +Z正面）
 
 	// ----- ImGui で編集可能な調整値（Resources/Json/Tuning/StagePlay.json に自動同期） -----
-	Vector3 playerLocalOffset_{ 0.0f, -0.5f, 6.0f };  // カメラローカルの中心位置（無入力時）
+	ArcanaEngine::Vector3 playerLocalOffset_{ 0.0f, -0.5f, 6.0f };  // カメラローカルの中心位置（無入力時）
 	// 攻撃中（最後の射撃/近接から moveStateDelay_ 秒以内）の移動速度倍率。STG・ボス戦共通。撃ちながらだと避けにくくする。
 	// それ以外は「移動状態」＝全速・STG は当たり判定のカプセルをモデルと同じ角度に前へ傾ける。チャージだけなら移動状態のまま
 	float   attackMoveSpeedScale_ = 0.6f;
@@ -807,12 +811,12 @@ private:
 	/// <summary>攻撃中か（最後に撃つ／近接を出してから moveStateDelay_ 秒以内と、近接の発生〜後隙中。チャージだけなら数えない）</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <returns>攻撃中なら true（移動速度を attackMoveSpeedScale_ 倍にする）</returns>
-	bool    IsPlayerAttacking(class InputActionMap* actions) const;
+	bool    IsPlayerAttacking(ArcanaEngine::InputActionMap* actions) const;
 	/// <summary>攻撃した印を付ける（最後の攻撃からの経過を 0 に戻す）</summary>
 	void    MarkPlayerAttack() { timeSinceAttack_ = 0.0f; }
 	int     playerBaseMaxHP_ = -1;           // 飛行ユニットの HP 上限の補正を掛ける前（プレハブの値。-1＝未取得）
-	Vector2 playerMoveSpeed_{ 5.0f, 5.0f };            // 入力1秒あたりのオフセット移動量（カメラ空間X/Y）
-	Vector2 playerClipMargin_{ 0.1f, 0.1f };           // クリップ空間で許す画面外マージン（X/Y）
+	ArcanaEngine::Vector2 playerMoveSpeed_{ 5.0f, 5.0f };            // 入力1秒あたりのオフセット移動量（カメラ空間X/Y）
+	ArcanaEngine::Vector2 playerClipMargin_{ 0.1f, 0.1f };           // クリップ空間で許す画面外マージン（X/Y）
 	float   playerSmoothTime_ = 0.15f;                 // 慣性の指数減衰時定数（秒）：小さい=反応速い
 
 	// ----- 射撃チューニング -----
@@ -830,7 +834,7 @@ private:
 	float aimReticleOverlapRate_ = 0.5f; // レティクル半径×率をロックオン許容ピクセルに加算（輪が敵に掛かればロック）
 	// ----- カメラ idle sway（Rail 中、止まって見えないよう微小に揺らす）-----
 	bool    idleSwayEnabled_ = true;
-	Vector3 idleSwayRotAmp_ = { 0.0052f, 0.0070f, 0.0122f }; // pitch/yaw/roll 振幅 [rad]（≒0.3°/0.4°/0.7°）
+	ArcanaEngine::Vector3 idleSwayRotAmp_ = { 0.0052f, 0.0070f, 0.0122f }; // pitch/yaw/roll 振幅 [rad]（≒0.3°/0.4°/0.7°）
 	float   idleSwayPosAmp_ = 0.12f;                          // カメラ上方向の上下振幅 [m]
 	float   idleSwaySpeed_ = 1.0f;                            // 揺れの速さ倍率
 	float   idleSwayTime_ = 0.0f;
@@ -845,15 +849,15 @@ private:
 	float reticleOuterSizeMinPx_ = 32.0f;
 	float reticleOuterSizeMaxPx_ = 64.0f;
 	// ランタイム状態
-	Vector3 aimTarget_{ 0.0f, 0.0f, 0.0f };       // Lerp 済み（プレイヤー回転用）
-	Vector3 firingTarget_{ 0.0f, 0.0f, 0.0f };    // 即時（弾の発射方向用）
-	IImGuiEditable* lockedEnemy_ = nullptr;        // 現フレームのロックオン対象（ホーミング元・強）
-	IImGuiEditable* nearestEnemy_ = nullptr;       // 画面上で最近の敵（軽ホーミング先）
+	ArcanaEngine::Vector3 aimTarget_{ 0.0f, 0.0f, 0.0f };       // Lerp 済み（プレイヤー回転用）
+	ArcanaEngine::Vector3 firingTarget_{ 0.0f, 0.0f, 0.0f };    // 即時（弾の発射方向用）
+	ArcanaEngine::IImGuiEditable* lockedEnemy_ = nullptr;        // 現フレームのロックオン対象（ホーミング元・強）
+	ArcanaEngine::IImGuiEditable* nearestEnemy_ = nullptr;       // 画面上で最近の敵（軽ホーミング先）
 	bool    aimInitialized_ = false;
 
 	// 入力で加算するオフセット / 慣性用速度（ランタイムのみ、JSON 非保存）
-	Vector2 playerInputOffset_{ 0.0f, 0.0f };
-	Vector2 playerVelocity_{ 0.0f, 0.0f };
+	ArcanaEngine::Vector2 playerInputOffset_{ 0.0f, 0.0f };
+	ArcanaEngine::Vector2 playerVelocity_{ 0.0f, 0.0f };
 
 	// 移動阻止(壁押し戻し)の前フレーム状態。立ち上がりエッジで MOVE_BLOCKED を出すため軸ごとに保持。
 	bool prevMoveBlockedX_ = false;
@@ -870,7 +874,7 @@ private:
 	// FOV ズーム + エイム感度低下 + 周辺ぼかし/減光（PrecisionBlurEffect）で精密射撃を演出する。
 	float precisionFovY_ = 0.30f;              // ズーム後の FovY（rad）。base より小さい＝寄る
 	// プレイヤー位置を基準にしたカメラのローカルオフセット（右肩越し）。R(+X)/U(+Y)/F(+Z=前方)
-	Vector3 precisionCamOffset_{ 0.6f, 0.4f, -2.0f };
+	ArcanaEngine::Vector3 precisionCamOffset_{ 0.6f, 0.4f, -2.0f };
 	float precisionFadeSpeed_ = 6.0f;          // モード ON/OFF 補間速度（/秒）
 	float precisionStickScale_ = 0.4f;         // モード中のレティクル感度倍率（右スティック）
 	float precisionVignette_ = 0.5f;           // 周辺減光の最大強度
@@ -893,21 +897,21 @@ private:
 	/// <summary>精密射撃モード（LT / 右クリックのホールド）の補間値を進め、FOV・レティクル感度・周辺ぼかし/減光に反映する</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="dt">経過時間 [秒]</param>
-	void UpdatePrecisionAim(class InputActionMap* actions, float dt);
+	void UpdatePrecisionAim(ArcanaEngine::InputActionMap* actions, float dt);
 	/// <summary>
 	/// プレイヤーのワールド位置を基準に、表示カメラを肩越し位置へ寄せる（向きは維持）。
 	/// プレイヤー配置（基準カメラ）後に呼ぶ。precisionBlend_ で補間。
 	/// </summary>
 	/// <param name="playerWorldPos">自機のワールド位置</param>
-	void ApplyPrecisionCamera(const Vector3& playerWorldPos);
+	void ApplyPrecisionCamera(const ArcanaEngine::Vector3& playerWorldPos);
 
 	// ----- チャージシステム -----
 	float playerChargeLevel_ = -1.0f;       // -1=チャージなし, 0.0=未達成, 1=stage1達成, 2=stage2達成
 	float chargeStage1Time_ = 3.0f;         // 1段階目完了までの秒数
 	float chargeStage2Time_ = 6.0f;         // 2段階目完了までの秒数（合計時間）
 	float chargeTimer_ = 0.0f;              // 現在のチャージ経過時間
-	EffectHandle chargeStartEffectHandle_ = kInvalidEffectHandle; // charge_start エフェクト
-	EffectHandle chargeHoldEffectHandle_ = kInvalidEffectHandle;   // charge_hold エフェクト（ループ）
+	ArcanaEngine::EffectHandle chargeStartEffectHandle_ = ArcanaEngine::kInvalidEffectHandle; // charge_start エフェクト
+	ArcanaEngine::EffectHandle chargeHoldEffectHandle_ = ArcanaEngine::kInvalidEffectHandle;   // charge_hold エフェクト（ループ）
 	bool chargeStage1Triggered_ = false;    // 1段階目発動済みフラグ
 	bool chargeStage2Triggered_ = false;    // 2段階目発動済みフラグ
 	// チャージアニメーション用レティクル設定
@@ -924,7 +928,7 @@ private:
 	// ----- 自機のアニメ（25 番）-----
 	// どのクリップをどう鳴らすかは Resources/Json/Tuning/PlayerAnim/*.json。シーンは行動の始まり・終わりを伝えるだけ
 	PlayerAnimPart playerAnim_;
-	Vector2 playerAnimGroundMove_{ 0.0f, 0.0f };   // 地上の移動（自機の向きから見た向き。走りの向きを選ぶ）
+	ArcanaEngine::Vector2 playerAnimGroundMove_{ 0.0f, 0.0f };   // 地上の移動（自機の向きから見た向き。走りの向きを選ぶ）
 	bool precisionHeld_ = false;                  // 精密射撃のボタンを押しているか
 	bool  shieldGuarding_ = false;                // 盾を構えているか（UpdateShieldGuard が毎フレーム決める）
 	float shieldGuardAngleDeg_ = 60.0f;           // 盾の構えで守る正面の角度（片側）[度]（StagePlay.json shieldGuard）
@@ -938,11 +942,11 @@ private:
 	/// <summary>地上の移動入力を、自機の向きから見た向き（x=右、y=前）にする</summary>
 	/// <param name="moveDelta">移動入力（カメラから見た向き）</param>
 	/// <returns>自機から見た移動</returns>
-	Vector2 GroundMoveToPlayerLocal(Vector2 moveDelta) const;
+	ArcanaEngine::Vector2 GroundMoveToPlayerLocal(ArcanaEngine::Vector2 moveDelta) const;
 	/// <summary>回避を始めた：入力の向きから回避のアニメの状態を選んで鳴らす</summary>
 	/// <param name="moveDelta">移動入力</param>
 	/// <param name="startClipTime">始めるコマの時刻 [秒]（ジャスト回避の分身の続きから。0 なら最初から）</param>
-	void TriggerDodgeAnim(Vector2 moveDelta, float startClipTime = 0.0f);
+	void TriggerDodgeAnim(ArcanaEngine::Vector2 moveDelta, float startClipTime = 0.0f);
 	/// <summary>回避のアニメ（STG・地上の全部の向き）をやめる。ジャスト回避の派生を選んだ時、元の回避の続きを出さない</summary>
 	void StopDodgeAnim();
 	// 近接判定の生成をプレイヤー原点（足元）から world-up にこの高さ持ち上げる（体の中心へ）。
@@ -991,7 +995,7 @@ private:
 	/// <param name="right">右の向き</param>
 	/// <param name="up">上の向き</param>
 	/// <param name="forward">前の向き</param>
-	void ComputeAimBasis(Vector3& right, Vector3& up, Vector3& forward) const;
+	void ComputeAimBasis(ArcanaEngine::Vector3& right, ArcanaEngine::Vector3& up, ArcanaEngine::Vector3& forward) const;
 
 public:
 	/// <summary>
@@ -1008,7 +1012,7 @@ private:
 	float justDodgeDuration_ = 1.5f;
 	float justDodgeFadeIn_ = 0.15f;
 	float justDodgeFadeOut_ = 0.3f;
-	IImGuiEditable* justDodgeTarget_ = nullptr;
+	ArcanaEngine::IImGuiEditable* justDodgeTarget_ = nullptr;
 
 	// ----- 回避 / ジャスト回避メカニクス -----
 	// 無敵の点滅色は「無敵の発生源」で出し分ける（被弾=赤/白・回避=水色・ジャスト=点滅なし）。
@@ -1023,7 +1027,7 @@ private:
 	float dodgeCooldownTimer_ = 0.0f;    // クールダウン残り
 	float dodgeActionLock_ = 0.25f;      // 回避中の行動ロック秒（IsActionLocked に合流）
 	float dodgeActionLockTimer_ = 0.0f;  // 行動ロック残り
-	Vector2 dodgeImpulse_{ 22.0f, 18.0f }; // ダッシュ初速（画面平面 X/Y, units/sec、playerVelocity_ に加算）
+	ArcanaEngine::Vector2 dodgeImpulse_{ 22.0f, 18.0f }; // ダッシュ初速（画面平面 X/Y, units/sec、playerVelocity_ に加算）
 
 	// ジャスト回避スロー（受付期限モデル：将来の分身カウンターで延長/短縮できる構造）
 	float justDodgeSlowWorld_ = 0.3f;       // 成立中の World 時間倍率（Player/UI は等速）
@@ -1058,14 +1062,14 @@ private:
 	/// <param name="target">当たった相手</param>
 	/// <param name="prefabName">近接のプレハブ名（使わない）</param>
 	/// <param name="clean">本あて（出てから cleanWindow 以内）なら true</param>
-	void OnPlayerMeleeHit(IImGuiEditable* target, const std::string& prefabName, bool clean, int hitIndex) override;
+	void OnPlayerMeleeHit(ArcanaEngine::IImGuiEditable* target, const std::string& prefabName, bool clean, int hitIndex) override;
 	/// <summary>近接の判定を刃に付ける時の、刃の根元と刃先（メイン武器のビームの刃。伸び切った長さ＋reach）</summary>
 	/// <param name="reachRail">STG で刃先より先へ伸ばす長さ</param>
 	/// <param name="reachBoss">ボス戦で刃先より先へ伸ばす長さ</param>
 	/// <param name="outRoot">根元（ワールド）</param>
 	/// <param name="outTip">伸ばした刃先（ワールド）</param>
 	/// <returns>刃のある武器なら true</returns>
-	bool GetMeleeBladeSegment(float reachRail, float reachBoss, Vector3& outRoot, Vector3& outTip) const override;
+	bool GetMeleeBladeSegment(float reachRail, float reachBoss, ArcanaEngine::Vector3& outRoot, ArcanaEngine::Vector3& outTip) const override;
 	/// <summary>
 	/// 飛ぶビームの刃を 1 枚撃つ。射撃弾と同じく刃の根元からレティクル（firingTarget_）へ飛ぶが、曲がらない。
 	/// 刃の向きを三日月の幅にして傾ける
@@ -1082,7 +1086,7 @@ private:
 	bool specialInvincible_ = true;
 
 	// 必殺技中の固定の構え向き（レティクル追従を止めて正面＝+Z で構える）。両必殺技共通。
-	Vector3 specialFirmFacing_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 specialFirmFacing_{ 0.0f, 0.0f, 0.0f };
 
 	// スコア
 	int   justDodgeScore_ = 200; // ジャスト回避 1 回の加点（調整可）
@@ -1092,8 +1096,8 @@ private:
 	enum class CounterDir { None, Up, Right, Down, Left };
 	bool       jdSelecting_ = false;               // 分身プレビュー表示中（方向入力待ち）
 	CounterDir jdChosen_    = CounterDir::None;     // 確定した派生方向（Phase2 で参照）
-	IImGuiEditable* jdCounterTarget_ = nullptr;    // カウンター対象敵（ジャストした攻撃の発生元）
-	std::vector<IImGuiEditable*> jdClones_;        // 分身ビジュアル（AnimatedObject3D。index=CounterDir-1）
+	ArcanaEngine::IImGuiEditable* jdCounterTarget_ = nullptr;    // カウンター対象敵（ジャストした攻撃の発生元）
+	std::vector<ArcanaEngine::IImGuiEditable*> jdClones_;        // 分身ビジュアル（AnimatedObject3D。index=CounterDir-1）
 	// 各方向の分身モデルパス（スキニングのモデル。方向ごとに持つ）。2026-10-19 自機と同じ新モデルに
 	std::string jdClonePath_[4] = {
 		"Resources/Models/Player/PlayerModel/PlayerModel.mesh", // Up
@@ -1107,7 +1111,7 @@ private:
 	float   jdClonePreviewEnd_[4] = { 0.5f, 0.5f, 0.5f, 0.5f }; // 分身を止めるコマ（クリップの長さに対する割合 0〜1。Up/Right/Down/Left）
 	float   jdCloneHoldTime_[4]   = {};            // 今の分身を止めるコマの時刻 [秒]（出す時に決める）
 	float   jdCloneOffset_     = 4.0f;             // 分身の表示オフセット距離（画面平面 units）
-	Vector4 jdCloneColor_{ 0.4f, 0.8f, 1.0f, 0.45f }; // 分身の半透明色
+	ArcanaEngine::Vector4 jdCloneColor_{ 0.4f, 0.8f, 1.0f, 0.45f }; // 分身の半透明色
 	float   jdSpreadTimer_     = 0.0f;            // 分裂アニメ経過（中心→各方向へ広がる）
 	float   jdSpreadDuration_  = 0.15f;           // 分裂アニメ時間（秒）
 	bool    jdMerging_         = false;           // 集合アニメ中（無選択で受付終了→中心へ戻る）
@@ -1123,7 +1127,7 @@ private:
 	// 近接派生中の世界の速さ。0＝止める（前からの動き）／0 より大きい＝止めずに進める（自機はジャスト回避中の無敵のまま）。
 	// 止めない時は詰め寄り・ワープの行き先を毎フレームの敵の位置で取り直す
 	float   jdMeleeWorldScale_ = 0.0f;
-	Vector3 jdApproachDir_{ 0.0f, 0.0f, 0.0f };   // STG の詰め寄り：敵から見た詰め寄る先の向き（行き先を取り直す時に使う）
+	ArcanaEngine::Vector3 jdApproachDir_{ 0.0f, 0.0f, 0.0f };   // STG の詰め寄り：敵から見た詰め寄る先の向き（行き先を取り直す時に使う）
 	JustDodgeMenuPart   jdMenu_;                  // ひし形・残り時間の輪・ボタン表示・成功の文字（両案共通）
 	JustDodgeCameraPart jdCameraPart_;            // 案 B のカメラ
 	bool    jdStanceActive_   = false;            // 案 B：自機がその場で構えのクリップをスローで流しているか
@@ -1142,16 +1146,16 @@ private:
 	/// <param name="from">今の自機の位置</param>
 	/// <param name="outGoal">ワープ先</param>
 	/// <returns>ボスの本体が取れたら true</returns>
-	bool ComputeBossWarpGoal(const Vector3& from, Vector3& outGoal) const;
+	bool ComputeBossWarpGoal(const ArcanaEngine::Vector3& from, ArcanaEngine::Vector3& outGoal) const;
 	/// <summary>STG の近接派生：世界を止めない時、詰め寄りの行き先と戻り先を今の敵・カメラの位置で取り直す</summary>
 	void RefreshJdMeleeGoal();
 	/// <summary>ジャスト回避の UI の中心・分身の位置を画面へ写し、時間を進める（カメラが決まった後に呼ぶ）</summary>
 	/// <param name="actions">入力（ボタン表示）</param>
 	/// <param name="dt">経過時間 [秒]（UI の時間）</param>
-	void UpdateJustDodgeMenu(class InputActionMap* actions, float dt);
+	void UpdateJustDodgeMenu(ArcanaEngine::InputActionMap* actions, float dt);
 	/// <summary>案 B のカメラを重ねる（近接派生のカメラの後に呼ぶ）</summary>
 	/// <param name="playerWorldPos">自機のワールド位置</param>
-	void ApplyJustDodgeCameraB(const Vector3& playerWorldPos);
+	void ApplyJustDodgeCameraB(const ArcanaEngine::Vector3& playerWorldPos);
 
 	// カメラ引き（ジャスト回避中。精密カメラより優先）
 	float jdCamPullback_     = 8.0f;   // forward 逆方向への後退量（units、引き）
@@ -1162,7 +1166,7 @@ private:
 	// 派生確定後 justDodgeCounterActive_=true の間は受付期限が延長され、世界スローも継続する。
 	enum class JdActionPhase { None, Approach, Active, Return };
 	JdActionPhase jdActionPhase_ = JdActionPhase::None;
-	Vector2 jdReturnOffset_{ 0.0f, 0.0f }; // テレポート前の playerInputOffset_。復帰時に補間で戻す。
+	ArcanaEngine::Vector2 jdReturnOffset_{ 0.0f, 0.0f }; // テレポート前の playerInputOffset_。復帰時に補間で戻す。
 	float   jdActionPhaseTimer_ = 0.0f;    // 現フェーズ経過秒（実時間=UI dt）
 	float   jdChargeStartTime_  = 0.0f;    // 近接派生：選んだ分身がもう溜めていた時間 [秒]（詰め寄り・ワープの後の溜めをここから続ける）
 
@@ -1170,28 +1174,28 @@ private:
 	float jdMeleeApproachDuration_ = 0.18f;   // 詰め寄り補間時間
 	float jdMeleeReturnDuration_   = 0.25f;   // 元位置への戻り補間時間
 	float jdMeleeApproachDist_     = 4.0f;    // 対象敵から手前にこの距離だけ離した位置を目標にする
-	Vector2 jdMeleeApproachStart_{ 0.0f, 0.0f }; // (未使用、互換のため温存)
-	Vector2 jdMeleeApproachGoal_{ 0.0f, 0.0f };  // (未使用)
+	ArcanaEngine::Vector2 jdMeleeApproachStart_{ 0.0f, 0.0f }; // (未使用、互換のため温存)
+	ArcanaEngine::Vector2 jdMeleeApproachGoal_{ 0.0f, 0.0f };  // (未使用)
 
 	// 近接派生はワールド座標で補間する（camera-local 平面では z 差が出て melee 判定が届かないため）。
 	// Approach: jdApproachWorldStart_ → jdApproachWorldGoal_（敵手前）
 	// Active  : jdApproachWorldGoal_ で停滞して melee 発生
 	// Return  : jdApproachWorldGoal_ → jdReturnWorldPos_（派生開始時のワールド位置）
-	Vector3 jdApproachWorldStart_{ 0.0f, 0.0f, 0.0f };
-	Vector3 jdApproachWorldGoal_{ 0.0f, 0.0f, 0.0f };
-	Vector3 jdReturnWorldPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 jdApproachWorldStart_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 jdApproachWorldGoal_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 jdReturnWorldPos_{ 0.0f, 0.0f, 0.0f };
 
 	// 近接コンボの技の判定を出す向き（技が始まった時に OnComboAttackStarted で決め、その技の判定はすべてこの向き）
-	Vector3 meleeBasisRight_{ 1.0f, 0.0f, 0.0f };
-	Vector3 meleeBasisUp_{ 0.0f, 1.0f, 0.0f };
-	Vector3 meleeBasisForward_{ 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector3 meleeBasisRight_{ 1.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 meleeBasisUp_{ 0.0f, 1.0f, 0.0f };
+	ArcanaEngine::Vector3 meleeBasisForward_{ 0.0f, 0.0f, 1.0f };
 
 	// 近接派生中のカメラオフセット（プレイヤーローカル基底：right/up/forward）
 	// forward = プレイヤー→対象敵。本値は「プレイヤー位置からのオフセット」。
 	// 左斜め後ろ＝右-、上+、前-（後ろ）になるよう既定値を設定。
-	Vector3 jdMeleeCameraOffset_{ -3.0f, 2.5f, -5.0f };
+	ArcanaEngine::Vector3 jdMeleeCameraOffset_{ -3.0f, 2.5f, -5.0f };
 	// 注視点オフセット（プレイヤーと敵の中点を基準）
-	Vector3 jdMeleeCameraLookOffset_{ 0.0f, 1.0f, 0.0f };
+	ArcanaEngine::Vector3 jdMeleeCameraLookOffset_{ 0.0f, 1.0f, 0.0f };
 	bool    jdMeleeCameraActive_ = false; // 近接派生中は ApplyJustDodgeMeleeCamera で上書きする
 
 	// ----- ボス戦：近接派生はワープ（瞬間移動）＋カメラは最短経路で回り込む -----
@@ -1211,22 +1215,22 @@ private:
 	/// <param name="outYaw">方位角 [rad]</param>
 	/// <param name="outPitch">仰俯角 [rad]</param>
 	/// <param name="outRadius">中心からの距離 [m]</param>
-	void ToSphericalAroundPivot(const Vector3& p, const Vector3& pivot, float& outYaw, float& outPitch, float& outRadius) const;
+	void ToSphericalAroundPivot(const ArcanaEngine::Vector3& p, const ArcanaEngine::Vector3& pivot, float& outYaw, float& outPitch, float& outRadius) const;
 	/// <summary>対象（ボス）中心の球面座標をワールド座標にする（ToSphericalAroundPivot の逆）</summary>
 	/// <param name="pivot">球の中心（対象の中心）</param>
 	/// <param name="yaw">方位角 [rad]</param>
 	/// <param name="pitch">仰俯角 [rad]</param>
 	/// <param name="radius">中心からの距離 [m]</param>
 	/// <returns>ワールド座標</returns>
-	Vector3 FromSphericalAroundPivot(const Vector3& pivot, float yaw, float pitch, float radius) const;
+	ArcanaEngine::Vector3 FromSphericalAroundPivot(const ArcanaEngine::Vector3& pivot, float yaw, float pitch, float radius) const;
 
 	// 追加回避（Down）派生：許容枠を一時拡張＋戻し補間＋射撃禁止
 	bool    jdDodgeMarginActive_   = false;    // 拡張クリップ枠が有効か（戻し中も true）
 	float   jdDodgeMarginTimer_    = 0.0f;     // 戻し補間タイマー（0..jdDodgeReturnDuration_）
 	bool    jdDodgeReturning_      = false;    // 拡張→通常へ補間中
-	Vector2 jdDodgeExpandedMargin_{ 0.8f, 0.8f }; // 拡張時のクリップマージン
+	ArcanaEngine::Vector2 jdDodgeExpandedMargin_{ 0.8f, 0.8f }; // 拡張時のクリップマージン
 	float   jdDodgeReturnDuration_ = 0.35f;    // 戻し時間
-	Vector2 jdDodgeReturnFromOffset_{ 0.0f, 0.0f }; // 戻し開始時の playerInputOffset_（押し戻し補間用）
+	ArcanaEngine::Vector2 jdDodgeReturnFromOffset_{ 0.0f, 0.0f }; // 戻し開始時の playerInputOffset_（押し戻し補間用）
 
 	// ボス戦：プレイヤーの向き。通常時は移動入力方向、ジャスト回避中は攻撃元（ボス）方向へ向く。
 	// STG はレティクル追従のまま（この値は使わない）。yaw のみ（pitch=0＝地上を走る通常キャラ）。
@@ -1236,10 +1240,10 @@ private:
 
 	/// <summary>ジャスト回避中のカメラ引き（精密カメラの後の eye から forward の逆へ下げ、FovY を広げる）</summary>
 	/// <param name="playerWorldPos">自機のワールド位置</param>
-	void ApplyJustDodgeCamera(const Vector3& playerWorldPos);
+	void ApplyJustDodgeCamera(const ArcanaEngine::Vector3& playerWorldPos);
 	/// <summary>近接派生中のカメラ（STG は自機の左斜め後ろ、ボス戦はワープ後に最短ヨーで回り込む）で上書きする</summary>
 	/// <param name="playerWorldPos">自機のワールド位置</param>
-	void ApplyJustDodgeMeleeCamera(const Vector3& playerWorldPos);
+	void ApplyJustDodgeMeleeCamera(const ArcanaEngine::Vector3& playerWorldPos);
 	/// <summary>分身カウンター派生のアクション（詰め寄り → 攻撃 → 戻り、追加回避の戻しなど）を進める</summary>
 	/// <param name="dt">経過時間 [秒]（実時間）</param>
 	void UpdateJustDodgeCounterAction(float dt);
@@ -1255,12 +1259,12 @@ private:
 	bool GetJdCloneClip(CounterDir dir, std::string& outPath, float& outSpeed) const;
 	/// <summary>ボス戦：分身をその位置からボスの本体へ向ける（STG は出した時の自機の向きのまま）</summary>
 	/// <param name="clone">分身</param>
-	void FaceJdCloneToCounterTarget(IImGuiEditable* clone) const;
+	void FaceJdCloneToCounterTarget(ArcanaEngine::IImGuiEditable* clone) const;
 	/// <summary>分身の分裂・集合のアニメと位置を進め、アクションボタンで方向を確定する</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
 	/// <param name="dt">経過時間 [秒]</param>
-	void UpdateJustDodgeClones(class InputActionMap* actions, Vector2 moveDelta, float dt);
+	void UpdateJustDodgeClones(ArcanaEngine::InputActionMap* actions, ArcanaEngine::Vector2 moveDelta, float dt);
 	/// <summary>分身をすべて破棄する</summary>
 	void ClearJustDodgeClones();
 	/// <summary>
@@ -1270,17 +1274,17 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
 	/// <returns>確定したら true</returns>
-	bool TrySelectCloneByAction(class InputActionMap* actions, Vector2 moveDelta);
+	bool TrySelectCloneByAction(ArcanaEngine::InputActionMap* actions, ArcanaEngine::Vector2 moveDelta);
 	/// <summary>選ばれた方向の派生を発動する（分身はすべて破棄し、プレイヤーを分身位置へテレポート・該当アクションを発動）</summary>
 	/// <param name="dir">確定した方向</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
-	void TriggerCloneCounterAction(CounterDir dir, Vector2 moveDelta);
+	void TriggerCloneCounterAction(CounterDir dir, ArcanaEngine::Vector2 moveDelta);
 	/// <summary>派生の準備：分身のコマと位置を覚え、ひし形を閉じ、分身を消して自機を再表示する</summary>
 	/// <param name="dir">確定した方向</param>
 	/// <param name="hasClonePos">選んだ分身の位置が取れたか</param>
 	/// <param name="clonePos">選んだ分身の位置</param>
 	/// <returns>本体が続きから鳴らすアニメの時刻 [秒]</returns>
-	float PrepareCloneCounterAction(CounterDir dir, bool& hasClonePos, Vector3& clonePos);
+	float PrepareCloneCounterAction(CounterDir dir, bool& hasClonePos, ArcanaEngine::Vector3& clonePos);
 	/// <summary>自機の HP を回復する（無敵で HP.enabled が切れていても効く。最大 HP で止める）</summary>
 	/// <param name="amount">回復する量（0 以下なら何もしない）</param>
 	void HealPlayer(int amount);
@@ -1293,12 +1297,12 @@ private:
 	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
 	/// <param name="hasClonePos">選んだ分身の位置が取れたか</param>
 	/// <param name="clonePos">選んだ分身の位置</param>
-	void BeginBossCounterAction(CounterDir dir, Vector2 moveDelta, float cloneClipTime, bool hasClonePos, const Vector3& clonePos);
+	void BeginBossCounterAction(CounterDir dir, ArcanaEngine::Vector2 moveDelta, float cloneClipTime, bool hasClonePos, const ArcanaEngine::Vector3& clonePos);
 	/// <summary>レール（STG）の派生を発動する（自機を分身の位置へ移し、該当アクションを発動）</summary>
 	/// <param name="dir">確定した方向</param>
 	/// <param name="moveDelta">移動入力（-1..1。追加回避の方向に使う）</param>
 	/// <param name="cloneClipTime">アニメの開始時刻 [秒]</param>
-	void BeginRailCounterAction(CounterDir dir, Vector2 moveDelta, float cloneClipTime);
+	void BeginRailCounterAction(CounterDir dir, ArcanaEngine::Vector2 moveDelta, float cloneClipTime);
 	/// <summary>レールの近接派生：詰め寄りの始点・終点・戻る位置をワールド座標で決める</summary>
 	void SetupRailMeleeApproach();
 
@@ -1306,13 +1310,13 @@ private:
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="moveDelta">移動入力（-1..1。ダッシュの向き）</param>
 	/// <param name="dt">経過時間 [秒]（実時間）</param>
-	void UpdateDodge(class InputActionMap* actions, Vector2 moveDelta, float dt);
+	void UpdateDodge(ArcanaEngine::InputActionMap* actions, ArcanaEngine::Vector2 moveDelta, float dt);
 	/// <summary>デフォルトの回復（大回復・STG/ボスごとの回数制）。ジャスト回避演出中は発動しない</summary>
 	/// <param name="actions">アクションの入力</param>
-	void UpdateHeal(class InputActionMap* actions);
+	void UpdateHeal(ArcanaEngine::InputActionMap* actions);
 	/// <summary>ジャスト回避を成立させる（加点・攻撃元のハイライトとグレースケール・World のスロー・分身の表示）</summary>
 	/// <param name="attacker">攻撃元</param>
-	void TriggerJustDodge(IImGuiEditable* attacker);
+	void TriggerJustDodge(ArcanaEngine::IImGuiEditable* attacker);
 	/// <summary>
 	/// 回避・ジャスト回避のランタイム状態を即時クリア（Seek / LoadScene で呼ぶ）。
 	/// スロー・グレースケールが残るのを防ぐため TimeScale と PostEffect も元に戻す。
@@ -1331,7 +1335,7 @@ public:
 	/// </summary>
 	/// <param name="targetEnemy">色を残す敵（攻撃元）</param>
 	/// <param name="duration">演出の長さ [秒]</param>
-	void PlayJustDodgeEffect(IImGuiEditable* targetEnemy, float duration = 1.5f);
+	void PlayJustDodgeEffect(ArcanaEngine::IImGuiEditable* targetEnemy, float duration = 1.5f);
 private:
 
 	Phase phase_ = Phase::Rail;
@@ -1452,7 +1456,7 @@ private:
 	PauseView pauseView_ = PauseView::Main;
 	VerticalMenu pauseMenu_;
 	ControlGuide controlGuide_;   // ポーズの「操作ガイド」（開いている間はメニューの代わりに描く）
-	std::unique_ptr<SpriteInstance> pauseDimSprite_; // 背景を暗くする全画面スプライト（エディタ一覧に出さないため シーンの動的スプライトの外で所有）
+	std::unique_ptr<ArcanaEngine::SpriteInstance> pauseDimSprite_; // 背景を暗くする全画面スプライト（エディタ一覧に出さないため シーンの動的スプライトの外で所有）
 	/// <summary>ポーズを開く（メイン画面から）</summary>
 	void OpenPauseMenu();
 	/// <summary>ポーズを閉じる</summary>
@@ -1462,7 +1466,7 @@ private:
 	void SetPauseView(PauseView view);
 	/// <summary>ポーズのメニューの入力（再開・操作ガイド・ステージセレクト・タイトル・確認）を読む</summary>
 	/// <param name="actions">アクションの入力</param>
-	void UpdatePauseMenu(class InputActionMap* actions);
+	void UpdatePauseMenu(ArcanaEngine::InputActionMap* actions);
 	/// <summary>背景を暗くしてポーズのメニュー（か操作ガイド）を描く</summary>
 	void DrawPauseMenu();
 
@@ -1477,10 +1481,10 @@ private:
 
 	// ----- ボス HP バー（ボス戦中のみ画面上部中央）-----
 	// 下地 → 遅延ゲージ（減った分を遅れて追う白）→ 現在HP → 発狂ライン目盛り、の順に重ねる
-	std::unique_ptr<SpriteInstance> bossHpBarBack_;
-	std::unique_ptr<SpriteInstance> bossHpBarDelay_;
-	std::unique_ptr<SpriteInstance> bossHpBarFill_;
-	std::unique_ptr<SpriteInstance> bossHpBarRageMark_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> bossHpBarBack_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> bossHpBarDelay_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> bossHpBarFill_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> bossHpBarRageMark_;
 	bool  bossHpBarVisible_ = false;
 	float bossHpRatio_ = 1.0f;
 	float bossRageMarkRatio_ = 0.5f; // 発狂ライン（BossAttack.json の rageHpRatio。CreateBossHpBarUI で読む）
@@ -1489,11 +1493,11 @@ private:
 	float bossHpBarHeight_ = 16.0f;
 	float bossHpBarPosY_ = 58.0f;
 	float bossHpDelaySpeed_ = 0.35f;   // 遅延ゲージが追う速さ（比率/秒）
-	Vector4 bossHpBackColor_{ 0.05f, 0.05f, 0.08f, 0.85f };   // 下地の色
-	Vector4 bossHpDelayColor_{ 1.0f, 0.95f, 0.85f, 1.0f };    // 遅れて減るゲージの色
-	Vector4 bossHpFillColor_{ 0.95f, 0.25f, 0.2f, 1.0f };     // ゲージの色（赤）
-	Vector4 bossHpRageFillColor_{ 0.9f, 0.1f, 0.6f, 1.0f };   // 発狂後のゲージの色（赤紫）
-	Vector4 bossHpRageMarkColor_{ 1.0f, 1.0f, 1.0f, 0.9f };   // 発狂の目印の色
+	ArcanaEngine::Vector4 bossHpBackColor_{ 0.05f, 0.05f, 0.08f, 0.85f };   // 下地の色
+	ArcanaEngine::Vector4 bossHpDelayColor_{ 1.0f, 0.95f, 0.85f, 1.0f };    // 遅れて減るゲージの色
+	ArcanaEngine::Vector4 bossHpFillColor_{ 0.95f, 0.25f, 0.2f, 1.0f };     // ゲージの色（赤）
+	ArcanaEngine::Vector4 bossHpRageFillColor_{ 0.9f, 0.1f, 0.6f, 1.0f };   // 発狂後のゲージの色（赤紫）
+	ArcanaEngine::Vector4 bossHpRageMarkColor_{ 1.0f, 1.0f, 1.0f, 0.9f };   // 発狂の目印の色
 	float bossHpRageMarkWidth_ = 2.0f;                         // 発狂の目印の幅 [px]
 	/// <summary>ボスの HP バーの調整値のキーと変数の一覧（StagePlay.json の "bossHpBar" 欄。JsonTuning::Reader / Writer に通す）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
@@ -1527,9 +1531,9 @@ private:
 	float damageBlinkFrequency_ = 12.0f;        // 点滅周波数 [Hz]
 	float damageBlinkAlpha_ = 0.5f;             // 点滅時の半透明値
 	// 点滅の色のコマに足す発光（色を掛けると青い新モデルでは色が出ないため。2026-10-19）
-	Vector3 damageBlinkEmissive_{ 0.9f, 0.08f, 0.05f };   // 被弾：赤
-	Vector3 dodgeBlinkEmissive_{ 0.15f, 0.55f, 0.9f };    // 回避無敵：水色
-	Vector3 playerBlinkGlow_{ 0.0f, 0.0f, 0.0f };          // 今の点滅の発光（ApplyPlayerLook が下地に足す。羽根にも渡す）
+	ArcanaEngine::Vector3 damageBlinkEmissive_{ 0.9f, 0.08f, 0.05f };   // 被弾：赤
+	ArcanaEngine::Vector3 dodgeBlinkEmissive_{ 0.15f, 0.55f, 0.9f };    // 回避無敵：水色
+	ArcanaEngine::Vector3 playerBlinkGlow_{ 0.0f, 0.0f, 0.0f };          // 今の点滅の発光（ApplyPlayerLook が下地に足す。羽根にも渡す）
 	// 自機の照らし方（root["player"]["look"]）。2026-10-19 ユーザー：空の IBL（水平線より下も濃い青）で体の金と羽根が青くつぶれる
 	// → IBL を切り、平行光源（雲の上は白）で照らす。金属度 0.976 のままだと IBL なしでは拡散が無く黒くなるので下げ、
 	// 影の側が真っ黒にならないよう弱い白の下地（発光で足す）を付ける
@@ -1553,20 +1557,20 @@ private:
 	float   scoreLabelScale_    = 0.6f;
 	float   scoreLabelOffsetX_  = 16.0f;
 	float   scoreLabelOffsetY_  = 12.0f;
-	Vector4 scoreLabelColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 scoreLabelColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
 	float   scoreLabelOutlineThickness_ = 0.0f;
-	Vector4 scoreLabelOutlineColor_{ 0.0f, 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector4 scoreLabelOutlineColor_{ 0.0f, 0.0f, 0.0f, 1.0f };
 
 	float   scoreNumberScale_   = 1.5f;
 	float   scoreNumberOffsetX_ = 16.0f;
 	float   scoreNumberOffsetY_ = 40.0f;
-	Vector4 scoreNumberColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 scoreNumberColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
 	float   scoreNumberOutlineThickness_ = 0.0f;
-	Vector4 scoreNumberOutlineColor_{ 0.0f, 0.0f, 0.0f, 1.0f };
+	ArcanaEngine::Vector4 scoreNumberOutlineColor_{ 0.0f, 0.0f, 0.0f, 1.0f };
 
 	// ----- HP バーUI -----
-	SpriteInstance* hpBarBackground_ = nullptr; // 赤ゲージ背景（遅延追従）
-	SpriteInstance* hpBarForeground_ = nullptr; // 緑ゲージ前景（即時追従）
+	ArcanaEngine::SpriteInstance* hpBarBackground_ = nullptr; // 赤ゲージ背景（遅延追従）
+	ArcanaEngine::SpriteInstance* hpBarForeground_ = nullptr; // 緑ゲージ前景（即時追従）
 	float hpBarCurrentRatio_ = 1.0f;            // 緑ゲージの現在比率
 	float hpBarTargetRatio_ = 1.0f;             // 赤ゲージの目標比率
 	float hpBarLerpSpeed_ = 0.5f;               // 赤ゲージの線形追従速度（比率/秒）
@@ -1593,13 +1597,13 @@ private:
 	struct IncomingHit {
 		bool found = false;
 		int damage = 0;
-		PrimitiveInstance* bullet = nullptr;   // 当たった敵弾
-		PrimitiveInstance* volume = nullptr;   // 当たった弾以外の判定ボリューム（BossMeleeHit 等）
+		ArcanaEngine::PrimitiveInstance* bullet = nullptr;   // 当たった敵弾
+		ArcanaEngine::PrimitiveInstance* volume = nullptr;   // 当たった弾以外の判定ボリューム（BossMeleeHit 等）
 		EnemyBeamPart::BeamId beam = EnemyBeamPart::kInvalidBeam;
 		EnemyBallPart::BallId ball = EnemyBallPart::kInvalidBall;
-		IImGuiEditable* attacker = nullptr;    // ジャスト演出のハイライト対象
+		ArcanaEngine::IImGuiEditable* attacker = nullptr;    // ジャスト演出のハイライト対象
 		bool heavy = false;                    // 近接系の判定ボリューム（ボス戦のノックバックを大きくする）
-		Vector3 sourcePos{};                   // ノックバックの押し出し元
+		ArcanaEngine::Vector3 sourcePos{};                   // ノックバックの押し出し元
 		bool guardable = true;                 // 当たった攻撃の性質（DamageDealer）
 		bool dodgeable = true;
 		bool justDodgeable = true;
@@ -1641,7 +1645,7 @@ private:
 	/// <summary>処理し終えた敵の攻撃を消す（弾は消し、判定ボリュームは判定を止める）。同じ攻撃が続けて当たらないようにする</summary>
 	/// <param name="bullet">当たった敵弾（無ければ nullptr）</param>
 	/// <param name="volume">当たった判定ボリューム（無ければ nullptr）</param>
-	void ConsumeEnemyAttack(PrimitiveInstance* bullet, PrimitiveInstance* volume);
+	void ConsumeEnemyAttack(ArcanaEngine::PrimitiveInstance* bullet, ArcanaEngine::PrimitiveInstance* volume);
 	/// <summary>HP バーのスプライト（赤の背景・緑の前景）を作る</summary>
 	void InitializeHPBarUI();
 	/// <summary>HP の比率で緑ゲージは即時、赤ゲージは遅れて追わせる</summary>
@@ -1655,7 +1659,7 @@ private:
 	void RefreshPlayerHpInvincibility();
 
 	// ----- LightningRuntime 動作確認用テストパネル（Phase2B、必殺技実装後に削除予定）-----
-	std::unique_ptr<LightningRuntime> lightningTest_;
+	std::unique_ptr<ArcanaEngine::LightningRuntime> lightningTest_;
 
 	// ----- ボス戦（未実装。Skybox演出などのトリガー用フラグだけ先に持つ）-----
 	bool bossBattleActive_ = false;
@@ -1667,8 +1671,8 @@ private:
 	// ----- Skybox 調整パラメータ（ImGui で編集／StagePlay.json に保存）-----
 	std::string defaultSkyboxPath_ = "Resources/Cubemaps/rogland_clear_night_8k.dds"; // 平常時の空
 	std::string bossSkyboxPath_    = "Resources/Cubemaps/passendorf_snow_8k.dds";      // ボス戦の空
-	Vector4 skyboxTint_{ 1.0f, 1.0f, 1.0f, 1.0f };               // 常時の着色（テクスチャに乗算）
-	Vector4 specialSkyboxDarkColor_{ 0.3f, 0.3f, 0.4f, 1.0f };   // 必殺技中の暗転色
+	ArcanaEngine::Vector4 skyboxTint_{ 1.0f, 1.0f, 1.0f, 1.0f };               // 常時の着色（テクスチャに乗算）
+	ArcanaEngine::Vector4 specialSkyboxDarkColor_{ 0.3f, 0.3f, 0.4f, 1.0f };   // 必殺技中の暗転色
 	float   specialSkyboxFadeIn_     = 0.4f;                     // 暗転にかける秒
 	float   specialSkyboxFadeOut_    = 0.6f;                     // 復帰にかける秒
 	float   bossSkyboxBlendDuration_ = 2.0f;                     // ボス突入/離脱のクロスフェード秒
@@ -1677,8 +1681,8 @@ private:
 	bool  specialActive_ = false;      // 発動中フラグ
 	float specialTimer_  = 0.0f;       // 発動開始からの総経過秒（デバッグ表示用）
 	// 発動中は自機を画面中央へ寄せる。終わったら戻す用に取っておく
-	Vector2 specialPlayerInputOffsetSaved_{ 0.0f, 0.0f };
-	Vector2 specialPlayerVelocitySaved_  { 0.0f, 0.0f };
+	ArcanaEngine::Vector2 specialPlayerInputOffsetSaved_{ 0.0f, 0.0f };
+	ArcanaEngine::Vector2 specialPlayerVelocitySaved_  { 0.0f, 0.0f };
 	// 必殺技の演出中心：プレイヤー原点は足元なので、バリア球・電撃の中心を up 方向へ持ち上げて体の中心に合わせる。
 	// 0 以下なら player の Collider.offset.y（プレハブの足元→カプセル中心）を自動採用。
 	float specialPlayerCenterOffset_ = 0.0f;
@@ -1709,37 +1713,37 @@ private:
 	bool IsSpecialInvincible() const override { return specialInvincible_; }
 	/// <summary>自機の体の中心を返す</summary>
 	/// <returns>体の中心のワールド座標</returns>
-	Vector3 GetSpecialPlayerCenter() const override { return SpecialPlayerCenter(); }
+	ArcanaEngine::Vector3 GetSpecialPlayerCenter() const override { return SpecialPlayerCenter(); }
 	/// <summary>体の中心から dir へ撃つときの銃口（体を囲む楕円の表面）を返す</summary>
 	/// <param name="playerCenter">自機の体の中心（ワールド）</param>
 	/// <param name="dir">撃つ向き（ワールド）</param>
 	/// <returns>銃口のワールド座標</returns>
-	Vector3 GetSpecialMuzzle(const Vector3& playerCenter, const Vector3& dir) const override { return SpecialBoltStart(playerCenter, dir); }
+	ArcanaEngine::Vector3 GetSpecialMuzzle(const ArcanaEngine::Vector3& playerCenter, const ArcanaEngine::Vector3& dir) const override { return SpecialBoltStart(playerCenter, dir); }
 	/// <summary>自機の体を囲む楕円の半軸を返す（調整値が 0 以下なら自機のコライダーのカプセルから求める）</summary>
 	/// <param name="horizontal">画面の横方向の半軸の受け取り先</param>
 	/// <param name="vertical">画面の縦方向の半軸の受け取り先</param>
 	void GetSpecialBodyEllipse(float& horizontal, float& vertical) const override;
 	/// <summary>レティクルの画面上の位置を返す</summary>
 	/// <returns>レティクルの位置（UI 座標）</returns>
-	Vector2 GetReticleScreenPos() const override;
+	ArcanaEngine::Vector2 GetReticleScreenPos() const override;
 	/// <summary>生きている敵弾の一覧を集める</summary>
 	/// <param name="out">敵弾を追加する先</param>
-	void CollectEnemyBullets(std::vector<IImGuiEditable*>& out) override;
+	void CollectEnemyBullets(std::vector<ArcanaEngine::IImGuiEditable*>& out) override;
 	/// <summary>生きている敵本体（Enemy・Boss）の一覧を集める</summary>
 	/// <param name="out">敵本体を追加する先</param>
-	void CollectEnemies(std::vector<IImGuiEditable*>& out) override;
+	void CollectEnemies(std::vector<ArcanaEngine::IImGuiEditable*>& out) override;
 	/// <summary>敵弾を消す</summary>
 	/// <param name="bullet">消す敵弾</param>
-	void DestroyEnemyBullet(IImGuiEditable* bullet) override;
+	void DestroyEnemyBullet(ArcanaEngine::IImGuiEditable* bullet) override;
 	/// <summary>HP を持たない敵をスコア・撃破数付きで消す（HP を持つ敵は HP を 0 にすれば通常の撃破の流れに乗る）</summary>
 	/// <param name="e">消す敵</param>
-	void DestroyEnemyWithScore(IImGuiEditable* e) override;
+	void DestroyEnemyWithScore(ArcanaEngine::IImGuiEditable* e) override;
 	/// <summary>Shatterline の一撃で、ボスのこの実体が死ぬ／壊れるかを予測する（ボス戦でなければ false）</summary>
 	/// <param name="e">予測する実体</param>
 	/// <param name="damage">線上の実体 1 つずつに入るダメージ</param>
 	/// <param name="hits">線上の実体すべて</param>
 	/// <returns>死ぬ・壊れるなら true</returns>
-	bool PredictBossShatterlineBreak(IImGuiEditable* e, int damage, const std::vector<IImGuiEditable*>& hits) const override;
+	bool PredictBossShatterlineBreak(ArcanaEngine::IImGuiEditable* e, int damage, const std::vector<ArcanaEngine::IImGuiEditable*>& hits) const override;
 
 	/// <summary>必殺技ゲージのスプライト（暗い背景・現在値）を作る</summary>
 	void InitializeSpecialGaugeUI();
@@ -1748,7 +1752,7 @@ private:
 	/// <summary>必殺技の発動入力と、発動中の段取り（終わったら EndSpecialMove でクールタイムへ）・クールタイムを進める</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="dt">経過時間 [秒]</param>
-	void UpdateSpecialMove(class InputActionMap* actions, float dt);
+	void UpdateSpecialMove(ArcanaEngine::InputActionMap* actions, float dt);
 	/// <summary>種別ごとのゲージ上限を返す</summary>
 	/// <param name="k">必殺技の種別</param>
 	/// <returns>ゲージ上限</returns>
@@ -1772,32 +1776,32 @@ private:
 	/// <summary>動的コンテナにポインタが生存しているか</summary>
 	/// <param name="e">調べる実体</param>
 	/// <returns>まだシーンにあれば true</returns>
-	bool IsSpecialTargetAlive(IImGuiEditable* e) const;
+	bool IsSpecialTargetAlive(ArcanaEngine::IImGuiEditable* e) const;
 	/// <summary>画面内の敵/敵弾を列挙する（飛行ユニット用）</summary>
 	/// <param name="out">(実体, 敵弾なら true) を追加する先</param>
-	void CollectScreenTargets(std::vector<std::pair<IImGuiEditable*, bool>>& out);
+	void CollectScreenTargets(std::vector<std::pair<ArcanaEngine::IImGuiEditable*, bool>>& out);
 	/// <summary>自機の体を囲む楕円（画面に投影したカプセル）の表面の始点</summary>
 	/// <param name="playerPos">自機の体の中心（ワールド）</param>
 	/// <param name="dir">始点 → 対象の向き（正規化済み）</param>
 	/// <returns>始点のワールド座標</returns>
-	Vector3 SpecialBoltStart(const Vector3& playerPos, const Vector3& dir) const;
+	ArcanaEngine::Vector3 SpecialBoltStart(const ArcanaEngine::Vector3& playerPos, const ArcanaEngine::Vector3& dir) const;
 	/// <summary>必殺技演出の中心（足元 + offset up = 体の中心。up はカメラの上）</summary>
 	/// <returns>体の中心のワールド座標</returns>
-	Vector3 SpecialPlayerCenter() const;
+	ArcanaEngine::Vector3 SpecialPlayerCenter() const;
 	/// <summary>必殺技を終える（クールタイム開始・両方の技の段取りと演出を戻す・無敵フラグを既定へ・World の時間を戻す・自機を画面の中心へ戻す）</summary>
 	void EndSpecialMove();
 	/// <summary>必殺技中のカメラ（Shatterline は専用のシネマティック、Storm Lock は後ろ＋上へ引く）で上書きする</summary>
 	/// <param name="playerWorldPos">自機のワールド位置</param>
-	void ApplySpecialCamera(const Vector3& playerWorldPos);
+	void ApplySpecialCamera(const ArcanaEngine::Vector3& playerWorldPos);
 
 	// ゲージ UI（HP バーと同じスプライト2枚パターン）
-	SpriteInstance* gaugeBarBackground_ = nullptr; // 暗背景
-	SpriteInstance* gaugeBarForeground_ = nullptr; // 現在値
+	ArcanaEngine::SpriteInstance* gaugeBarBackground_ = nullptr; // 暗背景
+	ArcanaEngine::SpriteInstance* gaugeBarForeground_ = nullptr; // 現在値
 	float gaugeBarMaxWidth_ = 300.0f;
 	float gaugeBarHeight_   = 12.0f;
 	float gaugeBarPosX_     = 60.0f;
 	float gaugeBarPosY_     = 60.0f; // HP バー下
-	Vector4 gaugeBarBgColor_   { 0.10f, 0.10f, 0.20f, 0.8f };
-	Vector4 gaugeBarFgColor_   { 0.55f, 0.75f, 1.00f, 1.0f };  // ノーマル時：水色
-	Vector4 gaugeBarFullColor_ { 1.00f, 0.85f, 0.30f, 1.0f };  // MAX時：黄色（発動可能サイン）
+	ArcanaEngine::Vector4 gaugeBarBgColor_   { 0.10f, 0.10f, 0.20f, 0.8f };
+	ArcanaEngine::Vector4 gaugeBarFgColor_   { 0.55f, 0.75f, 1.00f, 1.0f };  // ノーマル時：水色
+	ArcanaEngine::Vector4 gaugeBarFullColor_ { 1.00f, 0.85f, 0.30f, 1.0f };  // MAX時：黄色（発動可能サイン）
 };

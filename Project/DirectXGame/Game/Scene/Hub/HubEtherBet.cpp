@@ -31,6 +31,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 桁区切りのカンマを入れる桁数
 	constexpr int kThousandsGroupDigits = 3;

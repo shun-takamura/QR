@@ -20,6 +20,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// JSON の配列を Vector3 として読むのに要る要素数
 	constexpr size_t kVec3ComponentCount = 3;

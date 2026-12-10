@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
     // グリッド吸着の分割数（1/kCurveGridDiv 刻みに吸着）
     constexpr int kCurveGridDiv = 10;
@@ -136,3 +138,5 @@ namespace EffectUI {
     }
 
 } // namespace EffectUI
+
+} // namespace ArcanaEngine

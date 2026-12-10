@@ -9,6 +9,8 @@
 #include <cmath>
 #include <wrl.h>
 
+namespace ArcanaEngine {
+
 // Acquire 失敗時に返す無効スロット値
 static constexpr uint32_t kInvalidLightSlot = UINT32_MAX;
 
@@ -194,3 +196,5 @@ public:
     /// <summary>平行光源・点光源・スポットライトのパラメータを ImGui で編集する（角度は度で表示）</summary>
     void OnImGui();
 };
+
+} // namespace ArcanaEngine

@@ -7,6 +7,8 @@
 #include <cassert>
 #include "Camera.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// Skybox描画の共通設定を管理するクラス
 /// RootSignatureとPipelineStateを全Skyboxで共有する
@@ -76,3 +78,5 @@ public:
     /// <returns>既定のカメラ（未設定なら nullptr）</returns>
     Camera* GetDefaultCamera() const { return defaultCamera_; }
 };
+
+} // namespace ArcanaEngine

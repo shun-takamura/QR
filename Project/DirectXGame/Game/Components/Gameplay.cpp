@@ -1,6 +1,8 @@
 #include "Gameplay.h"
 #include <unordered_map>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// エンティティポインタ → ゲームプレイコンポーネント。
 	// 破棄時に Remove で除去するため dangling/ポインタ再利用のエイリアスは起きない。

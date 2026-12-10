@@ -6,9 +6,12 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class InputActionMap;
 class SpriteInstance;
+} // namespace ArcanaEngine
+
 struct LootItemDef;
 struct UIPointer;
 
@@ -39,7 +42,7 @@ public:
 
 	/// <summary>シーンのカメラを取得</summary>
 	/// <returns>シーンのカメラ</returns>
-	Camera* GetCamera() override;
+	ArcanaEngine::Camera* GetCamera() override;
 
 private:
 	// 報酬のマス 1 つ
@@ -66,12 +69,12 @@ private:
 	};
 
 	struct Rect {
-		Vector2 pos{};
-		Vector2 size{};
+		ArcanaEngine::Vector2 pos{};
+		ArcanaEngine::Vector2 size{};
 		/// <summary>点が四角の中（縁を含む）にあるか</summary>
 		/// <param name="p">調べる点（UI 座標）</param>
 		/// <returns>中にあれば true</returns>
-		bool Contains(Vector2 p) const {
+		bool Contains(ArcanaEngine::Vector2 p) const {
 			return p.x >= pos.x && p.x <= pos.x + size.x && p.y >= pos.y && p.y <= pos.y + size.y;
 		}
 	};
@@ -137,7 +140,7 @@ private:
 	/// <summary>売る小窓の入力（↑↓・▲▼で数、←→・マウスで［売る］［やめる］、決定・キャンセル）</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="pointer">マウスの状態（UI 座標）</param>
-	void UpdateSell(InputActionMap* actions, const UIPointer& pointer);
+	void UpdateSell(ArcanaEngine::InputActionMap* actions, const UIPointer& pointer);
 	/// <summary>選んだ数を売って所持エーテルへ足す（この画面の数だけ減らし、売りきったマスは詰める）</summary>
 	void ExecuteSell();
 	/// <summary>売る数の ▲（dir > 0）・▼（dir < 0）の四角</summary>
@@ -181,14 +184,14 @@ private:
 	/// <param name="minRows">少なくとも並べる段の数</param>
 	/// <param name="selectableOffset">この並びの最初のマスの選択番号</param>
 	/// <param name="uiAlpha">UI の濃さ（0〜1）</param>
-	void DrawSlotGrid(const std::vector<RewardSlot>& slots, Vector2 origin, int minRows, int selectableOffset,
+	void DrawSlotGrid(const std::vector<RewardSlot>& slots, ArcanaEngine::Vector2 origin, int minRows, int selectableOffset,
 		float uiAlpha);
 	/// <summary>素材のアイコンを描く（画像がまだ無いので色付きの四角で代わりにする）</summary>
 	/// <param name="item">素材</param>
 	/// <param name="pos">左上（UI 座標）</param>
 	/// <param name="size">一辺 [px]</param>
 	/// <param name="alpha">濃さ（0〜1）</param>
-	void DrawItemIcon(const LootItemDef& item, Vector2 pos, float size, float alpha);
+	void DrawItemIcon(const LootItemDef& item, ArcanaEngine::Vector2 pos, float size, float alpha);
 	/// <summary>選んだ素材の説明（名前・レア度・数・売値・説明文）を描く</summary>
 	/// <param name="layout">右のパネルの並び</param>
 	/// <param name="uiAlpha">UI の濃さ（0〜1）</param>
@@ -211,11 +214,11 @@ private:
 	/// <param name="size">幅と高さ [px]</param>
 	/// <param name="thickness">線の太さ [px]</param>
 	/// <param name="color">色</param>
-	void DrawFrame(Vector2 pos, Vector2 size, float thickness, const Vector4& color);
+	void DrawFrame(ArcanaEngine::Vector2 pos, ArcanaEngine::Vector2 size, float thickness, const ArcanaEngine::Vector4& color);
 
-	std::unique_ptr<Camera> camera_;
-	std::unique_ptr<SpriteInstance> captureSprite_;   // 撃破の瞬間の 1 枚（無ければ nullptr＝仮の背景）
-	Vector2 captureSize_{};                           // キャプチャの画素数
+	std::unique_ptr<ArcanaEngine::Camera> camera_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> captureSprite_;   // 撃破の瞬間の 1 枚（無ければ nullptr＝仮の背景）
+	ArcanaEngine::Vector2 captureSize_{};                           // キャプチャの画素数
 
 	// 記録（Initialize で写す）
 	std::string stageName_;

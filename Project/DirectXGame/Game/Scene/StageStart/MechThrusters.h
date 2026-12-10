@@ -4,8 +4,10 @@
 #include <cstdint>
 #include <string>
 
+namespace ArcanaEngine {
 class AnimatedObject3DInstance;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 自機の 4 基のスラスターの噴射（16_StageStart.md §3.2、F5）。2026-10-19 ユーザー決定：
@@ -41,7 +43,7 @@ public:
 	/// <summary>4 基を機体のボーンの位置に置き、大きさが変わった基は今のエフェクトを止めて別のを再生する（mech が無ければ止める）</summary>
 	/// <param name="mech">機体</param>
 	/// <param name="sizes">4 基それぞれの大きさ</param>
-	void Update(const AnimatedObject3DInstance* mech, const Sizes& sizes);
+	void Update(const ArcanaEngine::AnimatedObject3DInstance* mech, const Sizes& sizes);
 
 	/// <summary>移動の入力から大きさを決める（機体確認・ゲーム中の移動。ポイント制）</summary>
 	/// <param name="up">W（上）を押しているか</param>
@@ -66,10 +68,10 @@ public:
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "thrusters"／"playerThrusters"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -81,8 +83,8 @@ public:
 private:
 	struct Mount {
 		std::string bone;
-		Vector3 offset;              // ボーンの位置からのずらし [m]
-		Vector3 rotationDegrees;     // 噴く向き（-Y をこの角度で回す）
+		ArcanaEngine::Vector3 offset;              // ボーンの位置からのずらし [m]
+		ArcanaEngine::Vector3 rotationDegrees;     // 噴く向き（-Y をこの角度で回す）
 	};
 	/// <summary>大きさに合うエフェクトの名前を返す</summary>
 	/// <param name="size">大きさ（Small / Medium / Large）</param>

@@ -1,6 +1,8 @@
 ﻿#include "SkinningComputeManager.h"
 #include "DirectXCore.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // スキニング CS のレジスタ（t0 パレット / t1 入力頂点 / t2 影響度 / u0 出力頂点 / b0 SkinningInformation）
     constexpr UINT kRegPaletteSrv = 0;
@@ -120,3 +122,5 @@ void SkinningComputeManager::CreateComputePipelineState()
     );
     assert(SUCCEEDED(hr));
 }
+
+} // namespace ArcanaEngine

@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+namespace ArcanaEngine {
+
 class PathManager{
 
 public:
@@ -17,3 +19,4 @@ public:
     static const std::wstring& GetShaderDir();
 };
 
+} // namespace ArcanaEngine

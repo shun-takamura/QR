@@ -1,6 +1,8 @@
 #include "Quaternion.h"
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
     // cos(yaw) がこれ以下ならジンバル特異点（yaw=±90°）とみなす
     constexpr float kGimbalLockCosEpsilon = 1e-6f;
@@ -256,3 +258,5 @@ Vector3 EulerRotatingFromTo(const Vector3& from, const Vector3& to, float aligne
 	}
 	return EulerFromQuaternion(q);
 }
+
+} // namespace ArcanaEngine

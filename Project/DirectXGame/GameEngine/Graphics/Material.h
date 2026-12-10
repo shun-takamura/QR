@@ -7,6 +7,8 @@
 #include <cstring>
 #include <string>
 
+namespace ArcanaEngine {
+
 // Material::shadingModel の値（.mat に保存される数字なので、値を変えない）
 namespace ShadingModel {
 	inline constexpr int32_t kBlinnPhong = 0;  // Blinn-Phong（既定）
@@ -396,3 +398,5 @@ inline bool LoadMatFile(const std::string& matPath,
 	}
 	return true;
 }
+
+} // namespace ArcanaEngine

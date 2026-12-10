@@ -3,6 +3,8 @@
 #include "Matrix4x4.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 class RenderTexture;
 
 /// <summary>
@@ -136,3 +138,5 @@ private:
 
 	RenderTexture* idMaskRT_ = nullptr;  // PostEffect 所有
 };
+
+} // namespace ArcanaEngine

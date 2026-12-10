@@ -5,7 +5,10 @@
 #include <unordered_set>
 #include <vector>
 
+namespace ArcanaEngine {
 class IImGuiEditable;
+} // namespace ArcanaEngine
+
 class IEnemyRigHost;
 class EnemyRigPart;
 
@@ -25,8 +28,8 @@ public:
 	struct PlayerHit {
 		BallId id = kInvalidBall;
 		int damage = 0;
-		Vector3 sourcePos{ 0.0f, 0.0f, 0.0f };  // 球の位置（ガードの向き・ノックバックの元）
-		IImGuiEditable* attacker = nullptr;      // 投げた敵（ジャスト回避の演出の相手）
+		ArcanaEngine::Vector3 sourcePos{ 0.0f, 0.0f, 0.0f };  // 球の位置（ガードの向き・ノックバックの元）
+		ArcanaEngine::IImGuiEditable* attacker = nullptr;      // 投げた敵（ジャスト回避の演出の相手）
 	};
 
 	/// <summary>シーンへの窓口と、抱えた球の位置を聞く相手を受け取り、調整値を読む</summary>
@@ -36,7 +39,7 @@ public:
 	/// <summary>敵が抱えている球を投げる（抱えた球は小さくなり、EnemyRigPart が時間で抱え直す）</summary>
 	/// <param name="owner">投げる敵</param>
 	/// <returns>投げたら true</returns>
-	bool Throw(IImGuiEditable* owner);
+	bool Throw(ArcanaEngine::IImGuiEditable* owner);
 	/// <summary>球を進め、近接で打ち返す・打ち返した球を敵に当てる・寿命で消す</summary>
 	/// <param name="dt">経過時間 [秒]（World）</param>
 	void Update(float dt);
@@ -45,7 +48,7 @@ public:
 	/// <summary>この実体が球か（シーンの保存から外す）</summary>
 	/// <param name="e">調べる実体</param>
 	/// <returns>球なら true</returns>
-	bool IsBallEntity(const IImGuiEditable* e) const;
+	bool IsBallEntity(const ArcanaEngine::IImGuiEditable* e) const;
 
 	/// <summary>自機へ向かっている球のうち、自機の当たり判定（カプセル）に重なっている最初の 1 つを探す</summary>
 	/// <param name="capsuleCenter">自機のカプセルの中心</param>
@@ -55,7 +58,7 @@ public:
 	/// <param name="skipDodgeable">true なら見ない（ジャスト回避の無敵中。球は回避できる攻撃）</param>
 	/// <param name="out">当たった球</param>
 	/// <returns>当たっていれば true</returns>
-	bool FindPlayerHit(const Vector3& capsuleCenter, const Vector3* capsuleAxes, float capsuleHeight, float capsuleRadius,
+	bool FindPlayerHit(const ArcanaEngine::Vector3& capsuleCenter, const ArcanaEngine::Vector3* capsuleAxes, float capsuleHeight, float capsuleRadius,
 		bool skipDodgeable, PlayerHit& out) const;
 	/// <summary>当たった・避けられた・守られた球を砕いて消す</summary>
 	/// <param name="id">球の番号</param>
@@ -67,14 +70,14 @@ public:
 	/// <param name="from">線分の始点（ワールド）</param>
 	/// <param name="to">線分の終点（ワールド）</param>
 	/// <param name="radius">線分の太さ（半径）[m]</param>
-	void SparkOnSegment(const Vector3& from, const Vector3& to, float radius);
+	void SparkOnSegment(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float radius);
 	/// <summary>投げた球（打ち返す前）のうち、この球の判定に届く一番近いものを探す（近接のレティクルの切り替え）</summary>
 	/// <param name="center">判定の球の中心</param>
 	/// <param name="reach">判定の球の半径 [m]</param>
 	/// <param name="outPos">見つけた球の位置（nullptr なら書かない）</param>
 	/// <param name="outRadius">見つけた球の当たりの半径 [m]（nullptr なら書かない）</param>
 	/// <returns>届く球があれば true</returns>
-	bool FindThrownBallInReach(const Vector3& center, float reach, Vector3* outPos, float* outRadius) const;
+	bool FindThrownBallInReach(const ArcanaEngine::Vector3& center, float reach, ArcanaEngine::Vector3* outPos, float* outRadius) const;
 
 	/// <summary>調整値を JSON から読む</summary>
 	/// <returns>読めたら true（ファイルが無ければ既定値のまま false）</returns>
@@ -89,14 +92,14 @@ private:
 
 	struct Ball {
 		BallId id = kInvalidBall;
-		IImGuiEditable* entity = nullptr;
-		IImGuiEditable* owner = nullptr;   // 投げた敵（打ち返した球が向かう先）
+		ArcanaEngine::IImGuiEditable* entity = nullptr;
+		ArcanaEngine::IImGuiEditable* owner = nullptr;   // 投げた敵（打ち返した球が向かう先）
 		State state = State::Thrown;
-		Vector3 pos{ 0.0f, 0.0f, 0.0f };
-		Vector3 velocity{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f };
 		float life = 0.0f;
 		float scale = 1.0f;
-		Vector3 spin{ 0.0f, 0.0f, 0.0f };  // 見た目の回転（オイラー角）[ラジアン]
+		ArcanaEngine::Vector3 spin{ 0.0f, 0.0f, 0.0f };  // 見た目の回転（オイラー角）[ラジアン]
 		float guardSparkTimer = 0.0f;      // ビームの火花を次に出せるまで [秒]
 		bool dead = false;
 	};
@@ -116,9 +119,9 @@ private:
 	IEnemyRigHost* host_ = nullptr;
 	const EnemyRigPart* rig_ = nullptr;
 	std::vector<Ball> balls_;
-	std::unordered_set<const IImGuiEditable*> entities_;
+	std::unordered_set<const ArcanaEngine::IImGuiEditable*> entities_;
 	BallId nextId_ = 1;
-	Vector3 prevCamPos_ = { 0.0f, 0.0f, 0.0f }; // 前のフレームのカメラの位置（カメラが進んだ分を求める）
+	ArcanaEngine::Vector3 prevCamPos_ = { 0.0f, 0.0f, 0.0f }; // 前のフレームのカメラの位置（カメラが進んだ分を求める）
 	bool hasPrevCamPos_ = false;
 
 	// ----- 調整値（Tuning/EnemyBall.json）-----

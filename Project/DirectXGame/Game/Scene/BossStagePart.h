@@ -6,9 +6,12 @@
 #include "Enemy/Boss/BossRig.h"
 #include "Loot/LootDrops.h"
 
-class GameSession;
+namespace ArcanaEngine {
 class Camera;
 class IImGuiEditable;
+} // namespace ArcanaEngine
+
+class GameSession;
 class EnemyController;
 class BossBrainCommand;
 
@@ -26,7 +29,7 @@ public:
 	/// <param name="prefabName">プレハブ名</param>
 	/// <param name="pos">置く位置（ワールド）</param>
 	/// <returns>出した実体。出せなければ nullptr</returns>
-	virtual IImGuiEditable* SpawnPrefabAt(const std::string& prefabName, const Vector3& pos) = 0;
+	virtual ArcanaEngine::IImGuiEditable* SpawnPrefabAt(const std::string& prefabName, const ArcanaEngine::Vector3& pos) = 0;
 	/// <summary>敵コントローラ（ボスの AI）を登録する</summary>
 	/// <param name="ctrl">登録するコントローラ（所有権を移す）</param>
 	virtual void RegisterEnemyController(std::unique_ptr<EnemyController> ctrl) = 0;
@@ -34,17 +37,17 @@ public:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="player">自機</param>
 	/// <param name="stageTimeSec">ステージの経過時間 [秒]</param>
-	virtual void UpdateEnemyControllers(float dt, IImGuiEditable* player, float stageTimeSec) = 0;
+	virtual void UpdateEnemyControllers(float dt, ArcanaEngine::IImGuiEditable* player, float stageTimeSec) = 0;
 	/// <summary>HP が尽きた動的エンティティを死亡エフェクト付きで破棄する</summary>
 	virtual void SweepDeadEntities() = 0;
 	/// <summary>自機を取得</summary>
 	/// <returns>自機（いなければ nullptr）</returns>
-	virtual IImGuiEditable* GetPlayer() const = 0;
+	virtual ArcanaEngine::IImGuiEditable* GetPlayer() const = 0;
 	/// <summary>Enemy/Boss/Terrain タグの動的エンティティ＋敵コントローラを一括破棄（Reset/シーン再入用）</summary>
 	virtual void ClearBossRuntimeState() = 0;
 	/// <summary>実体を 1 つ消す（ボスの手足・破片・落とし物）</summary>
 	/// <param name="entity">消す実体</param>
-	virtual void DestroyEntity(IImGuiEditable* entity) = 0;
+	virtual void DestroyEntity(ArcanaEngine::IImGuiEditable* entity) = 0;
 };
 
 /// <summary>
@@ -60,7 +63,7 @@ public:
 	/// <summary>ホストとカメラを受け取り、闘技場の寸法を読み、手足と落とし物を用意する</summary>
 	/// <param name="host">ボス戦が頼む操作の窓口（StagePlayScene）</param>
 	/// <param name="camera">ボス戦で動かすシーンのカメラ</param>
-	void Initialize(IBossStageHost* host, Camera* camera);
+	void Initialize(IBossStageHost* host, ArcanaEngine::Camera* camera);
 
 	/// <summary>Phase::Boss 突入時に1回：ボス本体をスポーンし、ボスAIコントローラを登録、プレイヤーを地上開始位置へ</summary>
 	void Enter();
@@ -73,14 +76,14 @@ public:
 	/// <param name="player">動かす自機</param>
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="moveDelta">移動入力（x=右, y=奥。-1..1）</param>
-	void UpdatePlayerGroundMovement(IImGuiEditable* player, float dt, Vector2 moveDelta);
+	void UpdatePlayerGroundMovement(ArcanaEngine::IImGuiEditable* player, float dt, ArcanaEngine::Vector2 moveDelta);
 	/// <summary>
 	/// カメラ前方をXZ平面へ射影した地上基底（forward=奥, right=右）。地上移動・プレイヤー向き・
 	/// ジャスト回避分身リングの配置など、地面と平行な方向計算をすべてここに一本化する。
 	/// </summary>
 	/// <param name="outForward">奥の向き（XZ・正規化）</param>
 	/// <param name="outRight">右の向き（XZ・正規化）</param>
-	void ComputeGroundBasis(Vector3& outForward, Vector3& outRight) const;
+	void ComputeGroundBasis(ArcanaEngine::Vector3& outForward, ArcanaEngine::Vector3& outRight) const;
 	/// <summary>自機の地上の移動の最大の速さ（入力の大きさ 1 の時）</summary>
 	/// <returns>速さ [units/秒]</returns>
 	float GetPlayerMoveSpeed() const { return playerMoveSpeed_; }
@@ -89,7 +92,7 @@ public:
 	/// 入力なし（moveDelta≈0）はその場回避。ボス戦の回避は playerVelocity_ ではなくこちらへ入れる。
 	/// </summary>
 	/// <param name="moveDelta">移動入力（x=右, y=奥。-1..1）</param>
-	void ApplyDashImpulse(Vector2 moveDelta);
+	void ApplyDashImpulse(ArcanaEngine::Vector2 moveDelta);
 	/// <summary>
 	/// 地上速度をゼロ化。近接派生でワープ／攻撃中は地上移動を止めるため、開始時に呼んで
 	/// 残留速度が派生終了後に持ち越されない（勝手に滑り出さない）ようにする。
@@ -99,16 +102,16 @@ public:
 	/// <param name="attackerPos">攻撃元の位置</param>
 	/// <param name="outDir">向き（x=X, y=Z。正規化済み）</param>
 	/// <returns>自機が無い・向きが決まらないときは false</returns>
-	bool ComputeAwayFromAttacker(const Vector3& attackerPos, Vector2& outDir) const;
+	bool ComputeAwayFromAttacker(const ArcanaEngine::Vector3& attackerPos, ArcanaEngine::Vector2& outDir) const;
 	/// <summary>被弾ノックバック。attackerPos から離れる水平方向へ飛ばし、一定時間は移動入力を無視する</summary>
 	/// <param name="attackerPos">攻撃元の位置</param>
 	/// <param name="heavy">true は近接系（大きく）、false は弾（小さく）</param>
-	void ApplyKnockback(const Vector3& attackerPos, bool heavy);
+	void ApplyKnockback(const ArcanaEngine::Vector3& attackerPos, bool heavy);
 	/// <summary>ガードできた時の後退。attackerPos から離れる水平方向へ、決めた距離を決めた時間で下がる（その間は移動入力を無視）</summary>
 	/// <param name="attackerPos">攻撃元の位置</param>
 	/// <param name="distance">下がる距離 [m]</param>
 	/// <param name="duration">下がり切るまでの時間 [秒]</param>
-	void ApplyGuardPushback(const Vector3& attackerPos, float distance, float duration);
+	void ApplyGuardPushback(const ArcanaEngine::Vector3& attackerPos, float distance, float duration);
 	/// <summary>
 	/// プレイヤー周回・yaw/pitch 駆動の三人称カメラ。生入力を受け、感度・反転は内部で適用する。
 	/// reticle は画面中央固定運用のため、発射方向＝カメラ forward になる。
@@ -152,10 +155,10 @@ public:
 	float GetLandingPlayerYaw() const { return landingPlayerYaw_; }
 	/// <summary>自機の開始位置（足場の上）。アリーナの前（arenaYaw_）の向きにボスと並ぶ</summary>
 	/// <returns>開始位置（足元）</returns>
-	Vector3 GetPlayerStartPos() const;
+	ArcanaEngine::Vector3 GetPlayerStartPos() const;
 	/// <summary>ボスの出る位置。アリーナの前（arenaYaw_）の向きに自機と並ぶ</summary>
 	/// <returns>ボスの中心の位置</returns>
-	Vector3 GetBossStartPos() const;
+	ArcanaEngine::Vector3 GetBossStartPos() const;
 	// ----- 撃破の後（23 番 §4 B。段取りは BossClearSequence、ここはボスの実体だけ）-----
 	/// <summary>
 	/// 倒れたボスが残っているか。HP が 0 になったボスは、すぐには消さずに AI を止めて残す（寄るカメラで見せるため）。
@@ -166,7 +169,7 @@ public:
 	/// <summary>倒れたボスの体の中心</summary>
 	/// <param name="out">中心の書き込み先</param>
 	/// <returns>残っていれば true（残っていなければ false）</returns>
-	bool GetDefeatedBossCenter(Vector3& out) const;
+	bool GetDefeatedBossCenter(ArcanaEngine::Vector3& out) const;
 	/// <summary>崩す：手足を外して落とし、本体を破棄する（死亡エフェクト＝大きな爆発はこの破棄で出る）</summary>
 	void CollapseDefeatedBoss();
 	/// <summary>Boss 離脱・シーン再入時のクリア（手足・落とし物・スポーン物・状態を破棄）</summary>
@@ -183,7 +186,7 @@ public:
 	/// 照準トラッカーに乗らない＝ジャスト回避の攻撃元(attacker)はこちらを使う必要がある。
 	/// </summary>
 	/// <returns>ボス本体（撃破で nullptr）</returns>
-	IImGuiEditable* GetBossEntity() const { return boss_; }
+	ArcanaEngine::IImGuiEditable* GetBossEntity() const { return boss_; }
 	/// <summary>カメラがロックオンのモードか</summary>
 	/// <returns>LockOn なら true</returns>
 	bool IsLockOn() const { return camMode_ == BossCamMode::LockOn; }
@@ -195,11 +198,11 @@ public:
 	float GetGroundY() const { return groundY_; }
 	/// <summary>闘技場の中心</summary>
 	/// <returns>足場の中心</returns>
-	const Vector3& GetArenaCenter() const { return arenaCenter_; }
+	const ArcanaEngine::Vector3& GetArenaCenter() const { return arenaCenter_; }
 	/// <summary>位置が闘技場の外か（水平は柱の内側〈無ければ自機の出られる範囲〉＋余白、高さは海面より下）</summary>
 	/// <param name="pos">調べる位置</param>
 	/// <returns>外なら true</returns>
-	bool IsOutsideArena(const Vector3& pos) const;
+	bool IsOutsideArena(const ArcanaEngine::Vector3& pos) const;
 	/// <summary>海の高さ（BossArenaGeometry.json）</summary>
 	/// <returns>海面の高さ [m]</returns>
 	float GetSeaY() const { return seaY_; }
@@ -211,7 +214,7 @@ public:
 	/// <param name="damage">線上の実体 1 つずつに入るダメージ</param>
 	/// <param name="hits">線上の実体すべて</param>
 	/// <returns>死ぬ・壊れるなら true</returns>
-	bool PredictShatterlineBreak(IImGuiEditable* e, int damage, const std::vector<IImGuiEditable*>& hits) const {
+	bool PredictShatterlineBreak(ArcanaEngine::IImGuiEditable* e, int damage, const std::vector<ArcanaEngine::IImGuiEditable*>& hits) const {
 		return rig_.PredictShatterlineBreak(e, damage, hits);
 	}
 	/// <summary>ボス戦の調整 UI（Debug のみ中身あり）</summary>
@@ -227,9 +230,9 @@ public:
 
 private:
 	IBossStageHost* host_   = nullptr;
-	Camera*         camera_ = nullptr;
+	ArcanaEngine::Camera*         camera_ = nullptr;
 
-	IImGuiEditable* boss_   = nullptr; // スポーンしたボス本体（撃破で null 化）
+	ArcanaEngine::IImGuiEditable* boss_   = nullptr; // スポーンしたボス本体（撃破で null 化）
 	BossBrainCommand* brain_ = nullptr; // ボスの AI（参照のみ。EnemyController が持つ。boss_ と一緒に null 化）
 	bool  bossSpawned_ = false;
 
@@ -238,14 +241,14 @@ private:
 	int  bossDefeatedScoreValue_ = 0;
 
 	// アリーナ / プレイヤー地上移動。寸法は BossArenaGeometry.json（gen_boss_arena.py が書く）で上書き
-	Vector3 arenaCenter_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 arenaCenter_{ 0.0f, 0.0f, 0.0f };
 	float   arenaRadius_ = 30.0f;          // プレイヤーが出られる範囲（中心からの半径）
 	float   groundY_     = 0.0f;           // プレイヤー原点（足元）の接地高さ
 	float   arenaYaw_    = 0.0f;           // アリーナの前（ボスのいる向き）。谷から入ってくる向きにそろえる
 	float   seaY_        = -150.0f;        // 海面
 	float   waterRadius_ = 36.0f;          // 足場の薄い水の円（縁石の内側）
 	float   camArenaRadius_ = 0.0f;        // カメラが出られる水平の半径（柱の内側）。0 で制限なし
-	Vector2 groundVelocity_{ 0.0f, 0.0f }; // XZ 慣性（x=worldX, y=worldZ）
+	ArcanaEngine::Vector2 groundVelocity_{ 0.0f, 0.0f }; // XZ 慣性（x=worldX, y=worldZ）
 	float   playerMoveSpeed_ = 12.0f;
 	float   playerSmoothTime_ = 0.12f;
 	float   playerStartBack_  = 6.0f;      // ボス手前（-Z側）にこの距離だけ離して開始
@@ -263,7 +266,7 @@ private:
 	float   knockbackHop_       = 0.0f;    // 今回の跳ね上げ高さ
 	float   guardPushTimer_     = 0.0f;    // ガードの後退の経過時間 [s]（guardPushDuration_ に達したら終わり）
 	float   guardPushDuration_  = 0.0f;    // 今回の後退の全長 [s]（0 なら後退していない）
-	Vector2 guardPushOffset_    = { 0.0f, 0.0f }; // 今回の後退の移動量（ワールドXZ）[m]
+	ArcanaEngine::Vector2 guardPushOffset_    = { 0.0f, 0.0f }; // 今回の後退の移動量（ワールドXZ）[m]
 	// 扇状の移動（エイムが合っている間、横の入力でボスとの距離を保ったまま回り込む）
 	bool    orbitMoveEnabled_ = true;      // false で今までの直線の移動だけ
 	float   orbitMinRadius_   = 1.5f;      // ボスにこれより近い時は回り込まない（向きが決まらない）[m]
@@ -276,7 +279,7 @@ private:
 	/// <param name="pos">自機の位置（書き換える）</param>
 	/// <param name="bossPos">ボスの中心</param>
 	/// <param name="dt">経過時間 [秒]</param>
-	void IntegrateOrbitMove(Vector3& pos, const Vector3& bossPos, float dt);
+	void IntegrateOrbitMove(ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& bossPos, float dt);
 
 	// ボス配置
 	float   bossHeight_  = 3.4f;   // ボス中心の接地高さ（脚の分だけ高い。BossRig の bodyHeight_ と同じ）
@@ -315,22 +318,22 @@ private:
 	/// <param name="prefab">出すプレハブ名</param>
 	/// <param name="pos">出す位置（ワールド）</param>
 	/// <returns>出した実体。出せなければ nullptr</returns>
-	IImGuiEditable* SpawnRigPiece(const std::string& prefab, const Vector3& pos) override;
+	ArcanaEngine::IImGuiEditable* SpawnRigPiece(const std::string& prefab, const ArcanaEngine::Vector3& pos) override;
 	/// <summary>部位・破片の実体をシーンから消す（ホストの DestroyEntity へ取り次ぐ）</summary>
 	/// <param name="entity">消す実体</param>
-	void DestroyRigPiece(IImGuiEditable* entity) override;
+	void DestroyRigPiece(ArcanaEngine::IImGuiEditable* entity) override;
 	/// <summary>落とし物のプレハブを置く（当たり判定のない見た目だけ。ホストの SpawnPrefabAt へ取り次ぐ）</summary>
 	/// <param name="prefab">出すプレハブ名</param>
 	/// <param name="pos">出す位置（ワールド）</param>
 	/// <returns>出した実体。出せなければ nullptr</returns>
-	IImGuiEditable* SpawnLootPiece(const std::string& prefab, const Vector3& pos) override;
+	ArcanaEngine::IImGuiEditable* SpawnLootPiece(const std::string& prefab, const ArcanaEngine::Vector3& pos) override;
 	/// <summary>落とし物の実体を消す（ホストの DestroyEntity へ取り次ぐ）</summary>
 	/// <param name="entity">消す実体</param>
-	void DestroyLootPiece(IImGuiEditable* entity) override;
+	void DestroyLootPiece(ArcanaEngine::IImGuiEditable* entity) override;
 	/// <summary>自機の足元（落とし物を吸い寄せる先）</summary>
 	/// <param name="out">足元の位置の書き込み先</param>
 	/// <returns>自機がいなければ false</returns>
-	bool GetLootCollectPoint(Vector3& out) const override;
+	bool GetLootCollectPoint(ArcanaEngine::Vector3& out) const override;
 	/// <summary>シーンをまたいで残るプレイの状態を取得する（ホストの GetGameSession へ取り次ぐ）</summary>
 	/// <returns>プレイの状態</returns>
 	GameSession* GetGameSession() const override;
@@ -342,10 +345,10 @@ private:
 	/// <param name="outEye">目の位置</param>
 	/// <param name="outYaw">yaw [rad]</param>
 	/// <param name="outPitch">pitch（下向き＋）[rad]</param>
-	void ComputeStartCamera(Vector3& outEye, float& outYaw, float& outPitch) const;
+	void ComputeStartCamera(ArcanaEngine::Vector3& outEye, float& outYaw, float& outPitch) const;
 
 	// ----- 撃破の後 -----
-	IImGuiEditable* defeatedBoss_ = nullptr; // HP 0 のまま残しているボス（CollapseDefeatedBoss で破棄）
+	ArcanaEngine::IImGuiEditable* defeatedBoss_ = nullptr; // HP 0 のまま残しているボス（CollapseDefeatedBoss で破棄）
 
 	// ----- 着陸 -----
 	bool  landingActive_      = false;
@@ -361,10 +364,10 @@ private:
 	float landingPlayerBack_  = 20.0f;  // 同・後ろへ [m]
 	float landingLookAhead_   = 120.0f; // 始めに見ている点（進む向きの先）[m]
 	float landingPlayerYaw_   = 0.0f;
-	Vector3 landingCam_[4]{};           // カメラの 3 次ベジェ
-	Vector3 landingPlayer_[4]{};        // 自機の 3 次ベジェ
-	Vector3 landingLookStart_{};        // 始めに見ている点
-	Vector3 landingFocusEnd_{};         // 終わりに見る点（自機の体の中心）
+	ArcanaEngine::Vector3 landingCam_[4]{};           // カメラの 3 次ベジェ
+	ArcanaEngine::Vector3 landingPlayer_[4]{};        // 自機の 3 次ベジェ
+	ArcanaEngine::Vector3 landingLookStart_{};        // 始めに見ている点
+	ArcanaEngine::Vector3 landingFocusEnd_{};         // 終わりに見る点（自機の体の中心）
 
 	/// <summary>ボス方向の yaw/pitch を算出（プレイヤー focus からボス中心へ）</summary>
 	/// <param name="outYaw">yaw [rad]</param>

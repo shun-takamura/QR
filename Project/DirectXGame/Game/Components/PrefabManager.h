@@ -6,7 +6,9 @@
 
 #include "Prefab.h"
 
+namespace ArcanaEngine {
 class IImGuiEditable;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// Resources/Json/Prefabs/ 配下の .json プリファブをロード・キャッシュする（シングルトン）。
@@ -52,7 +54,7 @@ public:
 	/// </summary>
 	/// <param name="e">当てる実体</param>
 	/// <param name="look">質感</param>
-	static void ApplyLook(IImGuiEditable* e, const PrefabLook& look);
+	static void ApplyLook(ArcanaEngine::IImGuiEditable* e, const PrefabLook& look);
 
 	/// <summary>
 	/// 全プリファブのリスト

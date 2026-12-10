@@ -4,6 +4,8 @@
 #include "BillboardMode.h"
 #include <cstdint>
 
+namespace ArcanaEngine {
+
 // 色の決定モード
 enum class ColorMode {
     Fixed,   // baseColorを使う
@@ -42,3 +44,5 @@ struct EmitParam {
     // --- ビルボード設定 ---
     BillboardMode billboardMode = BillboardMode::Full;
 };
+
+} // namespace ArcanaEngine

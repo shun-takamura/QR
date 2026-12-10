@@ -3,6 +3,8 @@
 #define _USE_MATH_DEFINES
 #include <cassert>
 
+namespace ArcanaEngine {
+
 float Cotangent(float theta)
 {
 	float cotngent;
@@ -755,3 +757,5 @@ Vector3 EulerXYZFromMatrix(const Matrix4x4& m)
 	}
 	return { std::atan2(-m.m[2][1], m.m[1][1]), y, 0.0f };
 }
+
+} // namespace ArcanaEngine

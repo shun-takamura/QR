@@ -9,6 +9,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 void MaskedGrayscaleEffect::InitializeMasked(
 	DirectXCore* dxCore,
 	ID3D12RootSignature* outlineRootSignature,
@@ -61,3 +63,5 @@ uint32_t MaskedGrayscaleEffect::GetMaskTextureSRVIndex() const
 {
 	return idMaskRT_ ? idMaskRT_->GetSRVIndex() : 0u;
 }
+
+} // namespace ArcanaEngine

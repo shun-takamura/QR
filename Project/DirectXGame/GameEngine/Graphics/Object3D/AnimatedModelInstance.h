@@ -21,6 +21,8 @@
 // Nodeは既存のModelInstance.hで定義されているのでinclude
 #include "ModelInstance.h"
 
+namespace ArcanaEngine {
+
 struct SkinCluster;
 struct AnimatedMeshData;
 class SRVManager;
@@ -247,3 +249,5 @@ private:
     /// <param name="mesh">共有のメッシュデータ（nullptr なら何もしない）</param>
     void AttachSharedMesh(std::shared_ptr<const AnimatedMeshData> mesh);
 };
+
+} // namespace ArcanaEngine

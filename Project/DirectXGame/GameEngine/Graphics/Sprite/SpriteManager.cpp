@@ -6,6 +6,8 @@
 #include <cassert>
 #include "d3dx12.h"
 
+namespace ArcanaEngine {
+
 void SpriteManager::Initialize(DirectXCore* dxCore, SRVManager* srvManager)
 {
     dxCore_ = dxCore;
@@ -239,3 +241,5 @@ Microsoft::WRL::ComPtr<ID3D12Resource> SpriteManager::UploadTextureData(const Mi
 
     return intermediateResource;
 }
+
+} // namespace ArcanaEngine

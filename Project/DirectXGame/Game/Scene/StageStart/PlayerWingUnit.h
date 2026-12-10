@@ -4,6 +4,7 @@
 #include <memory>
 #include <vector>
 
+namespace ArcanaEngine {
 class Object3DManager;
 class SkinningComputeManager;
 class DirectXCore;
@@ -11,6 +12,7 @@ class SRVManager;
 class JsonValue;
 class AnimatedModelInstance;
 class AnimatedObject3DInstance;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 自機の羽根（別の飛行ユニット。PlayerWings、クリップ Deploy / Stow）。体（ゲームの自機 player_）の mixamorig:Spine2 に付ける。
@@ -32,8 +34,8 @@ public:
 	/// <param name="skinningComputeManager">スキニングの計算の管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void Initialize(Object3DManager* object3DManager, SkinningComputeManager* skinningComputeManager, DirectXCore* dxCore,
-		SRVManager* srvManager);
+	void Initialize(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::SkinningComputeManager* skinningComputeManager, ArcanaEngine::DirectXCore* dxCore,
+		ArcanaEngine::SRVManager* srvManager);
 
 	/// <summary>たたんだ形・半径 0 から展開を始める</summary>
 	/// <param name="delay">展開を始めるまでの秒 [秒]</param>
@@ -52,34 +54,34 @@ public:
 	State GetState() const { return state_; }
 	/// <summary>羽根の関節のワールド位置を out に入れる（焼け落ちの粒子を出す所）。見えていなければ空</summary>
 	/// <param name="out">位置を追加する先</param>
-	void CollectJointPositions(std::vector<Vector3>& out) const;
+	void CollectJointPositions(std::vector<ArcanaEngine::Vector3>& out) const;
 	/// <summary>体の点滅の発光（被弾・回避無敵）を設定する。羽根の下地に足す</summary>
 	/// <param name="glow">発光の色</param>
-	void SetBlinkGlow(const Vector3& glow) { blinkGlow_ = glow; }
+	void SetBlinkGlow(const ArcanaEngine::Vector3& glow) { blinkGlow_ = glow; }
 
 	/// <summary>体のボーンに付けて行列・ディゾルブを作る。体の Update（スケルトン）の後、カメラが決まった後に呼ぶ</summary>
 	/// <param name="body">体（ゲームの自機）</param>
 	/// <param name="deltaTime">経過 [秒]</param>
-	void Update(AnimatedObject3DInstance* body, float deltaTime);
+	void Update(ArcanaEngine::AnimatedObject3DInstance* body, float deltaTime);
 	/// <summary>見えている間だけ羽根を描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void Draw(DirectXCore* dxCore);
+	void Draw(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>ID マスクへ描く（HUB の機体設定のノイズを機体だけ・機体以外にかけるため）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void DrawIdPass(DirectXCore* dxCore);
+	void DrawIdPass(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>ディゾルブの縁を光らせている間かを返す</summary>
 	/// <returns>光らせていれば true</returns>
 	bool HasBloom() const;
 	/// <summary>発光パスでディゾルブの縁を描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void DrawBloom(DirectXCore* dxCore);
+	void DrawBloom(ArcanaEngine::DirectXCore* dxCore);
 
 	/// <summary>調整値（StagePlay.json の "playerWings"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 
@@ -94,10 +96,10 @@ private:
 	/// <param name="progress">焼けた割合 0〜1</param>
 	void ApplyBurn(float progress);
 
-	std::unique_ptr<AnimatedModelInstance> model_;
-	std::unique_ptr<AnimatedObject3DInstance> wings_;
-	BoneSocket socket_;
-	AnimatedObject3DInstance* body_ = nullptr;   // 最後に付けた体（参照のみ）
+	std::unique_ptr<ArcanaEngine::AnimatedModelInstance> model_;
+	std::unique_ptr<ArcanaEngine::AnimatedObject3DInstance> wings_;
+	ArcanaEngine::BoneSocket socket_;
+	ArcanaEngine::AnimatedObject3DInstance* body_ = nullptr;   // 最後に付けた体（参照のみ）
 
 	State state_ = State::Hidden;
 	float stateTime_ = 0.0f;
@@ -109,9 +111,9 @@ private:
 	float dissolveInSeconds_ = 1.0f;     // 付け根から先まで現れるまで（Deploy は 1.35 秒）
 	float dissolveOutSeconds_ = 0.8f;    // 先から付け根まで消えるまで（Stow は 1.0 秒）
 	float radiusMax_ = 1.4f;             // 羽根の全部が入る半径（体の大きさ 1 のとき）[m]。体の拡大率を掛ける
-	Vector3 rootOffset_ = { 0.0f, 0.0f, 0.0f };   // ディゾルブの中心＝Spine2 からのずらし（体の大きさ 1、ワールドの向き）[m]
+	ArcanaEngine::Vector3 rootOffset_ = { 0.0f, 0.0f, 0.0f };   // ディゾルブの中心＝Spine2 からのずらし（体の大きさ 1、ワールドの向き）[m]
 	float edgeWidth_ = 0.06f;            // 光る縁の幅（体の大きさ 1）[m]
-	Vector3 edgeColor_ = { 1.6f, 2.2f, 3.0f };
+	ArcanaEngine::Vector3 edgeColor_ = { 1.6f, 2.2f, 3.0f };
 	float noiseScale_ = 9.0f;
 	float noiseAmplitude_ = 0.05f;
 	float bloomScale_ = 1.0f;
@@ -130,10 +132,10 @@ private:
 	float albedoGain_ = 3.2f;   // 2026-10-19 ユーザー：1.6 → 3.2
 	// → それでも暗いので下地（発光）を少し足す（2026-10-19 ユーザー指示）。上げすぎると陰影と模様が平らになる
 	float baseGlow_ = 0.08f;
-	Vector3 blinkGlow_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 blinkGlow_ = { 0.0f, 0.0f, 0.0f };
 
 	// 焼け落ち（死亡演出。19 番 §1.1）。縁の色は PlayerFeatherBurn.json の dissolveEdgeColor とそろえる
-	Vector3 burnEdgeColor_ = { 1.0f, 0.45f, 0.08f };
+	ArcanaEngine::Vector3 burnEdgeColor_ = { 1.0f, 0.45f, 0.08f };
 	float burnEdgeIntensity_ = 3.0f;    // 縁の色に掛ける（1 を超えてブルームに乗る）
 	float burnEdgeWidth_ = 0.15f;       // 縁の幅（ノイズ値 0..1 の単位）
 	float burnNoiseScale_ = 3.0f;       // ノイズの細かさ（体の大きさ 1 のとき）[1/m]

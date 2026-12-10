@@ -6,12 +6,15 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class DirectXCore;
 class SRVManager;
 class Object3DManager;
 class Object3DInstance;
 class Camera;
 class JsonValue;
+} // namespace ArcanaEngine
+
 class EtherVesselGlass;
 class EtherStrands;
 class EtherPillarFlow;
@@ -35,16 +38,16 @@ public:
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3DManager* object3DManager);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, ArcanaEngine::Object3DManager* object3DManager);
 	/// <summary>昇る粒のエフェクトを止める</summary>
 	void Finalize();
 
 	/// <summary>器の原点（土台の脚の下）を設定し、部品・ガラス・支柱の光へ伝える</summary>
 	/// <param name="origin">ワールド位置</param>
-	void SetOrigin(const Vector3& origin);
+	void SetOrigin(const ArcanaEngine::Vector3& origin);
 	/// <summary>器の原点（土台の脚の下）を返す</summary>
 	/// <returns>ワールド位置</returns>
-	const Vector3& GetOrigin() const { return origin_; }
+	const ArcanaEngine::Vector3& GetOrigin() const { return origin_; }
 
 	/// <summary>液体の量を設定する</summary>
 	/// <param name="fill">体積の割合 0〜1</param>
@@ -76,16 +79,16 @@ public:
 	EtherPillarFlow* GetPillarFlow() const { return pillarFlow_.get(); }
 	/// <summary>ガラスの球の中心を返す</summary>
 	/// <returns>ワールド位置（ガラスが無ければ器の原点）</returns>
-	Vector3 GetSphereCenter() const;
+	ArcanaEngine::Vector3 GetSphereCenter() const;
 	/// <summary>今の針の先を返す（賭ける画面の数値の札を針に付けるのに使う）</summary>
 	/// <returns>ワールド位置</returns>
-	Vector3 GetPointerTipWorld() const;
+	ArcanaEngine::Vector3 GetPointerTipWorld() const;
 	/// <summary>針が今指している所を返す（動いている途中・行き過ぎも含む）</summary>
 	/// <returns>I が 0、IX が 1（0〜1 の外へ出ることがある）</returns>
 	float GetNeedle01() const;
 	/// <summary>エーテルの色を返す</summary>
 	/// <returns>RGB 0〜1</returns>
-	const Vector3& GetEtherColor() const { return etherColor_; }
+	const ArcanaEngine::Vector3& GetEtherColor() const { return etherColor_; }
 
 	/// <summary>針（少し行き過ぎて戻る）・光・ガラス・糸・支柱の光を進める</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
@@ -94,22 +97,22 @@ public:
 	void DispatchSimulation();
 	/// <summary>器のモデル（不透明）を描く。Object3D の DrawSetting・ライトは呼ぶ側</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void DrawOpaque(DirectXCore* dxCore);
+	void DrawOpaque(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>不透明物の後に、ガラスの球 → 支柱の光 → 糸の順に描く（ルートシグネチャを替える）</summary>
 	/// <param name="camera">描画に使うカメラ（nullptr なら何もしない）</param>
 	/// <param name="environmentCubemapPath">映り込みに使う環境マップのパス</param>
-	void DrawTransparent(Camera* camera, const std::string& environmentCubemapPath);
+	void DrawTransparent(ArcanaEngine::Camera* camera, const std::string& environmentCubemapPath);
 	/// <summary>発光パスでガラスの球・支柱の光・糸を描く</summary>
 	/// <param name="camera">描画に使うカメラ（nullptr なら何もしない）</param>
 	/// <param name="environmentCubemapPath">映り込みに使う環境マップのパス</param>
-	void DrawBloom(Camera* camera, const std::string& environmentCubemapPath);
+	void DrawBloom(ArcanaEngine::Camera* camera, const std::string& environmentCubemapPath);
 
 	/// <summary>調整値（GameOver.json の "vessel"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>ガラスの調整値を EtherVesselGlass.json（G5）に別に保存する</summary>
 	void SaveGlassTuning() const;
 	/// <summary>調整値の ImGui を表示する</summary>
@@ -118,23 +121,23 @@ public:
 private:
 	/// <summary>EtherVesselGeometry.json の parts から器のモデル 5 部品を作る（読めなければ何もしない）</summary>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
-	void LoadGeometry(Object3DManager* object3DManager);
+	void LoadGeometry(ArcanaEngine::Object3DManager* object3DManager);
 	/// <summary>液面のすぐ下から天へ昇る糸を 1 本出し、液面に小さな波紋を立てる</summary>
 	void EmitStrand();
 	/// <summary>昇る粒のエフェクトを止める</summary>
 	void StopEffects();
 
-	DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
 	std::unique_ptr<EtherVesselGlass> glass_;
 	std::unique_ptr<EtherStrands> strands_;
 	std::unique_ptr<EtherPillarFlow> pillarFlow_;
 	struct Part {
-		std::unique_ptr<Object3DInstance> object;
-		Vector3 position;   // 器の原点から
+		std::unique_ptr<ArcanaEngine::Object3DInstance> object;
+		ArcanaEngine::Vector3 position;   // 器の原点から
 	};
 	std::vector<Part> parts_;
-	Object3DInstance* swing_ = nullptr;
-	Vector3 origin_{};
+	ArcanaEngine::Object3DInstance* swing_ = nullptr;
+	ArcanaEngine::Vector3 origin_{};
 	float iDegrees_ = 45.0f;   // 文字盤の I（と IX）の真上からの角度。EtherVesselGeometry.json の dial.iDegrees
 	float pointerTipDistance_ = 0.5643f;   // 球の中心から針の先まで。swing.pointerTipDistance
 
@@ -155,7 +158,7 @@ private:
 	std::mt19937 random_{ 20261024u };
 
 	// 調整値
-	Vector3 etherColor_{ 0.0f, 0.641f, 1.0f };   // §4.3（2026-10-24 G5 の実機で決定）
+	ArcanaEngine::Vector3 etherColor_{ 0.0f, 0.641f, 1.0f };   // §4.3（2026-10-24 G5 の実機で決定）
 	float tickSeconds_ = 0.8f;           // 針が新しい難易度へ動く秒
 	float tickBack_ = 2.0f;              // 行き過ぎの強さ（ease-out-back の係数。0 で行き過ぎなし。1.7 で約 10%）
 	float glowFadeSeconds_ = 1.0f;       // 光が新しい難易度の強さへ寄る秒

@@ -1,6 +1,8 @@
 #pragma once
 #include "IImGuiWindow.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// FPS表示ウィンドウ
 /// </summary>
@@ -41,3 +43,5 @@ private:
     static constexpr float kGraphMaxFps = 120.0f;
     static constexpr int kGraphHeight = 50;
 };
+
+} // namespace ArcanaEngine

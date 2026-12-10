@@ -6,7 +6,9 @@
 #include <unordered_map>
 #include <vector>
 
+namespace ArcanaEngine {
 class IImGuiEditable;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ObstacleDebris がシーンに頼むこと（部品の出し入れだけ）。RailStagePart が IRailStageHost へ取り次ぐ
@@ -18,10 +20,10 @@ public:
 	/// <param name="prefab">部品のプレハブ名</param>
 	/// <param name="pos">置く位置（ワールド座標）</param>
 	/// <returns>置いた部品。置けなければ nullptr</returns>
-	virtual IImGuiEditable* SpawnDebrisPiece(const std::string& prefab, const Vector3& pos) = 0;
+	virtual ArcanaEngine::IImGuiEditable* SpawnDebrisPiece(const std::string& prefab, const ArcanaEngine::Vector3& pos) = 0;
 	/// <summary>SpawnDebrisPiece で置いた部品を消す</summary>
 	/// <param name="entity">消す部品</param>
-	virtual void DestroyDebrisPiece(IImGuiEditable* entity) = 0;
+	virtual void DestroyDebrisPiece(ArcanaEngine::IImGuiEditable* entity) = 0;
 };
 
 /// <summary>
@@ -47,7 +49,7 @@ public:
 	/// <param name="rotate">壊れた岩の向き [rad]</param>
 	/// <param name="awayFrom">倒す向きを決める基準（自機の位置。ここから離れる向きへ倒す）</param>
 	/// <returns>崩したら true。割れ方が JSON に無い・ホストが無ければ false（何もしない）</returns>
-	bool Break(const std::string& prefab, const Vector3& pos, const Vector3& rotate, const Vector3& awayFrom);
+	bool Break(const std::string& prefab, const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& rotate, const ArcanaEngine::Vector3& awayFrom);
 
 	/// <summary>落ちる部品・破片を動かし、谷底より下や寿命切れを消す</summary>
 	/// <param name="dt">経過時間 [秒]</param>
@@ -58,20 +60,20 @@ public:
 	/// <summary>崩れた部品か（シーンの保存から外す）</summary>
 	/// <param name="entity">調べるエンティティ</param>
 	/// <returns>このクラスが出した部品なら true</returns>
-	bool Owns(const IImGuiEditable* entity) const;
+	bool Owns(const ArcanaEngine::IImGuiEditable* entity) const;
 
 private:
 	struct FallDef {
 		std::string prefab;
-		Vector3 pivot{ 0.0f, 0.0f, 0.0f }; // 支点（部品のローカル）
-		Vector3 tip{ 0.0f, 1.0f, 0.0f };   // 倒れる向きを決める点（部品のローカル。これが下がる／離れる向きへ倒す）
+		ArcanaEngine::Vector3 pivot{ 0.0f, 0.0f, 0.0f }; // 支点（部品のローカル）
+		ArcanaEngine::Vector3 tip{ 0.0f, 1.0f, 0.0f };   // 倒れる向きを決める点（部品のローカル。これが下がる／離れる向きへ倒す）
 		float hingeAccel = 2.5f;           // 支点まわりの角加速度 [rad/s²]
 		float releaseDeg = 35.0f;          // これだけ倒れたら外れて落ちる
 	};
 	struct ChunkDef {
 		std::string prefab;
 		int count = 0;
-		Vector3 origin{ 0.0f, 0.0f, 0.0f }; // 飛び出す所（岩のローカル）
+		ArcanaEngine::Vector3 origin{ 0.0f, 0.0f, 0.0f }; // 飛び出す所（岩のローカル）
 		float spread = 2.0f;                // 飛び出す所のばらつき [m]
 		float speedMin = 6.0f;
 		float speedMax = 14.0f;
@@ -84,16 +86,16 @@ private:
 		ChunkDef chunks;
 	};
 	struct Moving {
-		IImGuiEditable* entity = nullptr;
-		Vector3 rotate{ 0.0f, 0.0f, 0.0f };
-		Vector3 position{ 0.0f, 0.0f, 0.0f }; // 部品の原点
-		Vector3 velocity{ 0.0f, 0.0f, 0.0f };
-		Vector3 spin{ 0.0f, 0.0f, 0.0f };     // 外れた後の回転の速さ [rad/s]
-		Vector3 centerLocal{ 0.0f, 0.0f, 0.0f }; // 外れた後に回る中心（部品のローカル）
+		ArcanaEngine::IImGuiEditable* entity = nullptr;
+		ArcanaEngine::Vector3 rotate{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 position{ 0.0f, 0.0f, 0.0f }; // 部品の原点
+		ArcanaEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 spin{ 0.0f, 0.0f, 0.0f };     // 外れた後の回転の速さ [rad/s]
+		ArcanaEngine::Vector3 centerLocal{ 0.0f, 0.0f, 0.0f }; // 外れた後に回る中心（部品のローカル）
 		// 支点で倒れている間
 		bool hinged = false;
-		Vector3 pivotLocal{ 0.0f, 0.0f, 0.0f };
-		Vector3 pivotWorld{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 pivotLocal{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 pivotWorld{ 0.0f, 0.0f, 0.0f };
 		float baseRoll = 0.0f;
 		float angle = 0.0f;
 		float angularVelocity = 0.0f;
@@ -108,12 +110,12 @@ private:
 	/// <param name="pos">壊れた岩の位置</param>
 	/// <param name="rotate">壊れた岩の向き [rad]</param>
 	/// <param name="awayFrom">倒す向きを決める基準の位置</param>
-	void SpawnFall(const FallDef& def, const Vector3& pos, const Vector3& rotate, const Vector3& awayFrom);
+	void SpawnFall(const FallDef& def, const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& rotate, const ArcanaEngine::Vector3& awayFrom);
 	/// <summary>折れ口から上寄りにはじける破片を count 個置く</summary>
 	/// <param name="def">破片の定義</param>
 	/// <param name="pos">壊れた岩の位置</param>
 	/// <param name="rotate">壊れた岩の向き [rad]</param>
-	void SpawnChunks(const ChunkDef& def, const Vector3& pos, const Vector3& rotate);
+	void SpawnChunks(const ChunkDef& def, const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& rotate);
 	/// <summary>動いている部品の位置と向きをエンティティへ書き戻す</summary>
 	/// <param name="m">書き戻す部品</param>
 	void Apply(Moving& m) const;
@@ -126,7 +128,7 @@ private:
 	IObstacleDebrisHost* host_ = nullptr;
 	std::unordered_map<std::string, BreakDef> defs_;
 	std::vector<Moving> moving_;
-	std::vector<IImGuiEditable*> stays_;
+	std::vector<ArcanaEngine::IImGuiEditable*> stays_;
 	std::mt19937 rng_{ 20261029u };
 
 	float gravity_ = 25.0f;   // 見栄えのため実際より強め

@@ -1,6 +1,8 @@
 #pragma once
 #include "Easing.h"
 
+namespace ArcanaEngine {
+
 template<typename T>
 class Interpolator {
 public:
@@ -52,3 +54,5 @@ private:
     T end_{};
     Easing::Type type_ = Easing::Type::Linear;
 };
+
+} // namespace ArcanaEngine

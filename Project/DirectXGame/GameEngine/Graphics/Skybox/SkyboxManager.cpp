@@ -1,5 +1,8 @@
 ﻿#include "SkyboxManager.h"
 #include "DirectXCore.h"
+
+namespace ArcanaEngine {
+
 namespace {
     // シェーダーのレジスタ番号
     constexpr UINT kCubemapRegister = 0;          // t0：今のスロットの Cubemap
@@ -207,3 +210,5 @@ void SkyboxManager::CreateGraphicsPipelineState()
     HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState_));
     assert(SUCCEEDED(hr));
 }
+
+} // namespace ArcanaEngine

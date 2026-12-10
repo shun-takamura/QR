@@ -6,6 +6,8 @@
 
 #include "EnumNameTable.h"
 
+namespace ArcanaEngine {
+
 // ビルボードモード
 // Primitive / CPU Particle / GPU Particle で共有
 enum class BillboardMode {
@@ -34,3 +36,5 @@ inline const char* GetBillboardModeName(BillboardMode m, const char* fallback = 
 inline BillboardMode BillboardModeFromName(std::string_view name, BillboardMode fallback) {
     return EnumNameTable::FromName(kBillboardModeNames, name, fallback);
 }
+
+} // namespace ArcanaEngine

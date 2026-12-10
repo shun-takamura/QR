@@ -43,6 +43,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 受け渡しが無いときの外の光の倍率
 	constexpr float kFallbackSunScale = 0.2f;

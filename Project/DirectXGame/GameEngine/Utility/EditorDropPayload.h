@@ -3,6 +3,8 @@
 #include <cstring>
 #include <string>
 
+namespace ArcanaEngine {
+
 // ============================================
 // エディタのドラッグ&ドロップで運ぶペイロード定義（エンジン所有）。
 // ソースはアセットブラウザ（SceneEditorWindow, ゲーム側）、ターゲットは
@@ -87,3 +89,5 @@ inline void CopyToPayload(char (&dst)[N], const std::string& src) {
     std::memcpy(dst, src.data(), n);
     dst[n] = '\0';
 }
+
+} // namespace ArcanaEngine

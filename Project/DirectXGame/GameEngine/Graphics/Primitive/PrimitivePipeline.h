@@ -4,6 +4,8 @@
 #include <d3d12.h>
 #include <array>
 
+namespace ArcanaEngine {
+
 class SRVManager;
 
 /// <summary>
@@ -173,3 +175,5 @@ private:
     Microsoft::WRL::ComPtr<ID3D12PipelineState> sliceBloomMarkPipelineState_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> sliceBloomCapPipelineState_;
 };
+
+} // namespace ArcanaEngine

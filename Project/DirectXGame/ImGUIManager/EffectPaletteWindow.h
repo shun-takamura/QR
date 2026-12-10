@@ -1,6 +1,8 @@
 #pragma once
 #include "IImGuiWindow.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// EffectEditor 用のコンポーネント追加パレット。
 /// Primitive（8 meshType に展開）/ Particle / Light / Sound を
@@ -18,3 +20,5 @@ protected:
     /// <summary>Primitive の 8 形状と Particle / Light / Sound をドラッグ元として並べる</summary>
     void OnDraw() override;
 };
+
+} // namespace ArcanaEngine

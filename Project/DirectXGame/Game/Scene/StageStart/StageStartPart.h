@@ -6,12 +6,19 @@
 #include <memory>
 #include <string>
 
+namespace ArcanaEngine {
 class Camera;
 class Object3DManager;
 class DirectXCore;
 class InputManager;
-struct ID3D12GraphicsCommandList;
 class JsonValue;
+class SkinningComputeManager;
+class SRVManager;
+class AnimatedModelInstance;
+class AnimatedObject3DInstance;
+} // namespace ArcanaEngine
+
+struct ID3D12GraphicsCommandList;
 class CatapultFacility;
 class LaunchChecklist;
 class LaunchControlBoard;
@@ -23,10 +30,6 @@ class CatapultLightning;
 class StageStartSkip;
 class CockpitModel;
 class CockpitLighting;
-class SkinningComputeManager;
-class SRVManager;
-class AnimatedModelInstance;
-class AnimatedObject3DInstance;
 
 /// <summary>
 /// StageStartPart が StagePlayScene に対して必要とする操作だけを切り出したホストインターフェース。
@@ -86,15 +89,15 @@ public:
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="skinningComputeManager">使わない（機体は InitializeMech で作る）</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void Initialize(IStageStartHost* host, Camera* camera, Object3DManager* object3DManager, DirectXCore* dxCore,
-		SkinningComputeManager* skinningComputeManager, SRVManager* srvManager);
+	void Initialize(IStageStartHost* host, ArcanaEngine::Camera* camera, ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore,
+		ArcanaEngine::SkinningComputeManager* skinningComputeManager, ArcanaEngine::SRVManager* srvManager);
 	/// <summary>三人称で映す機体を作る（重いので StagePlay が後回しの段で呼ぶ。2 回目以降は何もしない）</summary>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="skinningComputeManager">スキニングの計算の管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void InitializeMech(Object3DManager* object3DManager, SkinningComputeManager* skinningComputeManager,
-		DirectXCore* dxCore, SRVManager* srvManager);
+	void InitializeMech(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::SkinningComputeManager* skinningComputeManager,
+		ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager);
 	/// <summary>ラジアルブラー・スラスター・灯りを止め、表示板とタコメーターを片付ける（共有の板はタコメーターを先に）</summary>
 	void Finalize();
 
@@ -116,7 +119,7 @@ public:
 	/// <param name="input">入力</param>
 	/// <param name="deltaTime">経過 [秒]</param>
 	/// <param name="screenSize">画面の大きさ [px]</param>
-	void Update(InputManager* input, float deltaTime, Vector2 screenSize);
+	void Update(ArcanaEngine::InputManager* input, float deltaTime, ArcanaEngine::Vector2 screenSize);
 	/// <summary>
 	/// カメラの行列ができた後に、施設・コクピット・機体・ケーブル・表示板の行列を作る。
 	/// Object3DInstance::Update はその時のカメラで WVP を作るので、先に作ると 1 フレーム前のカメラになり、
@@ -124,7 +127,7 @@ public:
 	/// </summary>
 	/// <param name="deltaTime">経過 [秒]</param>
 	/// <param name="screenSize">描画解像度（DirectXCore::GetRenderWidth/Height。コクピットの六角形のディゾルブが画面のピクセルで並べるため）</param>
-	void LateUpdate(float deltaTime, Vector2 screenSize);
+	void LateUpdate(float deltaTime, ArcanaEngine::Vector2 screenSize);
 	/// <summary>表示板とタコメーターの中身を RenderTexture へ描く。シーンの RT を描き始める前に呼ぶ（RTV とビューポートを切り替える）</summary>
 	/// <param name="commandList">描画のコマンドリスト</param>
 	void RenderBoardTexture(ID3D12GraphicsCommandList* commandList);
@@ -140,13 +143,13 @@ public:
 	void UpdateOverlay(float deltaTime);
 	/// <summary>施設と、一人称ならコクピット・三人称なら機体とケーブル・雷を描く（Object3D の DrawSetting・BindLights の後）。表示板（半透明）は最後に描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void Draw(DirectXCore* dxCore);
+	void Draw(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>発光パスに描く物があるかを返す</summary>
 	/// <returns>演出中なら true</returns>
 	bool HasBloom() const;
 	/// <summary>発光パスで施設・コクピット（一人称）・雷・表示板とタコメーターを描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void DrawBloom(DirectXCore* dxCore);
+	void DrawBloom(ArcanaEngine::DirectXCore* dxCore);
 
 	/// <summary>演出中かを返す（StagePlay はこの間レール・HUD を動かさない）</summary>
 	/// <returns>演出中なら true</returns>
@@ -160,10 +163,10 @@ public:
 
 	/// <summary>調整値（StagePlay.json の "stageStart"）と部品ごとの調整値を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -171,13 +174,13 @@ public:
 	static void VisitTuning(Self& self, const Visitor& v);
 	/// <summary>コクピットの灯りの調整値（Hub.json の "cockpitLighting"）を読む</summary>
 	/// <param name="node">"cockpitLighting" の欄</param>
-	void LoadCockpitTuning(const JsonValue& node);
+	void LoadCockpitTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値とデバッグの ImGui を表示する</summary>
 	void OnImGui();
 
 	/// <summary>射出口の向こうに見せる雲の上の点を設定する（StagePlay がレールの t=0 のカメラ位置を渡す）</summary>
 	/// <param name="anchor">ワールド位置</param>
-	void SetSkyAnchor(const Vector3& anchor) { skyAnchor_ = anchor; }
+	void SetSkyAnchor(const ArcanaEngine::Vector3& anchor) { skyAnchor_ = anchor; }
 	/// <summary>射出口の向こうに雲海を描くかを返す（射出口を空に開けているときだけ）</summary>
 	/// <returns>描くなら true</returns>
 	bool DrawsCloudsThroughExit() const;
@@ -186,7 +189,7 @@ public:
 	/// 向き・画角は同じなので、トンネルの壁の深度で雲が隠れ、射出口の穴からだけ雲海が見える
 	/// </summary>
 	/// <returns>ずらし量（ワールド）</returns>
-	Vector3 GetSkyViewOffset() const;
+	ArcanaEngine::Vector3 GetSkyViewOffset() const;
 
 	/// <summary>デバッグ：HUB を通らずに来たとき（Debug の初期シーンなど）にどこから始めるか（StagePlay.json、Debug ビルドだけ効く）</summary>
 	enum class DebugStart { CloudTop, Descent, Inspection };
@@ -214,11 +217,11 @@ private:
 	/// <summary>機体確認：項目を確認中 → 全部 CLEAR（ネオンを点け直す）→ LAUNCH READY を進める</summary>
 	/// <param name="input">入力</param>
 	/// <param name="deltaTime">経過 [秒]</param>
-	void UpdateInspection(InputManager* input, float deltaTime);
+	void UpdateInspection(ArcanaEngine::InputManager* input, float deltaTime);
 	/// <summary>表示板とタコメーターの状態と置き場所を更新する</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
 	/// <param name="screenSize">画面の大きさ [px]</param>
-	void UpdateBoard(float deltaTime, Vector2 screenSize);
+	void UpdateBoard(float deltaTime, ArcanaEngine::Vector2 screenSize);
 	/// <summary>4 基のスラスターを噴かす（機体確認は WASD、充電後は SPACE の出力、射出中は大。一人称では噴かさない）</summary>
 	void UpdateThrusters();
 	/// <summary>電磁カタパルトの雷を進める（ネオンの点け直しと一緒に伸び、点き切った後は溝で放電・SPACE で強く、射出中は固定台の足元）</summary>
@@ -271,23 +274,23 @@ private:
 	/// <summary>三人称の注視点（機体から見た点）を求める。前進量で始め → 真横 → 奥のキーを補間する</summary>
 	/// <param name="travel">機体の前進量 [m]</param>
 	/// <returns>機体から見た注視点</returns>
-	Vector3 ThirdPersonTargetAt(float travel) const;
+	ArcanaEngine::Vector3 ThirdPersonTargetAt(float travel) const;
 	/// <summary>平行光源の強さ・IBL（縦穴／カタパルト）・施設の灯り・コクピットの灯りを今の高さと視点に合わせる</summary>
 	/// <param name="screenSize">画面の大きさ [px]（コクピットの六角形に使う）</param>
-	void ApplyLighting(Vector2 screenSize);
+	void ApplyLighting(ArcanaEngine::Vector2 screenSize);
 	/// <summary>給電ケーブルの付け根（カタパルトの後ろの壁）を返す</summary>
 	/// <returns>ワールド位置</returns>
-	Vector3 CableAnchorWorld() const;
+	ArcanaEngine::Vector3 CableAnchorWorld() const;
 	/// <summary>給電ケーブルの機体側の端（背中のボーン＋ずらし）を返す</summary>
 	/// <returns>ワールド位置</returns>
-	Vector3 CableAttachWorld() const;
+	ArcanaEngine::Vector3 CableAttachWorld() const;
 	/// <summary>IBL を差し替える（読み込んでから。空・同じなら何もしない）</summary>
 	/// <param name="path">IBL のパス</param>
 	void SetEnvironmentTexture(const std::string& path);
 
 	IStageStartHost* host_ = nullptr;
-	Camera* camera_ = nullptr;
-	Object3DManager* object3DManager_ = nullptr;
+	ArcanaEngine::Camera* camera_ = nullptr;
+	ArcanaEngine::Object3DManager* object3DManager_ = nullptr;
 
 	StageStartGeometry geometry_;
 	std::unique_ptr<CatapultFacility> facility_;
@@ -302,8 +305,8 @@ private:
 	std::unique_ptr<CatapultLightning> lightning_;
 	std::unique_ptr<StageStartSkip> skip_;
 	// 三人称で映す機体（新モデルの体。ファイルが無ければ描かない）
-	std::unique_ptr<AnimatedModelInstance> mechModel_;
-	std::unique_ptr<AnimatedObject3DInstance> mech_;
+	std::unique_ptr<ArcanaEngine::AnimatedModelInstance> mechModel_;
+	std::unique_ptr<ArcanaEngine::AnimatedObject3DInstance> mech_;
 
 	bool active_ = false;
 	bool lightsHeld_ = false;
@@ -321,7 +324,7 @@ private:
 	float mechTravel_ = 0.0f;      // 発進（F5）で機体と固定台が溝に沿って前へ走った距離 [m]
 	bool holdChecking_ = false;     // ImGui：全部 CLEAR になっても機体確認から先へ進めない（スラスターの確認用。保存しない）
 	float previewTravel_ = 0.0f;    // ImGui のプレビュー（保存しない）。F5 の前に見送りの画角を確かめる
-	Vector3 smoothedTarget_ = { 0.0f, 0.0f, 0.0f };   // 三人称の注視点（ワールド、遅れて機体を追う）
+	ArcanaEngine::Vector3 smoothedTarget_ = { 0.0f, 0.0f, 0.0f };   // 三人称の注視点（ワールド、遅れて機体を追う）
 	bool smoothedTargetValid_ = false;
 
 	// 降下（BeginDescent で決める）
@@ -333,7 +336,7 @@ private:
 	bool arrived_ = false;
 
 	// 調整値（StagePlay.json の "stageStart"）
-	Vector3 origin_ = { 0.0f, -3000.0f, 0.0f };   // カタパルトの原点（雲・フォグ・地形のロードの範囲から離す）
+	ArcanaEngine::Vector3 origin_ = { 0.0f, -3000.0f, 0.0f };   // カタパルトの原点（雲・フォグ・地形のロードの範囲から離す）
 	int startUnitsAboveShaftBase_ = 1;            // 降下の始め：縦穴の付け根（天井の上）から何単位上か
 	float brakeDistanceTuning_ = 10.0f;           // 減速の距離 [m]（止まる位置＝カタパルトの床の高さの手前から）
 	float defaultDescentSpeed_ = 6.0f;            // HUB から速さが来なかったとき [m/s]
@@ -379,24 +382,24 @@ private:
 	// 固定台（溝の台車）はレールの終わり＝射出口のこの距離 [m] 手前で止まり、機体だけが飛び出す
 	float clampStopBeforeExit_ = 2.0f;          // 三人称：射出が始まってから表示板・タコメーターのパネルを消すまで [s]（走る機体と重ならないように）
 	float nearClip_ = 0.1f;                       // コクピットの内装が近いので
-	Vector4 cockpitSignColor_ = { 0.35f, 1.0f, 0.65f, 1.0f };   // HATCH LOCKED の緑（HatchSign と同じ）
+	ArcanaEngine::Vector4 cockpitSignColor_ = { 0.35f, 1.0f, 0.65f, 1.0f };   // HATCH LOCKED の緑（HatchSign と同じ）
 	float lcdScrollSpeed_ = 4.0f;                 // 液晶の文字を流す速さ [m/s]
 	// 三人称。機体の右は −X、正面は +Z。
 	// 目はカタパルトに固定（リフトの上面の中心から）。床の平らな所は |x| ≤ 11、溝は x ±3 なので、その間の床の近くに置く。
 	// 注視点は機体から見た点（発進で機体が前へ走ると、カメラは残ったまま向きだけ機体を追って見送る）。
 	// 始め（前進 0）→ 真横（機体がカメラの z を通る）→ 奥（真横から farDistance 進んだ所）の 3 つのキーを smoothstep でつなぐ
-	Vector3 thirdPersonEye_ = { -9.0f, 1.5f, 24.0f };
-	Vector3 thirdPersonTarget_ = { 0.0f, 8.0f, 0.0f };       // 始め：見上げる
-	Vector3 thirdPersonPassTarget_ = { 0.0f, 2.0f, 0.0f };   // 真横：足元
-	Vector3 thirdPersonFarTarget_ = { 0.0f, 6.0f, 0.0f };    // 奥へ遠ざかる機体
+	ArcanaEngine::Vector3 thirdPersonEye_ = { -9.0f, 1.5f, 24.0f };
+	ArcanaEngine::Vector3 thirdPersonTarget_ = { 0.0f, 8.0f, 0.0f };       // 始め：見上げる
+	ArcanaEngine::Vector3 thirdPersonPassTarget_ = { 0.0f, 2.0f, 0.0f };   // 真横：足元
+	ArcanaEngine::Vector3 thirdPersonFarTarget_ = { 0.0f, 6.0f, 0.0f };    // 奥へ遠ざかる機体
 	float thirdPersonFarDistance_ = 40.0f;                    // 真横から奥のキーまで [m]
 	// 射出口の光：機体が射出口の exitDimDistance 手前から射出口までで ×1 → exitDimNear に弱める（白は S3 の白フェードで出す）
 	float exitDimNear_ = 0.3f;
 	float exitDimDistance_ = 60.0f;
 	// 射出口の向こうの雲海（2026-10-18 ユーザー決定：一人称では射出口が小さく、空だけだと水色の板に見えるため）
 	bool cloudsThroughExit_ = true;
-	Vector3 skyAnchor_ = { 0.0f, 0.0f, 0.0f };         // レールの t=0 のカメラ位置（StagePlay が渡す。保存しない）
-	Vector3 skyAnchorOffset_ = { 0.0f, 0.0f, 0.0f };   // そこからのずらし [m]
+	ArcanaEngine::Vector3 skyAnchor_ = { 0.0f, 0.0f, 0.0f };         // レールの t=0 のカメラ位置（StagePlay が渡す。保存しない）
+	ArcanaEngine::Vector3 skyAnchorOffset_ = { 0.0f, 0.0f, 0.0f };   // そこからのずらし [m]
 	float thirdPersonTargetLag_ = 0.0f;           // 注視点が機体を追う遅れ [s]（0 で遅れなし）
 	float thirdPersonFovDegrees_ = 60.0f;
 	float mechScale_ = 10.625f;                   // 新モデル（全高 1.694m）を HubMech と同じ 18m に。足の中心が固定台 (±3.0, 0, 1.2) に乗る

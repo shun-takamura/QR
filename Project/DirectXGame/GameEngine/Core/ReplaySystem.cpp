@@ -12,6 +12,8 @@
 #include "MouseInput.h"
 #include "ControllerInput.h"
 
+namespace ArcanaEngine {
+
 namespace {
     // ログの数字を読むときの基数（10 進数）
     constexpr int kDecimalBase = 10;
@@ -230,3 +232,5 @@ bool ReplaySystem::AdvanceReplay(InputManager* input, float& outDt) {
     ++replayIndex_;
     return true;
 }
+
+} // namespace ArcanaEngine

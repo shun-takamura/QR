@@ -10,6 +10,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// ResetParams で戻すカーネルの一辺の既定値 [px]
 	constexpr int kDefaultKernelSize = 3;
@@ -82,3 +85,5 @@ void SmoothingEffect::SetKernelSize(int size)
 	}
 	kernelSize_ = size;
 }
+
+} // namespace ArcanaEngine

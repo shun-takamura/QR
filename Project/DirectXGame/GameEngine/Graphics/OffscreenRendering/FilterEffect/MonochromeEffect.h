@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 白黒の演出の見た目を決める値（シェーダーの定数バッファの前半と同じ並び）。
 /// 明るさはすべて知覚上の値（0〜1）で扱う
@@ -200,3 +202,5 @@ private:
 	std::string sequencesPath_;
 	int editSequence_ = 0;                // ImGui で編集中の並び
 };
+
+} // namespace ArcanaEngine

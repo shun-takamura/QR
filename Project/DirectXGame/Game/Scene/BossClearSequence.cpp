@@ -16,6 +16,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// これより小さい長さ・秒数は 0 とみなす（0 割りを避ける）
 	constexpr float kNearZero = 1e-3f;

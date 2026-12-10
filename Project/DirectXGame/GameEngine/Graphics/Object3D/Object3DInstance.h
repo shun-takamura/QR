@@ -21,6 +21,8 @@
 // ImGui対応
 #include "IImGuiEditable.h"
 
+namespace ArcanaEngine {
+
 class Object3DManager;
 
 class Object3DInstance : public IImGuiEditable {
@@ -311,3 +313,5 @@ public:
     /// <param name="dxCore">コマンドリストの取得元</param>
     void Draw(DirectXCore* dxCore);
 };
+
+} // namespace ArcanaEngine

@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 未捕捉例外（アクセス違反などのクラッシュ）時に minidump(.dmp) を出力する。
 /// SEH のトップレベル例外フィルタ（SetUnhandledExceptionFilter）で捕まえる。
@@ -20,3 +22,5 @@ namespace CrashHandler {
     /// <param name="dir">出力先のフォルダ</param>
     void SetDumpDir(const std::string& dir);
 }
+
+} // namespace ArcanaEngine

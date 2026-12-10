@@ -5,7 +5,10 @@
 
 #include "Vector3.h"
 
+namespace ArcanaEngine {
 class Camera;
+} // namespace ArcanaEngine
+
 class SplineCurveActor;
 class CameraRotKey;
 
@@ -22,7 +25,7 @@ class RailCameraController {
 public:
 	/// <summary>動かすカメラを受け取る</summary>
 	/// <param name="camera">動かすカメラ</param>
-	void Initialize(Camera* camera);
+	void Initialize(ArcanaEngine::Camera* camera);
 
 	/// <summary>カメラの位置を決めるスプラインを設定する</summary>
 	/// <param name="path">カメラパス（nullptr なら位置を動かさない）</param>
@@ -82,7 +85,7 @@ public:
 	void Update(float deltaTime);
 
 private:
-	Camera*                  camera_     = nullptr;
+	ArcanaEngine::Camera*                  camera_     = nullptr;
 	const SplineCurveActor*  cameraPath_ = nullptr;
 	const std::vector<std::unique_ptr<CameraRotKey>>* rotKeys_ = nullptr;
 

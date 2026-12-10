@@ -28,7 +28,7 @@ private:
 	struct Line {
 		std::string itemId;
 		std::string label;
-		Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
+		ArcanaEngine::Vector4 color{ 1.0f, 1.0f, 1.0f, 1.0f };
 		int count = 0;
 		float age = 0.0f;      // 出てから（数が増えると holdTime を数え直す）
 		float bump = 0.0f;     // 数が増えた瞬間に少し大きくする 1→0

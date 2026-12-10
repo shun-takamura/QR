@@ -13,6 +13,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 調整値のファイル
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/BossGravityOrb.json";

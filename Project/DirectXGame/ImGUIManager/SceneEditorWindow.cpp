@@ -20,6 +20,8 @@
 #include <string>
 #include <utility>
 
+namespace ArcanaEngine {
+
 namespace {
     // .mesh のヘッダーの大きさ / magic の文字数 / flags の位置と大きさ [byte]
     constexpr int kMeshHeaderSize = 12;
@@ -871,3 +873,5 @@ void SceneEditorWindow::DrawEffectAssets(bool searching) {
     }
 }
 #endif // _DEBUG
+
+} // namespace ArcanaEngine

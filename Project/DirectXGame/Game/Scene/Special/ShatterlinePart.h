@@ -8,14 +8,17 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class DirectXCore;
 class EffectPrimitiveRenderer;
 class IImGuiEditable;
-class ISpecialMoveHost;
 class JsonValue;
 class ScreenShardRenderer;
 class SRVManager;
+} // namespace ArcanaEngine
+
+class ISpecialMoveHost;
 struct ID3D12GraphicsCommandList;
 
 /// <summary>
@@ -32,11 +35,11 @@ public:
 	/// <summary>シーンへの窓口とカメラを受け取る</summary>
 	/// <param name="host">シーンへの窓口</param>
 	/// <param name="camera">演出で動かすカメラ</param>
-	void Initialize(ISpecialMoveHost* host, Camera* camera);
+	void Initialize(ISpecialMoveHost* host, ArcanaEngine::Camera* camera);
 	/// <summary>破片レンダラの GPU リソースを作る（シーンの後回しの初期化から呼ぶ）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="srvManager">SRV の管理</param>
-	void InitializeRenderer(DirectXCore* dxCore, SRVManager* srvManager);
+	void InitializeRenderer(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager);
 	/// <summary>再生中のエフェクトを止め、描画物と破片レンダラを解放する</summary>
 	void Finalize();
 
@@ -73,14 +76,14 @@ public:
 	void DrawDebug();
 	/// <summary>切断した敵の赤熱（溶接線・切り口）を発光 RT に描く（シーンの DrawBloomSources から呼ぶ）</summary>
 	/// <param name="dxCore">コマンドリストの取得元</param>
-	void DrawBloom(DirectXCore* dxCore);
+	void DrawBloom(ArcanaEngine::DirectXCore* dxCore);
 
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -117,8 +120,8 @@ private:
 
 	// Voronoi のセル（スクリーン UV の凸多角形）
 	struct Cell {
-		std::vector<Vector2> polyUV;          // セル凸多角形の頂点（スクリーンUV [0,1]）
-		Vector2 centroidUV{ 0.5f, 0.5f };     // 重心（スクリーンUV）
+		std::vector<ArcanaEngine::Vector2> polyUV;          // セル凸多角形の頂点（スクリーンUV [0,1]）
+		ArcanaEngine::Vector2 centroidUV{ 0.5f, 0.5f };     // 重心（スクリーンUV）
 	};
 	// 割れたセルの飛び方
 	struct CellRuntime {
@@ -126,14 +129,14 @@ private:
 		float   age       = 0.0f;        // broken からの経過秒
 		float   lifeDur   = 0.7f;        // 寿命（秒）
 		float   breakDist = 0.0f;        // 切断線からの垂直距離（割れ順の閾値、build 時に確定）
-		Vector3 vel{ 0.0f, 0.0f, 0.0f }; // 飛散速度（world）
-		Vector3 spin{ 0.0f, 0.0f, 0.0f };// 回転速度（rad/s）
-		Vector3 rot{ 0.0f, 0.0f, 0.0f }; // 現在回転
-		Vector3 offset{ 0.0f, 0.0f, 0.0f }; // 重心からの累積変位（world）
+		ArcanaEngine::Vector3 vel{ 0.0f, 0.0f, 0.0f }; // 飛散速度（world）
+		ArcanaEngine::Vector3 spin{ 0.0f, 0.0f, 0.0f };// 回転速度（rad/s）
+		ArcanaEngine::Vector3 rot{ 0.0f, 0.0f, 0.0f }; // 現在回転
+		ArcanaEngine::Vector3 offset{ 0.0f, 0.0f, 0.0f }; // 重心からの累積変位（world）
 	};
 	// GPU が前フレームのコマンドを実行中に解放しないよう、数フレーム持ってから捨てる
 	struct TrashEntry {
-		std::unique_ptr<EffectPrimitiveRenderer> renderer;
+		std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> renderer;
 		int framesLeft = 4;
 	};
 
@@ -154,7 +157,7 @@ private:
 	/// <param name="centerWorld">コライダーの中心（ワールド）</param>
 	/// <param name="worldRadius">コライダーの半径 [m]</param>
 	/// <returns>線上なら true</returns>
-	bool  IsOnSlashLine(const Vector3& centerWorld, float worldRadius) const;
+	bool  IsOnSlashLine(const ArcanaEngine::Vector3& centerWorld, float worldRadius) const;
 	/// <summary>線上の敵弾と敵本体を集める（キルはしない）</summary>
 	/// <returns>焼き付ける奥行き [m]（ヒットした敵のカメラ前方距離の平均。無ければ既定）</returns>
 	float CollectSlashTargets();
@@ -172,7 +175,7 @@ private:
 	void  UpdateVisuals(float realDt);
 	/// <summary>描画物を遅延削除の待ち行列へ移す</summary>
 	/// <param name="r">移す描画物（移した後は空になる。空なら何もしない）</param>
-	void  TrashVisual(std::unique_ptr<EffectPrimitiveRenderer>& r);
+	void  TrashVisual(std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer>& r);
 	/// <summary>反転シェーダの ON/OFF を切り替える（Slash の全反転と Collapse のつなぎの全反転だけ ON）</summary>
 	void  UpdateReveal();
 	/// <summary>Collapse の割れの進み具合を求める</summary>
@@ -185,13 +188,13 @@ private:
 	/// <summary>割れ順を測る物差し（縦横比をかけたスクリーン空間での、切断線からの垂直距離）</summary>
 	struct BreakOrder {
 		float aspect = 1.0f;    // スクリーンの縦横比（横 / 縦）
-		Vector2 origin{};       // 切断線の始点（縦横比をかけた空間）
-		Vector2 perp{};         // 切断線に垂直な単位ベクトル
+		ArcanaEngine::Vector2 origin{};       // 切断線の始点（縦横比をかけた空間）
+		ArcanaEngine::Vector2 perp{};         // 切断線に垂直な単位ベクトル
 		float maxDist = 1.0f;   // 全画面を覆う最大の垂直距離（余白込み）
 		/// <summary>スクリーン UV の点の、切断線からの垂直距離</summary>
 		/// <param name="uv">スクリーン UV</param>
 		/// <returns>距離（縦横比をかけた空間）</returns>
-		float DistanceOf(Vector2 uv) const;
+		float DistanceOf(ArcanaEngine::Vector2 uv) const;
 	};
 	/// <summary>今の切断線（無効なら水平線 y=0.5）から割れ順の物差しを作る</summary>
 	/// <returns>物差し</returns>
@@ -210,7 +213,7 @@ private:
 	/// <param name="outNormal">切断面の単位法線の書き込み先</param>
 	/// <param name="outDistance">切断面の距離（dot(n, x) = d）の書き込み先</param>
 	/// <returns>作れたら true（カメラが無いときは false）</returns>
-	bool  BuildCutPlaneFromScreenLine(float angle, Vector3& outNormal, float& outDistance) const;
+	bool  BuildCutPlaneFromScreenLine(float angle, ArcanaEngine::Vector3& outNormal, float& outDistance) const;
 	/// <summary>
 	/// 割った半分ごとの動き（SliceParams::motion）を作る（26_ShatterlineSlice.md §4）。
 	/// 敵の中心を切断面へ下ろした点を中心に、面の中で視線と直角な軸のまわりへ、切り口がカメラを向く側に回し、
@@ -221,12 +224,12 @@ private:
 	/// <param name="eye">切ったときのカメラ位置（切断面の上にある）</param>
 	/// <param name="progress">進み具合 0〜1（中で EaseOutCubic を掛ける）</param>
 	/// <param name="slice">normal / distance を読み、motion を書く</param>
-	void  BuildSliceMotion(const Vector3& center, float radius, const Vector3& eye, float progress, SliceParams& slice) const;
+	void  BuildSliceMotion(const ArcanaEngine::Vector3& center, float radius, const ArcanaEngine::Vector3& eye, float progress, ArcanaEngine::SliceParams& slice) const;
 	/// <summary>溶接線・割るの見た目の値（色・幅・ゆらぎ）を入れた切断の設定を作る（切断面と動きは呼ぶ側が入れる）</summary>
 	/// <param name="mode">kSliceWeld / kSliceSplit</param>
 	/// <param name="heat">熱 0..1</param>
 	/// <returns>切断の設定</returns>
-	SliceParams MakeSliceLook(int32_t mode, float heat) const;
+	ArcanaEngine::SliceParams MakeSliceLook(int32_t mode, float heat) const;
 	/// <summary>一閃（ExecuteSlash の終わり）：切断面を作り、線上の敵ごとに「この一撃で死ぬか」を予測する（ダメージは入れない）</summary>
 	void  PrepareSliceTargets();
 	/// <summary>断裂線が走り切った瞬間：敵弾を消し、死ぬ敵・壊れる部位を割り、残りに溶接線を付ける</summary>
@@ -245,7 +248,7 @@ private:
 	void  ClearWeldTest();
 
 	ISpecialMoveHost* host_ = nullptr;
-	Camera* camera_ = nullptr;
+	ArcanaEngine::Camera* camera_ = nullptr;
 
 	Phase phase_      = Phase::Idle;
 	float phaseTimer_ = 0.0f;  // 現フェーズ経過秒（実時間）
@@ -268,10 +271,10 @@ private:
 	bool  aimConfirmed_ = false;  // 射撃ボタンで角度を確定したか
 	float lineWidthPx_  = 40.0f;  // スクリーン空間の線への距離しきい値(px, 半幅)
 	int   bossDamage_   = 1000;   // ボスへの固定ダメージ
-	Vector4 aimPreviewColor_{ 1.0f, 0.85f, 0.2f, 0.6f }; // 予測線（調整中）＝半透明の金
-	Vector4 aimConfirmColor_{ 0.6f, 0.4f, 1.0f, 1.0f };  // 確定線＝紫
+	ArcanaEngine::Vector4 aimPreviewColor_{ 1.0f, 0.85f, 0.2f, 0.6f }; // 予測線（調整中）＝半透明の金
+	ArcanaEngine::Vector4 aimConfirmColor_{ 0.6f, 0.4f, 1.0f, 1.0f };  // 確定線＝紫
 	float   pivotRadiusPx_  = 14.0f;                     // 中央支点マーカー（リング）の半径(px)
-	Vector4 pivotColor_{ 1.0f, 1.0f, 1.0f, 0.9f };       // 支点マーカー色（白）
+	ArcanaEngine::Vector4 pivotColor_{ 1.0f, 1.0f, 1.0f, 0.9f };       // 支点マーカー色（白）
 
 	// カメラ演出。Charge=後方引き(狙う) → Slash=左横やや前・あおり(発射ショット) → Collapse=後方復帰 → Recover=通常へ。
 	// 切断線は一閃でワールド空間へ焼き付くので、アングルを変えても線と敵がズレない。
@@ -281,13 +284,13 @@ private:
 	float camEaseTime_ = 0.25f;  // 1フェーズ分のカメラ移動時間（秒・決定的smoothstep。これが終わるまで次フェーズへ進まない）
 	bool    camActive_ = false;   // 演出中フラグ
 	bool    camInit_   = false;   // 補間状態を実カメラで初期化済みか
-	Vector3 camEyeCur_{ 0.0f, 0.0f, 0.0f };  // 補間中のカメラ位置
-	Vector3 camLookCur_{ 0.0f, 0.0f, 0.0f }; // 補間中の注視点
+	ArcanaEngine::Vector3 camEyeCur_{ 0.0f, 0.0f, 0.0f };  // 補間中のカメラ位置
+	ArcanaEngine::Vector3 camLookCur_{ 0.0f, 0.0f, 0.0f }; // 補間中の注視点
 	float   camFovCur_ = 0.0f;    // 補間中の FovY
 	// 決定的なフェーズ間移動（前の移動が完了してから次フェーズへ＝手続き形式）
 	Phase   camMovePhase_ = Phase::Idle; // 現在移動中の対象フェーズ（変化検出用）
-	Vector3 camFromEye_{ 0.0f, 0.0f, 0.0f };  // 移動開始時のカメラ位置
-	Vector3 camFromLook_{ 0.0f, 0.0f, 0.0f }; // 移動開始時の注視点
+	ArcanaEngine::Vector3 camFromEye_{ 0.0f, 0.0f, 0.0f };  // 移動開始時のカメラ位置
+	ArcanaEngine::Vector3 camFromLook_{ 0.0f, 0.0f, 0.0f }; // 移動開始時の注視点
 	float   camFromFov_   = 0.0f; // 移動開始時の FovY
 	float   camMoveTimer_ = 0.0f; // 現フェーズ移動の経過秒
 	bool    camArrived_   = false;// 現フェーズの目標姿勢へ到達したか（フェーズ遷移の門番）
@@ -303,29 +306,29 @@ private:
 
 	// 一閃の瞬間に確定するワールド空間の切断線（カメラを引いても敵と一緒に世界に残る＝描いた通り）
 	bool    cutWorldValid_ = false;
-	Vector3 cutWorldP1_{ 0.0f, 0.0f, 0.0f };
-	Vector3 cutWorldP2_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 cutWorldP1_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 cutWorldP2_{ 0.0f, 0.0f, 0.0f };
 	float   cutDepth_ = 40.0f;   // ヒット敵が無いときの焼き付け奥行き（敵があれば平均で上書き）
 
 	// 発射ビーム（衝撃波の Ring も含む）とチャージ演出は EffectDef。中身はエフェクトエディターで作る
 	std::string  beamEffectName_   = "ShatterlineBeam";    // Resources/Json/Effects/ShatterlineBeam.json
-	EffectHandle beamHandle_       = kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle beamHandle_       = ArcanaEngine::kInvalidEffectHandle;
 	std::string  chargeEffectName_ = "ShatterlineCharge";  // Resources/Json/Effects/ShatterlineCharge.json
-	EffectHandle chargeHandle_     = kInvalidEffectHandle;
-	Vector3 beamDir_{ 0.0f, 0.15f, 1.0f };  // 固定発射方向（ワールド。既定=前方やや上＝戦場へ）。狙い角度とは無関係
-	Vector3 beamFireDir_{ 0.0f, 0.0f, 1.0f };// ランタイム：確定発射方向
-	Vector3 beamMuzzle_{ 0.0f, 0.0f, 0.0f }; // ランタイム：筒先位置
+	ArcanaEngine::EffectHandle chargeHandle_     = ArcanaEngine::kInvalidEffectHandle;
+	ArcanaEngine::Vector3 beamDir_{ 0.0f, 0.15f, 1.0f };  // 固定発射方向（ワールド。既定=前方やや上＝戦場へ）。狙い角度とは無関係
+	ArcanaEngine::Vector3 beamFireDir_{ 0.0f, 0.0f, 1.0f };// ランタイム：確定発射方向
+	ArcanaEngine::Vector3 beamMuzzle_{ 0.0f, 0.0f, 0.0f }; // ランタイム：筒先位置
 	// 断裂線ビジュアル（Collapse 中に P1[右]→P2[左] へ走り込む）。太さは判定帯に一致させる
-	std::unique_ptr<EffectPrimitiveRenderer> rift_;
+	std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> rift_;
 	float   riftWidthScale_     = 1.0f;   // 判定帯に対する太さ倍率
 	float   riftBakedHalfWidth_ = 0.0f;   // ランタイム：焼き付け時に確定した world 半幅
-	Vector4 riftColor_{ 0.6f, 0.4f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 riftColor_{ 0.6f, 0.4f, 1.0f, 1.0f };
 	float   riftRevealTime_ = 0.45f;      // 右→左へ走り込む時間（Collapse 内・決定的）
 	float   riftTimer_      = 0.0f;
 	std::vector<TrashEntry> trash_;
 	// 遅延キル：判定は Slash で収集し、断裂線が引き切った瞬間に一括キル（線＝判定の対応を見せる）
-	std::vector<IImGuiEditable*> pendingEnemies_;  // 収集した敵本体（Enemy/Boss）
-	std::vector<IImGuiEditable*> pendingBullets_;  // 収集した敵弾
+	std::vector<ArcanaEngine::IImGuiEditable*> pendingEnemies_;  // 収集した敵本体（Enemy/Boss）
+	std::vector<ArcanaEngine::IImGuiEditable*> pendingBullets_;  // 収集した敵弾
 	bool killsDone_ = false;                       // この一閃のキルを実行済みか
 
 	// 崩壊リビール＋色反転（PostEffect の ColorInvert を駆動）
@@ -334,7 +337,7 @@ private:
 	float collapseEndAt_    = 0.9f;   // 画面がこの割合まで通常色に戻ったら崩壊終了＝後隙(World再開)へ
 
 	// 破片レンダラ（反転世界の殻のかけら）。未割れセル＝静止した反転シャードで“殻”、割れたセルは飛散
-	std::unique_ptr<ScreenShardRenderer> shards_;
+	std::unique_ptr<ArcanaEngine::ScreenShardRenderer> shards_;
 	bool  captureDone_ = false;       // この崩壊でシーンキャプチャ済みか
 	float fragSpin_     = 6.0f;       // 破片の回転速度の上限(rad/s)
 	float fragMinScale_ = 0.06f;      // 破片サイズ(1=発生時)がこの比まで縮んだら完全に消す
@@ -350,7 +353,7 @@ private:
 	int      cellCount_        = 100;    // セル数（種点数）
 	bool     cellDebugDraw_      = false; // セル境界線を LineRenderer で表示
 	float    cellPreviewRevealT_ = 0.0f;  // 手動スクラブ：この revealT まで割れたとみなして色分け
-	std::vector<Vector3> cellCentroidWorld_; // 各セル重心のワールド配置（rest）。飛散の基準にも使う
+	std::vector<ArcanaEngine::Vector3> cellCentroidWorld_; // 各セル重心のワールド配置（rest）。飛散の基準にも使う
 	bool cellMeshUploaded_ = false;          // この崩壊で SetCells 済みか
 	bool cellStaticDraw_   = false;          // 割らずに全セルを静止描画（マッピング確認用）
 	std::vector<CellRuntime> cellRuntime_;
@@ -364,7 +367,7 @@ private:
 	float breakLifeMax_  = 1.0f;
 
 	// 切断演出の溶接線の見た目（26_ShatterlineSlice.md §3）
-	Vector3 weldColor_{ 4.0f, 1.2f, 0.25f }; // 赤熱の色×強さ（1 を超えてよい）
+	ArcanaEngine::Vector3 weldColor_{ 4.0f, 1.2f, 0.25f }; // 赤熱の色×強さ（1 を超えてよい）
 	float   weldWidth_          = 0.06f;    // 光る帯の半幅 [m]
 	float   weldNoiseScale_     = 6.0f;     // 帯のゆらぎの細かさ [1/m]
 	float   weldNoiseAmplitude_ = 0.02f;    // 帯のゆらぎの振れ幅 [m]
@@ -375,20 +378,20 @@ private:
 	bool    weldTestManual_   = false;      // テストのずれを手で進めるか（false = 押してから sliceMoveTime_ 秒で再生）
 	float   weldTestProgress_ = 1.0f;       // 手で進めるときの進み具合 0〜1
 	float   weldTestTimer_    = 0.0f;       // 押してからの経過秒（再生のとき）
-	Vector3 weldTestEye_{ 0.0f, 0.0f, 0.0f }; // 押したときのカメラ位置（切断面の上にある）
+	ArcanaEngine::Vector3 weldTestEye_{ 0.0f, 0.0f, 0.0f }; // 押したときのカメラ位置（切断面の上にある）
 
 	// 本番の切断（26_ShatterlineSlice.md §1・§5）。一閃で作り、断裂線が走り切ったら付け、Recover でキルする
 	struct SliceTarget {
-		IImGuiEditable* entity = nullptr;
+		ArcanaEngine::IImGuiEditable* entity = nullptr;
 		bool    willDie = false;          // この一撃で死ぬ（胴）／壊れる（腕・拳）なら割る。そうでなければ溶接線
-		Vector3 center{ 0.0f, 0.0f, 0.0f }; // コライダーの中心（World 停止中なので一閃のときのまま）
+		ArcanaEngine::Vector3 center{ 0.0f, 0.0f, 0.0f }; // コライダーの中心（World 停止中なので一閃のときのまま）
 		float   radius = 0.0f;            // コライダーの代表半径（ずれの量に使う）
 	};
 	std::vector<SliceTarget> sliceTargets_;
 	bool    cutPlaneValid_ = false;
-	Vector3 cutPlaneNormal_{ 0.0f, 1.0f, 0.0f }; // 切断面（照準を決めたカメラの位置を通る）
+	ArcanaEngine::Vector3 cutPlaneNormal_{ 0.0f, 1.0f, 0.0f }; // 切断面（照準を決めたカメラの位置を通る）
 	float   cutPlaneDistance_ = 0.0f;
-	Vector3 cutEye_{ 0.0f, 0.0f, 0.0f };          // 照準を決めたときのカメラ位置
+	ArcanaEngine::Vector3 cutEye_{ 0.0f, 0.0f, 0.0f };          // 照準を決めたときのカメラ位置
 	bool    slicesApplied_ = false;               // 断裂線が走り切って切断を付けたか
 	bool    sliceHasSplit_ = false;               // 割る敵がいるか（いなければずれを待たない）
 	float   sliceTimer_ = 0.0f;                   // 切断を付けてからの経過秒（ずれの進み具合）
@@ -401,7 +404,7 @@ private:
 	float   sliceSeparateRatio_ = 0.08f;    // 法線の向きに離す量（敵の半径に対する倍率）
 	float   sliceFaceCameraDeg_ = 15.0f;    // 切り口をカメラへ向ける角度 [度]
 	float   sliceMoveTime_      = 0.35f;    // ずれと回転が止まるまでの時間 [秒]
-	std::vector<IImGuiEditable*> weldTestTargets_; // 溶接線を付けた敵（外すときに使う）
-	Vector3 weldTestNormal_{ 0.0f, 1.0f, 0.0f };   // 「敵に当てる」を押したときの切断面（見た目の値を触ったら付け直す）
+	std::vector<ArcanaEngine::IImGuiEditable*> weldTestTargets_; // 溶接線を付けた敵（外すときに使う）
+	ArcanaEngine::Vector3 weldTestNormal_{ 0.0f, 1.0f, 0.0f };   // 「敵に当てる」を押したときの切断面（見た目の値を触ったら付け直す）
 	float   weldTestDistance_ = 0.0f;
 };

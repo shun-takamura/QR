@@ -6,9 +6,11 @@
 #include <string>
 #include <array>
 
+namespace ArcanaEngine {
 class SpriteManager;
 class SpriteInstance;
 class ControllerInput;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 画面に追従する照準（レティクル）。
@@ -25,7 +27,7 @@ public:
 	/// <summary>内側のレティクルと外側パーツ 4 枚のスプライトを作り、画面の中央に置く</summary>
 	/// <param name="spriteManager">スプライトの管理</param>
 	/// <param name="texturePath">内側のレティクル（通常）のテクスチャ</param>
-	void Initialize(SpriteManager* spriteManager,
+	void Initialize(ArcanaEngine::SpriteManager* spriteManager,
 		const std::string& texturePath = "Resources/Textures/reticle_center.dds");
 
 	/// <summary>
@@ -38,18 +40,18 @@ public:
 	/// <param name="mouseMoved">このフレームでマウスが動いたか</param>
 	/// <param name="pad">ゲームパッド（nullptr なら右スティックは使わない）</param>
 	/// <param name="deltaTime">経過時間 [秒]</param>
-	void Update(bool mouseHovered, Vector2 mouseClient, bool mouseMoved,
-		ControllerInput* pad, float deltaTime);
+	void Update(bool mouseHovered, ArcanaEngine::Vector2 mouseClient, bool mouseMoved,
+		ArcanaEngine::ControllerInput* pad, float deltaTime);
 
 	/// <summary>内側のレティクルと、チャージ中なら外側パーツを描く</summary>
 	void Draw();
 
 	/// <summary>レティクルの中心の位置を取得する</summary>
 	/// <returns>クライアント空間（ゲーム内部解像度ピクセル）座標</returns>
-	const Vector2& GetPosition() const { return position_; }
+	const ArcanaEngine::Vector2& GetPosition() const { return position_; }
 	/// <summary>レティクルの中心の位置を設定する</summary>
 	/// <param name="p">クライアント空間（ゲーム内部解像度ピクセル）座標</param>
-	void SetPosition(Vector2 p) { position_ = p; }
+	void SetPosition(ArcanaEngine::Vector2 p) { position_ = p; }
 
 	/// <summary>レティクルを UI 画面の中央へ戻す</summary>
 	void ResetToCenter();
@@ -78,10 +80,10 @@ public:
 
 	/// <summary>非ロック時の色を設定する</summary>
 	/// <param name="c">色（RGBA）</param>
-	void SetNormalColor(const Vector4& c) { normalColor_ = c; }
+	void SetNormalColor(const ArcanaEngine::Vector4& c) { normalColor_ = c; }
 	/// <summary>ロック中の色を設定する</summary>
 	/// <param name="c">色（RGBA）</param>
-	void SetLockOnColor(const Vector4& c) { lockOnColor_ = c; }
+	void SetLockOnColor(const ArcanaEngine::Vector4& c) { lockOnColor_ = c; }
 
 	/// <summary>
 	/// 近接攻撃が当たる距離にロック中の敵がいる時、内側レティクルのテクスチャを
@@ -186,9 +188,9 @@ private:
 	// 外側パーツの枚数（4 方向）
 	static constexpr int kOuterPartCount = 4;
 
-	std::unique_ptr<SpriteInstance> sprite_;
-	std::array<std::unique_ptr<SpriteInstance>, kOuterPartCount> outerParticles_;
-	Vector2 position_{ 0.0f, 0.0f };  // クライアント領域内（pixels）
+	std::unique_ptr<ArcanaEngine::SpriteInstance> sprite_;
+	std::array<std::unique_ptr<ArcanaEngine::SpriteInstance>, kOuterPartCount> outerParticles_;
+	ArcanaEngine::Vector2 position_{ 0.0f, 0.0f };  // クライアント領域内（pixels）
 	float stickSpeed_ = 1200.0f;       // 右スティック最大時の 1 秒あたり移動ピクセル
 	float sizePx_ = 44.0f;             // 通常時の表示サイズ（正方形）。大きいと敵が見えにくいので小さめ
 
@@ -199,8 +201,8 @@ private:
 
 	// ロックオン演出（色 + サイズ）
 	bool lockedOn_ = false;
-	Vector4 normalColor_{ 0.3f, 1.0f, 0.4f, 1.0f };   // 非ロック：緑（パルテナ準拠）
-	Vector4 lockOnColor_{ 1.0f, 0.25f, 0.25f, 1.0f }; // ロック中：赤
+	ArcanaEngine::Vector4 normalColor_{ 0.3f, 1.0f, 0.4f, 1.0f };   // 非ロック：緑（パルテナ準拠）
+	ArcanaEngine::Vector4 lockOnColor_{ 1.0f, 0.25f, 0.25f, 1.0f }; // ロック中：赤
 	float lockOnTargetSizePx_ = 96.0f; // 敵の見かけサイズに応じて毎フレ外部から更新される
 	float lockOnMinPx_ = 44.0f;        // クランプ下限（敵が遠すぎて小さくなり過ぎないように）
 	float lockOnMaxPx_ = 80.0f;        // クランプ上限（敵が近すぎて画面を覆わないように）

@@ -5,6 +5,8 @@
 #include "Json/JsonTuningIO.h"
 #include <optional>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 2 つの数の JSON 配列に要る要素の数
 	constexpr int kVector2ComponentCount = 2;

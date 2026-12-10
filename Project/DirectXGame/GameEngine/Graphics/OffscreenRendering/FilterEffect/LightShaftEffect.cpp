@@ -9,6 +9,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// シェーダのループ上限（LightShaft.PS.hlsl の kMaxSamples と合わせる）
 	constexpr uint32_t kMaxSamples = 128;
@@ -101,3 +103,5 @@ uint32_t LightShaftEffect::GetMaskTextureSRVIndex() const
 {
 	return idMaskRT_ ? idMaskRT_->GetSRVIndex() : 0u;
 }
+
+} // namespace ArcanaEngine

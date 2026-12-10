@@ -1,6 +1,8 @@
 #pragma once
 
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// コクピットの起動（18_HubTransitions.md ①の IN）とシャットダウン（②の OUT）の時間軸。
@@ -67,10 +69,10 @@ public:
 
 	/// <summary>調整値（Hub.json の "cockpitReveal"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 

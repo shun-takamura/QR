@@ -2,6 +2,8 @@
 #include <imgui.h>
 #include <cassert>
 
+namespace ArcanaEngine {
+
 namespace {
     // カメラが開かれるまで待つ間の 1 回の眠り [ms]
     constexpr int kDeviceWaitSleepMs = 10;
@@ -486,3 +488,5 @@ void CameraCapture::LogDevicesToImGui()
 
 #endif // USE_IMGUI
 }
+
+} // namespace ArcanaEngine

@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Skybox;
 class JsonValue;
 class Object3DManager;
@@ -18,6 +19,7 @@ class DirectXCore;
 class SRVManager;
 class Camera;
 class RenderTexture;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ステージを時間で区切った「環境セクション」1件分の定義。
@@ -33,13 +35,13 @@ struct StageSection {
 	// 映り込み（IBL）専用の Cubemap。空文字なら前のセクションを引き継ぐ（空を替えたセクションでは空と同じ）。
 	// 背景の空は水平線より下も濃い青なので、雲の上では下を雲の白にした IBL を使う（2026-10-19。gen_title_sky.py --ibl --ground）
 	std::string iblPath;
-	Vector4     skyboxTint{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4     skyboxTint{ 1.0f, 1.0f, 1.0f, 1.0f };
 
-	Vector3 lightDir{ 0.3f, -1.0f, 0.4f };
-	Vector4 lightColor{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3 lightDir{ 0.3f, -1.0f, 0.4f };
+	ArcanaEngine::Vector4 lightColor{ 1.0f, 1.0f, 1.0f, 1.0f };
 	float   lightIntensity = 1.0f;
 
-	Vector4 fogColor{ 0.5f, 0.6f, 0.7f, 1.0f };
+	ArcanaEngine::Vector4 fogColor{ 0.5f, 0.6f, 0.7f, 1.0f };
 	float   fogNear = 50.0f;
 	float   fogFar = 800.0f;
 	float   fogDensity = 1.0f;
@@ -47,11 +49,11 @@ struct StageSection {
 
 /// <summary>セクション間を補間した「今フレームの環境値」。</summary>
 struct StageEnvValues {
-	Vector4 skyTint{ 1.0f, 1.0f, 1.0f, 1.0f };
-	Vector3 lightDir{ 0.3f, -1.0f, 0.4f };
-	Vector4 lightColor{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 skyTint{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ArcanaEngine::Vector3 lightDir{ 0.3f, -1.0f, 0.4f };
+	ArcanaEngine::Vector4 lightColor{ 1.0f, 1.0f, 1.0f, 1.0f };
 	float   lightIntensity = 1.0f;
-	Vector4 fogColor{ 0.5f, 0.6f, 0.7f, 1.0f };
+	ArcanaEngine::Vector4 fogColor{ 0.5f, 0.6f, 0.7f, 1.0f };
 	float   fogNear = 50.0f;
 	float   fogFar = 800.0f;
 	float   fogDensity = 1.0f;
@@ -77,7 +79,7 @@ public:
 	/// Cubemap が切り替わった時に呼ばれる。環境マップ（Object3DManager::SetEnvironmentTexture）を
 	/// 追従させるために使う。不要なら空で良い。
 	/// </param>
-	void Initialize(Skybox* skybox, Object3DManager* object3DManager,
+	void Initialize(ArcanaEngine::Skybox* skybox, ArcanaEngine::Object3DManager* object3DManager,
 		std::function<void(const std::string&)> onCubemapChanged = {});
 
 	/// <summary>
@@ -85,7 +87,7 @@ public:
 	/// Initialize の後・Reset の前に呼ぶ（Reset でセクションの光の向き＝太陽の向きが入る）。
 	/// </summary>
 	/// <param name="dxCore">DirectX の基盤</param>
-	void InitializeClouds(DirectXCore* dxCore);
+	void InitializeClouds(ArcanaEngine::DirectXCore* dxCore);
 
 	/// <summary>
 	/// 雲海のレイマーチ（9_CloudRendering フェーズ3）を作る。
@@ -96,13 +98,13 @@ public:
 	/// <param name="screenWidth">描画解像度の幅 [px]</param>
 	/// <param name="screenHeight">描画解像度の高さ [px]</param>
 	/// <param name="shaftPath">降下の線（縦穴の中心。レールから拾う）</param>
-	void InitializeRaymarchClouds(DirectXCore* dxCore, SRVManager* srvManager,
-		uint32_t screenWidth, uint32_t screenHeight, const std::vector<Vector3>& shaftPath);
+	void InitializeRaymarchClouds(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager,
+		uint32_t screenWidth, uint32_t screenHeight, const std::vector<ArcanaEngine::Vector3>& shaftPath);
 
 	/// <summary>雲のスクロールを進める（雲海は自機の進む向きと逆へ流し、降下の前に止める）。フェーズに関係なく毎フレーム、Skybox の Update の前に呼ぶ</summary>
 	/// <param name="deltaTime">経過時間 [秒]</param>
 	/// <param name="eyePosition">視点のワールド位置</param>
-	void UpdateClouds(float deltaTime, const Vector3& eyePosition);
+	void UpdateClouds(float deltaTime, const ArcanaEngine::Vector3& eyePosition);
 
 	/// <summary>
 	/// 雲海を描いてシーンに重ねる。不透明物・水面の後、Primitive の前。
@@ -110,11 +112,11 @@ public:
 	/// </summary>
 	/// <param name="camera">描画に使うカメラ</param>
 	/// <param name="sceneTarget">重ねる先のシーンの RT</param>
-	void DrawRaymarchClouds(const Camera& camera, RenderTexture* sceneTarget);
+	void DrawRaymarchClouds(const ArcanaEngine::Camera& camera, ArcanaEngine::RenderTexture* sceneTarget);
 
 	/// <summary>雲海（InitializeRaymarchClouds 前でも JSON の値は持つ）。L5 は GetParams().opacity / enabled で消す</summary>
 	/// <returns>雲海（まだ作っていなければ nullptr）</returns>
-	CloudRaymarcher* GetCloudRaymarcher() { return raymarcher_.get(); }
+	ArcanaEngine::CloudRaymarcher* GetCloudRaymarcher() { return raymarcher_.get(); }
 
 	/// <summary>
 	/// 画面の水滴の濡れ具合の目標（雲の縦穴。13_RiverWater.md §9.9）。視点が雲の層（下面〜最高点）の中にいる間 1、
@@ -122,7 +124,7 @@ public:
 	/// </summary>
 	/// <param name="eyePosition">視点のワールド位置</param>
 	/// <returns>濡れ具合の目標（0〜1。雲が無効・薄い時は 0）</returns>
-	float GetCloudDropletTarget(const Vector3& eyePosition) const;
+	float GetCloudDropletTarget(const ArcanaEngine::Vector3& eyePosition) const;
 
 	/// <summary>Object3DManager はシーンをまたいで生きるので、雲を外して返す</summary>
 	void Finalize();
@@ -158,13 +160,13 @@ public:
 	bool HasSections() const { return !sections_.empty(); }
 	/// <summary>遠景の雲。大河の水面に映る空へ重ねるのに使う</summary>
 	/// <returns>遠景の雲（InitializeClouds 前は null）</returns>
-	const CloudLayer* GetCloudLayer() const { return cloudLayer_.get(); }
+	const ArcanaEngine::CloudLayer* GetCloudLayer() const { return cloudLayer_.get(); }
 	/// <summary>今フレームの補間済みの環境値</summary>
 	/// <returns>今の環境値</returns>
 	const StageEnvValues& GetCurrent() const { return current_; }
 	/// <summary>必殺技の暗転から復帰する時の目標色（＝今のセクションの着色）。</summary>
 	/// <returns>空の着色</returns>
-	const Vector4& GetCurrentTint() const { return current_.skyTint; }
+	const ArcanaEngine::Vector4& GetCurrentTint() const { return current_.skyTint; }
 
 	/// <summary>セクションの一覧と、雲の流れ・雲海を消す時刻の調整 UI</summary>
 	/// <param name="changed">値を書き換えたら true にする（呼ぶ側が保存する）</param>
@@ -181,14 +183,14 @@ public:
 	/// レールは雲の上ではほとんど進まないので、流さないと止まって見える（2026-10-19 ユーザー）
 	/// </summary>
 	/// <param name="forwardXZ">自機の進む向き（XZ。正規化する。長さがほぼ 0 なら今の向きのまま）</param>
-	void SetCloudFlowDirection(Vector2 forwardXZ);
+	void SetCloudFlowDirection(ArcanaEngine::Vector2 forwardXZ);
 
 	/// <summary>セクション（root["sections"]）・雲の流れ・雲海とそれを消す時刻を読む</summary>
 	/// <param name="root">ステージのチューニング JSON のルート</param>
-	void LoadFromJson(const JsonValue& root);
+	void LoadFromJson(const ArcanaEngine::JsonValue& root);
 	/// <summary>セクション・雲の流れ・雲海とそれを消す時刻を書く</summary>
 	/// <param name="root">書き込み先のルート</param>
-	void SaveToJson(JsonValue& root) const;
+	void SaveToJson(ArcanaEngine::JsonValue& root) const;
 	/// <summary>StagePlay.json の環境の欄のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -244,11 +246,11 @@ private:
 	/// <summary>遠景の雲の器を作る（まだ無い時だけ。高さはステージの既定値）。GPU の準備は InitializeClouds</summary>
 	void CreateCloudLayer();
 
-	Skybox* skybox_ = nullptr;
-	Object3DManager* object3DManager_ = nullptr;
+	ArcanaEngine::Skybox* skybox_ = nullptr;
+	ArcanaEngine::Object3DManager* object3DManager_ = nullptr;
 	std::function<void(const std::string&)> onCubemapChanged_;
-	std::unique_ptr<CloudLayer> cloudLayer_;
-	std::unique_ptr<CloudRaymarcher> raymarcher_;
+	std::unique_ptr<ArcanaEngine::CloudLayer> cloudLayer_;
+	std::unique_ptr<ArcanaEngine::CloudRaymarcher> raymarcher_;
 
 	// 雲の流れ（root["cloudFlow"]）。ステージの fadeStartSec〜fadeEndSec で 0 へ（縦穴の降下の前に止める）
 	struct CloudFlow {
@@ -256,7 +258,7 @@ private:
 		float fadeStartSec = 40.0f;
 		float fadeEndSec = 48.0f;
 	} cloudFlow_;
-	Vector2 cloudFlowForward_{ 0.0f, 1.0f };
+	ArcanaEngine::Vector2 cloudFlowForward_{ 0.0f, 1.0f };
 
 	// 雲海を消す時刻（root["raymarchCloudsOff"]）。雲を抜けきった後の敵なしの区間で、雲はカメラの上か後ろにある。
 	// レールの時刻だけで決めるので、シークで巻き戻せば戻る

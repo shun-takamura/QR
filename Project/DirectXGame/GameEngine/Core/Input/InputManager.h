@@ -13,6 +13,8 @@
 
 #include <memory>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class WindowsApplication;
 class KeyboardInput;
@@ -88,3 +90,5 @@ private:
 	// 論理アクション層（キーコンフィグ経由のゲーム入力。デバイスを借りるので、デバイスより先に解放する）
 	std::unique_ptr<InputActionMap> actionMap_;
 };
+
+} // namespace ArcanaEngine

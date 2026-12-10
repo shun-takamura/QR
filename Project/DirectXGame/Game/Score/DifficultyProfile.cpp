@@ -11,6 +11,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/DifficultyProfile.json";
 	// これより狭い純度の区間は端の倍率をそのまま使う

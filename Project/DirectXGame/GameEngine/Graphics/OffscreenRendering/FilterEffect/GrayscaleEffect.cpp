@@ -8,6 +8,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 void GrayscaleEffect::Initialize(
 	DirectXCore* dxCore,
 	ID3D12RootSignature* copyRootSignature,
@@ -65,3 +67,5 @@ void GrayscaleEffect::SetIntensity(float intensity)
 {
 	intensity_ = std::clamp(intensity, 0.0f, 1.0f);
 }
+
+} // namespace ArcanaEngine

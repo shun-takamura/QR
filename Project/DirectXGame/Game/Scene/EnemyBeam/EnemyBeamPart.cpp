@@ -18,6 +18,8 @@
 #include "ImGuiInputString.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/EnemyBeam.json";
 	// 文字列の入力欄の長さ

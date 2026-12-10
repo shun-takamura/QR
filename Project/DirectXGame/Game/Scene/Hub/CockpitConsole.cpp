@@ -16,6 +16,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	/// <summary>コクピットの画面の細かい配置（UI 座標 [px]）・崩れる演出・輪の点（Hub.json の cockpitConsole.layout）</summary>
 	struct ConsoleLayout {

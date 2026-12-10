@@ -5,6 +5,8 @@
 #include <map>
 #include <string>
 
+namespace ArcanaEngine {
+
 // =====================================
 // Keyframe（時刻と値のセット）
 // =====================================
@@ -64,3 +66,5 @@ Vector3 CalculateValue(const std::vector<KeyframeVector3>& keyframes, float time
 /// <param name="time">時刻 [秒]</param>
 /// <returns>補間した値</returns>
 Quaternion CalculateValue(const std::vector<KeyframeQuaternion>& keyframes, float time);
+
+} // namespace ArcanaEngine

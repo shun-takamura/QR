@@ -3,6 +3,8 @@
 #include "MathUtility.h"
 #include <vector>
 
+namespace ArcanaEngine {
+
 namespace PrimitiveGenerator {
 
     /// <summary>XY平面のPlaneを生成（中心が原点、法線はZ+方向）</summary>
@@ -235,3 +237,5 @@ namespace PrimitiveGenerator {
     MeshData CreateLightningBolt(const LightningBoltParams& params);
 
 }
+
+} // namespace ArcanaEngine

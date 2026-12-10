@@ -17,6 +17,8 @@
 #include "Score/GameSession.h"
 #include "Scene/GameScene.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 攻撃を 1 つ作る関数（予兆の長さ [秒]、弾数、行動ごとの調整値）
 	using AttackMaker = std::unique_ptr<IBossState>(*)(float telegraph, int bullets, const BossTuning& tuning);

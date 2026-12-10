@@ -6,6 +6,8 @@
 #include <memory>
 #include <string>
 
+namespace ArcanaEngine {
+
 class Camera;
 
 /// <summary>
@@ -85,3 +87,5 @@ private:
     Vector3 endPos_{ 0.0f, 0.0f, 1.0f };
     bool active_ = false;
 };
+
+} // namespace ArcanaEngine

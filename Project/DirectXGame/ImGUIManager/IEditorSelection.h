@@ -1,5 +1,7 @@
 #pragma once
 
+namespace ArcanaEngine {
+
 class IImGuiEditable;
 
 /// <summary>
@@ -19,3 +21,5 @@ public:
     /// <param name="editable">選択するオブジェクト（nullptr で選択解除）</param>
     virtual void SetSelected(IImGuiEditable* editable) = 0;
 };
+
+} // namespace ArcanaEngine

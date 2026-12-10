@@ -7,6 +7,8 @@
 #include "Vector3.h"
 #include "EnumNameTable.h"
 
+namespace ArcanaEngine {
+
 class IImGuiEditable;
 
 /// <summary>
@@ -58,3 +60,5 @@ struct Collider {
 	/// デバッグ描画で「赤くする」判定に使う。ゲームロジックからは IsPressed 的な使い方も可。
 	bool isCollidingThisFrame = false;
 };
+
+} // namespace ArcanaEngine

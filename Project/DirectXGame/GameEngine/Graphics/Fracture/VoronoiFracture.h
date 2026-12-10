@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 閉じた三角形メッシュ（穴の無い岩など）を 3D ボロノイで割り、断面のメッシュも作る（CPU だけ。読み込み時に 1 回）。
 /// 種点ごとに、元のメッシュを「その種点と他の種点の垂直二等分面」で順に切り、切り口の輪を耳刈り法で三角形にして塞ぐ。
@@ -70,3 +72,5 @@ public:
 	/// <returns>割った結果（失敗したら IsValid() が false）</returns>
 	static Result Build(const SourceMesh& mesh, const Settings& settings);
 };
+
+} // namespace ArcanaEngine

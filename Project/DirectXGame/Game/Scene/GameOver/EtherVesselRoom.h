@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 
+namespace ArcanaEngine {
 class Camera;
 class DirectXCore;
 class SRVManager;
@@ -12,6 +13,8 @@ class SpriteManager;
 class SpriteInstance;
 class WaterSurface;
 class JsonValue;
+} // namespace ArcanaEngine
+
 class EtherVessel;
 
 /// <summary>
@@ -33,7 +36,7 @@ public:
 	/// <param name="srvManager">SRV の管理</param>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="spriteManager">背景の板に使う</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3DManager* object3DManager, SpriteManager* spriteManager);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::SpriteManager* spriteManager);
 	/// <summary>器の終了処理をする</summary>
 	void Finalize();
 
@@ -43,10 +46,10 @@ public:
 	/// <summary>カメラの置き方を決める</summary>
 	/// <param name="offset">器の原点からの位置</param>
 	/// <param name="rotateDegrees">回転 [度]（Rx·Ry の順。Y=180 で -Z を向く）</param>
-	void SetCameraPose(const Vector3& offset, const Vector3& rotateDegrees);
+	void SetCameraPose(const ArcanaEngine::Vector3& offset, const ArcanaEngine::Vector3& rotateDegrees);
 	/// <summary>部屋のカメラを返す</summary>
 	/// <returns>カメラ。Initialize 前は nullptr</returns>
-	Camera* GetCamera() const { return camera_.get(); }
+	ArcanaEngine::Camera* GetCamera() const { return camera_.get(); }
 	/// <summary>器を返す</summary>
 	/// <returns>器。Initialize 前は nullptr</returns>
 	EtherVessel* GetVessel() const { return vessel_.get(); }
@@ -55,7 +58,7 @@ public:
 	const std::string& GetIblPath() const { return iblPath_; }
 	/// <summary>器の原点（土台の脚の下。水面の真ん中）を返す</summary>
 	/// <returns>ワールド位置</returns>
-	const Vector3& GetOrigin() const { return origin_; }
+	const ArcanaEngine::Vector3& GetOrigin() const { return origin_; }
 
 	/// <summary>器の足元の水面に波紋を立てる（選択肢のカーソル・値の調整などで）</summary>
 	void EmitCursorRing();
@@ -74,7 +77,7 @@ public:
 	/// <param name="world">ワールドの点</param>
 	/// <param name="out">UI 座標の受け取り先</param>
 	/// <returns>カメラの後ろなら false</returns>
-	bool ProjectToUi(const Vector3& world, Vector2& out) const;
+	bool ProjectToUi(const ArcanaEngine::Vector3& world, ArcanaEngine::Vector2& out) const;
 
 	/// <summary>カメラ・器・水面・背景を進める</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
@@ -86,10 +89,10 @@ public:
 
 	/// <summary>調整値（GameOver.json の "background" / "water" / "vessel"）を読む</summary>
 	/// <param name="root">GameOver.json の根</param>
-	void LoadTuning(const JsonValue& root);
+	void LoadTuning(const ArcanaEngine::JsonValue& root);
 	/// <summary>調整値を GameOver.json の根へ書く</summary>
 	/// <param name="root">書き込み先の根</param>
-	void SaveTuning(JsonValue& root) const;
+	void SaveTuning(ArcanaEngine::JsonValue& root) const;
 	/// <summary>部屋の調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -102,22 +105,22 @@ private:
 	/// <summary>水面の調整値（深さ・空の映り込み・波紋・色・高さ）を水面へ反映する</summary>
 	void ApplyWaterTuning();
 
-	DirectXCore* dxCore_ = nullptr;
-	Object3DManager* object3DManager_ = nullptr;
-	SpriteManager* spriteManager_ = nullptr;
-	std::unique_ptr<Camera> camera_;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::Object3DManager* object3DManager_ = nullptr;
+	ArcanaEngine::SpriteManager* spriteManager_ = nullptr;
+	std::unique_ptr<ArcanaEngine::Camera> camera_;
 	std::unique_ptr<EtherVessel> vessel_;
-	std::unique_ptr<WaterSurface> water_;
-	std::unique_ptr<SpriteInstance> backgroundSprite_;
+	std::unique_ptr<ArcanaEngine::WaterSurface> water_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> backgroundSprite_;
 	std::string iblPath_;
 	// 器の原点（土台の脚の下）。水面の真ん中に立つ
-	Vector3 origin_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 origin_{ 0.0f, 0.0f, 0.0f };
 
 	// ----- 調整値（GameOver.json） -----
 	float background_[3] = { 0.01f, 0.012f, 0.02f };
 	float waterHeight_ = 0.03f;
 	float waterDepth_ = 0.6f;
-	Vector3 waterColor_{ 0.01f, 0.03f, 0.05f };
+	ArcanaEngine::Vector3 waterColor_{ 0.01f, 0.03f, 0.05f };
 	float waterSkyIntensity_ = 0.35f;
 	float waterRingAmplitude_ = 0.004f;   // 待機中のさざ波
 	float waterRingInterval_ = 5.0f;

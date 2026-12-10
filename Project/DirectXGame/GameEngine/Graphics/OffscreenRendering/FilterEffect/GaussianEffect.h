@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ガウシアンぼかしエフェクト
 /// sigmaで広がり具合、kernelSizeでぼかし範囲を制御する
@@ -68,3 +70,5 @@ private:
 	int kernelSize_ = 3;
 	float sigma_ = 1.0f;
 };
+
+} // namespace ArcanaEngine

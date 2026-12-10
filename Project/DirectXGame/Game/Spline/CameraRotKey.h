@@ -13,18 +13,18 @@
 ///
 /// 回転はオイラー角（ラジアン, pitch/yaw/roll）で保存する。補間時のみ Quaternion 化して Slerp。
 /// </summary>
-class CameraRotKey : public IImGuiEditable {
+class CameraRotKey : public ArcanaEngine::IImGuiEditable {
 public:
     /// <summary>Hierarchy・自動登録に載せない軽量なキーとして作る</summary>
-    CameraRotKey() : IImGuiEditable(NoAutoRegister{}) {}
+    CameraRotKey() : ArcanaEngine::IImGuiEditable(NoAutoRegister{}) {}
     ~CameraRotKey() override = default;
 
     //====================
     // データ
     //====================
     float       t = 0.0f;               // progress(0..1) 上の位置
-    Vector3     rotate{ 0.0f, 0.0f, 0.0f }; // 向き（オイラー角ラジアン pitch/yaw/roll）
-    EffectCurve easeToNext;             // 次キーへ向かう緩急（0..1→0..1 再マップ）
+    ArcanaEngine::Vector3     rotate{ 0.0f, 0.0f, 0.0f }; // 向き（オイラー角ラジアン pitch/yaw/roll）
+    ArcanaEngine::EffectCurve easeToNext;             // 次キーへ向かう緩急（0..1→0..1 再マップ）
 
     //====================
     // IImGuiEditable

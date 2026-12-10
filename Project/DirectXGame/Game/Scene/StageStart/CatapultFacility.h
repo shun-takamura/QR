@@ -8,10 +8,12 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Object3DInstance;
 class Object3DManager;
 class DirectXCore;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// StagePlay のスタート演出の施設（16_StageStart.md §2・§3）。カタパルト・左右の液晶の帯・射出口の光・
@@ -34,7 +36,7 @@ public:
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="geometry">寸法（StageStartGeometry.json）</param>
-	void Initialize(Object3DManager* object3DManager, DirectXCore* dxCore, const StageStartGeometry& geometry);
+	void Initialize(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore, const StageStartGeometry& geometry);
 	/// <summary>ポイントライトを借りる（演出を始めるとき。借りている間は何度呼んでもよい）</summary>
 	void AcquireLights();
 	/// <summary>ポイントライトを返し、共有のマテリアル（液晶の UV）を元に戻す（演出を終えたとき・シーンの終わり。何度呼んでもよい）</summary>
@@ -42,10 +44,10 @@ public:
 
 	/// <summary>カタパルトの原点を置くワールドの位置を設定する</summary>
 	/// <param name="origin">ワールド位置</param>
-	void SetOrigin(const Vector3& origin) { origin_ = origin; }
+	void SetOrigin(const ArcanaEngine::Vector3& origin) { origin_ = origin; }
 	/// <summary>カタパルトの原点のワールドの位置を返す</summary>
 	/// <returns>ワールド位置</returns>
-	const Vector3& GetOrigin() const { return origin_; }
+	const ArcanaEngine::Vector3& GetOrigin() const { return origin_; }
 	/// <summary>リフトの上面の高さを設定する</summary>
 	/// <param name="liftY">カタパルトの原点からの高さ [m]（0 で停止位置）</param>
 	void SetLiftY(float liftY) { liftY_ = liftY; }
@@ -64,7 +66,7 @@ public:
 	/// <summary>カタパルトの原点からの位置をワールドへ直す</summary>
 	/// <param name="local">カタパルトの原点からの位置</param>
 	/// <returns>ワールド位置</returns>
-	Vector3 ToWorld(const Vector3& local) const;
+	ArcanaEngine::Vector3 ToWorld(const ArcanaEngine::Vector3& local) const;
 
 	/// <summary>発進の可否の見た目を「発進不可」（ネオン赤ピンク・液晶 LAUNCH UNABLE）に戻す（演出の始め）</summary>
 	void ResetLaunchState();
@@ -92,18 +94,18 @@ public:
 	void Update(float lampLevel, float lcdScroll);
 	/// <summary>施設を描く（不透明物。Object3D の DrawSetting・BindLights の後）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void Draw(DirectXCore* dxCore);
+	void Draw(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>発光パスで照明の帯・ネオン・液晶・射出口の光を描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="bloomScale">発光 RT に書くときの倍率</param>
-	void DrawBloom(DirectXCore* dxCore, float bloomScale);
+	void DrawBloom(ArcanaEngine::DirectXCore* dxCore, float bloomScale);
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "facility"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -114,7 +116,7 @@ public:
 
 private:
 	struct Lamp {
-		Vector3 position;        // カタパルトの原点から
+		ArcanaEngine::Vector3 position;        // カタパルトの原点から
 		float intensity = 1.0f;
 		float radius = 30.0f;
 		float decay = 1.5f;
@@ -140,7 +142,7 @@ private:
 	void SetLcdTexture(const std::string& path);
 
 	StageStartGeometry geometry_;
-	Vector3 origin_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 origin_ = { 0.0f, 0.0f, 0.0f };
 	float liftY_ = 0.0f;
 	float clampTravel_ = 0.0f;
 	float exitLightLevel_ = 1.0f;
@@ -148,28 +150,28 @@ private:
 	float readyTime_ = 0.0f;
 	std::string lcdTexture_;   // 今の液晶のテクスチャ（毎フレーム貼り直さないように）
 
-	std::unique_ptr<Object3DInstance> catapult_;
-	std::unique_ptr<Object3DInstance> lcd_;
-	std::unique_ptr<Object3DInstance> exitLight_;
-	std::unique_ptr<Object3DInstance> lift_;
-	std::array<std::unique_ptr<Object3DInstance>, 2> clamps_;
-	std::vector<std::unique_ptr<Object3DInstance>> shaftUnits_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> catapult_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> lcd_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> exitLight_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> lift_;
+	std::array<std::unique_ptr<ArcanaEngine::Object3DInstance>, 2> clamps_;
+	std::vector<std::unique_ptr<ArcanaEngine::Object3DInstance>> shaftUnits_;
 	int shaftUnitCount_ = 0;   // このフレームに置いた単位の数（先頭から）
 	std::array<uint32_t, kLampCount> lampSlots_{};
 
 	// 調整値
 	std::array<Lamp, kLampCount> lamps_{};
-	Vector4 lampColor_ = { 0.85f, 0.9f, 1.0f, 1.0f };
+	ArcanaEngine::Vector4 lampColor_ = { 0.85f, 0.9f, 1.0f, 1.0f };
 	float unitsAboveLift_ = 40.0f;                    // リフトの上面からこの高さまで縦穴の単位を置く [m]（HUB と同じ）
-	Vector3 lightEmissive_ = { 1.0f, 0.97f, 0.9f };   // 照明（Light）。縦穴の帯は HUB と同じ白 ×3
+	ArcanaEngine::Vector3 lightEmissive_ = { 1.0f, 0.97f, 0.9f };   // 照明（Light）。縦穴の帯は HUB と同じ白 ×3
 	float lightEmissiveScale_ = 3.0f;
 	float exitLightScale_ = 6.0f;                     // 射出口の板
 	bool exitOpenToSky_ = true;                       // 射出口の板を描かず、奥に StagePlay の空を見せる（2026-10-18 ユーザー決定）
 	float exitSkyBloom_ = 0.15f;                      // 空に開けているときの穴のにじみ（板のブルームの倍率）
-	Vector3 neonColor_ = { 1.0f, 0.25f, 0.45f };      // ネオン（チェック未完了＝赤ピンク。F4 で緑へ）
+	ArcanaEngine::Vector3 neonColor_ = { 1.0f, 0.25f, 0.45f };      // ネオン（チェック未完了＝赤ピンク。F4 で緑へ）
 	float neonScale_ = 2.0f;
 	// 機体確認が済んだ後の点け直し（F4）
-	Vector3 readyNeonColor_ = { 0.25f, 1.0f, 0.45f };  // 緑（catapult_ibl_ready.dds と同じ色）
+	ArcanaEngine::Vector3 readyNeonColor_ = { 0.25f, 1.0f, 0.45f };  // 緑（catapult_ibl_ready.dds と同じ色）
 	float readyNeonScale_ = 2.0f;
 	float neonOffColor_ = 0.06f;                       // 消えている間のネオンの板の色（白の地を暗くする）
 	float neonOffSeconds_ = 0.4f;                      // 全部消えている間

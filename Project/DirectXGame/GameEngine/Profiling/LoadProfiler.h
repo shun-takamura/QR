@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// ロード時間の計測（起動フェーズの区間と、テクスチャロードのベンチマーク結果）。
 ///
@@ -131,4 +133,6 @@ private:
 
 #define LOAD_PHASE_CONCAT_INNER(a, b) a##b
 #define LOAD_PHASE_CONCAT(a, b) LOAD_PHASE_CONCAT_INNER(a, b)
-#define LOAD_PHASE(name) ScopedLoadPhase LOAD_PHASE_CONCAT(loadPhase_, __LINE__)(name)
+#define LOAD_PHASE(name) ::ArcanaEngine::ScopedLoadPhase LOAD_PHASE_CONCAT(loadPhase_, __LINE__)(name)
+
+} // namespace ArcanaEngine

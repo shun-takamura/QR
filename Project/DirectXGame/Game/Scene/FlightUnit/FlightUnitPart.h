@@ -12,7 +12,7 @@
 #include <string>
 #include <vector>
 
-class GameSession;
+namespace ArcanaEngine {
 class AnimatedObject3DInstance;
 class Camera;
 class DirectXCore;
@@ -22,6 +22,9 @@ class Object3DInstance;
 class Object3DManager;
 class SpriteInstance;
 class SpriteManager;
+} // namespace ArcanaEngine
+
+class GameSession;
 
 /// <summary>
 /// 飛行ユニットがシーンへ頼むことだけを並べた窓口（IRailStageHost と同じ流儀。公開 API は増やさない）。
@@ -35,53 +38,53 @@ public:
 	virtual GameSession* GetGameSession() const = 0;
 	/// <summary>自機を取得する</summary>
 	/// <returns>自機。いなければ nullptr</returns>
-	virtual IImGuiEditable* GetPlayer() const = 0;
+	virtual ArcanaEngine::IImGuiEditable* GetPlayer() const = 0;
 	/// <summary>時間グループの進む速さの倍率を返す</summary>
 	/// <param name="g">対象の時間グループ</param>
 	/// <returns>倍率（1 で通常）</returns>
-	virtual float GetTimeScale(TimeGroup g) const = 0;
+	virtual float GetTimeScale(ArcanaEngine::TimeGroup g) const = 0;
 	/// <summary>時間グループの進む速さの倍率を設定する</summary>
 	/// <param name="g">対象の時間グループ</param>
 	/// <param name="scale">倍率（0 で停止、1 で通常）</param>
-	virtual void SetTimeScale(TimeGroup g, float scale) = 0;
+	virtual void SetTimeScale(ArcanaEngine::TimeGroup g, float scale) = 0;
 	/// <summary>自機の体の中心（ファンネル・バリアの基準）を返す</summary>
 	/// <returns>ワールド座標</returns>
-	virtual Vector3 GetFlightUnitAnchor() const = 0;
+	virtual ArcanaEngine::Vector3 GetFlightUnitAnchor() const = 0;
 	/// <summary>レティクルが重なっている敵を返す</summary>
 	/// <returns>敵。無ければ nullptr</returns>
-	virtual IImGuiEditable* GetReticleTarget() const = 0;
+	virtual ArcanaEngine::IImGuiEditable* GetReticleTarget() const = 0;
 	/// <summary>レティクルの狙いの点を返す</summary>
 	/// <returns>ワールド座標</returns>
-	virtual Vector3 GetReticleAimPoint() const = 0;
+	virtual ArcanaEngine::Vector3 GetReticleAimPoint() const = 0;
 	/// <summary>画面に映っている敵（Enemy / Boss。敵弾は含めない）を集める</summary>
 	/// <param name="out">敵を追加する先</param>
-	virtual void CollectOnScreenEnemies(std::vector<IImGuiEditable*>& out) = 0;
+	virtual void CollectOnScreenEnemies(std::vector<ArcanaEngine::IImGuiEditable*>& out) = 0;
 	/// <summary>敵がまだ生きているかを返す</summary>
 	/// <param name="e">調べる敵</param>
 	/// <returns>生きていれば true</returns>
-	virtual bool IsEnemyAlive(IImGuiEditable* e) const = 0;
+	virtual bool IsEnemyAlive(ArcanaEngine::IImGuiEditable* e) const = 0;
 	/// <summary>自機の通常弾と同じ弾を撃つ</summary>
 	/// <param name="from">撃ち出す位置（ワールド）</param>
 	/// <param name="dir">撃つ向き（ワールド）</param>
 	/// <param name="homingTarget">強ホーミングで追う敵。nullptr ならまっすぐ飛ぶ</param>
 	/// <param name="damageScale">自機の攻撃力に掛ける倍率</param>
-	virtual void FireSupportBullet(const Vector3& from, const Vector3& dir, IImGuiEditable* homingTarget, float damageScale) = 0;
+	virtual void FireSupportBullet(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir, ArcanaEngine::IImGuiEditable* homingTarget, float damageScale) = 0;
 	/// <summary>球の中の敵弾を消し、そのダメージの合計を返す</summary>
 	/// <param name="center">球の中心（ワールド）</param>
 	/// <param name="radius">球の半径 [m]</param>
 	/// <returns>消した敵弾のダメージの合計（難易度の倍率の前）</returns>
-	virtual int AbsorbEnemyBulletsInSphere(const Vector3& center, float radius) = 0;
+	virtual int AbsorbEnemyBulletsInSphere(const ArcanaEngine::Vector3& center, float radius) = 0;
 	/// <summary>ファンネル大のビームを撃ち始める（撃っている間は SetSupportBeamPose で根元と向きを付け直す）</summary>
 	/// <param name="from">根元（ワールド）</param>
 	/// <param name="dir">向き（ワールド）</param>
 	/// <param name="damageScale">自機の攻撃力に掛ける倍率</param>
 	/// <returns>ビームの番号（0 なら撃てなかった）</returns>
-	virtual uint32_t FireSupportBeam(const Vector3& from, const Vector3& dir, float damageScale) = 0;
+	virtual uint32_t FireSupportBeam(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir, float damageScale) = 0;
 	/// <summary>ファンネル大のビームの根元と向きを付け直す</summary>
 	/// <param name="id">FireSupportBeam が返した番号</param>
 	/// <param name="from">根元（ワールド）</param>
 	/// <param name="dir">向き（ワールド）</param>
-	virtual void SetSupportBeamPose(uint32_t id, const Vector3& from, const Vector3& dir) = 0;
+	virtual void SetSupportBeamPose(uint32_t id, const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& dir) = 0;
 	/// <summary>ファンネル大のビームが撃っている途中かを返す</summary>
 	/// <param name="id">FireSupportBeam が返した番号</param>
 	/// <returns>途中なら true</returns>
@@ -99,7 +102,7 @@ public:
 	/// <summary>シーンへの窓口とカメラを受け取る</summary>
 	/// <param name="host">シーンへの窓口</param>
 	/// <param name="camera">カメラ（右・上・前の向きに使う）</param>
-	virtual void Initialize(IFlightUnitHost* host, Camera* camera) { host_ = host; camera_ = camera; }
+	virtual void Initialize(IFlightUnitHost* host, ArcanaEngine::Camera* camera) { host_ = host; camera_ = camera; }
 	/// <summary>段階を設定する</summary>
 	/// <param name="level">段階 1〜3</param>
 	void SetLevel(int level) { level_ = level; }
@@ -145,14 +148,14 @@ public:
 	/// <summary>背中に付ける物のモデルを読み込む</summary>
 	/// <param name="object3DManager">3D オブジェクトの管理</param>
 	/// <param name="dxCore">DirectX の中核</param>
-	virtual void InitializeModels(Object3DManager* object3DManager, DirectXCore* dxCore) { (void)object3DManager; (void)dxCore; }
+	virtual void InitializeModels(ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore) { (void)object3DManager; (void)dxCore; }
 	/// <summary>バックパックの行列が決まった後（体のスケルトンの更新の後）に、付けている物の行列を作る</summary>
 	/// <param name="backpackWorld">バックパックのワールド行列</param>
-	virtual void UpdateModels(const Matrix4x4& backpackWorld) { (void)backpackWorld; }
+	virtual void UpdateModels(const ArcanaEngine::Matrix4x4& backpackWorld) { (void)backpackWorld; }
 	/// <summary>付けている物を不透明のパスで描く</summary>
 	/// <param name="dxCore">DirectX の中核</param>
 	/// <param name="idPass">true なら ID マスクへ描く（HUB の機体設定のノイズを機体だけ・機体以外にかけるため）</param>
-	virtual void DrawModels(DirectXCore* dxCore, bool idPass) { (void)dxCore; (void)idPass; }
+	virtual void DrawModels(ArcanaEngine::DirectXCore* dxCore, bool idPass) { (void)dxCore; (void)idPass; }
 
 	// ----- 常時の効果 -----
 	/// <summary>攻撃力の補正を返す（攻撃系。20 番 §3.4）</summary>
@@ -181,13 +184,13 @@ public:
 
 	/// <summary>クールタイムのバーの色を返す</summary>
 	/// <returns>色（RGBA 0〜1）</returns>
-	virtual Vector4 GetColor() const = 0;
+	virtual ArcanaEngine::Vector4 GetColor() const = 0;
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">この系統の欄</param>
-	virtual void LoadTuning(const JsonValue& node) = 0;
+	virtual void LoadTuning(const ArcanaEngine::JsonValue& node) = 0;
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先（この系統の欄）</param>
-	virtual void SaveTuning(JsonValue& node) const = 0;
+	virtual void SaveTuning(ArcanaEngine::JsonValue& node) const = 0;
 	/// <summary>調整値の ImGui を表示する</summary>
 	virtual void OnImGui() {}
 
@@ -210,17 +213,17 @@ public:
 	/// <summary>付ける位置・角度（度で見せる。自分の軸まわりにも回せる）・大きさを ImGui で調整する（Debug のみ）</summary>
 	/// <param name="id">ImGui の ID</param>
 	/// <param name="t">調整する値</param>
-	static void DragTransform(const char* id, Transform& t);
+	static void DragTransform(const char* id, ArcanaEngine::Transform& t);
 	/// <summary>X の面で鏡に映した置き方を作る（左右のパーツ・ユニット用。Rx·Ry·Rz の順なので Y・Z の回転を反転する）</summary>
 	/// <param name="t">元の置き方</param>
 	/// <returns>鏡に映した置き方</returns>
-	static Transform MirroredX(const Transform& t);
+	static ArcanaEngine::Transform MirroredX(const ArcanaEngine::Transform& t);
 	/// <summary>2 つの置き方を成分ごとに線形補間する</summary>
 	/// <param name="a">k = 0 の置き方</param>
 	/// <param name="b">k = 1 の置き方</param>
 	/// <param name="k">補間の割合</param>
 	/// <returns>補間した置き方</returns>
-	static Transform LerpTransform(const Transform& a, const Transform& b, float k);
+	static ArcanaEngine::Transform LerpTransform(const ArcanaEngine::Transform& a, const ArcanaEngine::Transform& b, float k);
 
 protected:
 	/// <summary>段階を配列の添字にする</summary>
@@ -230,10 +233,10 @@ protected:
 	/// <param name="right">右の受け取り先</param>
 	/// <param name="up">上の受け取り先</param>
 	/// <param name="forward">前の受け取り先</param>
-	void GetCameraBasis(Vector3& right, Vector3& up, Vector3& forward) const;
+	void GetCameraBasis(ArcanaEngine::Vector3& right, ArcanaEngine::Vector3& up, ArcanaEngine::Vector3& forward) const;
 
 	IFlightUnitHost* host_ = nullptr;
-	Camera* camera_ = nullptr;
+	ArcanaEngine::Camera* camera_ = nullptr;
 	int level_ = 1;
 	bool modelPreview_ = false;
 
@@ -262,8 +265,8 @@ public:
 	/// <param name="spriteManager">クールタイムのバーに使う（nullptr ならバーを出さない）</param>
 	/// <param name="object3DManager">背中のモデルに使う（nullptr ならモデルを出さない）</param>
 	/// <param name="dxCore">背中のモデルに使う（nullptr ならモデルを出さない）</param>
-	void Initialize(IFlightUnitHost* host, Camera* camera, SpriteManager* spriteManager,
-		Object3DManager* object3DManager, DirectXCore* dxCore);
+	void Initialize(IFlightUnitHost* host, ArcanaEngine::Camera* camera, ArcanaEngine::SpriteManager* spriteManager,
+		ArcanaEngine::Object3DManager* object3DManager, ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>Initialize 済みかを返す</summary>
 	/// <returns>済みなら true</returns>
 	bool IsInitialized() const { return host_ != nullptr; }
@@ -285,13 +288,13 @@ public:
 	void DrawUI();
 	/// <summary>背中のモデル（バックパックを body の Spine2 に付ける）の行列を作る。体のスケルトンの更新の後に呼ぶ</summary>
 	/// <param name="body">自機の体（nullptr なら描かない）</param>
-	void UpdateModels(AnimatedObject3DInstance* body);
+	void UpdateModels(ArcanaEngine::AnimatedObject3DInstance* body);
 	/// <summary>背中のモデルを不透明のパスで描く（自機が見えている間だけ呼ぶ）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void DrawModels(DirectXCore* dxCore);
+	void DrawModels(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>背中のモデルを ID マスクへ描く（HUB の機体設定）</summary>
 	/// <param name="dxCore">DirectX の中核</param>
-	void DrawModelsIdPass(DirectXCore* dxCore);
+	void DrawModelsIdPass(ArcanaEngine::DirectXCore* dxCore);
 	/// <summary>付けている系統がバックパックを背負うかを返す（羽根を隠す）</summary>
 	/// <returns>背負うなら true</returns>
 	bool UsesBackpack() const;
@@ -362,7 +365,7 @@ private:
 	FlightUnitSkill* Current() const;
 
 	IFlightUnitHost* host_ = nullptr;
-	SpriteManager* spriteManager_ = nullptr;
+	ArcanaEngine::SpriteManager* spriteManager_ = nullptr;
 	std::array<std::unique_ptr<FlightUnitSkill>, static_cast<size_t>(FlightUnitKind::Count)> skills_;
 	FlightUnitKind kind_ = FlightUnitKind::Wings;
 	float cooldownTimer_ = 0.0f;   // 残り（0 で撃てる）
@@ -370,20 +373,20 @@ private:
 	bool wasActive_ = false;
 
 	// ----- バックパック（背中。系統の物を付ける土台）-----
-	std::unique_ptr<Object3DInstance> backpack_;
-	BoneSocket backpackSocket_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> backpack_;
+	ArcanaEngine::BoneSocket backpackSocket_;
 	std::string backpackBone_ = "mixamorig:Spine2";
 	// 骨から見たずらし（骨のスケールは除いてある＝メートル）。装甲の面（モデルの +Z）を後ろへ向ける
-	Transform backpackMount_{ { 0.5f, 0.5f, 0.5f }, { 0.0f, kPi, 0.0f }, { 0.0f, 0.0f, -0.2f } };
+	ArcanaEngine::Transform backpackMount_{ { 0.5f, 0.5f, 0.5f }, { 0.0f, ArcanaEngine::kPi, 0.0f }, { 0.0f, 0.0f, -0.2f } };
 	bool backpackPlaced_ = false;   // 行列を作った（作る前は描かない）
 	float modelScale_ = 1.0f;       // SetModelScale
 
 	// ----- クールタイムのバー（必殺技ゲージの下）-----
-	std::unique_ptr<SpriteInstance> barBg_;
-	std::unique_ptr<SpriteInstance> barFg_;
-	Vector2 barPos_{ 60.0f, 80.0f };
-	Vector2 barSize_{ 180.0f, 8.0f };
-	Vector4 barBgColor_{ 0.10f, 0.10f, 0.20f, 0.8f };
+	std::unique_ptr<ArcanaEngine::SpriteInstance> barBg_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> barFg_;
+	ArcanaEngine::Vector2 barPos_{ 60.0f, 80.0f };
+	ArcanaEngine::Vector2 barSize_{ 180.0f, 8.0f };
+	ArcanaEngine::Vector4 barBgColor_{ 0.10f, 0.10f, 0.20f, 0.8f };
 	float barCoolingAlpha_ = 0.35f;   // クールタイム中は系統の色を薄く
 	float readyPulse_ = 0.0f;         // 撃てるようになった瞬間に一度光らせる
 	float readyPulseDuration_ = 0.4f;

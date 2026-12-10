@@ -8,6 +8,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 石畳はタイトルの水底と同じ素材（tools/Python/gen_flagstone_material.py）
 	// 凹凸は高さ -0.013〜+0.0068m（Assets/Textures/MaskTexture/Terrain/Flagstone_Height.json）

@@ -3,7 +3,9 @@
 #include "Vector3.h"
 #include <memory>
 
+namespace ArcanaEngine {
 class SpriteInstance;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// シンプルなフェードイン/アウトトランジション
@@ -38,7 +40,7 @@ public:
 	/// <param name="color">フェードの色（RGB 0〜1）</param>
 	/// <param name="fadeDuration">覆う・開くそれぞれの長さ [秒]</param>
 	/// <param name="holdDuration">隠したままにする最低の秒数 [秒]</param>
-	void SetNextFade(const Vector3& color, float fadeDuration, float holdDuration);
+	void SetNextFade(const ArcanaEngine::Vector3& color, float fadeDuration, float holdDuration);
 
 protected:
 	/// <summary>不透明度を 0 に戻す</summary>
@@ -64,8 +66,8 @@ private:
 	static constexpr float kDefaultFadeDuration = 0.5f;
 	static constexpr float kDefaultHoldDuration = 0.1f;
 
-	std::unique_ptr<SpriteInstance> fadeSprite_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> fadeSprite_;
 	float fadeDuration_ = kDefaultFadeDuration;
 	float alpha_ = 0.0f;
-	Vector3 color_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 color_ = { 0.0f, 0.0f, 0.0f };
 };

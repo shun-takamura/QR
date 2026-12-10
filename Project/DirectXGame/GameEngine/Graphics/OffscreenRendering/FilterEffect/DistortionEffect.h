@@ -2,6 +2,8 @@
 #include "BaseFilterEffect.h"
 #include <cstdint>
 
+namespace ArcanaEngine {
+
 class RenderTexture;
 
 /// <summary>
@@ -82,3 +84,5 @@ private:
     float strength_ = 0.1f;
     RenderTexture* distortionRT_ = nullptr; // PostEffect 所有
 };
+
+} // namespace ArcanaEngine

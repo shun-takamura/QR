@@ -24,6 +24,8 @@
 #include <cmath>
 #include <random>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// ロックオンの線の 3 つの角度（パターンA：90°/210°/330°。120° ずつずらす）[rad]
 	constexpr float kLockOnLineBaseAngles[] = { 0.5f * kPi, 7.0f / 6.0f * kPi, 11.0f / 6.0f * kPi };

@@ -6,6 +6,8 @@
 #include "Material.h"
 #include "MathUtility.h"
 
+namespace ArcanaEngine {
+
 namespace {
     /// <summary>
     /// 切断（割る）の印付けの深度・ステンシル：深度は見ず書かず、残す側の面 1 枚ごとにステンシルの印を反転する（26 番 §3.1）
@@ -886,3 +888,5 @@ void ObjectSliceState::WriteHalfTransforms(const Matrix4x4& world, const Camera*
         transformData_[half]->WorldInverseTranspose = Transpose(Inverse(halfWorld));
     }
 }
+
+} // namespace ArcanaEngine

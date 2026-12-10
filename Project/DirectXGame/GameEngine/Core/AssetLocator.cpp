@@ -5,6 +5,8 @@
 #include <cstring>
 #include <filesystem>
 
+namespace ArcanaEngine {
+
 namespace {
 	// FNV-1a 64bit の初期値（offset basis）
 	constexpr uint64_t kFnv1a64OffsetBasis = 0xcbf29ce484222325ULL;
@@ -370,3 +372,5 @@ std::vector<std::string> AssetLocator::ListByExtension(
 	}
 	return results;
 }
+
+} // namespace ArcanaEngine

@@ -15,6 +15,8 @@
 #include "imgui.h"
 #endif
 
+namespace ArcanaEngine {
+
 namespace {
 	// 定数バッファを 256 バイト境界へ切り上げるためのマスク
 	constexpr uint32_t kConstantBufferAlignMask = 255u;
@@ -477,3 +479,5 @@ void FracturedMeshRenderer::OnImGui() {
 	ImGui::ColorEdit3("ディゾルブの縁の色", &a.dissolveEdgeColor.x);
 }
 #endif
+
+} // namespace ArcanaEngine

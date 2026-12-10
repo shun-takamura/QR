@@ -7,6 +7,11 @@
 #include <filesystem>
 #include <string>
 #include <vector>
+#ifdef USE_IMGUI
+#include "imgui.h"
+#endif
+
+namespace ArcanaEngine {
 
 namespace {
     // プレビューのシークで早送りする 1 刻みのフレームレート [fps]
@@ -16,10 +21,6 @@ namespace {
     // シークで回す刻みの上限（長いシークでフレームが止まらないように）
     constexpr int kMaxSeekSteps = 4000;
 }
-
-#ifdef USE_IMGUI
-#include "imgui.h"
-#endif
 
 EffectManager* EffectManager::GetInstance() {
     static EffectManager instance;
@@ -554,3 +555,5 @@ void EffectManager::OnImGui() {
     }
 #endif
 }
+
+} // namespace ArcanaEngine

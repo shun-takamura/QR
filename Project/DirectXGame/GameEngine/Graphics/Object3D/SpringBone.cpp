@@ -2,6 +2,8 @@
 #include "Skeleton.h"
 #include "MathUtility.h"
 
+namespace ArcanaEngine {
+
 void SpringBone::Initialize(const Skeleton& skeleton, const std::string& rootBoneName, const VerletParams& params)
 {
     params_ = params;
@@ -35,3 +37,5 @@ void SpringBone::DrawImGui()
     //               colliders_ の調整 UI を描く。
 }
 #endif
+
+} // namespace ArcanaEngine

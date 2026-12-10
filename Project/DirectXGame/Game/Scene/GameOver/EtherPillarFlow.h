@@ -5,10 +5,12 @@
 #include <random>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class JsonValue;
 class PrimitiveMesh;
 struct MeshVertex;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 器の支柱の溝を走るエーテルの光の線（19_GameOverAndDifficulty.md §4.5・§4.6、G6）。
@@ -28,7 +30,7 @@ public:
 	void Initialize();
 	/// <summary>器の原点（土台の脚の下）を設定する</summary>
 	/// <param name="origin">ワールド位置</param>
-	void SetOrigin(const Vector3& origin) { origin_ = origin; }
+	void SetOrigin(const ArcanaEngine::Vector3& origin) { origin_ = origin; }
 	/// <summary>明るい光を上から次々に下ろし始める（止めるまで）</summary>
 	void BeginDescend();
 	/// <summary>光を下ろすのをやめる（出ている光は流れ切る）</summary>
@@ -54,7 +56,7 @@ public:
 	int GetArrivals() const { return arrivals_; }
 	/// <summary>道の下の端を返す</summary>
 	/// <returns>ワールド位置（輪郭が無ければ器の原点）</returns>
-	Vector3 GetBottom() const;
+	ArcanaEngine::Vector3 GetBottom() const;
 
 	/// <summary>光を出して道に沿って進め、端に着いた光を数える</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
@@ -62,7 +64,7 @@ public:
 	/// <summary>カメラへ向けた帯を作り直して描く。不透明物の後に呼ぶ（PrimitivePipeline に切り替える）</summary>
 	/// <param name="camera">描画に使うカメラ</param>
 	/// <param name="etherColor">エーテルの色（RGB 0〜1）</param>
-	void Draw(Camera* camera, const Vector3& etherColor);
+	void Draw(ArcanaEngine::Camera* camera, const ArcanaEngine::Vector3& etherColor);
 	/// <summary>発光パスで帯を描く（Draw で作った後だけ）</summary>
 	void DrawBloom();
 	/// <summary>帯を作り終えているかを返す</summary>
@@ -71,10 +73,10 @@ public:
 
 	/// <summary>調整値（GameOver.json の "pillarFlow"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値の ImGui を表示する</summary>
 	void OnImGui();
 
@@ -102,19 +104,19 @@ private:
 	/// <param name="s">上の端からの道に沿った距離</param>
 	/// <param name="angle">中心の軸まわりの向き [ラジアン]</param>
 	/// <returns>ワールド位置（器の原点から）</returns>
-	Vector3 PointAt(float s, float angle) const;
+	ArcanaEngine::Vector3 PointAt(float s, float angle) const;
 	/// <summary>今の光の位置から、カメラへ向けた帯の頂点を作る</summary>
 	/// <param name="cameraPos">カメラの位置（ワールド）</param>
 	/// <param name="etherColor">エーテルの色（RGB 0〜1）</param>
-	void BuildVertices(const Vector3& cameraPos, const Vector3& etherColor);
+	void BuildVertices(const ArcanaEngine::Vector3& cameraPos, const ArcanaEngine::Vector3& etherColor);
 
-	Vector3 origin_{};
-	std::vector<Vector2> profile_;          // (高さ, 半径)。上から下へ
+	ArcanaEngine::Vector3 origin_{};
+	std::vector<ArcanaEngine::Vector2> profile_;          // (高さ, 半径)。上から下へ
 	std::vector<float> cumulative_;         // 各点までの道のり [m]
 	float totalLength_ = 0.0f;
 	std::vector<Pulse> pulses_;
-	std::unique_ptr<PrimitiveMesh> mesh_;
-	std::vector<MeshVertex> vertices_;
+	std::unique_ptr<ArcanaEngine::PrimitiveMesh> mesh_;
+	std::vector<ArcanaEngine::MeshVertex> vertices_;
 	std::mt19937 random_{ 20261024u };
 	float time_ = 0.0f;
 	float idleTimer_ = 0.0f;

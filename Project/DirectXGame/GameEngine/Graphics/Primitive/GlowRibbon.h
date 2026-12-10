@@ -3,6 +3,8 @@
 #include <memory>
 #include <vector>
 
+namespace ArcanaEngine {
+
 class PrimitiveMesh;
 
 /// <summary>
@@ -31,3 +33,5 @@ namespace GlowRibbon {
     void WritePoint(MeshVertex* point, const Vector3& center, const Vector3& side, const Vector3& view,
         const Vector3& edgeColor, const Vector4& coreColor);
 }
+
+} // namespace ArcanaEngine

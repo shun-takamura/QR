@@ -11,19 +11,22 @@
 #include <functional>
 
 // 前方宣言
+namespace ArcanaEngine {
 class IImGuiEditable;
+class Skybox;
+} // namespace ArcanaEngine
+
 class SplineCurveActor;
 class EnemyController;
 class GameSession;
 class BossGravityOrb;
-class Skybox;
 
 /// <summary>
 /// ゲーム用シーン基底。エンジン足場 Scene に、本作のゲームロジック
 /// （プレイヤー弾・近接、敵・敵弾・敵コントローラ、プレハブ生成、スプライン）を加える。
 /// 具体シーン（Title / StagePlay / Hub / Result / Demo）はこれを継承する。
 /// </summary>
-class GameScene : public Scene {
+class GameScene : public ArcanaEngine::Scene {
 public:
 	GameScene();
 	~GameScene() override;
@@ -52,7 +55,7 @@ public:
 	/// <param name="prefabName">プレハブ名</param>
 	/// <param name="worldPos">置く位置（ワールド座標）</param>
 	/// <returns>作ったエンティティ。プレハブが無い・作れなければ nullptr</returns>
-	IImGuiEditable* InstantiatePrefab(const std::string& prefabName, const Vector3& worldPos = {}) override;
+	ArcanaEngine::IImGuiEditable* InstantiatePrefab(const std::string& prefabName, const ArcanaEngine::Vector3& worldPos = {}) override;
 
 	//====================
 	// スプライン動的管理（Scene の no-op を override）
@@ -60,7 +63,7 @@ public:
 	/// <summary>既定の形のスプラインを 1 本足し、制御点を worldPos だけずらす（名前は "Spline (n)" で重ならないように付ける）</summary>
 	/// <param name="tagInt">スプラインの役割のタグ（EntityTag を int にした値）</param>
 	/// <param name="worldPos">制御点に足すずらし（ワールド座標）</param>
-	void AddDynamicSpline(int tagInt, const Vector3& worldPos = {}) override;
+	void AddDynamicSpline(int tagInt, const ArcanaEngine::Vector3& worldPos = {}) override;
 	/// <summary>名前の一致するスプラインを遅延破棄して一覧から外す（無ければ何もしない）</summary>
 	/// <param name="name">スプラインの名前</param>
 	void RemoveDynamicSpline(const std::string& name) override;
@@ -89,16 +92,16 @@ public:
 	/// <param name="sizeScale">判定＋見た目のサイズ倍率（メイン武器の弾の大きさ）</param>
 	/// <param name="spanAxis">弾のローカル X を向ける軸（nullptr なら進む向きだけで回す）。飛ぶ刃のように進む向きのまわりの傾きを
 	/// 持つ弾に使い、ローカル Y が進む向き・ローカル X がこの軸（進む向きに直交させた物）になるよう、ホーミングで曲がっても毎フレーム合わせる</param>
-	virtual void SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
+	virtual void SpawnPlayerBullet(const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& direction,
 		float speed = 80.0f, float lifetime = 2.0f,
 		float colliderGrowthPerMeter = 0.0f,
-		IImGuiEditable* homingTarget = nullptr,
+		ArcanaEngine::IImGuiEditable* homingTarget = nullptr,
 		float homingStrength = 0.0f,
 		float maxTravelDistance = 0.0f,
 		const std::string& prefabName = "TemporaryPlayerBullet",
 		int attackPower = 0,
 		float sizeScale = 1.0f,
-		const Vector3* spanAxis = nullptr);
+		const ArcanaEngine::Vector3* spanAxis = nullptr);
 
 	/// <summary>
 	/// プレイヤー近接攻撃の判定を1つスポーン。owner に追従させて持続させる。
@@ -115,11 +118,11 @@ public:
 	/// <param name="rehitInterval">同じ相手にもう一度当たれるまでの時間 [秒]（0 以下なら 1 回だけ。UpdateMelees の rehitDeltaTime で数える）</param>
 	/// <param name="durationScale">当たっている時間・本あての時間に掛ける倍率（近接の技の tempo の逆数）</param>
 	/// <param name="maxHits">多段（rehitInterval > 0）の時に同じ相手に当たる回数の上限（0 で上限なし）</param>
-	virtual void SpawnPlayerMelee(IImGuiEditable* owner,
-		const Vector3& right, const Vector3& up, const Vector3& forward,
+	virtual void SpawnPlayerMelee(ArcanaEngine::IImGuiEditable* owner,
+		const ArcanaEngine::Vector3& right, const ArcanaEngine::Vector3& up, const ArcanaEngine::Vector3& forward,
 		const std::string& prefabName,
 		int attackPower,
-		const Vector3& extraWorldOffset = { 0.0f, 0.0f, 0.0f },
+		const ArcanaEngine::Vector3& extraWorldOffset = { 0.0f, 0.0f, 0.0f },
 		float sizeScale = 1.0f,
 		float rehitInterval = 0.0f,
 		float durationScale = 1.0f,
@@ -133,7 +136,7 @@ public:
 	/// 基底 Scene::DestroyDynamicEntity に実体除去を委譲する。
 	/// </summary>
 	/// <param name="e">破棄するエンティティ（nullptr なら何もしない）</param>
-	void DestroyDynamicEntity(IImGuiEditable* e) override;
+	void DestroyDynamicEntity(ArcanaEngine::IImGuiEditable* e) override;
 
 	/// <summary>
 	/// 指定プレハブから敵を1体スポーンし、指定スプラインに沿って進ませる（体力に純度の倍率を掛ける）。
@@ -145,7 +148,7 @@ public:
 	/// <param name="initialT">スプラインの始めの位置（0〜1 に収める）</param>
 	/// <param name="waveEntryIndex">Wave のエントリ番号（Wave 由来でなければ -1）</param>
 	/// <returns>出した敵。スプラインが不正・プレハブを作れなければ nullptr</returns>
-	virtual IImGuiEditable* SpawnEnemyOnSpline(const std::string& prefabName,
+	virtual ArcanaEngine::IImGuiEditable* SpawnEnemyOnSpline(const std::string& prefabName,
 		SplineCurveActor* spline, float speed = 0.1f, bool removeAtEnd = true,
 		float initialT = 0.0f,
 		int   waveEntryIndex = -1);
@@ -161,7 +164,7 @@ public:
 	/// <summary>敵のビーム（Turret。予兆→赤黒のビーム）を始める。BeamAtPlayerCommand が使う（27 番 §4）。既定は撃てない</summary>
 	/// <param name="owner">撃つ敵（コアの位置と向きから撃つ）</param>
 	/// <returns>ビームの番号。撃てなければ 0</returns>
-	virtual uint32_t StartEnemyBeam([[maybe_unused]] IImGuiEditable* owner) { return 0; }
+	virtual uint32_t StartEnemyBeam([[maybe_unused]] ArcanaEngine::IImGuiEditable* owner) { return 0; }
 	/// <summary>敵のビームが予兆か撃っている途中かを返す</summary>
 	/// <param name="id">StartEnemyBeam が返した番号</param>
 	/// <returns>途中なら true</returns>
@@ -169,16 +172,16 @@ public:
 	/// <summary>CreateBall が抱えている球を投げる。ThrowBallCommand が使う（27 番 §6）。既定は投げられない</summary>
 	/// <param name="owner">投げる敵</param>
 	/// <returns>投げたら true</returns>
-	virtual bool ThrowEnemyBall([[maybe_unused]] IImGuiEditable* owner) { return false; }
+	virtual bool ThrowEnemyBall([[maybe_unused]] ArcanaEngine::IImGuiEditable* owner) { return false; }
 	/// <summary>この実体が CreateBall の投げた球か（弾・近接の当たりの分岐）。既定は球なし</summary>
 	/// <param name="e">調べる実体</param>
 	/// <returns>球なら true</returns>
-	virtual bool IsEnemyBallEntity([[maybe_unused]] const IImGuiEditable* e) const { return false; }
+	virtual bool IsEnemyBallEntity([[maybe_unused]] const ArcanaEngine::IImGuiEditable* e) const { return false; }
 
-	void SpawnEnemyBullet(const Vector3& pos, const Vector3& direction,
+	void SpawnEnemyBullet(const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& direction,
 		float speed = -1.0f, float lifetime = -1.0f,
 		const std::string& prefabName = "EnemyBullet",
-		IImGuiEditable* homingTarget = nullptr,
+		ArcanaEngine::IImGuiEditable* homingTarget = nullptr,
 		float homingStrength = -1.0f);
 
 	/// <summary>
@@ -187,17 +190,17 @@ public:
 	/// </summary>
 	/// <param name="target">狙う相手</param>
 	/// <returns>狙う点（ワールド座標）。target が nullptr・位置を持たなければ原点</returns>
-	static Vector3 GetShotAimPoint(IImGuiEditable* target);
+	static ArcanaEngine::Vector3 GetShotAimPoint(ArcanaEngine::IImGuiEditable* target);
 
 	/// <summary>指定プレハブをスプラインなしで指定座標に直接スポーンする（体力に純度の倍率を掛ける）</summary>
 	/// <param name="prefabName">敵のプレハブ名</param>
 	/// <param name="pos">置く位置</param>
 	/// <returns>出した敵。作れなければ nullptr</returns>
-	IImGuiEditable* SpawnEnemyAt(const std::string& prefabName, const Vector3& pos);
+	ArcanaEngine::IImGuiEditable* SpawnEnemyAt(const std::string& prefabName, const ArcanaEngine::Vector3& pos);
 
 	/// <summary>指定エンティティと他 Enemy との衝突半径オーバーラップを解消する（相互排斥。自分だけを重なりの半分押す）</summary>
 	/// <param name="self">押す側のエンティティ</param>
-	void ApplyEnemyRepulsion(IImGuiEditable* self);
+	void ApplyEnemyRepulsion(ArcanaEngine::IImGuiEditable* self);
 
 	/// <summary>EnemyController を登録する（コマンドからのランタイム追加用。更新ループの後にまとめて加わる）</summary>
 	/// <param name="ctrl">登録するコントローラ（所有権を移す）</param>
@@ -207,7 +210,7 @@ public:
 	/// <summary>動的オブジェクト判定。エンジン管理分に加えてスプラインも確認する。</summary>
 	/// <param name="editable">調べるエンティティ</param>
 	/// <returns>シーンの動的オブジェクトなら true</returns>
-	bool IsDynamicObject(IImGuiEditable* editable) const override;
+	bool IsDynamicObject(ArcanaEngine::IImGuiEditable* editable) const override;
 #endif
 
 	//====================
@@ -245,7 +248,7 @@ protected:
 	void BindSceneTarget(bool readOnlyDepth);
 	/// <summary>空を描く（ReadOnly DSV を結んだ後で呼ぶ）</summary>
 	/// <param name="skybox">空（null なら描画設定だけ）</param>
-	void DrawSkybox(Skybox* skybox);
+	void DrawSkybox(ArcanaEngine::Skybox* skybox);
 	/// <summary>通常の DSV に戻し、3D オブジェクトの共通設定とライトを結ぶ（Object3D / Animated を描く前）</summary>
 	void BeginSceneObjects();
 
@@ -261,7 +264,7 @@ protected:
 	/// <param name="entity">調べるエンティティ</param>
 	/// <param name="tag">そのエンティティのタグ</param>
 	/// <returns>true なら保存しない</returns>
-	virtual bool ShouldSkipOnSave(const IImGuiEditable* entity, EntityTag tag) const;
+	virtual bool ShouldSkipOnSave(const ArcanaEngine::IImGuiEditable* entity, EntityTag tag) const;
 
 	/// <summary>復元しないエントリか（古い save の混入除け等）。既定は何も外さない</summary>
 	/// <param name="desc">読んだエントリ</param>
@@ -352,7 +355,7 @@ private:
 	std::unordered_set<std::string> loadedStreamGroups_;
 	// streamGroup 付きで作った配置と、作った時のエントリ（UnloadStreamGroup で消して取っておきへ戻すため）
 	struct StreamCreated {
-		IImGuiEditable* entity = nullptr;
+		ArcanaEngine::IImGuiEditable* entity = nullptr;
 		SceneEntityDesc desc;
 	};
 	std::vector<StreamCreated> streamCreated_;
@@ -370,13 +373,13 @@ protected:
 	/// <param name="to">線分の終点（このフレームに進む先）</param>
 	/// <param name="bulletRadius">弾の判定の半径 [m]</param>
 	/// <returns>止める位置の割合 0..1。当たらなければ -1</returns>
-	float FindFirstEnemyHitOnSegment(const Vector3& from, const Vector3& to, float bulletRadius) const;
+	float FindFirstEnemyHitOnSegment(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float bulletRadius) const;
 	/// <summary>太さのある線分（カプセル）に重なっている Enemy/Boss の球・カプセルのコライダーをすべて集める（ビームの判定）</summary>
 	/// <param name="from">線分の始点</param>
 	/// <param name="to">線分の終点</param>
 	/// <param name="radius">線分の太さ（半径）[m]</param>
 	/// <param name="out">当たった敵を追加する先（持ち主は Gameplay::DamageRootOf）</param>
-	void CollectEnemiesOnSegment(const Vector3& from, const Vector3& to, float radius, std::vector<PlayerBeamHit>& out) const;
+	void CollectEnemiesOnSegment(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float radius, std::vector<PlayerBeamHit>& out) const;
 	/// <summary>自機のビームが敵に当たった：HP を減らし、ヒットエフェクト（と初めて当たった時だけ被弾エフェクト・音）を出す</summary>
 	/// <param name="hit">当たった敵</param>
 	/// <param name="damage">入れるダメージ</param>
@@ -396,7 +399,7 @@ protected:
 	/// <param name="deltaTime">経過時間 [秒]</param>
 	/// <param name="player">自機（nullptr 可）</param>
 	/// <param name="stageTimeSec">ステージの経過時間 [秒]</param>
-	void UpdateEnemyControllers(float deltaTime, IImGuiEditable* player, float stageTimeSec);
+	void UpdateEnemyControllers(float deltaTime, ArcanaEngine::IImGuiEditable* player, float stageTimeSec);
 
 	/// <summary>
 	/// 攻撃命中時のエフェクト再生。攻撃側プレハブの "hit"（着弾エフェクト）と
@@ -407,21 +410,21 @@ protected:
 	/// <param name="target">被弾側</param>
 	/// <param name="pos">エフェクトを出す位置</param>
 	/// <param name="playTargetHurt">被弾側の "hurt" も出すか（近接は攻撃ごとの当たりのエフェクトだけにするので false）</param>
-	void PlayHitEffects(IImGuiEditable* attacker, IImGuiEditable* target, const Vector3& pos, bool playTargetHurt = true);
+	void PlayHitEffects(ArcanaEngine::IImGuiEditable* attacker, ArcanaEngine::IImGuiEditable* target, const ArcanaEngine::Vector3& pos, bool playTargetHurt = true);
 	/// <summary>自機の攻撃が外殻に弾かれた：弾いた側の "guard" スロットのエフェクト（無ければ GuardSpark）と音を出す（27 番 §5）</summary>
 	/// <param name="guard">弾いた外殻（またはコア）</param>
 	/// <param name="pos">出す位置（ワールド）</param>
-	void PlayGuardEffect(IImGuiEditable* guard, const Vector3& pos);
+	void PlayGuardEffect(ArcanaEngine::IImGuiEditable* guard, const ArcanaEngine::Vector3& pos);
 	/// <summary>出ている自機の近接の判定を 1 つずつ渡す（CreateBall の球を打ち返す判定に使う。27 番 §6）</summary>
 	/// <param name="fn">判定ごとに呼ぶ関数</param>
-	void ForEachPlayerMelee(const std::function<void(PrimitiveInstance* melee)>& fn) const;
+	void ForEachPlayerMelee(const std::function<void(ArcanaEngine::PrimitiveInstance* melee)>& fn) const;
 
 	/// <summary>プレイヤー近接が敵/ボスに当たった直後に呼ばれる（必殺技ゲージ加算など派生シーン側の処理用）。</summary>
 	/// <param name="target">当たった相手</param>
 	/// <param name="prefabName">近接のプレハブ名（弱/強の見分けに使う）</param>
 	/// <param name="clean">本あて（出てから cleanWindow 以内）なら true</param>
 	/// <param name="hitIndex">この判定がこの相手に当たった何回目か（1 から。多段の 2 回目以降はヒットストップを短くする）</param>
-	virtual void OnPlayerMeleeHit([[maybe_unused]] IImGuiEditable* target, [[maybe_unused]] const std::string& prefabName,
+	virtual void OnPlayerMeleeHit([[maybe_unused]] ArcanaEngine::IImGuiEditable* target, [[maybe_unused]] const std::string& prefabName,
 		[[maybe_unused]] bool clean, [[maybe_unused]] int hitIndex) {}
 	/// <summary>近接の判定を刃に付ける時の、刃の根元と刃先（刃先より先へ reach だけ伸ばした所）。刃が無ければ false</summary>
 	/// <param name="reachRail">STG で刃先より先へ伸ばす長さ</param>
@@ -430,7 +433,7 @@ protected:
 	/// <param name="outTip">伸ばした刃先（ワールド）</param>
 	/// <returns>刃があれば true</returns>
 	virtual bool GetMeleeBladeSegment([[maybe_unused]] float reachRail, [[maybe_unused]] float reachBoss,
-		[[maybe_unused]] Vector3& outRoot, [[maybe_unused]] Vector3& outTip) const { return false; }
+		[[maybe_unused]] ArcanaEngine::Vector3& outRoot, [[maybe_unused]] ArcanaEngine::Vector3& outTip) const { return false; }
 
 	/// <summary>動的スプラインの DebugDraw キュー積み。</summary>
 	void DrawDynamicSplinesDebug();
@@ -440,29 +443,29 @@ protected:
 	//====================
 	/// <summary>生きている敵弾（EnemyAttack・寿命が残っている）を 1 つずつ渡す</summary>
 	/// <param name="fn">敵弾を受け取る関数</param>
-	void ForEachEnemyBullet(const std::function<void(PrimitiveInstance* bullet)>& fn) const;
+	void ForEachEnemyBullet(const std::function<void(ArcanaEngine::PrimitiveInstance* bullet)>& fn) const;
 	/// <summary>プリミティブが弾（自機の弾・敵弾のどちらか）か</summary>
 	/// <param name="primitive">調べるプリミティブ</param>
 	/// <returns>弾なら true</returns>
-	bool IsBullet(const PrimitiveInstance* primitive) const;
+	bool IsBullet(const ArcanaEngine::PrimitiveInstance* primitive) const;
 	/// <summary>弾を消す（UpdateBullets で片付く）。ポインタの比較だけで探すので、集めた後に消えた弾でも安全</summary>
 	/// <param name="bullet">消す弾（弾でなければ何もしない）</param>
-	void KillBullet(const IImGuiEditable* bullet);
+	void KillBullet(const ArcanaEngine::IImGuiEditable* bullet);
 	/// <summary>生きている敵弾をすべて消す（ボス撃破の後など）</summary>
 	void KillAllEnemyBullets();
 	/// <summary>弾・近接・移動する敵・敵のコントローラをすべて捨てる（シーンのロードの前・Wave のやり直し）</summary>
 	void ClearCombatRuntime();
 	/// <summary>移動する敵（スプライン追従・画面内停止）を 1 体ずつ渡す</summary>
 	/// <param name="fn">敵と Wave のエントリ番号を受け取る関数</param>
-	void ForEachMovingEnemyEntry(const std::function<void(IImGuiEditable* entity, int waveEntryIndex)>& fn) const;
+	void ForEachMovingEnemyEntry(const std::function<void(ArcanaEngine::IImGuiEditable* entity, int waveEntryIndex)>& fn) const;
 	/// <summary>カメラ相対で置く敵（画面内停止・固定）を移動する敵の表へ入れる（スプラインなし・速度 0）</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="waveEntryIndex">Wave のエントリ番号</param>
-	void AddStationaryMovingEnemy(IImGuiEditable* entity, int waveEntryIndex);
+	void AddStationaryMovingEnemy(ArcanaEngine::IImGuiEditable* entity, int waveEntryIndex);
 	/// <summary>移動する敵にコントローラを紐付ける（終端の通知・ビルボードの同期に使う）</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="ctrl">その敵のコントローラ</param>
-	void AttachControllerToMovingEnemy(IImGuiEditable* entity, EnemyController* ctrl);
+	void AttachControllerToMovingEnemy(ArcanaEngine::IImGuiEditable* entity, EnemyController* ctrl);
 	/// <summary>Wave のエントリ番号からコントローラを探す</summary>
 	/// <param name="waveEntryIndex">Wave のエントリ番号</param>
 	/// <returns>コントローラ（無ければ nullptr）</returns>
@@ -491,14 +494,14 @@ private:
 	GameSession* gameSession_ = nullptr;
 
 	struct BulletRuntime {
-		PrimitiveInstance* primitive = nullptr; // シーンの一覧（GetDynamicPrimitives）内の生ポインタ
-		Vector3 velocity{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::PrimitiveInstance* primitive = nullptr; // シーンの一覧（GetDynamicPrimitives）内の生ポインタ
+		ArcanaEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f };
 		float speed = 0.0f;
 		float remainingLifetime = 0.0f;
-		Vector3 originPos{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 originPos{ 0.0f, 0.0f, 0.0f };
 		float baseColliderRadius = 0.0f;
 		float colliderGrowthPerMeter = 0.0f;
-		IImGuiEditable* homingTarget = nullptr;
+		ArcanaEngine::IImGuiEditable* homingTarget = nullptr;
 		float homingStrength = 0.0f;
 		float maxTravelDistance = 0.0f;
 		bool        penetrate = false;
@@ -507,20 +510,20 @@ private:
 		int         hitDamage = 0;   // 1 回当たったときのダメージ（攻撃力 × プレハブの倍率。発射時に確定）
 		// 貫通弾の多段ヒット用クールタイム。キーはダメージの持ち主（Gameplay::DamageRootOf）なので、
 		// ボスの腕→本体と通り抜けても本体に入るのはクールタイムにつき 1 回
-		std::unordered_map<IImGuiEditable*, float> hitCooldowns;
+		std::unordered_map<ArcanaEngine::IImGuiEditable*, float> hitCooldowns;
 		bool        hasHit = false; // 通常弾：最初の 1 体に当たった（同じフレームに重なった別の判定には入れない）
 		uint64_t    trailEffectHandle = 0;
 		bool        useSpanAxis = false;              // 飛ぶ刃：ローカル Y＝進む向き・ローカル X＝spanAxis で回す
-		Vector3     spanAxis{ 1.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3     spanAxis{ 1.0f, 0.0f, 0.0f };
 	};
 	// 弾の一覧。キーは弾の見た目のプリミティブ（弾の実体そのもの）。
 	// 当たったときの処理・必殺技・破棄はどれも「このプリミティブの弾」を引くので O(1) で引ける表にする。
 	// 並び順はどこも使わないので順序付きの std::map ではなく unordered_map
-	std::unordered_map<PrimitiveInstance*, BulletRuntime> bullets_;
+	std::unordered_map<ArcanaEngine::PrimitiveInstance*, BulletRuntime> bullets_;
 	/// <summary>プリミティブから弾を引く（中身を読むので、生きていると分かっている弾にだけ使う）</summary>
 	/// <param name="primitive">弾の見た目のプリミティブ</param>
 	/// <returns>弾の状態。弾でなければ nullptr</returns>
-	BulletRuntime* FindBullet(PrimitiveInstance* primitive);
+	BulletRuntime* FindBullet(ArcanaEngine::PrimitiveInstance* primitive);
 	/// <summary>動的なプリミティブ・モデル・アニメモデルを全部回す（この .cpp の当たり判定で使う）</summary>
 	/// <param name="fn">(IImGuiEditable* 持ち主, const Vector3& 位置) を受ける関数</param>
 	template <class Fn>
@@ -534,17 +537,17 @@ private:
 	/// <param name="homingTarget">追う相手（無ければ null）</param>
 	/// <param name="homingStrength">追う強さ</param>
 	/// <returns>弾の状態</returns>
-	BulletRuntime MakeBulletRuntime(PrimitiveInstance* spawned, const Vector3& velocity, float speed, float lifetime,
-		const Vector3& origin, IImGuiEditable* homingTarget, float homingStrength) const;
+	BulletRuntime MakeBulletRuntime(ArcanaEngine::PrimitiveInstance* spawned, const ArcanaEngine::Vector3& velocity, float speed, float lifetime,
+		const ArcanaEngine::Vector3& origin, ArcanaEngine::IImGuiEditable* homingTarget, float homingStrength) const;
 	/// <summary>弾を一覧に入れる。プレハブに trail があれば撃った位置から再生する</summary>
 	/// <param name="br">弾の状態</param>
 	/// <param name="trailEuler">尾の向き（null なら向きを付けない）</param>
-	void RegisterBullet(BulletRuntime&& br, const Vector3* trailEuler);
+	void RegisterBullet(BulletRuntime&& br, const ArcanaEngine::Vector3* trailEuler);
 
 	struct MeleeRuntime {
-		PrimitiveInstance* primitive = nullptr;
-		IImGuiEditable* owner = nullptr;
-		Vector3 worldOffset{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::PrimitiveInstance* primitive = nullptr;
+		ArcanaEngine::IImGuiEditable* owner = nullptr;
+		ArcanaEngine::Vector3 worldOffset{ 0.0f, 0.0f, 0.0f };
 		float remainingLifetime = 0.0f;
 		float elapsed = 0.0f;
 		float cleanWindow = 0.08f;
@@ -554,13 +557,13 @@ private:
 		bool        swingEffectLoop = false;  // 振りエフェクトが繰り返す物か（判定の寿命で止めるのは繰り返す物だけ）
 		std::string prefabName;  // どの近接（弱/強）かを派生シーンが見分けるため
 		// この判定で既に当てた相手。キーはダメージの持ち主なので、ボスの腕と本体に同時に触れても 1 回
-		std::unordered_set<IImGuiEditable*> hitTargets;
+		std::unordered_set<ArcanaEngine::IImGuiEditable*> hitTargets;
 		// 同じ相手にもう一度当たれるまでの時間 [秒]（0 以下なら hitTargets で 1 回だけ）と、相手ごとの残り
 		float rehitInterval = 0.0f;
-		std::unordered_map<IImGuiEditable*, float> rehitTimers;
+		std::unordered_map<ArcanaEngine::IImGuiEditable*, float> rehitTimers;
 		// 多段の同じ相手に当たった回数と上限（0 で上限なし）
 		int maxHits = 0;
-		std::unordered_map<IImGuiEditable*, int> hitCounts;
+		std::unordered_map<ArcanaEngine::IImGuiEditable*, int> hitCounts;
 		// 外殻に弾かれた火花をもう出したか（1 回の判定で 1 回だけ出す）
 		bool guardSparked = false;
 		// 判定を刃に付けるか（付けるなら UpdateMelees が毎フレーム刃のカプセルに合わせる）
@@ -575,7 +578,7 @@ private:
 	std::vector<MeleeRuntime> melees_;
 
 	struct MovingEnemy {
-		IImGuiEditable* entity = nullptr;
+		ArcanaEngine::IImGuiEditable* entity = nullptr;
 		SplineCurveActor* spline = nullptr;
 		float t = 0.0f;
 		float speed = 0.1f;
@@ -590,8 +593,8 @@ private:
 
 	// 敵弾の偏差射撃（UpdateEnemyControllers が毎フレームのカメラ/プレイヤー位置差から速度を出す）
 	float   enemyShotLeadRate_ = 0.35f;
-	Vector3 prevAimPlayerPos_{ 0.0f, 0.0f, 0.0f };
-	Vector3 prevAimCameraPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 prevAimPlayerPos_{ 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 prevAimCameraPos_{ 0.0f, 0.0f, 0.0f };
 	bool    hasPrevAimSample_ = false;
 	// イテレータ無効化防止：UpdateEnemyControllers 中の RegisterEnemyController はここに溜まり、
 	// ループ終了後に enemyControllers_ にマージされる。

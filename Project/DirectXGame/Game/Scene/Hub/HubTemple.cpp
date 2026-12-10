@@ -19,6 +19,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 反射の遠クリップ（ドームの頂点まで約 45m、斜めでも足りる長さ）[m]
 	constexpr float kReflectionFarClip = 100.0f;

@@ -2,6 +2,9 @@
 #include "imgui.h"
 #include "Easing.h"
 #include <random>
+
+namespace ArcanaEngine {
+
 namespace {
 	// 初期位置で原点から手前（-Z）へ下がる距離 [m]
 	constexpr float kDefaultBackDistance = 10.0f;
@@ -87,3 +90,5 @@ void Camera::Update()
 
 	viewProjectionMatrix_ = Multiply(viewMatrix_, projectionMatrix_);
 }
+
+} // namespace ArcanaEngine

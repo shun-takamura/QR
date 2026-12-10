@@ -11,6 +11,10 @@
 #include "ITimeScaleProvider.h"
 #include "Vector3.h"
 
+struct ID3D12GraphicsCommandList;
+
+namespace ArcanaEngine {
+
 // 前方宣言
 class SpriteManager;
 class Object3DManager;
@@ -57,7 +61,7 @@ public:
 	/// PostEffect 適用後に最終 RT へ直接重ねるオーバーレイ描画。デフォルトは no-op。
 	/// </summary>
 	/// <param name="commandList">最終 RT が設定済みのコマンドリスト</param>
-	virtual void DrawAfterPostEffect(struct ID3D12GraphicsCommandList* commandList) {}
+	virtual void DrawAfterPostEffect(ID3D12GraphicsCommandList* commandList) {}
 
 	/// <summary>
 	/// UI パス：PostEffect と DrawAfterPostEffect の後に、最終 RT へ UI（スプライト・文字）を描く。デフォルトは no-op。
@@ -212,7 +216,7 @@ public:
 	/// どちらも無ければ何もしない
 	/// </summary>
 	/// <param name="commandList">ID マスク RT が設定済みのコマンドリスト（今は使っていない）</param>
-	void RunIdPass(struct ID3D12GraphicsCommandList* commandList);
+	void RunIdPass(ID3D12GraphicsCommandList* commandList);
 	/// <summary>
 	/// シーンがメンバで直接持つ物（コンテナ外。タイトルの扉など）に ID パスへ描く物があるか。
 	/// true の間はハイライトが空でも ID パスが走る
@@ -590,3 +594,5 @@ private:
 		float farClip = 0.0f;
 	} sceneCameraSnapshot_{};
 };
+
+} // namespace ArcanaEngine

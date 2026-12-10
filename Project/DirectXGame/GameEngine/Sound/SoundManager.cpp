@@ -2,6 +2,8 @@
 #include "Camera.h"
 #include <cassert>
 
+namespace ArcanaEngine {
+
 namespace {
     // ステレオのチャンネル数
     constexpr UINT32 kStereoChannelCount = 2;
@@ -347,3 +349,5 @@ void SoundManager::Apply3DDSP(SoundEmitter3D& emitter3d)
     filterParams.OneOverQ = 1.0f;
     emitter3d.sourceVoice->SetFilterParameters(&filterParams);
 }
+
+} // namespace ArcanaEngine

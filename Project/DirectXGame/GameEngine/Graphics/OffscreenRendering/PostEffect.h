@@ -30,6 +30,8 @@
 #include "MonochromeEffect.h"
 #include "Matrix4x4.h"
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class DirectXCore;
 class SRVManager;
@@ -330,3 +332,5 @@ private:
 	uint32_t width_ = 0;
 	uint32_t height_ = 0;
 };
+
+} // namespace ArcanaEngine

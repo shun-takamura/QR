@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 真上/真下の反転を防ぐ pitch の上限（±89°）
 	constexpr float kPitchLimit = 1.5533431f; // 89 * pi / 180

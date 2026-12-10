@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <cmath>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 弾ける向きの上向き成分の最小（上半分の球の中でばらつかせる）
 	constexpr float kPopUpMin = 0.2f;

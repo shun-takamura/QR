@@ -3,6 +3,8 @@
 #include "Object3DInstance.h"
 #include "MathUtility.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// tools/BlenderPipeline/rig_hub_mech.py で書き出して cook したもの
 	constexpr const char* kModelDir = "Resources/Models/HubMech/Export";

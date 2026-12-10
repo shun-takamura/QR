@@ -2,6 +2,8 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 // 最大ライト数
 static const uint32_t kMaxSpotLights = 8;
 
@@ -23,3 +25,5 @@ struct SpotLightGroup {
     uint32_t activeCount;    // 有効なライトの数
     float padding[3];        // 16バイトアライメント
 };
+
+} // namespace ArcanaEngine

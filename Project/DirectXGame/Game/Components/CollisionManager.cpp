@@ -11,6 +11,8 @@
 
 #include <algorithm>
 
+using namespace ArcanaEngine;
+
 using CollisionGeometry::WorldData;
 
 namespace {

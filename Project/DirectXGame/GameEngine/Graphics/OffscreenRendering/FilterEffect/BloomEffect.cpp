@@ -9,6 +9,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
 	// 縮小段のクリア色の要素数（RGBA）
 	constexpr int kClearColorComponentCount = 4;
@@ -237,3 +240,5 @@ void BloomEffect::Finalize()
 	rootSignature_.Reset();
 	BaseFilterEffect::Finalize();
 }
+
+} // namespace ArcanaEngine

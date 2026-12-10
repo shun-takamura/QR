@@ -9,12 +9,15 @@
 #include <utility>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class EffectPrimitiveRenderer;
 class IImGuiEditable;
-class ISpecialMoveHost;
 class JsonValue;
 class LightningRuntime;
+} // namespace ArcanaEngine
+
+class ISpecialMoveHost;
 
 /// <summary>
 /// 必殺技 Storm Lock（範囲・多段・殲滅型）。
@@ -30,7 +33,7 @@ public:
 	/// <summary>シーンへの窓口とカメラを受け取る</summary>
 	/// <param name="host">シーンへの窓口</param>
 	/// <param name="camera">演出で動かすカメラ</param>
-	void Initialize(ISpecialMoveHost* host, Camera* camera);
+	void Initialize(ISpecialMoveHost* host, ArcanaEngine::Camera* camera);
 	/// <summary>再生中のエフェクトを止め、描画物を解放する</summary>
 	void Finalize();
 
@@ -60,10 +63,10 @@ public:
 
 	/// <summary>調整値を JSON から読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -81,39 +84,39 @@ private:
 
 	// GPU が前フレームのコマンドを実行中に解放しないよう、数フレーム持ってから捨てる
 	struct TrashEntry {
-		std::unique_ptr<EffectPrimitiveRenderer> renderer;
-		std::unique_ptr<LightningRuntime> lightning;
+		std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> renderer;
+		std::unique_ptr<ArcanaEngine::LightningRuntime> lightning;
 		int framesLeft = 4;
 	};
 	// ロックオン中の 1 対象
 	struct LockonTarget {
-		IImGuiEditable* entity = nullptr;        // 敵本体 or 敵弾
+		ArcanaEngine::IImGuiEditable* entity = nullptr;        // 敵本体 or 敵弾
 		bool  isBullet = false;                  // 敵弾か（false=敵本体）
 		int   patternIndex = 0;                  // 0=A(真上/左下/右下), 1=B(真下/右上/左上)
 		float startTime = 0.0f;                  // Lockon 経過秒（このターゲットのロック開始時刻）
 		float radius = 0.5f;                     // 敵 collider 半径
 		bool  visualsCreated = false;            // 線・リング・キューブ生成済みか
-		std::unique_ptr<EffectPrimitiveRenderer> lines[3];
-		std::unique_ptr<EffectPrimitiveRenderer> ring;
-		std::unique_ptr<EffectPrimitiveRenderer> cube;
+		std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> lines[3];
+		std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> ring;
+		std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> cube;
 	};
 	// チャージ電撃（複数本がプレイヤー周囲の楕円表面で短い弧を描く）
 	struct ChargeBolt {
-		std::unique_ptr<LightningRuntime> rt;
+		std::unique_ptr<ArcanaEngine::LightningRuntime> rt;
 		float nextRegenTime = 0.0f;  // 次に角度を再ランダム化する時刻（Lockon 経過秒）
 		float angleBase = 0.0f;      // 現在の基準角度（ラジアン）
 	};
 	// 発射の雷（対象を拘束してダメージティックで削る）
 	struct FireBolt {
-		std::unique_ptr<LightningRuntime> rt;
-		IImGuiEditable* entity = nullptr;      // 対象（敵本体 or 敵弾）
+		std::unique_ptr<ArcanaEngine::LightningRuntime> rt;
+		ArcanaEngine::IImGuiEditable* entity = nullptr;      // 対象（敵本体 or 敵弾）
 		bool   isBullet = false;               // HP を持たない対象（敵弾）か
 		float  elapsed = 0.0f;                 // この対象に当て始めてからの経過秒
 		float  nextTickTime = 0.0f;            // 次のダメージティック時刻（elapsed 基準）
-		Vector3 lastTargetPos{ 0.0f, 0.0f, 0.0f }; // 最後に確認した対象位置（終点用）
+		ArcanaEngine::Vector3 lastTargetPos{ 0.0f, 0.0f, 0.0f }; // 最後に確認した対象位置（終点用）
 		bool   done = false;                   // 終了フラグ（trash へ回収予定）
 	};
-	struct FireQueueItem { IImGuiEditable* entity = nullptr; bool isBullet = false; };
+	struct FireQueueItem { ArcanaEngine::IImGuiEditable* entity = nullptr; bool isBullet = false; };
 
 	/// <summary>Barrier へ入り、バリアの描画物・エフェクト・パーティクル群を用意する</summary>
 	void EnterBarrierPhase();
@@ -124,7 +127,7 @@ private:
 	void UpdateBarrier();
 	/// <summary>回転するワイヤーフレームの球（経線・緯線）を LineRenderer へ積む</summary>
 	/// <param name="center">球の中心（ワールド）</param>
-	void DrawBarrierWireframe(const Vector3& center);
+	void DrawBarrierWireframe(const ArcanaEngine::Vector3& center);
 	/// <summary>光の翼：X 字の方向へ小さいパーティクルを外向きに噴き出す</summary>
 	void UpdateWings();
 	/// <summary>Lockon へ入り、World を止めてロックオンの対象を並べる</summary>
@@ -153,18 +156,18 @@ private:
 	void UpdateEndPhase(float dt);
 	/// <summary>画面に映っている敵弾・敵本体を集める（ロックオンの列挙と Fire 中の新規侵入の検出で共通に使う）</summary>
 	/// <param name="out">対象と、それが敵弾かどうか（second が true で敵弾）を追加する先</param>
-	void CollectScreenTargets(std::vector<std::pair<IImGuiEditable*, bool>>& out);
+	void CollectScreenTargets(std::vector<std::pair<ArcanaEngine::IImGuiEditable*, bool>>& out);
 	/// <summary>描画物を遅延削除の待ち行列へ移す</summary>
 	/// <param name="r">移す描画物（移した後は空になる。空なら何もしない）</param>
-	void TrashRenderer(std::unique_ptr<EffectPrimitiveRenderer>& r);
+	void TrashRenderer(std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer>& r);
 	/// <summary>雷を遅延削除の待ち行列へ移す</summary>
 	/// <param name="rt">移す雷（移した後は空になる。空なら何もしない）</param>
-	void TrashLightning(std::unique_ptr<LightningRuntime>& rt);
+	void TrashLightning(std::unique_ptr<ArcanaEngine::LightningRuntime>& rt);
 	/// <summary>ロックオンの線・リング・キューブをすべて遅延削除へ回す</summary>
 	void TrashLockonVisuals();
 
 	ISpecialMoveHost* host_ = nullptr;
-	Camera* camera_ = nullptr;
+	ArcanaEngine::Camera* camera_ = nullptr;
 	float realDt_ = 0.0f;      // このフレームの実時間（演出の回転・CB 更新用）
 	bool  finished_ = false;   // End の猶予が終わった
 
@@ -174,32 +177,32 @@ private:
 	// ----- Barrier -----
 	float   barrierRadius_   = 2.0f;   // バリア球半径
 	float   barrierDuration_ = 3.0f;   // Barrier の長さ（秒）
-	Vector4 barrierColor_{ 1.0f, 0.8f, 0.3f, 0.10f }; // 薄い金（内膜）
+	ArcanaEngine::Vector4 barrierColor_{ 1.0f, 0.8f, 0.3f, 0.10f }; // 薄い金（内膜）
 	bool    barrierFillOn_ = false;    // 塗りつぶし半透明球を表示するか（既定 OFF、ワイヤ球のみ）
-	std::unique_ptr<EffectPrimitiveRenderer> barrierVis_;
+	std::unique_ptr<ArcanaEngine::EffectPrimitiveRenderer> barrierVis_;
 	// バリア本体エフェクト（エフェクトエディタ製）。名前が空でなく登録済みなら、これを再生して追従。
 	// 再生中はワイヤーフレーム球は描画しない（空 or 未登録ならワイヤー球にフォールバック）。
 	std::string  barrierEffectName_   = "Barrier";
-	EffectHandle barrierEffectHandle_ = kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle barrierEffectHandle_ = ArcanaEngine::kInvalidEffectHandle;
 	// 回転ワイヤーフレーム球（LineRenderer で経線・緯線を描画）。当たり判定の正確な範囲を可視化
 	bool    barrierWireframeOn_   = true;
-	Vector3 barrierWireSpin_{ 0.0f, 0.0f, 0.0f };      // 各軸の累積回転角（rad、内部状態）
-	Vector3 barrierWireSpinSpeed_{ 0.5f, 1.2f, 0.3f }; // 各軸の回転速度（rad/s、実時間）
+	ArcanaEngine::Vector3 barrierWireSpin_{ 0.0f, 0.0f, 0.0f };      // 各軸の累積回転角（rad、内部状態）
+	ArcanaEngine::Vector3 barrierWireSpinSpeed_{ 0.5f, 1.2f, 0.3f }; // 各軸の回転速度（rad/s、実時間）
 	int     barrierWireMeridians_ = 8;      // 経線本数
 	int     barrierWireParallels_ = 5;      // 緯線本数
 	int     barrierWireSegments_  = 24;     // 1円の分割数
-	Vector4 barrierWireColorGold_{ 1.0f, 0.84f, 0.15f, 0.9f }; // 経線=金
-	Vector4 barrierWireColorPink_{ 1.0f, 0.35f, 0.80f, 0.9f }; // 緯線=ピンク
+	ArcanaEngine::Vector4 barrierWireColorGold_{ 1.0f, 0.84f, 0.15f, 0.9f }; // 経線=金
+	ArcanaEngine::Vector4 barrierWireColorPink_{ 1.0f, 0.35f, 0.80f, 0.9f }; // 緯線=ピンク
 	// バリアのパーティクル（GPU パーティクルを球状に連続バースト）。球状ランダムは虫っぽくなるため既定 OFF
 	bool    barrierParticleOn_   = false;
 	float   barrierEmitInterval_ = 0.02f;   // バースト間隔（秒、実時間）
 	int     barrierEmitCount_    = 10;      // 1バーストの粒子数
 	float   barrierParticleLife_ = 0.5f;    // 粒子寿命（秒）
 	float   barrierParticleRadiusScale_ = 1.0f; // 発生半径 = barrierRadius × これ
-	Vector2 barrierParticleScaleMin_{ 0.06f, 0.06f };
-	Vector2 barrierParticleScaleMax_{ 0.16f, 0.16f };
-	Vector4 barrierParticleColor0_{ 0.5f, 0.85f, 1.0f, 1.0f }; // 発生時の色
-	Vector4 barrierParticleColor1_{ 0.2f, 0.5f,  1.0f, 0.0f }; // 寿命末の色（フェード）
+	ArcanaEngine::Vector2 barrierParticleScaleMin_{ 0.06f, 0.06f };
+	ArcanaEngine::Vector2 barrierParticleScaleMax_{ 0.16f, 0.16f };
+	ArcanaEngine::Vector4 barrierParticleColor0_{ 0.5f, 0.85f, 1.0f, 1.0f }; // 発生時の色
+	ArcanaEngine::Vector4 barrierParticleColor1_{ 0.2f, 0.5f,  1.0f, 0.0f }; // 寿命末の色（フェード）
 	float   barrierEmitAccum_  = 0.0f;      // 内部バーストタイマ
 	bool    barrierGroupReady_ = false;     // GPU パーティクルグループ生成済み
 
@@ -219,8 +222,8 @@ private:
 	float lockonRingAppearTime_  = 0.2f;    // リング出現時刻（ロック開始から）
 	float lockonRingFadeoutTime_ = 0.1f;    // ロック完了後リングが消えるまでの時間
 	float chargeDuration_        = 1.5f;    // 全ロック後のチャージ秒
-	Vector4 lockonColor_{ 0.3f, 0.7f, 1.0f, 1.0f }; // 線・リングの青
-	Vector4 cubeColor_  { 1.0f, 0.5f, 0.0f, 0.5f }; // キューブのオレンジ
+	ArcanaEngine::Vector4 lockonColor_{ 0.3f, 0.7f, 1.0f, 1.0f }; // 線・リングの青
+	ArcanaEngine::Vector4 cubeColor_  { 1.0f, 0.5f, 0.0f, 0.5f }; // キューブのオレンジ
 	float lockonLineWidth_     = 0.04f;
 	float lockonRingThickness_ = 0.05f;
 	float lockonTimer_         = 0.0f;  // Lockon 経過秒（ロック演出時刻基準）
@@ -235,7 +238,7 @@ private:
 	// ロック済み + 新規侵入のターゲットを順次サンダーで拘束し、ダメージティックで削る。
 	std::vector<FireBolt> fireBolts_;
 	std::vector<FireQueueItem> fireQueue_;        // 処理待ちターゲット
-	std::unordered_set<IImGuiEditable*> fireProcessed_;  // 既に発射枠へ回した対象（再ロック防止）
+	std::unordered_set<ArcanaEngine::IImGuiEditable*> fireProcessed_;  // 既に発射枠へ回した対象（再ロック防止）
 	float fireLaunchTimer_ = 0.0f;        // 次の発射までの残り秒
 	int   fireSimultaneous_   = 3;        // 同時サンダー本数
 	float fireMinHold_        = 0.5f;     // 最低拘束時間（HP=0 でもこの秒数は当てる）
@@ -243,7 +246,7 @@ private:
 	float fireTickInterval_   = 0.1f;     // ダメージティック間隔
 	int   fireTickDamage_     = 5;        // 1ティックダメージ
 	float fireLaunchInterval_ = 0.1f;     // 次の発射開始間隔
-	Vector4 fireColor_{ 0.5f, 0.8f, 1.0f, 1.0f }; // サンダーの色
+	ArcanaEngine::Vector4 fireColor_{ 0.5f, 0.8f, 1.0f, 1.0f }; // サンダーの色
 	// サンダーの見た目（敵へ飛んでいく感 vs 放電感のバランス調整）
 	float fireGrowTime_       = 0.08f;    // 始点→ターゲットへ伸びる時間（0で即全長）
 	float fireMaxOffsetRatio_ = 0.10f;    // ジグザグの暴れ幅（小=直線的＝飛んでる感）
@@ -261,10 +264,10 @@ private:
 	int     wingBurstCount_  = 6;          // 1アーム・1フレームの粒子数（量）
 	float   wingJitter_      = 1.0f;       // 速度ゆらぎ
 	float   wingEmitRadius_  = 0.1f;       // 発生位置の散らばり（中心付近）
-	Vector2 wingScaleMin_{ 0.04f, 0.04f };
-	Vector2 wingScaleMax_{ 0.10f, 0.10f };
-	Vector4 wingColorInner_{ 1.0f, 0.85f, 0.20f, 1.0f }; // 金（発生時）
-	Vector4 wingColorOuter_{ 1.0f, 0.40f, 0.85f, 0.0f };  // ピンク（寿命末でフェード）
+	ArcanaEngine::Vector2 wingScaleMin_{ 0.04f, 0.04f };
+	ArcanaEngine::Vector2 wingScaleMax_{ 0.10f, 0.10f };
+	ArcanaEngine::Vector4 wingColorInner_{ 1.0f, 0.85f, 0.20f, 1.0f }; // 金（発生時）
+	ArcanaEngine::Vector4 wingColorOuter_{ 1.0f, 0.40f, 0.85f, 0.0f };  // ピンク（寿命末でフェード）
 
 	// ----- End（終了猶予）-----
 	float endDuration_ = 1.0f;            // Fire 終了からバリア消失までの猶予秒

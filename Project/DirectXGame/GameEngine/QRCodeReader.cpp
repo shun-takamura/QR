@@ -5,6 +5,8 @@ extern "C" {
 #include "quirc.h"
 }
 
+namespace ArcanaEngine {
+
 namespace {
     // RGBA の 1 画素の大きさ [byte]
     constexpr uint32_t kBytesPerPixel = 4;
@@ -121,3 +123,5 @@ void QRCodeReader::OnImGui()
 
 #endif // USE_IMGUI
 }
+
+} // namespace ArcanaEngine

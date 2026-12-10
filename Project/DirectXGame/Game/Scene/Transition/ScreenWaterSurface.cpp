@@ -12,6 +12,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 波を解く範囲の一辺の下限（画面の幅の何倍か）
 	constexpr float kMinSimSize = 0.1f;

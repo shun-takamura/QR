@@ -50,7 +50,7 @@ static_assert(std::size(kActionNames) == static_cast<std::size_t>(Action::Count)
 /// <param name="a">アクション</param>
 /// <returns>アクション名。範囲外なら空文字列</returns>
 inline std::string_view GetActionName(Action a) {
-	return EnumNameTable::ToName(kActionNames, a);
+	return ArcanaEngine::EnumNameTable::ToName(kActionNames, a);
 }
 
 /// <summary>
@@ -59,5 +59,5 @@ inline std::string_view GetActionName(Action a) {
 /// <param name="name">アクション名</param>
 /// <returns>アクション。当たらなければ Action::Count</returns>
 inline Action ActionFromName(std::string_view name) {
-	return EnumNameTable::FromName(kActionNames, name, Action::Count);
+	return ArcanaEngine::EnumNameTable::FromName(kActionNames, name, Action::Count);
 }

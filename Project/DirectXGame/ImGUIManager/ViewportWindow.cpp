@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <cmath>
 
+namespace ArcanaEngine {
+
 namespace {
     // ドロップ配置時のグリッドスナップ刻み（0.5）
     constexpr float kPlacementSnapStep = 0.5f;
@@ -202,3 +204,5 @@ void ViewportWindow::OnDraw() {
         ImGui::EndDragDropTarget();
     }
 }
+
+} // namespace ArcanaEngine

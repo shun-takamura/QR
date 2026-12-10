@@ -1,6 +1,8 @@
 #pragma once
 #include <string>
 
+namespace ArcanaEngine {
+
 class ConvertStringClass{
 public:
 
@@ -15,3 +17,4 @@ public:
 	std::string ConvertString(const std::wstring& str);
 };
 
+} // namespace ArcanaEngine

@@ -9,6 +9,8 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 class RippleSimulation;
@@ -414,3 +416,5 @@ private:
 	float debugAmbientTarget_ = 1.0f;
 	float debugAmbientBlend_ = 1.0f;
 };
+
+} // namespace ArcanaEngine

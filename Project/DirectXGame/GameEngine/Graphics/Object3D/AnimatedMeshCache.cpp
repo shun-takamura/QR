@@ -10,6 +10,8 @@
 #include <cstring>
 #include <filesystem>
 
+namespace ArcanaEngine {
+
 // =====================================================================
 // .mesh / .skel / .mat / .anim の読み込み（Cooker v2 形式。AnimatedModelInstance::LoadModelV2 から移した）
 // =====================================================================
@@ -456,3 +458,5 @@ void AnimatedMeshCache::FinishGPU(AnimatedMeshData& data, DirectXCore* dxCore)
     barrier.Transition.StateAfter  = D3D12_RESOURCE_STATE_INDEX_BUFFER;
     dxCore->GetCommandList()->ResourceBarrier(1, &barrier);
 }
+
+} // namespace ArcanaEngine

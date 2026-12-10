@@ -19,6 +19,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// デバッグの Burn ボタンで焼け落ちる長さ [秒]
 	constexpr float kDebugBurnDuration = 1.6f;

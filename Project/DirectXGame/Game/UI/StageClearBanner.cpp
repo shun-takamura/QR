@@ -16,6 +16,8 @@
 #include "imgui.h"
 #endif
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 帯の色（濃い紺）
 	constexpr float kBandColorRed = 0.02f;

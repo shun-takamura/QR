@@ -10,7 +10,9 @@
 #include <random>
 #include <vector>
 
+namespace ArcanaEngine {
 class SpriteInstance;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 羽根の飛翔（リトライ → ステージ）。15_SceneTransition.md T4。着水（FeatherLandTransition）と対。
@@ -40,7 +42,7 @@ public:
 		float fovY = 0.9f;
 
 		// 風（画面の右下から左上へ）
-		Vector2 windDirection = { -1.0f, 0.75f }; // 画面の向き（x = 右、y = 上）
+		ArcanaEngine::Vector2 windDirection = { -1.0f, 0.75f }; // 画面の向き（x = 右、y = 上）
 		float windSpeedMin = 3.0f;        // 羽根の飛ぶ速さ（毎秒）
 		float windSpeedMax = 5.5f;
 		float turbulence = 0.8f;          // 風に直交する向きの揺れ（毎秒）
@@ -61,7 +63,7 @@ public:
 		float burstOffsetX = 0.3f;        // 一緒に舞い上がる羽根を出す所を、よみがえった一枚から左右へずらす量（画面の幅に対する割合。正で右）
 
 		// よみがえる一枚
-		Vector2 originUV = { 0.7f, 0.7f }; // よみがえる画面の位置（UV、右下寄り）
+		ArcanaEngine::Vector2 originUV = { 0.7f, 0.7f }; // よみがえる画面の位置（UV、右下寄り）
 		float heroDepth = 4.0f;           // 奥行き
 		float heroSize = 0.9f;            // 長さ
 		float heroLiftAcceleration = 7.0f;// 飛び立つ加速（毎秒毎秒）
@@ -140,10 +142,10 @@ public:
 
 	/// <summary>調整値を JSON から読む（Resources/Json/Tuning/Transition.json の GetName() の欄）</summary>
 	/// <param name="json">このトランジションの欄</param>
-	void LoadTuning(const JsonValue& json) override;
+	void LoadTuning(const ArcanaEngine::JsonValue& json) override;
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="json">書き込み先（このトランジションの欄）</param>
-	void SaveTuning(JsonValue& json) const override;
+	void SaveTuning(ArcanaEngine::JsonValue& json) const override;
 
 protected:
 	/// <summary>羽根と水面を最初に戻し、よみがえる一枚を用意する</summary>
@@ -166,9 +168,9 @@ protected:
 private:
 	// 風に乗って飛ぶ羽根1枚
 	struct FlyingFeather {
-		Vector3 position;
-		Vector3 velocity;
-		Vector3 spin;            // 各軸の回る速さ
+		ArcanaEngine::Vector3 position;
+		ArcanaEngine::Vector3 velocity;
+		ArcanaEngine::Vector3 spin;            // 各軸の回る速さ
 		float turbulencePhase;
 		float flutterPhase;
 		float baseBend;
@@ -208,7 +210,7 @@ private:
 	float GapFill() const;
 	/// <summary>画面の向きの風を返す</summary>
 	/// <returns>正規化済みの向き（z = 0）。調整値がほぼ 0 なら左上向きの既定</returns>
-	Vector3 WindDirection() const;
+	ArcanaEngine::Vector3 WindDirection() const;
 	/// <summary>カメラからの距離 depth の所で、画面の中心から上端までの高さを求める</summary>
 	/// <param name="depth">カメラからの距離</param>
 	/// <returns>高さ（ワールドの長さ）</returns>
@@ -217,7 +219,7 @@ private:
 	/// <param name="uv">画面 UV</param>
 	/// <param name="depth">奥行き</param>
 	/// <returns>ワールドの位置</returns>
-	Vector3 ScreenToWorld(Vector2 uv, float depth) const;
+	ArcanaEngine::Vector3 ScreenToWorld(ArcanaEngine::Vector2 uv, float depth) const;
 
 	FeatherRenderer renderer_;
 	ScreenWaterSurface water_;
@@ -227,7 +229,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> ripplePipelineState_;
 	Microsoft::WRL::ComPtr<ID3D12Resource> rippleParamsResource_;
 	RippleParamsForGPU* rippleParamsData_ = nullptr;
-	std::unique_ptr<SpriteInstance> whiteSprite_;
+	std::unique_ptr<ArcanaEngine::SpriteInstance> whiteSprite_;
 
 	std::vector<FlyingFeather> flying_;
 	FlyingFeather hero_{};

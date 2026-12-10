@@ -19,6 +19,8 @@
 #include <unordered_set>
 #include <objbase.h>
 
+namespace ArcanaEngine {
+
 namespace {
 	// メインスレッドで GPU フェーズに使ってよい 1 フレームの時間（最低 1 件は進める）
 	constexpr double kGpuBudgetMs = 3.0;
@@ -565,3 +567,5 @@ bool ScenePreloader::SaveManifest(const std::string& path, const std::string& sc
 	std::filesystem::create_directories(kManifestDir, ec);
 	return JsonWriter::WriteFile(path, root);
 }
+
+} // namespace ArcanaEngine

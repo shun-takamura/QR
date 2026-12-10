@@ -5,9 +5,12 @@
 #include <vector>
 #include <wrl/client.h>
 
+struct ID3D12Resource;
+
+namespace ArcanaEngine {
+
 class AssetHandle;
 class DirectXCore;
-struct ID3D12Resource;
 struct ModelData;
 struct RenderSubmesh;
 
@@ -91,3 +94,5 @@ namespace MeshAssetReader {
 	/// <returns>ハイトマップのパス。開けない・v4 未満なら空文字</returns>
 	std::string ReadMatHeightMapPath(const std::string& matPath);
 }
+
+} // namespace ArcanaEngine

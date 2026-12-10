@@ -12,6 +12,8 @@
 #include <cstring>
 #include <cassert>
 
+namespace ArcanaEngine {
+
 namespace {
     /// <summary>
     /// DStorage 経路では palette / IBM を .skel 順にして影響度バッファ (.mesh の skin
@@ -258,3 +260,5 @@ void UpdateSkinCluster(SkinCluster& skinCluster, const Skeleton& skeleton)
             Transpose(Inverse(skinCluster.mappedPalette[i].skeletonSpaceMatrix));
     }
 }
+
+} // namespace ArcanaEngine

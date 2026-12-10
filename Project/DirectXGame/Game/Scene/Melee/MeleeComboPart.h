@@ -6,7 +6,9 @@
 #include <utility>
 #include <vector>
 
+namespace ArcanaEngine {
 class InputActionMap;
+} // namespace ArcanaEngine
 
 /// <summary>近接のボタン（B=近接弱 MeleeWeak / Y=近接強 MeleeStrong）</summary>
 enum class MeleeButton {
@@ -154,7 +156,7 @@ public:
 	/// <param name="actions">アクションの入力（nullptr なら入力なし）</param>
 	/// <param name="dt">経過時間 [秒]（自機の時間）</param>
 	/// <param name="acceptInput">新しい入力を受け付けるか（分身カウンターの派生中は false）</param>
-	void Update(const InputActionMap* actions, float dt, bool acceptInput);
+	void Update(const ArcanaEngine::InputActionMap* actions, float dt, bool acceptInput);
 	/// <summary>入力を通さずに指定の段を出す（分身カウンターの自動連撃用）</summary>
 	/// <param name="button">ボタン</param>
 	/// <param name="stage">段（1〜kMaxStage）</param>
@@ -240,10 +242,10 @@ public:
 	float GetBuffJustWindowAdd() const { return buffLevel_ > 0 ? buffLevels_[static_cast<size_t>(buffLevel_ - 1)].justWindowAdd : 0.0f; }
 	/// <summary>強化中のビームの刃の面の色</summary>
 	/// <returns>色（HDR 可）</returns>
-	const Vector3& GetBuffBladeCoreColor() const { return buffBladeCoreColor_; }
+	const ArcanaEngine::Vector3& GetBuffBladeCoreColor() const { return buffBladeCoreColor_; }
 	/// <summary>強化中のビームの刃の縁の色</summary>
 	/// <returns>色（HDR 可）</returns>
-	const Vector3& GetBuffBladeEdgeColor() const { return buffBladeEdgeColor_; }
+	const ArcanaEngine::Vector3& GetBuffBladeEdgeColor() const { return buffBladeEdgeColor_; }
 
 	/// <summary>調整値を JSON から読む</summary>
 	/// <returns>読めたら true（ファイルが無ければ既定値のまま false）</returns>
@@ -287,7 +289,7 @@ private:
 	/// <param name="stage">いまの段</param>
 	/// <param name="route">ここまで押した順番</param>
 	/// <returns>溜めの種類</returns>
-	static ChargeKind ChordChargeKind(const InputActionMap* actions, int stage, const std::string& route);
+	static ChargeKind ChordChargeKind(const ArcanaEngine::InputActionMap* actions, int stage, const std::string& route);
 	/// <summary>大技の溜めに入った時に銃のチャージを使い、回転斬りがもう一度当たれるまでの間隔を決める</summary>
 	void TakeBurstGunCharge();
 	/// <summary>その種類の溜めに今入れるか（単独＝強化は、最後の段階の強化中と切れた後の待ちの間は入れない）</summary>
@@ -308,7 +310,7 @@ private:
 	/// <summary>溜めを進める（段階を上げ、離したか最後の段階に着いたら放つ）</summary>
 	/// <param name="actions">アクションの入力</param>
 	/// <param name="dt">経過時間 [秒]</param>
-	void UpdateCharge(const InputActionMap* actions, float dt);
+	void UpdateCharge(const ArcanaEngine::InputActionMap* actions, float dt);
 	/// <summary>先行入力を空にする</summary>
 	void ClearBuffer();
 
@@ -390,8 +392,8 @@ private:
 	std::array<MeleeBuffLevel, MeleeChargeSet::kLevelCount> buffLevels_{}; // 段階 1〜3（調整値）
 	float buffLockout_     = 0.0f; // 切れた後に単独の溜めに入れない時間 [秒]（調整値）
 	float buffReleaseLock_ = 0.0f; // かける時のクリップの間、他の行動を禁止する時間 [秒]（調整値）
-	Vector3 buffBladeCoreColor_{}; // 強化中の刃の面の色（調整値。いつもの色は武器の bladeLook）
-	Vector3 buffBladeEdgeColor_{}; // 強化中の刃の縁の色（調整値）
+	ArcanaEngine::Vector3 buffBladeCoreColor_{}; // 強化中の刃の面の色（調整値。いつもの色は武器の bladeLook）
+	ArcanaEngine::Vector3 buffBladeEdgeColor_{}; // 強化中の刃の縁の色（調整値）
 	int   buffLevel_       = 0;    // 0＝強化なし
 	float buffTimer_       = 0.0f; // 強化の残り [秒]
 	float buffLockoutTimer_ = 0.0f; // 切れた後の待ちの残り [秒]

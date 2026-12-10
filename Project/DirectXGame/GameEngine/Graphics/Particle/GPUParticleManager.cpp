@@ -16,6 +16,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
     // グラデーションを有効にするのに要るキーの数の下限（これ未満は start/end の 2 色補間）
     constexpr uint32_t kMinGradientKeys = 2;
 
@@ -1451,3 +1454,5 @@ void GPUParticleManager::CreateMaterial()
     TextureManager::GetInstance()->LoadTexture(DefaultTextures::kWhite);
     whiteSrvIndex_ = TextureManager::GetInstance()->GetSrvIndex(DefaultTextures::kWhite);
 }
+
+} // namespace ArcanaEngine

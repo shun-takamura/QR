@@ -24,25 +24,25 @@ public:
 	/// <param name="ctx">敵の入力（時刻・射撃間隔・画面内判定）</param>
 	/// <param name="allowed">今の回の予兆を出してよいか（出現中・抱え直し中など、コマンド固有の止める条件）。false の間はその回を取っておく</param>
 	/// <returns>このフレームに撃つなら true</returns>
-	bool Update(IImGuiEditable* entity, const EnemyContext& ctx, bool allowed) {
+	bool Update(ArcanaEngine::IImGuiEditable* entity, const EnemyContext& ctx, bool allowed) {
 		if (!entity || ctx.shootIntervalSec <= 0.0f) {
 			return false;
 		}
-		const Vector3* pos = entity->GetEditableTranslate();
+		const ArcanaEngine::Vector3* pos = entity->GetEditableTranslate();
 		if (!pos) {
 			return false;
 		}
 		if (!initialized_) {
 			Setup(entity);
 		}
-		EffectManager* em = EffectManager::GetInstance();
+		ArcanaEngine::EffectManager* em = ArcanaEngine::EffectManager::GetInstance();
 
 		// 予兆を敵に付いて行かせる（敵の前方へ出した所）
-		if (handle_ != kInvalidEffectHandle && em) {
+		if (handle_ != ArcanaEngine::kInvalidEffectHandle && em) {
 			if (em->IsAlive(handle_)) {
 				em->SetPosition(handle_, NoticePosition(entity, *pos));
 			} else {
-				handle_ = kInvalidEffectHandle;
+				handle_ = ArcanaEngine::kInvalidEffectHandle;
 			}
 		}
 
@@ -71,7 +71,7 @@ public:
 			} else {
 				pendingFireSec_ = secSinceSpawn + lead;
 				if (em && !effectName_.empty()) {
-					if (handle_ != kInvalidEffectHandle) {
+					if (handle_ != ArcanaEngine::kInvalidEffectHandle) {
 						em->Stop(handle_);
 					}
 					handle_ = em->Play(effectName_, NoticePosition(entity, *pos));
@@ -84,11 +84,11 @@ public:
 	/// <summary>出している予兆を消し、撃つ予定の回も取りやめる（コマンドが終わる時・逃げ出す時）</summary>
 	void Cancel() {
 		pendingFireSec_ = -1.0f;
-		if (handle_ != kInvalidEffectHandle) {
-			if (EffectManager* em = EffectManager::GetInstance()) {
+		if (handle_ != ArcanaEngine::kInvalidEffectHandle) {
+			if (ArcanaEngine::EffectManager* em = ArcanaEngine::EffectManager::GetInstance()) {
 				em->Stop(handle_);
 			}
-			handle_ = kInvalidEffectHandle;
+			handle_ = ArcanaEngine::kInvalidEffectHandle;
 		}
 	}
 
@@ -105,20 +105,20 @@ private:
 	float        lead_           = 0.0f;              // 予兆の長さ [秒]
 	int          lastNoticeIdx_  = -1;                // 最後に予兆を出した回
 	float        pendingFireSec_ = -1.0f;             // 予兆を出した回を撃つ時刻（出現からの秒。負なら無し）
-	EffectHandle handle_         = kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle handle_         = ArcanaEngine::kInvalidEffectHandle;
 
 	/// <summary>予兆を出す位置：敵の前方（rotate の +Z。自機の方を向いている敵なら自機の方）へ当たり判定の半径＋余裕だけ出した所</summary>
 	/// <param name="entity">撃つ敵</param>
 	/// <param name="pos">敵の位置</param>
 	/// <returns>予兆の位置（ワールド）</returns>
-	static Vector3 NoticePosition(IImGuiEditable* entity, const Vector3& pos) {
-		const Vector3* rot = entity->GetEditableRotate();
+	static ArcanaEngine::Vector3 NoticePosition(ArcanaEngine::IImGuiEditable* entity, const ArcanaEngine::Vector3& pos) {
+		const ArcanaEngine::Vector3* rot = entity->GetEditableRotate();
 		if (!rot) {
 			return pos;
 		}
 		// rotate = {pitch, yaw, roll} の前方（GameScene のビルボードの向きの作り方と同じ。roll は前方を変えない）
 		const float cosPitch = std::cos(rot->x);
-		const Vector3 forward{
+		const ArcanaEngine::Vector3 forward{
 			std::sin(rot->y) * cosPitch,
 			-std::sin(rot->x),
 			std::cos(rot->y) * cosPitch };
@@ -128,15 +128,15 @@ private:
 
 	/// <summary>プレハブの "notice" スロットから予兆のエフェクトとその長さを引く</summary>
 	/// <param name="entity">撃つ敵</param>
-	void Setup(IImGuiEditable* entity) {
+	void Setup(ArcanaEngine::IImGuiEditable* entity) {
 		initialized_ = true;
 		effectName_ = Gameplay::Of(entity).FindEffect(kNoticeSlot);
 		lead_ = 0.0f;
 		if (effectName_.empty()) {
 			return;
 		}
-		if (const EffectManager* em = EffectManager::GetInstance()) {
-			if (const EffectDef* def = em->FindDef(effectName_)) {
+		if (const ArcanaEngine::EffectManager* em = ArcanaEngine::EffectManager::GetInstance()) {
+			if (const ArcanaEngine::EffectDef* def = em->FindDef(effectName_)) {
 				lead_ = def->totalDuration;
 			}
 		}

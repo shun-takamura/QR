@@ -3,6 +3,8 @@
 #include "TextRenderer.h"
 #include "Json/JsonTuningIO.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// デモモードの待ち時間などの設定
 	constexpr const char* kSettingsPath = "Resources/Json/Tuning/AttractMode.json";

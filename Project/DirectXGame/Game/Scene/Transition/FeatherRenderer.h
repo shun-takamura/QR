@@ -7,8 +7,10 @@
 #include <cstdint>
 #include <vector>
 
+namespace ArcanaEngine {
 class DirectXCore;
 class SRVManager;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// トランジション用の羽根の描画。羽根は細かく分割した板を頂点シェーダで曲げて作り（反り・丸み）、
@@ -24,8 +26,8 @@ public:
 
 	/// <summary>羽根1枚（呼んだ側が毎フレーム動かして渡す）</summary>
 	struct Feather {
-		Vector3 position{};          // 仮想カメラの空間の位置
-		Vector3 rotation{};          // オイラー角（エンジンの MakeAffineMatrix と同じ順）
+		ArcanaEngine::Vector3 position{};          // 仮想カメラの空間の位置
+		ArcanaEngine::Vector3 rotation{};          // オイラー角（エンジンの MakeAffineMatrix と同じ順）
 		float size = 0.4f;           // 一辺の長さ（羽根の長さ）
 		float bend = 0.25f;          // 羽軸に沿った反り（板の長さに対する膨らみ）
 		float cup = 0.1f;            // 横の丸み
@@ -37,10 +39,10 @@ public:
 	};
 
 	struct Settings {
-		Vector3 lightDirection = { 0.3f, -0.8f, 0.5f }; // 光の進む向き（左上手前から）
+		ArcanaEngine::Vector3 lightDirection = { 0.3f, -0.8f, 0.5f }; // 光の進む向き（左上手前から）
 		float ambient = 0.55f;                         // 光の当たらない面の明るさ
 		float translucency = 0.35f;                    // 裏から光が透ける強さ
-		Vector3 edgeColor = { 0.85f, 0.95f, 1.0f };    // ディゾルブの縁の色
+		ArcanaEngine::Vector3 edgeColor = { 0.85f, 0.95f, 1.0f };    // ディゾルブの縁の色
 		float edgeWidth = 0.08f;                       // ディゾルブの縁の幅
 		float noiseScale = 1.5f;                       // ディゾルブのノイズの細かさ
 
@@ -59,7 +61,7 @@ public:
 	/// <summary>羽根のテクスチャ・格子のメッシュ・インスタンスとカメラのバッファ・PSO を作る</summary>
 	/// <param name="dxCore">GPU リソースの作成に使う</param>
 	/// <param name="srvManager">インスタンスの SRV を取る</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager);
 	/// <summary>SRV とバッファを解放する</summary>
 	void Finalize();
 
@@ -74,10 +76,10 @@ public:
 
 	/// <summary>仮想カメラを返す（位置・向き・画角を変えてから Draw 前に Update する）</summary>
 	/// <returns>仮想カメラ</returns>
-	Camera& GetCamera() { return camera_; }
+	ArcanaEngine::Camera& GetCamera() { return camera_; }
 	/// <summary>仮想カメラを返す（読み取り用）</summary>
 	/// <returns>仮想カメラ</returns>
-	const Camera& GetCamera() const { return camera_; }
+	const ArcanaEngine::Camera& GetCamera() const { return camera_; }
 
 	/// <summary>羽根の見た目の調整値を返す（書き換える時はコピーして SetSettings で戻す）</summary>
 	/// <returns>今の値</returns>
@@ -92,7 +94,7 @@ public:
 private:
 	// Feather.hlsli の FeatherInstance と 1:1（96 バイト）
 	struct InstanceForGPU {
-		Matrix4x4 world;
+		ArcanaEngine::Matrix4x4 world;
 		float bend;
 		float cup;
 		float alpha;
@@ -104,12 +106,12 @@ private:
 	};
 	// Feather.hlsli の FeatherCamera と 1:1（128 バイト）
 	struct CameraForGPU {
-		Matrix4x4 viewProjection;
-		Vector3 cameraPosition;
+		ArcanaEngine::Matrix4x4 viewProjection;
+		ArcanaEngine::Vector3 cameraPosition;
 		float time;
-		Vector3 lightDirection;
+		ArcanaEngine::Vector3 lightDirection;
 		float ambient;
-		Vector3 edgeColor;
+		ArcanaEngine::Vector3 edgeColor;
 		float edgeWidth;
 		float translucency;
 		float noiseScale;
@@ -123,8 +125,8 @@ private:
 	/// <summary>羽根の描画の PSO を作る（α ブレンド・深度なし）</summary>
 	void CreatePipelineState();
 
-	DirectXCore* dxCore_ = nullptr;
-	SRVManager* srvManager_ = nullptr;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::SRVManager* srvManager_ = nullptr;
 
 	Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
@@ -144,7 +146,7 @@ private:
 	Microsoft::WRL::ComPtr<ID3D12Resource> cameraResource_;
 	CameraForGPU* cameraData_ = nullptr;
 
-	Camera camera_;
+	ArcanaEngine::Camera camera_;
 	Settings settings_;
 
 	// 並べ替え用（毎フレーム確保しない）

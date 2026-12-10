@@ -49,6 +49,8 @@
 #include "PepperMacros.h"
 #include <memory>
 
+using namespace ArcanaEngine;
+
 std::unique_ptr<PostEffect> Game::postEffect_ = nullptr;
 std::unique_ptr<GPUParticleManager> Game::gpuParticleManager_ = nullptr;
 

@@ -10,6 +10,8 @@
 #include <thread>
 #include <vector>
 
+namespace ArcanaEngine {
+
 #pragma comment(lib, "mfplat.lib")
 #pragma comment(lib, "mf.lib")
 #pragma comment(lib, "mfreadwrite.lib")
@@ -112,3 +114,5 @@ private:
 	uint32_t textureHeight_ = 0;
 	bool hasFrame_ = false;
 };
+
+} // namespace ArcanaEngine

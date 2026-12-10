@@ -4,7 +4,10 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class IImGuiEditable;
+} // namespace ArcanaEngine
+
 class IEnemyRigHost;
 
 /// <summary>
@@ -24,8 +27,8 @@ public:
 	struct PlayerHit {
 		BeamId id = kInvalidBeam;
 		int damage = 0;
-		Vector3 sourcePos{ 0.0f, 0.0f, 0.0f };  // 撃った所（ガードの向き・ノックバックの元）
-		IImGuiEditable* attacker = nullptr;      // 撃った敵（ジャスト回避の演出の相手）
+		ArcanaEngine::Vector3 sourcePos{ 0.0f, 0.0f, 0.0f };  // 撃った所（ガードの向き・ノックバックの元）
+		ArcanaEngine::IImGuiEditable* attacker = nullptr;      // 撃った敵（ジャスト回避の演出の相手）
 		bool guardable = true;
 		bool dodgeable = true;
 		bool justDodgeable = true;
@@ -37,7 +40,7 @@ public:
 	/// <summary>撃ち始める（予兆から）</summary>
 	/// <param name="owner">撃つ敵</param>
 	/// <returns>ビームの番号</returns>
-	BeamId Start(IImGuiEditable* owner);
+	BeamId Start(ArcanaEngine::IImGuiEditable* owner);
 	/// <summary>予兆か撃っている途中か</summary>
 	/// <param name="id">ビームの番号</param>
 	/// <returns>途中なら true</returns>
@@ -56,7 +59,7 @@ public:
 	/// <param name="skipDodgeable">true なら回避できるビームは見ない（ジャスト回避の無敵中）</param>
 	/// <param name="out">当たったビーム</param>
 	/// <returns>当たっていれば true</returns>
-	bool FindPlayerHit(const Vector3& capsuleCenter, const Vector3* capsuleAxes, float capsuleHeight, float capsuleRadius,
+	bool FindPlayerHit(const ArcanaEngine::Vector3& capsuleCenter, const ArcanaEngine::Vector3* capsuleAxes, float capsuleHeight, float capsuleRadius,
 		bool skipDodgeable, PlayerHit& out) const;
 	/// <summary>当たった・避けられた・守られたビームを、それ以降は当たらないようにする</summary>
 	/// <param name="id">ビームの番号</param>
@@ -80,11 +83,11 @@ private:
 
 	struct Beam {
 		BeamId id = kInvalidBeam;
-		IImGuiEditable* owner = nullptr;
+		ArcanaEngine::IImGuiEditable* owner = nullptr;
 		Phase phase = Phase::Aim;
 		float timer = 0.0f;
-		Vector3 from{ 0.0f, 0.0f, 0.0f };
-		Vector3 dir{ 0.0f, 0.0f, 1.0f };
+		ArcanaEngine::Vector3 from{ 0.0f, 0.0f, 0.0f };
+		ArcanaEngine::Vector3 dir{ 0.0f, 0.0f, 1.0f };
 		uint64_t telegraphHandle = 0;
 		uint64_t beamHandle = 0;
 		bool consumed = false;

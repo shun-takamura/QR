@@ -5,6 +5,8 @@
 #include <vector>
 #include <cstdio>
 
+namespace ArcanaEngine {
+
 namespace {
     // 検索欄の文字列のバッファの大きさ [byte]
     constexpr int kSearchBufferSize = 256;
@@ -141,3 +143,5 @@ void HierarchyWindow::OnDraw() {
 
 #endif // DEBUG
 }
+
+} // namespace ArcanaEngine

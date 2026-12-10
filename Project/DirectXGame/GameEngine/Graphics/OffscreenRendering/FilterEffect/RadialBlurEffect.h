@@ -1,6 +1,8 @@
 #pragma once
 #include "BaseFilterEffect.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 放射状ブラー（RadialBlur）エフェクト
 /// 中心から外側へサンプリング点を伸ばし、その色を平均化する。
@@ -95,3 +97,5 @@ private:
 	int numSamples_ = 10;
 	float depthThreshold_ = 0.0f;
 };
+
+} // namespace ArcanaEngine

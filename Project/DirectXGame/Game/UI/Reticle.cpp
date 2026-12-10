@@ -14,6 +14,8 @@ Reticle::~Reticle() = default;
 #include <cmath>
 #include <array>
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 1 回転・半回転 [度]
 	constexpr float kFullTurnDegrees = 360.0f;

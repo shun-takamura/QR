@@ -9,6 +9,8 @@
 #include <cstring>
 #include <filesystem>
 
+namespace ArcanaEngine {
+
 #pragma comment(lib, "propsys.lib")
 
 namespace {
@@ -251,3 +253,5 @@ void MoviePlayer::UpdateTexture() {
 	textureManager->UpdateDynamicTexture(textureName_, mainBuffer_.data(), mainBuffer_.size());
 	hasFrame_ = true;
 }
+
+} // namespace ArcanaEngine

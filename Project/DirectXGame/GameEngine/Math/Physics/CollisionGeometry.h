@@ -4,6 +4,8 @@
 #include "MathUtility.h"
 #include "Collider.h"
 
+namespace ArcanaEngine {
+
 class IImGuiEditable;
 
 /// <summary>
@@ -141,3 +143,5 @@ namespace CollisionGeometry {
 		const Vector3& p2, const Vector3& q2);
 
 } // namespace CollisionGeometry
+
+} // namespace ArcanaEngine

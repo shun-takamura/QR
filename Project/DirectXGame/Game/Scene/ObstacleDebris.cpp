@@ -10,6 +10,8 @@
 #include "Json/JsonVector.h"
 #include "Json/JsonTuningIO.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	constexpr const char* kTuningPath = "Resources/Json/Tuning/ObstacleDebris.json";
 	// 倒す向きを調べるために試しに傾ける角度 [rad]

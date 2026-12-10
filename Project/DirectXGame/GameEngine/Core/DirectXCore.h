@@ -22,6 +22,8 @@
 
 #include"SRVManager.h"
 
+namespace ArcanaEngine {
+
 #pragma comment(lib, "winmm.lib")
 
 /// <summary>
@@ -472,3 +474,5 @@ private:
 	SRVManager* depthSrvManager_ = nullptr;
 
 };
+
+} // namespace ArcanaEngine

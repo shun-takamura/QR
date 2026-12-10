@@ -8,6 +8,8 @@
 #include "Vector3.h"
 #include "Vector4.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class SRVManager;
 class Object3DManager;
@@ -177,3 +179,5 @@ private:
 	bool drawEffects_ = false;
 	uint32_t drawnCount_ = 0;
 };
+
+} // namespace ArcanaEngine

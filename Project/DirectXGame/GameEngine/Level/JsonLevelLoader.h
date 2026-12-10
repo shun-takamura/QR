@@ -5,6 +5,8 @@
 
 #include "LevelData.h"
 
+namespace ArcanaEngine {
+
 class JsonValue;
 
 /// <summary>
@@ -29,3 +31,5 @@ private:
 	/// <returns>変換したデータ（無い項目は既定値のまま）</returns>
 	static LevelData::ObjectData ParseObject(const JsonValue& jsonObject);
 };
+
+} // namespace ArcanaEngine

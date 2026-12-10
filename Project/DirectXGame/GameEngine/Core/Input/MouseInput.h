@@ -5,6 +5,8 @@
 #include <Windows.h>
 #include <wrl.h>
 
+namespace ArcanaEngine {
+
 #pragma comment(lib,"dinput8.lib")
 #pragma comment(lib,"dxguid.lib")
 
@@ -166,3 +168,5 @@ private:
 	bool cursorClipped_ = false;                // 今 ClipCursor を掛けているか
 	RECT clipRect_{};                           // 掛けている範囲（同じなら掛け直さない）
 };
+
+} // namespace ArcanaEngine

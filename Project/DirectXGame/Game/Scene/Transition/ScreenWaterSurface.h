@@ -5,9 +5,11 @@
 #include <d3d12.h>
 #include <cstdint>
 
+namespace ArcanaEngine {
 class DirectXCore;
 class SRVManager;
 class RenderTexture;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// 画面を上から見下ろした水面として扱うための共通部品（墨・羽根のトランジションで使う）。
@@ -27,7 +29,7 @@ public:
 		float stepsPerSecond = 240.0f;         // 固定刻みの回数（1フレーム最大4刻み）
 		float refraction = 4.0f;               // 波の傾きで画面をずらす量
 		float highlight = 0.6f;                // 波の斜面の明暗（光の来る側が明るく、反対側が暗い）
-		Vector2 lightDirection = { -0.6f, -0.8f }; // 光の来る向き（画面 UV、左上から）
+		ArcanaEngine::Vector2 lightDirection = { -0.6f, -0.8f }; // 光の来る向き（画面 UV、左上から）
 
 		// JSON との行き来（Json/JsonTuningIO.h の JsonTuning::Load / Save）。項目を足したらここにも足す
 		template <class V>
@@ -44,10 +46,10 @@ public:
 
 	// ScreenWater.hlsli を使うシェーダの定数バッファ先頭と 1:1（32 バイト）
 	struct ConstantsForGPU {
-		Vector2 rippleCenter;   // 波の範囲の中心（画面の幅 = 1 の座標）
+		ArcanaEngine::Vector2 rippleCenter;   // 波の範囲の中心（画面の幅 = 1 の座標）
 		float rippleSize;       // 波の範囲の一辺
 		float refraction;
-		Vector2 lightDirection; // 光の来る向き（正規化済み）
+		ArcanaEngine::Vector2 lightDirection; // 光の来る向き（正規化済み）
 		float highlight;
 		float aspect;           // 画面の 幅 / 高さ
 	};
@@ -57,7 +59,7 @@ public:
 	/// <param name="srvManager">写しと波の高さの SRV を取る</param>
 	/// <param name="screenWidth">画面幅（縦横比に使う）</param>
 	/// <param name="screenHeight">画面高さ</param>
-	void Initialize(DirectXCore* dxCore, SRVManager* srvManager, float screenWidth, float screenHeight);
+	void Initialize(ArcanaEngine::DirectXCore* dxCore, ArcanaEngine::SRVManager* srvManager, float screenWidth, float screenHeight);
 	/// <summary>写しのテクスチャと SRV を解放する</summary>
 	void Finalize();
 
@@ -68,7 +70,7 @@ public:
 	/// <param name="uv">波源の位置（画面 UV）</param>
 	/// <param name="radius">半径（画面の幅 = 1）</param>
 	/// <param name="strength">深さ（画面の幅 = 1）</param>
-	void AddImpulse(Vector2 uv, float radius, float strength);
+	void AddImpulse(ArcanaEngine::Vector2 uv, float radius, float strength);
 
 	// ===== 3D の水面として使う（羽根の着水：斜めに見下ろす水面）=====
 	// 波は画面ではなく水面のワールド XZ で解く。中心を決めると、以後は ConstantsForGPU の
@@ -76,13 +78,13 @@ public:
 
 	/// <summary>波の範囲の中心をワールド XZ で決める（呼ぶまでは画面の中心）</summary>
 	/// <param name="centerXZ">中心のワールド XZ</param>
-	void SetRippleWorldCenter(Vector2 centerXZ);
+	void SetRippleWorldCenter(ArcanaEngine::Vector2 centerXZ);
 
 	/// <summary>ワールド XZ の点に波源を入れる</summary>
 	/// <param name="positionXZ">波源のワールド XZ</param>
 	/// <param name="radius">半径（ワールドの長さ）</param>
 	/// <param name="strength">深さ（ワールドの長さ）</param>
-	void AddImpulseWorld(Vector2 positionXZ, float radius, float strength);
+	void AddImpulseWorld(ArcanaEngine::Vector2 positionXZ, float radius, float strength);
 
 	/// <summary>調整値を波紋へ反映して波の時間を進める（実際の計算は Dispatch）</summary>
 	/// <param name="deltaTime">経過 [秒]</param>
@@ -96,12 +98,12 @@ public:
 	/// <param name="cmd">描画のコマンドリスト</param>
 	/// <param name="sceneTarget">シーン RT</param>
 	/// <param name="captureScene">true ならこのフレームのシーンを写す（全面を覆っている間は false でよい）</param>
-	void BeginDraw(ID3D12GraphicsCommandList* cmd, RenderTexture* sceneTarget, bool captureScene);
+	void BeginDraw(ID3D12GraphicsCommandList* cmd, ArcanaEngine::RenderTexture* sceneTarget, bool captureScene);
 
 	/// <summary>後に続く描画のために、シーン RT と DSV を貼り直す</summary>
 	/// <param name="cmd">描画のコマンドリスト</param>
 	/// <param name="sceneTarget">シーン RT</param>
-	void EndDraw(ID3D12GraphicsCommandList* cmd, RenderTexture* sceneTarget);
+	void EndDraw(ID3D12GraphicsCommandList* cmd, ArcanaEngine::RenderTexture* sceneTarget);
 
 	// ===== 全画面パスの作成（このクラスを使うシェーダは同じ形のルートシグネチャになる） =====
 	// ルートパラメータ：[0] = PS b0（定数バッファ） / [1] = t0 シーンのコピー / [2] = t1 波の高さ / [3..] = t2 以降（呼んだ側のテクスチャ）
@@ -141,7 +143,7 @@ public:
 	/// <summary>画面 UV を画面の幅 = 1 の座標へ直す</summary>
 	/// <param name="uv">画面 UV</param>
 	/// <returns>画面の幅 = 1 の座標（y は縦横比で割る）</returns>
-	Vector2 ToWidthSpace(Vector2 uv) const;
+	ArcanaEngine::Vector2 ToWidthSpace(ArcanaEngine::Vector2 uv) const;
 	/// <summary>画面の縦横比を返す</summary>
 	/// <returns>幅 / 高さ</returns>
 	float GetAspect() const;
@@ -167,12 +169,12 @@ private:
 	/// <summary>調整値と波の範囲の中心（画面の中心か SetRippleWorldCenter の XZ）を波紋のシミュレーションへ渡す</summary>
 	void ApplyRippleSettings();
 
-	DirectXCore* dxCore_ = nullptr;
-	SRVManager* srvManager_ = nullptr;
+	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
+	ArcanaEngine::SRVManager* srvManager_ = nullptr;
 	float screenWidth_ = 0.0f;
 	float screenHeight_ = 0.0f;
 
-	RippleSimulation ripple_;
+	ArcanaEngine::RippleSimulation ripple_;
 
 	// シーン RT のコピー先（PS で読む）
 	Microsoft::WRL::ComPtr<ID3D12Resource> sceneCopy_;
@@ -184,5 +186,5 @@ private:
 
 	// SetRippleWorldCenter を呼んだら、波の範囲の中心は画面ではなくこの XZ
 	bool useWorldCenter_ = false;
-	Vector2 worldCenter_{};
+	ArcanaEngine::Vector2 worldCenter_{};
 };

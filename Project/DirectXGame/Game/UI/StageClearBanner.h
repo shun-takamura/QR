@@ -1,6 +1,8 @@
 #pragma once
 
+namespace ArcanaEngine {
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ボス撃破の後の「STAGE CLEAR」の表示（23_StageClear.md §4 B）。
@@ -36,10 +38,10 @@ public:
 
 	/// <summary>調整値を JSON の欄から読む（無いキーは今の値のまま）</summary>
 	/// <param name="json">読み込み元の欄</param>
-	void LoadTuning(const JsonValue& json);
+	void LoadTuning(const ArcanaEngine::JsonValue& json);
 	/// <summary>調整値を JSON の欄へ書く</summary>
 	/// <param name="json">書き込み先の欄</param>
-	void SaveTuning(JsonValue& json) const;
+	void SaveTuning(ArcanaEngine::JsonValue& json) const;
 
 private:
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>

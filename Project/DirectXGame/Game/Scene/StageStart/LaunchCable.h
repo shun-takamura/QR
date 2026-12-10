@@ -6,10 +6,12 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
 class JsonValue;
 class PrimitiveMesh;
 struct MeshVertex;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// カタパルトの給電ケーブル（16_StageStart.md §3.2、F5）。後ろの壁の高い所の付け根から機体の背中の丸い部品へ太い赤の 1 本。
@@ -31,7 +33,7 @@ public:
 	/// <param name="anchor">付け根（ワールド）</param>
 	/// <param name="attach">機体側の端（ワールド）</param>
 	/// <param name="restAttach">機体が前へ出ていないとき（前進 0）の端。長さはこちらの距離で決める</param>
-	void Reset(const Vector3& anchor, const Vector3& attach, const Vector3& restAttach);
+	void Reset(const ArcanaEngine::Vector3& anchor, const ArcanaEngine::Vector3& attach, const ArcanaEngine::Vector3& restAttach);
 	/// <summary>つなぎ直す。形は次の Update で、そのときの付け根と端から作る（機体のボーンがまだ動いていないときに使う）</summary>
 	void Reconnect() { attached_ = true; valid_ = false; }
 	/// <summary>ひもを動かす（つないでいる間は端を機体に付け、外れた後は付け根へ縮める）</summary>
@@ -40,7 +42,7 @@ public:
 	/// <param name="attach">機体側の端（つないでいる間だけ使う）</param>
 	/// <param name="restAttach">前進 0 のときの端（つなぎ直すときの長さ）</param>
 	/// <param name="floorY">カタパルトの床の高さ（ワールド）</param>
-	void Update(float deltaTime, const Vector3& anchor, const Vector3& attach, const Vector3& restAttach, float floorY);
+	void Update(float deltaTime, const ArcanaEngine::Vector3& anchor, const ArcanaEngine::Vector3& attach, const ArcanaEngine::Vector3& restAttach, float floorY);
 	/// <summary>機体側の端を離す（パージ）。この後は付け根へ縮んでいく</summary>
 	void Purge();
 	/// <summary>機体につながっているかを返す</summary>
@@ -48,18 +50,18 @@ public:
 	bool IsAttached() const { return attached_; }
 	/// <summary>外れた後にケーブルを横切らせたい点を設定する</summary>
 	/// <param name="target">三人称のカメラの目（ワールド）</param>
-	void SetSweepTarget(const Vector3& target) { sweepTarget_ = target; }
+	void SetSweepTarget(const ArcanaEngine::Vector3& target) { sweepTarget_ = target; }
 
 	/// <summary>筒の頂点を作って描く。不透明物の後に呼ぶ（PrimitivePipeline に切り替える）。陰影はカメラの位置で焼く</summary>
 	/// <param name="camera">描画に使うカメラ</param>
-	void Draw(Camera* camera);
+	void Draw(ArcanaEngine::Camera* camera);
 
 	/// <summary>調整値（StagePlay.json の "stageStart" → "cable"）を読む</summary>
 	/// <param name="node">読み込み元の JSON ノード</param>
-	void LoadTuning(const JsonValue& node);
+	void LoadTuning(const ArcanaEngine::JsonValue& node);
 	/// <summary>調整値を JSON へ書く</summary>
 	/// <param name="node">書き込み先の JSON ノード</param>
-	void SaveTuning(JsonValue& node) const;
+	void SaveTuning(ArcanaEngine::JsonValue& node) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader で読み、Writer で書く）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="v">Reader か Writer</param>
@@ -73,7 +75,7 @@ public:
 	const std::string& GetAttachBone() const { return attachBone_; }
 	/// <summary>機体側の端のボーンからのずらしを返す</summary>
 	/// <returns>ずらし</returns>
-	const Vector3& GetAttachOffset() const { return attachOffset_; }
+	const ArcanaEngine::Vector3& GetAttachOffset() const { return attachOffset_; }
 	/// <summary>付け根に使う StageStartGeometry の cableAnchors の番号を返す</summary>
 	/// <returns>番号 0/1</returns>
 	int GetAnchorIndex() const { return anchorIndex_; }
@@ -87,21 +89,21 @@ private:
 	/// <param name="anchor">付け根（ワールド）</param>
 	/// <param name="attach">機体側の端（ワールド。つないでいる間だけ使う）</param>
 	/// <param name="floorY">床の高さ（ワールド）</param>
-	void Simulate(float dt, const Vector3& anchor, const Vector3& attach, float floorY);
+	void Simulate(float dt, const ArcanaEngine::Vector3& anchor, const ArcanaEngine::Vector3& attach, float floorY);
 	/// <summary>点をつないだ筒の頂点を作り、陰影を頂点色に焼く</summary>
 	/// <param name="cameraPos">カメラの位置（ワールド）</param>
-	void BuildVertices(const Vector3& cameraPos);
+	void BuildVertices(const ArcanaEngine::Vector3& cameraPos);
 	/// <summary>点 i でケーブルの向きに直交する面の中の、角度 angle の向きを求める（螺旋のうねり）</summary>
 	/// <param name="i">点の番号</param>
 	/// <param name="angle">角度 [ラジアン]</param>
 	/// <returns>向き（長さ 1）</returns>
-	Vector3 SwirlDirection(int i, float angle) const;
+	ArcanaEngine::Vector3 SwirlDirection(int i, float angle) const;
 
-	std::unique_ptr<PrimitiveMesh> mesh_;
-	std::vector<MeshVertex> vertices_;
+	std::unique_ptr<ArcanaEngine::PrimitiveMesh> mesh_;
+	std::vector<ArcanaEngine::MeshVertex> vertices_;
 
-	std::array<Vector3, kPointCount> points_{};
-	std::array<Vector3, kPointCount> previous_{};
+	std::array<ArcanaEngine::Vector3, kPointCount> points_{};
+	std::array<ArcanaEngine::Vector3, kPointCount> previous_{};
 	bool attached_ = true;
 	bool valid_ = false;
 	float baseLength_ = 0.0f;     // つないだときの長さ（2 点の距離 × slack）
@@ -112,7 +114,7 @@ private:
 	// 調整値
 	int anchorIndex_ = 0;                                   // StageStartGeometry の cableAnchors のどちら（2026-10-19 ユーザー：今の箱のまま）
 	std::string attachBone_ = "mixamorig:Spine2";           // 背中の丸い部品
-	Vector3 attachOffset_ = { 0.0f, 1.6f, -1.4f };          // ボーンの位置からのずらし（ワールドの向き・m。機体は +Z を向いて回さない）。背中の金の円（2026-10-19 実機で 0.4 は低かった）
+	ArcanaEngine::Vector3 attachOffset_ = { 0.0f, 1.6f, -1.4f };          // ボーンの位置からのずらし（ワールドの向き・m。機体は +Z を向いて回さない）。背中の金の円（2026-10-19 実機で 0.4 は低かった）
 	float radius_ = 0.34f;                                  // 太さ（半径 m。2026-10-19 ユーザー指示で 1.2 倍）
 	float slack_ = 1.12f;                                   // つないだときの長さ＝2 点の距離 × これ（たるみ）
 	float stretchSlack_ = 1.02f;                            // 機体が離れて伸びるときの長さ＝距離 × これ（ほぼ張る）
@@ -126,7 +128,7 @@ private:
 	float retractLength_ = 7.0f;                            // パージした後に縮む先の長さ [m]
 	float retractSeconds_ = 2.2f;                           // 縮み切るまで
 	float retractDelay_ = 0.3f;                             // 外れてから縮み始めるまで（先にうねらせる）
-	Vector3 purgeKick_ = { 0.0f, 8.0f, -10.0f };            // パージの瞬間に離れた端へ足す速さ [m/s]（跳ね上がって後ろへ）
+	ArcanaEngine::Vector3 purgeKick_ = { 0.0f, 8.0f, -10.0f };            // パージの瞬間に離れた端へ足す速さ [m/s]（跳ね上がって後ろへ）
 	float purgeDamping_ = 0.995f;                           // 外れた後の速さの残り（大きく揺れ続けるよう弱めに）
 	// 曲げの硬さ（1 つ飛ばしの点の距離が 2·区間·bendRest より縮まないように。太いホースが丸い弧を描く。2026-10-19 参考画像）
 	float bendStiffness_ = 0.25f;
@@ -141,7 +143,7 @@ private:
 	float waveUpRatio_ = 1.0f;                              // 螺旋の断面（1 で円、小さいほど横につぶれた楕円）
 	float waveFadeSeconds_ = 2.2f;                          // 波が消えるまで
 	// 外れた後、ケーブルの中ほどを三人称のカメラの側へ引き寄せ、目の前をうねりながら横切らせる（2026-10-19 ユーザー）
-	Vector3 sweepTarget_ = { 0.0f, 0.0f, 0.0f };            // 保存しない（StageStartPart が毎フレーム渡す）
+	ArcanaEngine::Vector3 sweepTarget_ = { 0.0f, 0.0f, 0.0f };            // 保存しない（StageStartPart が毎フレーム渡す）
 	float sweepForce_ = 70.0f;                              // 引き寄せる強さ [m/s²]
 	float sweepDelay_ = 0.1f;                               // 外れてから引き寄せ始めるまで [s]
 	float sweepSeconds_ = 1.6f;                             // 強まって弱まるまで [s]（山の形）
@@ -151,11 +153,11 @@ private:
 	float floorFriction_ = 0.6f;                            // 床に着いた点の横の速さの残り
 	int plugPoints_ = 2;                                    // 機体側の端の差し込み口（太く暗い）の点の数
 	float plugScale_ = 1.45f;
-	Vector4 color_ = { 0.62f, 0.05f, 0.05f, 1.0f };         // 赤のゴム
-	Vector4 plugColor_ = { 0.16f, 0.16f, 0.18f, 1.0f };
-	Vector3 skyLight_ = { 0.55f, 0.6f, 0.7f };              // 上を向いた面の明るさ（天井の灯り）
-	Vector3 groundLight_ = { 0.12f, 0.12f, 0.14f };         // 下を向いた面
-	Vector3 keyDirection_ = { 0.3f, 1.0f, 0.4f };           // 主な光の来る向き（ワールド）
+	ArcanaEngine::Vector4 color_ = { 0.62f, 0.05f, 0.05f, 1.0f };         // 赤のゴム
+	ArcanaEngine::Vector4 plugColor_ = { 0.16f, 0.16f, 0.18f, 1.0f };
+	ArcanaEngine::Vector3 skyLight_ = { 0.55f, 0.6f, 0.7f };              // 上を向いた面の明るさ（天井の灯り）
+	ArcanaEngine::Vector3 groundLight_ = { 0.12f, 0.12f, 0.14f };         // 下を向いた面
+	ArcanaEngine::Vector3 keyDirection_ = { 0.3f, 1.0f, 0.4f };           // 主な光の来る向き（ワールド）
 	float keyIntensity_ = 0.7f;
 	float specularIntensity_ = 0.45f;
 	float specularPower_ = 24.0f;

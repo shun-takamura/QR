@@ -5,6 +5,9 @@
 #ifdef USE_IMGUI
 #include "imgui.h"
 #endif
+
+namespace ArcanaEngine {
+
 namespace {
     // 四角 1 枚の頂点数とインデックス数（三角形 2 枚）
     constexpr int kQuadVertexCount = 4;
@@ -293,3 +296,5 @@ void SpriteInstance::OnImGuiInspector()
     }
 }
 #endif
+
+} // namespace ArcanaEngine

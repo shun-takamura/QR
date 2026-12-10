@@ -12,13 +12,13 @@ public:
 	/// <summary>自機の方を向かないようにする（Wave の向きのまま）</summary>
 	/// <param name="entity">動かす敵（このコマンドでは使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void OnEnter([[maybe_unused]] IImGuiEditable* entity, EnemyContext& ctx) override {
+	void OnEnter([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		ctx.billboardToPlayer = false;
 	}
 
 	/// <summary>毎フレーム接触ダメージを有効にし、向きを固定する</summary>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void Update(float, IImGuiEditable*, EnemyContext& ctx) override {
+	void Update(float, ArcanaEngine::IImGuiEditable*, EnemyContext& ctx) override {
 		ctx.billboardToPlayer   = false;
 		ctx.contactDamageActive = true;
 	}

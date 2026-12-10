@@ -6,6 +6,8 @@
 #include "SoundManager.h"
 #include "UIPointer.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// 当たりの帯を行の上へずらす量（行の高さに対する割合。文字の上端に合わせる）
 	constexpr float kHitBandRaiseRate = 0.1f;

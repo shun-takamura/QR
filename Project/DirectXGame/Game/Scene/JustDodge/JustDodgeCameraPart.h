@@ -1,8 +1,10 @@
 #pragma once
 #include "Vector3.h"
 
+namespace ArcanaEngine {
 class Camera;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ジャスト回避の案 B のカメラ（24 番 §16.3。P3R の戦闘画面の考え方）。
@@ -26,17 +28,17 @@ public:
 	/// <param name="playerPos">自機の位置（足元）</param>
 	/// <param name="targetPos">右に置く相手（STG＝回避した攻撃の持ち主、ボス戦＝ボスの本体）。nullptr ならカメラの前の遠く</param>
 	/// <param name="horizontal">地上（ボス戦）なら true：相手への向きを水平にそろえる</param>
-	void Apply(Camera* camera, const Vector3& playerPos, const Vector3* targetPos, bool horizontal);
+	void Apply(ArcanaEngine::Camera* camera, const ArcanaEngine::Vector3& playerPos, const ArcanaEngine::Vector3* targetPos, bool horizontal);
 	/// <summary>カメラを上書きしているか</summary>
 	/// <returns>入る・保つ・出るのどれかなら true</returns>
 	bool IsActive() const { return state_ != State::Idle; }
 
 	/// <summary>StagePlay.json の justDodge.camera を読む</summary>
 	/// <param name="json">camera のオブジェクト</param>
-	void LoadFromJson(const JsonValue& json);
+	void LoadFromJson(const ArcanaEngine::JsonValue& json);
 	/// <summary>StagePlay.json の justDodge.camera に書く物を作る</summary>
 	/// <returns>camera のオブジェクト</returns>
-	JsonValue ToJson() const;
+	ArcanaEngine::JsonValue ToJson() const;
 	/// <summary>調整 UI（Debug のみ中身あり）</summary>
 	/// <returns>値を変えたら true（保存のきっかけ）</returns>
 	bool OnImGui();
@@ -52,7 +54,7 @@ private:
 	float timer_    = 0.0f;   // 今の状態に入ってからの時間 [秒]
 	float outFrom_  = 1.0f;   // 出始めた時の重み（入る途中で出た時に跳ばないように）
 	bool  hasLast_  = false;  // 最後の構図を覚えているか
-	Vector3 lastEye_{ 0.0f, 0.0f, 0.0f };  // 最後の構図の位置
+	ArcanaEngine::Vector3 lastEye_{ 0.0f, 0.0f, 0.0f };  // 最後の構図の位置
 	float lastPitch_ = 0.0f;               // 最後の構図の上下 [rad]
 	float lastYaw_   = 0.0f;               // 最後の構図の左右 [rad]
 

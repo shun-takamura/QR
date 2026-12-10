@@ -6,6 +6,8 @@
 #include "Log.h"
 #include <cassert>
 
+namespace ArcanaEngine {
+
 // ComputeShaderでSkinningを行うためのRootSignature/PipelineStateを管理する
 class SkinningComputeManager
 {
@@ -56,3 +58,5 @@ public:
     /// <returns>Initialize で受け取った DirectXCore</returns>
     DirectXCore* GetDxCore() const { return dxCore_; }
 };
+
+} // namespace ArcanaEngine

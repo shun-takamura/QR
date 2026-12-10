@@ -9,6 +9,8 @@
 #include <utility>
 #include <vector>
 
+namespace ArcanaEngine {
+
 // 調整値の JSON（Resources/Json/Tuning/ など）を読み書きする共通の関数。
 // 読み込みは「キーが無い・型が違う時は今の値（コードの既定値）のまま」にそろえ、エラーにしない。
 // 書き出しはフォルダが無ければ作り、字下げ 2 の pretty で書く。
@@ -452,3 +454,5 @@ namespace JsonTuning {
 	void WriteInt(JsonValue& node, const char* key, int value);
 
 } // namespace JsonTuning
+
+} // namespace ArcanaEngine

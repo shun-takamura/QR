@@ -27,14 +27,14 @@ public:
 	/// <summary>スプライン追従を切り離し、停止時間を ctx から受け取って飛来から始める</summary>
 	/// <param name="entity">動かす敵（このコマンドでは使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void OnEnter([[maybe_unused]] IImGuiEditable* entity, EnemyContext& ctx) override {
+	void OnEnter([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		arrived_         = false;
 		holdElapsed_     = 0.0f;
 		holdDuration_    = ctx.hoverHoldDuration;
 		appearing_       = false;
 		appearElapsed_   = 0.0f;
 		appearDuration_  = 0.0f;
-		spawnHandle_     = kInvalidEffectHandle;
+		spawnHandle_     = ArcanaEngine::kInvalidEffectHandle;
 		ctx.requestDetach     = true;
 		ctx.useFreeVelocity   = false; // 自力で位置を制御
 		ctx.billboardToPlayer = true;
@@ -44,21 +44,21 @@ public:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">敵</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void Update(float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update(float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		holdDuration_ = ctx.hoverHoldDuration;
 		ctx.useFreeVelocity   = false;
 		ctx.billboardToPlayer = true;
 		if (!entity || !ctx.scene) {
 			return;
 		}
-		Vector3* pos = entity->GetEditableTranslate();
+		ArcanaEngine::Vector3* pos = entity->GetEditableTranslate();
 		if (!pos) {
 			return;
 		}
 
 		// カメラ相対の停止点をワールド座標へ
-		Vector3 target = *pos;
-		Camera* cam = ctx.scene->GetCamera();
+		ArcanaEngine::Vector3 target = *pos;
+		ArcanaEngine::Camera* cam = ctx.scene->GetCamera();
 		if (cam) {
 			target = CameraLocalToWorld(cam, ctx.hoverOffset);
 		}
@@ -98,14 +98,14 @@ public:
 			// 停止位置はカメラ相対なので基本は画面内だが、hoverOffset を大きく取ると
 			// 画面外に居座ることがあるので同じゲートを通す（AttackNotice が見る）。出現中は予兆を出さない
 			if (ctx.player && notice_.Update(entity, ctx, !appearing_)) {
-				Vector3* ppos = ctx.player->GetEditableTranslate();
+				ArcanaEngine::Vector3* ppos = ctx.player->GetEditableTranslate();
 				if (ppos) {
-					Vector3 d{ ppos->x - pos->x, ppos->y - pos->y, ppos->z - pos->z };
+					ArcanaEngine::Vector3 d{ ppos->x - pos->x, ppos->y - pos->y, ppos->z - pos->z };
 					const float dlen = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
 					if (dlen > kNearZeroLength) {
 						d = { d.x / dlen, d.y / dlen, d.z / dlen };
 						ctx.scene->SpawnEnemyBullet(*pos, d, -1.0f, -1.0f, "EnemyBullet", ctx.player);
-						SoundManager::GetInstance()->Play2DSound(kFireSound);
+						ArcanaEngine::SoundManager::GetInstance()->Play2DSound(kFireSound);
 					}
 				}
 			}
@@ -115,7 +115,7 @@ public:
 	/// <summary>出している予兆を消し、出現の途中ならモデルを全部見せる（停止時間が終わって逃げ出す時）</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="ctx">敵の入力（使わない）</param>
-	void OnExit(IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
+	void OnExit(ArcanaEngine::IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
 		notice_.Cancel();
 		EndAppear(entity);
 	}
@@ -149,22 +149,22 @@ private:
 	bool  appearing_      = false;
 	float appearElapsed_  = 0.0f;
 	float appearDuration_ = 0.0f;
-	EffectHandle spawnHandle_ = kInvalidEffectHandle;
+	ArcanaEngine::EffectHandle spawnHandle_ = ArcanaEngine::kInvalidEffectHandle;
 
 	/// <summary>テレポートの出現を始める（"spawn" スロットのエフェクトを出し、その長さを出現の長さにする）</summary>
 	/// <param name="entity">現れる敵</param>
 	/// <param name="pos">現れる位置</param>
-	void BeginAppear(IImGuiEditable* entity, const Vector3& pos) {
+	void BeginAppear(ArcanaEngine::IImGuiEditable* entity, const ArcanaEngine::Vector3& pos) {
 		appearing_ = true;
 		appearElapsed_ = 0.0f;
 		appearDuration_ = kDefaultAppearSec;
 		ApplyAppearDissolve(entity, 0.0f);
 		const std::string effect = Gameplay::Of(entity).FindEffect(kSpawnSlot);
-		EffectManager* em = EffectManager::GetInstance();
+		ArcanaEngine::EffectManager* em = ArcanaEngine::EffectManager::GetInstance();
 		if (effect.empty() || !em) {
 			return;
 		}
-		if (const EffectDef* def = em->FindDef(effect)) {
+		if (const ArcanaEngine::EffectDef* def = em->FindDef(effect)) {
 			appearDuration_ = def->totalDuration;
 		}
 		spawnHandle_ = em->Play(effect, pos);
@@ -174,7 +174,7 @@ private:
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">現れる敵</param>
 	/// <param name="pos">敵の今の位置</param>
-	void UpdateAppear(float dt, IImGuiEditable* entity, const Vector3& pos) {
+	void UpdateAppear(float dt, ArcanaEngine::IImGuiEditable* entity, const ArcanaEngine::Vector3& pos) {
 		if (!appearing_) {
 			return;
 		}
@@ -184,43 +184,43 @@ private:
 		} else {
 			ApplyAppearDissolve(entity, appearElapsed_ / appearDuration_);
 		}
-		if (spawnHandle_ == kInvalidEffectHandle) {
+		if (spawnHandle_ == ArcanaEngine::kInvalidEffectHandle) {
 			return;
 		}
-		EffectManager* em = EffectManager::GetInstance();
+		ArcanaEngine::EffectManager* em = ArcanaEngine::EffectManager::GetInstance();
 		if (em && em->IsAlive(spawnHandle_)) {
 			em->SetPosition(spawnHandle_, pos);
 		} else {
-			spawnHandle_ = kInvalidEffectHandle;
+			spawnHandle_ = ArcanaEngine::kInvalidEffectHandle;
 		}
 	}
 
 	/// <summary>モデルをブロックノイズで見せる（このインスタンスだけ。同じモデルの他の Hover は変えない）</summary>
 	/// <param name="entity">現れる敵（Object3D でなければ何もしない）</param>
 	/// <param name="rate">出現の進み 0..1（0=何も見えない / 1=全部見える）</param>
-	void ApplyAppearDissolve(IImGuiEditable* entity, float rate) {
-		auto* obj = dynamic_cast<Object3DInstance*>(entity);
+	void ApplyAppearDissolve(ArcanaEngine::IImGuiEditable* entity, float rate) {
+		auto* obj = dynamic_cast<ArcanaEngine::Object3DInstance*>(entity);
 		if (!obj) {
 			return;
 		}
-		DissolveBlock d;
+		ArcanaEngine::DissolveBlock d;
 		d.reveal = rate * (1.0f + kAppearBlockBand);
 		d.blockHeight = kAppearBlockHeight;
 		d.maxStretch = kAppearBlockStretch;
 		d.band = kAppearBlockBand;
 		d.time = appearElapsed_;
-		SetDissolveBlock(obj->EditDissolveOverride(), d);
+		ArcanaEngine::SetDissolveBlock(obj->EditDissolveOverride(), d);
 		obj->SetDissolveOverrideEnabled(true);
 	}
 
 	/// <summary>出現を終え、モデルを全部見せる（ブロックノイズを外す）</summary>
 	/// <param name="entity">現れた敵</param>
-	void EndAppear(IImGuiEditable* entity) {
+	void EndAppear(ArcanaEngine::IImGuiEditable* entity) {
 		if (!appearing_) {
 			return;
 		}
 		appearing_ = false;
-		if (auto* obj = dynamic_cast<Object3DInstance*>(entity)) {
+		if (auto* obj = dynamic_cast<ArcanaEngine::Object3DInstance*>(entity)) {
 			obj->SetDissolveOverrideEnabled(false);
 		}
 	}
@@ -229,9 +229,9 @@ private:
 	/// <param name="cam">基準のカメラ</param>
 	/// <param name="off">オフセット（x=右 / y=上 / z=前方深度）</param>
 	/// <returns>ワールド位置</returns>
-	static Vector3 CameraLocalToWorld(Camera* cam, const Vector3& off) {
-		const Matrix4x4& w = cam->GetWorldMatrix();
-		const Vector3 camPos = cam->GetTranslate();
+	static ArcanaEngine::Vector3 CameraLocalToWorld(ArcanaEngine::Camera* cam, const ArcanaEngine::Vector3& off) {
+		const ArcanaEngine::Matrix4x4& w = cam->GetWorldMatrix();
+		const ArcanaEngine::Vector3 camPos = cam->GetTranslate();
 		return {
 			camPos.x + w.m[0][0] * off.x + w.m[1][0] * off.y + w.m[2][0] * off.z,
 			camPos.y + w.m[0][1] * off.x + w.m[1][1] * off.y + w.m[2][1] * off.z,

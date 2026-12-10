@@ -2,6 +2,8 @@
 #include <cstdint>
 #include <random>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// 乱数を集約する中央ジェネレータ（シングルトン）。
 /// 起動時のシード 1 つから生成器を 2 本作り、シードを固定/記録することで
@@ -103,3 +105,5 @@ private:
     std::mt19937 visualEngine_; // 見た目用
     uint32_t seed_ = 0;
 };
+
+} // namespace ArcanaEngine

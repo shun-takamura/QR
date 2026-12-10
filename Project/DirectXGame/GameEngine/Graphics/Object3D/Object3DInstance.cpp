@@ -6,6 +6,8 @@
 #include "EditorDropPayload.h"  // MATERIAL_DROP / SPRITE_DROP 等の D&D ペイロード
 #include <algorithm>
 
+namespace ArcanaEngine {
+
 namespace {
     // ルート定数 1 個の大きさ [バイト]
     constexpr size_t kBytesPer32BitConstant = 4;
@@ -590,3 +592,5 @@ void Object3DInstance::OnImGuiInspector()
 
 #endif // USE_IMGUI
 }
+
+} // namespace ArcanaEngine

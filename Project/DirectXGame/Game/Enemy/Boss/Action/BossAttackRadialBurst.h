@@ -37,10 +37,10 @@ private:
 		if (!aim.valid) {
 			return;
 		}
-		const float step = kTwoPi / static_cast<float>(bulletCount_);
+		const float step = ArcanaEngine::kTwoPi / static_cast<float>(bulletCount_);
 		const float base = aim.yaw + ((GetVolleysFired() % 2 == 1) ? step * 0.5f : 0.0f);
 		for (int i = 0; i < bulletCount_; ++i) {
-			const Vector3 dir = BossDirFromYawPitch(base + step * static_cast<float>(i), aim.pitch);
+			const ArcanaEngine::Vector3 dir = BossDirFromYawPitch(base + step * static_cast<float>(i), aim.pitch);
 			ctx.scene->SpawnEnemyBullet(aim.origin, dir, -1.0f, -1.0f, "EnemyBullet", nullptr, 0.0f);
 		}
 	}

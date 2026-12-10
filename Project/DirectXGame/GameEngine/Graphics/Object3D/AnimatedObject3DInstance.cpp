@@ -15,6 +15,8 @@
 #include "TextureManager.h"
 #include "EditorDropPayload.h"  // MATERIAL_DROP / ANIM_DROP / SPRITE_DROP 等の D&D ペイロード
 
+namespace ArcanaEngine {
+
 namespace {
     // ジョイント表示の球の分割数
     constexpr uint32_t kJointSphereDivisions = 8;
@@ -619,17 +621,17 @@ void AnimatedObject3DInstance::ApplyDissolveToSubmeshes(const std::string& textu
 
 void AnimatedObject3DInstance::SetDissolveSphere(const DissolveSphere& dissolve, const std::string& textureKeyword)
 {
-    ApplyDissolveToSubmeshes(textureKeyword, [&dissolve](Material& m) { ::SetDissolveSphere(m, dissolve); });
+    ApplyDissolveToSubmeshes(textureKeyword, [&dissolve](Material& m) { ArcanaEngine::SetDissolveSphere(m, dissolve); });
 }
 
 void AnimatedObject3DInstance::SetDissolvePlane(const DissolvePlane& dissolve, const std::string& textureKeyword)
 {
-    ApplyDissolveToSubmeshes(textureKeyword, [&dissolve](Material& m) { ::SetDissolvePlane(m, dissolve); });
+    ApplyDissolveToSubmeshes(textureKeyword, [&dissolve](Material& m) { ArcanaEngine::SetDissolvePlane(m, dissolve); });
 }
 
 void AnimatedObject3DInstance::SetDissolveNoise(const DissolveNoise& dissolve, const std::string& textureKeyword)
 {
-    ApplyDissolveToSubmeshes(textureKeyword, [&dissolve](Material& m) { ::SetDissolveNoise(m, dissolve); });
+    ApplyDissolveToSubmeshes(textureKeyword, [&dissolve](Material& m) { ArcanaEngine::SetDissolveNoise(m, dissolve); });
 }
 
 void AnimatedObject3DInstance::ClearDissolve()
@@ -967,3 +969,5 @@ void AnimatedObject3DInstance::DrawTextureInspector() {
     }
 }
 #endif
+
+} // namespace ArcanaEngine

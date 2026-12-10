@@ -5,6 +5,8 @@
 #include "Vector3.h"
 #include "BeamShieldAppearance.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 class Camera;
 
@@ -107,3 +109,5 @@ private:
 	float time_ = 0.0f;
 	float flash_ = 0.0f;
 };
+
+} // namespace ArcanaEngine

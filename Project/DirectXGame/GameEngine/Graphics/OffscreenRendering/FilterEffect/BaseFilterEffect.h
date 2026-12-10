@@ -5,6 +5,8 @@
 #include <cstdint>
 #include "Matrix4x4.h"
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class DirectXCore;
 
@@ -135,3 +137,5 @@ protected:
 	Microsoft::WRL::ComPtr<ID3D12Resource> constantBuffer_;
 	void* constantBufferMappedPtr_ = nullptr;
 };
+
+} // namespace ArcanaEngine

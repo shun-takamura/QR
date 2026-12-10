@@ -18,7 +18,7 @@ public:
 	/// <param name="dt">経過時間 [秒]（時刻は ctx.stageTimeSec で数えるので使わない）</param>
 	/// <param name="entity">敵</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
-	void Update([[maybe_unused]] float dt, IImGuiEditable* entity, EnemyContext& ctx) override {
+	void Update([[maybe_unused]] float dt, ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
 		if (!ctx.player || !entity || !ctx.scene) {
 			return;
 		}
@@ -30,7 +30,7 @@ public:
 	/// <summary>出している予兆を消す（逃げ出す時）</summary>
 	/// <param name="entity">敵（使わない）</param>
 	/// <param name="ctx">敵の入力（使わない）</param>
-	void OnExit([[maybe_unused]] IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
+	void OnExit([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, [[maybe_unused]] EnemyContext& ctx) override {
 		notice_.Cancel();
 	}
 
@@ -55,9 +55,9 @@ private:
 	/// <summary>自機の当たり判定の中心を偏差射撃で狙い、追尾つきの弾を 1 発撃つ</summary>
 	/// <param name="entity">敵</param>
 	/// <param name="ctx">敵の入力（自機の速度・先読み率）と結果の書き込み先</param>
-	void Fire(IImGuiEditable* entity, EnemyContext& ctx) {
-		Vector3* pos   = entity->GetEditableTranslate();
-		Vector3* ppos  = ctx.player->GetEditableTranslate();
+	void Fire(ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) {
+		ArcanaEngine::Vector3* pos   = entity->GetEditableTranslate();
+		ArcanaEngine::Vector3* ppos  = ctx.player->GetEditableTranslate();
 		if (!pos || !ppos) {
 			return;
 		}
@@ -68,20 +68,20 @@ private:
 		if (const PrefabDef* def = PrefabManager::GetInstance()->Find("EnemyBullet"); def && def->hasBullet && def->bulletSpeed > kMinBulletSpeed) {
 			bulletSpeed = def->bulletSpeed;
 		}
-		const Vector3 leadVel{
+		const ArcanaEngine::Vector3 leadVel{
 			ctx.playerRailVelocity.x + ctx.playerOwnVelocity.x * ctx.shotLeadRate,
 			ctx.playerRailVelocity.y + ctx.playerOwnVelocity.y * ctx.shotLeadRate,
 			ctx.playerRailVelocity.z + ctx.playerOwnVelocity.z * ctx.shotLeadRate };
 		// 狙うのは足元（原点）でなく当たり判定の中心
-		const Vector3 body = GameScene::GetShotAimPoint(ctx.player);
-		Vector3 aim = body;
+		const ArcanaEngine::Vector3 body = GameScene::GetShotAimPoint(ctx.player);
+		ArcanaEngine::Vector3 aim = body;
 		for (int i = 0; i < kLeadIterations; ++i) { // 着弾時間→予測位置を2回反復して収束させる
 			const float dx = aim.x - pos->x, dy = aim.y - pos->y, dz = aim.z - pos->z;
 			const float t = std::sqrt(dx * dx + dy * dy + dz * dz) / bulletSpeed;
 			aim = { body.x + leadVel.x * t, body.y + leadVel.y * t, body.z + leadVel.z * t };
 		}
 
-		Vector3 dir{ aim.x - pos->x, aim.y - pos->y, aim.z - pos->z };
+		ArcanaEngine::Vector3 dir{ aim.x - pos->x, aim.y - pos->y, aim.z - pos->z };
 		const float len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
 		if (len < kNearZeroLength) {
 			return;
@@ -90,6 +90,6 @@ private:
 
 		// プレイヤーを homingTarget として渡す（ホーミング強度はプレハブから）
 		ctx.scene->SpawnEnemyBullet(*pos, dir, -1.0f, -1.0f, "EnemyBullet", ctx.player);
-		SoundManager::GetInstance()->Play2DSound(kFireSound);
+		ArcanaEngine::SoundManager::GetInstance()->Play2DSound(kFireSound);
 	}
 };

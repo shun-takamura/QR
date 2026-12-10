@@ -5,6 +5,8 @@
 #include <filesystem>
 #include <system_error>
 
+namespace ArcanaEngine {
+
 namespace {
 	// 調整値の JSON の字下げ
 	constexpr int kIndentWidth = 2;
@@ -83,3 +85,5 @@ namespace JsonTuning {
 	}
 
 } // namespace JsonTuning
+
+} // namespace ArcanaEngine

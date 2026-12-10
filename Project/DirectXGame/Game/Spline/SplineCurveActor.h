@@ -14,7 +14,7 @@
 /// 曲線は Catmull-Rom（制御点を通る）。
 /// 描画はランタイムで自前のメッシュを持たず、毎フレ DebugDraw に積む方式。
 /// </summary>
-class SplineCurveActor : public IImGuiEditable {
+class SplineCurveActor : public ArcanaEngine::IImGuiEditable {
 public:
 	/// <summary>すぐ編集できるよう既定の制御点を 3 つ置いて作る</summary>
 	SplineCurveActor();
@@ -39,14 +39,14 @@ public:
 	/// ギズモ操作の対象になるよう、選択中の制御点の位置を返す（アクター自身は translate を持たず、各制御点が世界座標）
 	/// </summary>
 	/// <returns>選択中の制御点の位置。制御点が無い・選択が範囲外なら nullptr</returns>
-	Vector3* GetEditableTranslate() override;
+	ArcanaEngine::Vector3* GetEditableTranslate() override;
 
 	//====================
 	// 制御点操作
 	//====================
 	/// <summary>末尾に制御点を足す</summary>
 	/// <param name="p">制御点の位置（ワールド）</param>
-	void AddPoint(const Vector3& p) { points_.push_back(p); }
+	void AddPoint(const ArcanaEngine::Vector3& p) { points_.push_back(p); }
 	/// <summary>制御点を消す（範囲外なら何もしない）</summary>
 	/// <param name="i">消す制御点の番号</param>
 	void RemovePoint(size_t i) { if (i < points_.size()) points_.erase(points_.begin() + i); }
@@ -55,10 +55,10 @@ public:
 	size_t GetPointCount() const { return points_.size(); }
 	/// <summary>制御点の列を取得する（読むだけ）</summary>
 	/// <returns>制御点の列</returns>
-	const std::vector<Vector3>& GetPoints() const { return points_; }
+	const std::vector<ArcanaEngine::Vector3>& GetPoints() const { return points_; }
 	/// <summary>制御点の列を取得する（書き換えられる）</summary>
 	/// <returns>制御点の列</returns>
-	std::vector<Vector3>& MutablePoints() { return points_; }
+	std::vector<ArcanaEngine::Vector3>& MutablePoints() { return points_; }
 
 	/// <summary>Inspector で選択中の制御点の番号を取得する</summary>
 	/// <returns>番号</returns>
@@ -77,7 +77,7 @@ public:
 	/// </summary>
 	/// <param name="t01">全体を 0..1 で正規化した位置</param>
 	/// <returns>曲線上の位置（ワールド）</returns>
-	Vector3 Sample(float t01) const;
+	ArcanaEngine::Vector3 Sample(float t01) const;
 
 	//====================
 	// デバッグ描画
@@ -88,6 +88,6 @@ public:
 
 private:
 	std::string name_ = "Spline";
-	std::vector<Vector3> points_;
+	std::vector<ArcanaEngine::Vector3> points_;
 	int selectedIndex_ = 0;  // Inspector で編集対象の制御点 index
 };

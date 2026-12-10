@@ -10,6 +10,8 @@
 #include "Vector4.h"
 #include "VoronoiFracture.h"
 
+namespace ArcanaEngine {
+
 class Camera;
 class DirectXCore;
 class Object3DManager;
@@ -187,3 +189,5 @@ private:
 	uint32_t instanceSrvIndex_ = UINT32_MAX;
 	std::vector<InstanceGPU> instanceScratch_;
 };
+
+} // namespace ArcanaEngine

@@ -13,6 +13,8 @@
 #include <wrl.h>
 #include <d3d12.h>
 
+namespace ArcanaEngine {
+
 class SkyboxManager;
 class CloudLayer;
 
@@ -179,3 +181,5 @@ public:
     /// <param name="dxCore">DirectXCoreへのポインタ</param>
     void Draw(DirectXCore* dxCore);
 };
+
+} // namespace ArcanaEngine

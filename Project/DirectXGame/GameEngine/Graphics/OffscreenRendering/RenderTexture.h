@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <cassert>
 
+namespace ArcanaEngine {
+
 // 前方宣言
 class DirectXCore;
 class SRVManager;
@@ -145,3 +147,5 @@ private:
 	// DX12ではリソースの状態遷移を自分で管理する必要がある
 	D3D12_RESOURCE_STATES currentState_ = D3D12_RESOURCE_STATE_RENDER_TARGET;
 };
+
+} // namespace ArcanaEngine

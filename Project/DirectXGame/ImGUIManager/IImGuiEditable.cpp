@@ -1,5 +1,7 @@
 #include "IImGuiEditable.h"
 
+namespace ArcanaEngine {
+
 namespace {
     /// <summary>次の ObjectID を配る（0 を予約とし、1..255 を循環で配る）</summary>
     /// <returns>ID（1..255）</returns>
@@ -41,3 +43,5 @@ IImGuiEditable::~IImGuiEditable() {
         s_onDestroyed(this);
     }
 }
+
+} // namespace ArcanaEngine

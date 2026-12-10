@@ -6,7 +6,9 @@
 #include "Commands/IEnemyCommand.h"
 #include "EnemyContext.h"
 
+namespace ArcanaEngine {
 class IImGuiEditable;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// Wave のエントリから敵 1 体へ渡す値（出現秒・射撃・子の出現・画面内停止）。
@@ -19,7 +21,7 @@ struct EnemyWaveParams {
 	int         spawnLimit        = 4;     // 子の出現上限（運び屋用）
 	std::string childPrefab;               // 運び屋が出す子のプレハブ名
 	std::string childSplineId;             // 子が乗るスプライン名
-	Vector3     hoverOffset{ 0.0f, 0.0f, 30.0f }; // 画面内停止型：カメラローカルの停止オフセット（右/上/前）
+	ArcanaEngine::Vector3     hoverOffset{ 0.0f, 0.0f, 30.0f }; // 画面内停止型：カメラローカルの停止オフセット（右/上/前）
 	float       hoverApproachSpeed = 30.0f;        // 画面内停止型：飛来速度 [units/秒]
 	float       hoverHoldDuration  = 6.0f;         // 画面内停止型：停止して攻撃を続ける時間 [秒]
 	bool        hoverTeleport      = false;        // 画面内停止型：飛んで来ずに停止点へテレポートして現れる
@@ -38,7 +40,7 @@ public:
 	/// <param name="billboardToPlayer">最初から自機の方を向かせるか（コマンドが途中で切り替えられる）</param>
 	/// <param name="params">Wave のエントリから渡す値</param>
 	/// <param name="cmds">実行するコマンド列</param>
-	void Init(IImGuiEditable* entity, int waveEntryIndex, bool billboardToPlayer,
+	void Init(ArcanaEngine::IImGuiEditable* entity, int waveEntryIndex, bool billboardToPlayer,
 		const EnemyWaveParams& params, std::vector<std::unique_ptr<IEnemyCommand>> cmds);
 
 	/// <summary>今のコマンドを 1 フレーム進める。Wave の値とスプライン終端の通知は自分で ctx に詰める</summary>
@@ -55,7 +57,7 @@ public:
 
 	/// <summary>動かしている敵（破棄されたら nullptr）</summary>
 	/// <returns>敵</returns>
-	IImGuiEditable* GetEntity() const { return entity_; }
+	ArcanaEngine::IImGuiEditable* GetEntity() const { return entity_; }
 
 	/// <summary>敵が破棄されたので手放す（以後は何もしない）</summary>
 	void ClearEntity() { entity_ = nullptr; }
@@ -81,7 +83,7 @@ public:
 
 	/// <summary>自由移動の速度（ワールド）</summary>
 	/// <returns>速度</returns>
-	const Vector3& GetFreeVelocity() const { return freeVelocity_; }
+	const ArcanaEngine::Vector3& GetFreeVelocity() const { return freeVelocity_; }
 
 	/// <summary>スプラインからの切り離しの要求を受け取る（受け取ったら要求は消える）</summary>
 	/// <returns>要求があれば true</returns>
@@ -92,7 +94,7 @@ private:
 	/// <param name="idx">コマンドの番号</param>
 	void AdvanceTo(size_t idx);
 
-	IImGuiEditable* entity_         = nullptr;
+	ArcanaEngine::IImGuiEditable* entity_         = nullptr;
 	int             waveEntryIndex_ = -1;
 	EnemyWaveParams params_;
 
@@ -107,7 +109,7 @@ private:
 	bool    splineArrived_ = false;
 	// コマンドが ctx に書いた結果をフレーム間で保持する
 	bool    requestDetach_       = false;
-	Vector3 freeVelocity_        { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 freeVelocity_        { 0.0f, 0.0f, 0.0f };
 	bool    useFreeVelocity_     = false;
 	bool    billboardToPlayer_   = true;
 	bool    contactDamageActive_ = false;

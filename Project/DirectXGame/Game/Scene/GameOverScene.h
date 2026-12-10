@@ -8,7 +8,10 @@
 #include <string>
 #include <vector>
 
+namespace ArcanaEngine {
 class Camera;
+} // namespace ArcanaEngine
+
 class EtherVessel;
 class EtherVesselRoom;
 
@@ -46,7 +49,7 @@ public:
 
 	/// <summary>器の間のカメラを取得</summary>
 	/// <returns>器の間のカメラ（器の間が無ければ nullptr）</returns>
-	Camera* GetCamera() override;
+	ArcanaEngine::Camera* GetCamera() override;
 
 	/// <summary>発光を足すか（トランジションの間は羽根・波紋を隠してしまうので光らせない）</summary>
 	/// <returns>器の間があり、トランジション中でなければ true</returns>
@@ -100,7 +103,7 @@ private:
 	/// <summary>その位置にある選択肢の番号。当たりは文字の四角に hitPadding を足した範囲</summary>
 	/// <param name="position">マウスの位置（UI 座標）</param>
 	/// <returns>選択肢の番号（無ければ -1）</returns>
-	int HitOption(Vector2 position) const;
+	int HitOption(ArcanaEngine::Vector2 position) const;
 	/// <summary>選択肢の表示名（負けを感じさせる言葉は使わない）</summary>
 	/// <param name="option">選択肢</param>
 	/// <returns>表示名（チェックポイントが無ければ Restart は「もう一度」）</returns>
@@ -149,10 +152,10 @@ private:
 	// ----- 調整値（GameOver.json。背景・水面・器は EtherVesselRoom） -----
 	// カメラ：トランジション（着水の波紋）の間は液面のすぐ上（近い）に置き、明けたら引いて器を見せる（2026-10-24 ユーザー）。
 	// 位置は器の原点から、回転は度（Rx·Ry の順。Y=180 で -Z を向く）
-	Vector3 cameraNearPos_{ 0.0f, 2.979f, 0.483f };
-	Vector3 cameraNearRotDeg_{ 15.0f, 180.0f, 0.0f };
-	Vector3 cameraFarPos_{ 0.0f, 3.801f, 2.801f };
-	Vector3 cameraFarRotDeg_{ 15.0f, 180.0f, 0.0f };
+	ArcanaEngine::Vector3 cameraNearPos_{ 0.0f, 2.979f, 0.483f };
+	ArcanaEngine::Vector3 cameraNearRotDeg_{ 15.0f, 180.0f, 0.0f };
+	ArcanaEngine::Vector3 cameraFarPos_{ 0.0f, 3.801f, 2.801f };
+	ArcanaEngine::Vector3 cameraFarRotDeg_{ 15.0f, 180.0f, 0.0f };
 	float pullDelay_ = 0.3f;          // トランジションが明けてから引き始めるまで [s]
 	float pullSeconds_ = 2.5f;        // 引き切るまで [s]
 	float pullTimer_ = 0.0f;

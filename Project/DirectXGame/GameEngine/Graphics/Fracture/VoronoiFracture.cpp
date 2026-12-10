@@ -13,6 +13,8 @@
 #include <random>
 #include <unordered_map>
 
+namespace ArcanaEngine {
+
 namespace {
 	// 平面の上とみなす距離（メッシュの大きさに対する比）
 	constexpr float kPlaneEpsilonRatio = 2e-6f;
@@ -654,3 +656,5 @@ VoronoiFracture::Result VoronoiFracture::Build(const SourceMesh& mesh, const Set
 	result.buildMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - startTime).count();
 	return result;
 }
+
+} // namespace ArcanaEngine

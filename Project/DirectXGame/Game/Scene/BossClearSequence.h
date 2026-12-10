@@ -5,8 +5,10 @@
 #include "Vector3.h"
 #include "StageClearBanner.h"
 
+namespace ArcanaEngine {
 class Camera;
 class JsonValue;
+} // namespace ArcanaEngine
 
 /// <summary>
 /// ボス撃破からリザルトへ移るまでの段取り（23_StageClear.md §4 B）。時間はすべて実時間（UI 時間）で進める。
@@ -26,7 +28,7 @@ public:
 	/// <param name="groundY">カメラを潜らせない床の高さ [m]</param>
 	/// <param name="camera">今のカメラ（寄る前の目の位置と向きを覚える）</param>
 	/// <param name="clearTimeSec">STAGE CLEAR の下に出すクリアタイム [秒]</param>
-	void Begin(const Vector3& bossCenter, float groundY, const Camera& camera, float clearTimeSec);
+	void Begin(const ArcanaEngine::Vector3& bossCenter, float groundY, const ArcanaEngine::Camera& camera, float clearTimeSec);
 	/// <summary>段取りを止めて Idle に戻す（溜まった知らせと爆発も捨てる）</summary>
 	void Reset();
 	/// <summary>段を進め、スロー中の小さな爆発と崩壊の爆発を予約する</summary>
@@ -57,14 +59,14 @@ public:
 	/// <param name="outPos">爆発の位置</param>
 	/// <param name="outEffect">出すエフェクト名（小さな爆発か大きな爆発）</param>
 	/// <returns>取り出せたら true</returns>
-	bool PopBurst(Vector3& outPos, std::string& outEffect);
+	bool PopBurst(ArcanaEngine::Vector3& outPos, std::string& outEffect);
 	/// <summary>段取りの終わり（リザルトへ移る）の知らせを受け取る</summary>
 	/// <returns>終わったなら true（1 度だけ）</returns>
 	bool ConsumeFinished();
 
 	/// <summary>ボスの斜め前へ寄るカメラ（揺れも込み）を上書きする。ホストのカメラの上書きの最後に呼ぶ</summary>
 	/// <param name="camera">上書きするカメラ</param>
-	void ApplyCamera(Camera& camera) const;
+	void ApplyCamera(ArcanaEngine::Camera& camera) const;
 	/// <summary>白いフラッシュと STAGE CLEAR を描く。TextRenderer に積むだけ（Flush は呼び出し側）</summary>
 	/// <param name="screenW">画面の幅 [px]</param>
 	/// <param name="screenH">画面の高さ [px]</param>
@@ -76,13 +78,13 @@ public:
 
 	/// <summary>調整値を JSON の欄から読む（無いキーは今の値のまま。"banner" の欄は STAGE CLEAR の表示）</summary>
 	/// <param name="json">読み込み元の欄</param>
-	void LoadTuning(const JsonValue& json);
+	void LoadTuning(const ArcanaEngine::JsonValue& json);
 	/// <summary>調整値を JSON の欄へ書く</summary>
 	/// <param name="json">書き込み先の欄</param>
-	void SaveTuning(JsonValue& json) const;
+	void SaveTuning(ArcanaEngine::JsonValue& json) const;
 
 private:
-	struct PendingBurst { float at; Vector3 pos; bool big; };
+	struct PendingBurst { float at; ArcanaEngine::Vector3 pos; bool big; };
 
 	/// <summary>0〜1 の乱数（xorshift32）</summary>
 	/// <returns>0 以上 1 以下の値</returns>
@@ -91,7 +93,7 @@ private:
 	/// <param name="radius">水平の半径 [m]</param>
 	/// <param name="height">上下に散らす幅 [m]</param>
 	/// <returns>ボスの中心から水平 radius 以内・上下 ±height の位置</returns>
-	Vector3 RandomAround(float radius, float height);
+	ArcanaEngine::Vector3 RandomAround(float radius, float height);
 	/// <summary>今のカメラの揺れの大きさ（ヒットストップ中と崩壊の直後）</summary>
 	/// <returns>揺れの振幅 [m]</returns>
 	float ShakeAmplitude() const;
@@ -99,7 +101,7 @@ private:
 	/// <param name="outEye">目の位置</param>
 	/// <param name="outLook">見る点</param>
 	/// <param name="t">Begin からの実時間 [秒]</param>
-	void ComputeShot(Vector3& outEye, Vector3& outLook, float t) const;
+	void ComputeShot(ArcanaEngine::Vector3& outEye, ArcanaEngine::Vector3& outLook, float t) const;
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
 	/// <param name="self">対象（読む時は書き換え可、書く時は const）</param>
 	/// <param name="visitor">Reader か Writer</param>
@@ -113,11 +115,11 @@ private:
 	bool  collapseEvent_ = false;
 	bool  finishedEvent_ = false;
 
-	Vector3 bossCenter_{};
+	ArcanaEngine::Vector3 bossCenter_{};
 	float   groundY_ = 0.0f;
-	Vector3 startEye_{};
-	Vector3 startRot_{};       // カメラの回転（pitch, yaw, roll）
-	Vector3 shotDir_{ 0.0f, 0.0f, -1.0f }; // ボスから寄った目の水平の向き
+	ArcanaEngine::Vector3 startEye_{};
+	ArcanaEngine::Vector3 startRot_{};       // カメラの回転（pitch, yaw, roll）
+	ArcanaEngine::Vector3 shotDir_{ 0.0f, 0.0f, -1.0f }; // ボスから寄った目の水平の向き
 	float   collapseTime_ = -1.0f; // 崩壊した時刻（time_）
 	float   clearTime_ = 0.0f;     // STAGE CLEAR の下に出すクリアタイム [s]
 

@@ -30,11 +30,11 @@ public:
 		if (timer_ >= params_.duration) { finished_ = true; return; }
 		if (!ctx.boss || !ctx.player) { finished_ = true; return; }
 
-		Vector3* bp = ctx.boss->GetEditableTranslate();
-		const Vector3* pp = ctx.player->GetEditableTranslate();
+		ArcanaEngine::Vector3* bp = ctx.boss->GetEditableTranslate();
+		const ArcanaEngine::Vector3* pp = ctx.player->GetEditableTranslate();
 		if (!bp || !pp) { finished_ = true; return; }
 
-		Vector3 d{ pp->x - bp->x, pp->y - bp->y, pp->z - bp->z };
+		ArcanaEngine::Vector3 d{ pp->x - bp->x, pp->y - bp->y, pp->z - bp->z };
 		d.y = 0.0f;
 		const float len = std::sqrt(d.x * d.x + d.z * d.z);
 		if (len <= params_.stopDistance || len < kNearZeroLength) { finished_ = true; return; }

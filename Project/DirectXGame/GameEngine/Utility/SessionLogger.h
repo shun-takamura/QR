@@ -4,6 +4,8 @@
 #include <fstream>
 #include <mutex>
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// セッション単位のファイルログ基盤（シングルトン）。
 /// 1セッション1フォルダ（Logs/YYYY-MM-DD_HHMMSS/）配下に
@@ -96,3 +98,5 @@ private:
     bool initialized_ = false;
     mutable std::mutex mutex_;
 };
+
+} // namespace ArcanaEngine

@@ -6,6 +6,8 @@
 #include "Json/JsonValue.h"
 #include "Log.h"
 
+namespace ArcanaEngine {
+
 std::unique_ptr<LevelData> JsonLevelLoader::Load(const std::string& filePath) {
 
 	// ファイルを読み込んでパース
@@ -113,3 +115,5 @@ LevelData::ObjectData JsonLevelLoader::ParseObject(const JsonValue& jsonObject) 
 
 	return objectData;
 }
+
+} // namespace ArcanaEngine

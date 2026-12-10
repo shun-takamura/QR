@@ -9,14 +9,17 @@
 #include <cstdint>
 #include <memory>
 
+namespace ArcanaEngine {
 class Camera;
 class Skybox;
 class Object3DInstance;
 class WaterReflection;
 class WaterSurface;
 class CloudLayer;
-class TitleDemoMovie;
 struct Material;
+} // namespace ArcanaEngine
+
+class TitleDemoMovie;
 
 /// <summary>
 /// タイトルシーン
@@ -39,7 +42,7 @@ public:
 
 	/// <summary>シーンのカメラを取得</summary>
 	/// <returns>シーンのカメラ</returns>
-	Camera* GetCamera() override;
+	ArcanaEngine::Camera* GetCamera() override;
 
 	/// <summary>ロゴはシーンのコンテナではなくメンバで持つので、影を落とすために足す</summary>
 	void DrawShadowCasters() override;
@@ -89,13 +92,13 @@ private:
 	/// <summary>「ゲーム終了」の上か（当たりは文字の四角に quitHitPadding_ を足した範囲）</summary>
 	/// <param name="position">マウスの位置（UI 座標）</param>
 	/// <returns>上にあれば true</returns>
-	bool IsOverQuit(Vector2 position) const;
+	bool IsOverQuit(ArcanaEngine::Vector2 position) const;
 	/// <summary>マウスカーソルでなぞった水面に、動かした距離に比例して軌跡に沿って波源を置く</summary>
 	void UpdateMouseRipples();
 	/// <summary>マウスの位置から描画カメラのレイを飛ばし、水面との交点を求める</summary>
 	/// <param name="out">交点（ワールド座標）の書き込み先</param>
 	/// <returns>水面に当たれば true（マウスが画面外・空を指していれば false）</returns>
-	bool PickWaterPoint(Vector3& out) const;
+	bool PickWaterPoint(ArcanaEngine::Vector3& out) const;
 	/// <summary>周回（③〜④ は減速して止める）と構図の補間でカメラを置き、ロゴを浮遊させてカメラへ向ける</summary>
 	/// <param name="dt">経過時間 [秒]</param>
 	void UpdateCameraAndLogo(float dt);
@@ -151,32 +154,32 @@ private:
 	/// <summary>扉・水面・雲</summary>
 	void DrawTitleScenerySections();
 
-	std::unique_ptr<Camera> camera_;
-	std::unique_ptr<Skybox> skybox_;
-	std::unique_ptr<Object3DInstance> logo_;
+	std::unique_ptr<ArcanaEngine::Camera> camera_;
+	std::unique_ptr<ArcanaEngine::Skybox> skybox_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> logo_;
 
 	// 扉（枠＋左右の扉板）。扉板の原点は蝶番の軸で、奥（-Z）へ開く
-	std::unique_ptr<Object3DInstance> doorFrame_;
-	std::unique_ptr<Object3DInstance> doorLeafL_;
-	std::unique_ptr<Object3DInstance> doorLeafR_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> doorFrame_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> doorLeafL_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> doorLeafR_;
 	// 扉の線画（③）。gen_title_door.py --export-lines で作った特徴線の細い角柱。並びは 枠 / 左 / 右
-	std::array<std::unique_ptr<Object3DInstance>, 3> doorLines_;
+	std::array<std::unique_ptr<ArcanaEngine::Object3DInstance>, 3> doorLines_;
 	// 光の部屋（⑥）。扉の奥の、開口部の形をした内向きの白い筒（gen_title_door.py --export-light）
-	std::unique_ptr<Object3DInstance> doorLight_;
+	std::unique_ptr<ArcanaEngine::Object3DInstance> doorLight_;
 
 	// 水面（y=0 の浅い水。空とロゴを映し、水底の床が透ける）
-	std::unique_ptr<WaterReflection> waterReflection_;
-	std::unique_ptr<WaterSurface> water_;
+	std::unique_ptr<ArcanaEngine::WaterReflection> waterReflection_;
+	std::unique_ptr<ArcanaEngine::WaterSurface> water_;
 
 	// 遠景の雲。Skybox と水面が同じ CB を挿すので、空と映り込みで形がずれない
-	std::unique_ptr<CloudLayer> cloudLayer_;
+	std::unique_ptr<ArcanaEngine::CloudLayer> cloudLayer_;
 
 	// 放置したらデモ映像を流す（展示用。TitleDemo.json）
 	std::unique_ptr<TitleDemoMovie> demoMovie_;
 
 	// デバッグカメラで差し替わる前のゲームカメラ（反射はこの視点で作る）
-	Matrix4x4 gameViewProjection_{};
-	Vector3 gameEyePosition_{};
+	ArcanaEngine::Matrix4x4 gameViewProjection_{};
+	ArcanaEngine::Vector3 gameEyePosition_{};
 	// Debug: デバッグカメラ中、反射をデバッグカメラ基準にする（既定はゲームカメラ基準で見え方を確認）
 	bool reflectFromDebugCamera_ = false;
 
@@ -208,7 +211,7 @@ private:
 
 	// ----- 演出パラメータ（Debug では "Title Tuning" ウィンドウで調整可） -----
 	// カメラは周回中心（水面上。ロゴの真下＝さざ波の中心）の周りを回る。
-	Vector3 orbitCenter_ = { 0.0f, 0.0f, 0.0f };
+	ArcanaEngine::Vector3 orbitCenter_ = { 0.0f, 0.0f, 0.0f };
 	float orbitAngle_ = 0.0f;                // 周回角（＝カメラの Yaw）[rad]
 	float orbitSpeed_ = 0.04f;               // 周回の角速度 [rad/s]
 
@@ -245,7 +248,7 @@ private:
 	float introDuration_ = 1.4f;             // ロゴ登場の長さ
 	float vignetteIntensity_ = 0.0f;         // 0 で無効（2026-10-06：扉の見上げ構図で画面が暗く見えたので切った）
 	// ⑤ の「ゲーム終了」（左上。2026-10-24 ユーザー：「スタート」は消して、ほかの所をクリックしたら扉に入る）
-	Vector2 quitMargin_ = { 32.0f, 28.0f };  // 画面の左上からの位置 [px]
+	ArcanaEngine::Vector2 quitMargin_ = { 32.0f, 28.0f };  // 画面の左上からの位置 [px]
 	float quitScale_ = 1.0f;
 	float quitHitPadding_ = 12.0f;           // マウスの当たりを文字の四角から広げる量 [px]
 
@@ -267,7 +270,7 @@ private:
 
 	// マウスカーソルでなぞった所に波を立てる（WaterSurface の波のシミュレーションに波源を入れる）
 	bool hasPrevMousePoint_ = false;
-	Vector3 prevMousePoint_{};
+	ArcanaEngine::Vector3 prevMousePoint_{};
 	float mouseRippleRadius_ = 0.25f;        // 1 つの波源の半径 [m]
 	float mouseRippleStrength_ = 0.03f;      // 1m 動かしたときのへこみの深さ [m]（動かした距離に比例）
 	float mouseRippleMaxStrength_ = 0.015f;  // 1 つの波源のへこみの上限 [m]
@@ -278,7 +281,7 @@ private:
 	float burstAmplitude_ = 0.12f;
 	float burstWavelength_ = 2.5f;
 
-	float doorYaw_ = kPi;            // 扉の向き [rad]。0 で正面が +Z。③ の開始でカメラの停止角に合わせて決め直す
+	float doorYaw_ = ArcanaEngine::kPi;            // 扉の向き [rad]。0 で正面が +Z。③ の開始でカメラの停止角に合わせて決め直す
 	float doorOpenDegrees_ = 0.0f;           // 扉板の開き角 [deg]。奥へ開く
 	float doorOpenTargetDegrees_ = 85.0f;    // ⑥ で開く角度
 
@@ -287,7 +290,7 @@ private:
 		float edgeWidth;    // 境目の発光帯の幅
 		float noiseScale;   // ノイズの細かさ [1/m]
 		float noiseWeight;  // 0=高さだけ / 1=ノイズだけ
-		Vector3 edgeColor;
+		ArcanaEngine::Vector3 edgeColor;
 
 		/// <summary>キーと変数の一覧（JsonTuning::Load / Save に通す）</summary>
 		/// <param name="v">JsonTuning::Reader か Writer</param>
@@ -306,21 +309,21 @@ private:
 	DissolveStyle logoDissolveStyle_{ 0.08f, 6.0f, 1.0f, { 0.75f, 0.9f, 1.0f } };
 	// ③ 線画は高さだけ（ノイズなし）で下から現れる
 	DissolveStyle doorLineDissolveStyle_{ 0.04f, 4.0f, 0.0f, { 1.0f, 1.0f, 1.0f } };
-	Vector4 doorLineColor_ = { 1.0f, 0.86f, 0.5f, 1.0f };       // 線画の色（ライティング無し）
-	Vector4 doorOutlineColor_ = { 1.0f, 0.9f, 0.62f, 1.0f };    // ④ の扉のアウトラインの色
+	ArcanaEngine::Vector4 doorLineColor_ = { 1.0f, 0.86f, 0.5f, 1.0f };       // 線画の色（ライティング無し）
+	ArcanaEngine::Vector4 doorOutlineColor_ = { 1.0f, 0.9f, 0.62f, 1.0f };    // ④ の扉のアウトラインの色
 	float doorOutlineFadeInSeconds_ = 0.3f;                      // ④ の開始でアウトラインを出す長さ
 	float doorLineFadeSeconds_ = 0.8f;                           // ⑤ で線画とアウトラインを消す長さ
 	float doorOutlineEdgeStrength_ = 1.5f;                       // 折れ目の線の強さ（MaskedOutline）
 
 	// ⑥ 扉の中の光。開く量（0..1）に合わせて強くする
 	float lightShaftIntensity_ = 1.2f;                           // ライトシャフト（LightShaftEffect）の強さ
-	Vector3 lightShaftColor_ = { 1.0f, 0.92f, 0.78f };
+	ArcanaEngine::Vector3 lightShaftColor_ = { 1.0f, 0.92f, 0.78f };
 	float lightCenterHeight_ = 1.6f;                             // 光源の中心（台座の底から）
 	float lightCenterDepth_ = 0.7f;                              // 光源の中心（扉の正面から奥へ）
 	uint32_t doorPointLight_ = UINT32_MAX;                       // LightManager から借りた枠（kInvalidLightSlot）
 	float doorPointLightIntensity_ = 3.0f;                       // 金の装飾に光を映すポイントライト
 	float doorPointLightRadius_ = 6.0f;
-	Vector4 doorPointLightColor_ = { 1.0f, 0.9f, 0.72f, 1.0f };
+	ArcanaEngine::Vector4 doorPointLightColor_ = { 1.0f, 0.9f, 0.72f, 1.0f };
 	float enterOpenRatio_ = 0.0f;
 
 	/// <summary>マテリアルにディゾルブの値を書く（見えきっている間は無効にしてノイズの計算を省く）</summary>
@@ -329,7 +332,7 @@ private:
 	/// <param name="style">ディゾルブの見た目</param>
 	/// <param name="heightMin">高さのディゾルブの下端 [m]</param>
 	/// <param name="heightMax">高さのディゾルブの上端 [m]</param>
-	static void ApplyDissolve(Material& material, float progress, const DissolveStyle& style,
+	static void ApplyDissolve(ArcanaEngine::Material& material, float progress, const DissolveStyle& style,
 		float heightMin, float heightMax);
 	// PBR は拡散を π で割るので、従来より強い日差しが要る（ロゴは BlinnPhong なので表示時に要確認）
 	float sunIntensity_ = 4.55f;
@@ -341,7 +344,7 @@ private:
 		float envCoefficient = 0.56f;
 		float metallic = 1.0f;
 		float roughness = 0.6f;
-		Vector4 color = { 1.0f, 0.72f, 0.26f, 1.0f };  // (255, 184, 66)
+		ArcanaEngine::Vector4 color = { 1.0f, 0.72f, 0.26f, 1.0f };  // (255, 184, 66)
 		float cloudReflection = 1.0f;  // 遠景の雲の映り込み（空とは別の強さ）
 
 		/// <summary>キーと変数の一覧（JsonTuning::Load / Save に通す）</summary>

@@ -6,6 +6,8 @@
 #include "Json/JsonWriter.h"
 #include "Json/JsonTuningIO.h"
 
+using namespace ArcanaEngine;
+
 namespace {
 	// シーンの JSON を書き出すときの字下げ [スペースの数]
 	constexpr int kJsonIndentWidth = 2;

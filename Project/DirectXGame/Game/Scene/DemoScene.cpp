@@ -57,6 +57,8 @@
 #include "Fracture/FracturedMeshRenderer.h"
 #include "Fracture/VoronoiFracture.h"
 
+using namespace ArcanaEngine;
+
 // =============================================================
 // 岩のボロノイ分割の確認（ボス必殺技で割る岩）
 // 左＝割る前 / 中＝割れて広がる / 右＝割れてディゾルブ。ImGui「岩のボロノイ分割」で割り方と見た目を変える

@@ -2,6 +2,8 @@
 #include <string>
 #include "LogBuffer.h"
 
+namespace ArcanaEngine {
+
 /// <summary>
 /// デバッグ出力用ユーティリティクラス
 /// </summary>
@@ -22,3 +24,5 @@ namespace Debug {
     void LogError(const std::string& message);
 
 }
+
+} // namespace ArcanaEngine

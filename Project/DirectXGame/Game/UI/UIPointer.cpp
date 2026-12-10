@@ -10,6 +10,8 @@
 #include "ViewportWindow.h"
 #endif
 
+using namespace ArcanaEngine;
+
 UIPointer UIPointer::FromInput(InputManager* input) {
 	UIPointer pointer;
 	MouseInput* mouse = input ? input->GetMouse() : nullptr;

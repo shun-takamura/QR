@@ -10,6 +10,8 @@
 #include "ModelInstance.h"
 #include "Animation.h"
 
+namespace ArcanaEngine {
+
 class DirectXCore;
 
 /// <summary>
@@ -120,3 +122,5 @@ private:
 	std::function<void(const std::string&, const std::string&)> meshObserver_;
 	std::function<void(const std::string&)> animObserver_;
 };
+
+} // namespace ArcanaEngine
