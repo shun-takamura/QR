@@ -32,13 +32,13 @@ struct LoadoutUnitText {
 	std::string skillName;     // RB の技（Wings は空）
 	std::string description;
 };
-using LoadoutUnitTexts = std::array<LoadoutUnitText, static_cast<std::size_t>(FlightUnitKind::Count)>;
+using LoadoutUnitTexts = std::array<LoadoutUnitText, static_cast<std::size_t>(FlightUnitKind::kCount)>;
 
 /// <summary>フレームの合計を求めるときに、カーソルの物へ替えた装備（付けている物から始めて、タブが自分の欄だけ書き換える）</summary>
 struct LoadoutPreview {
 	const MainWeaponDef* weapon = nullptr;
 	const ShieldDef* shield = nullptr;
-	FlightUnitKind kind = FlightUnitKind::Wings;
+	FlightUnitKind kind = FlightUnitKind::kWings;
 };
 
 /// <summary>タブが一覧の文字を作るときに読むもの（装備画面が毎回渡す）</summary>
@@ -194,7 +194,7 @@ private:
 	/// <summary>一覧の番号が範囲内か</summary>
 	/// <param name="index">一覧の番号</param>
 	/// <returns>範囲内なら true</returns>
-	static bool IsValid(int index) { return index >= 0 && index < static_cast<int>(FlightUnitKind::Count); }
+	static bool IsValid(int index) { return index >= 0 && index < static_cast<int>(FlightUnitKind::kCount); }
 	/// <summary>一覧の番号を系統にする</summary>
 	/// <param name="index">一覧の番号</param>
 	/// <returns>系統</returns>

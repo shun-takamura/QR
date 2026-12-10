@@ -207,7 +207,7 @@ void HubEtherBet::Begin() {
 		flow->StopDescend();
 	}
 
-	step_ = Step::Adjust;
+	step_ = Step::kAdjust;
 	stepTime_ = 0.0f;
 	uiAlpha_ = 0.0f;
 	heldDirection_ = 0;
@@ -257,13 +257,13 @@ void HubEtherBet::Confirm() {
 	SoundManager::GetInstance()->Play2DSound("se_ui_decide");
 	room_->GetVessel()->Splash(kBetSplashStrength);
 	room_->EmitCursorRing();
-	step_ = Step::Confirming;
+	step_ = Step::kConfirming;
 	stepTime_ = 0.0f;
 	heldDirection_ = 0;
 }
 
 HubEtherBet::Result HubEtherBet::Update(float deltaTime, InputManager* input, bool inputEnabled, bool attract) {
-	Result result = Result::None;
+	Result result = Result::kNone;
 	InputActionMap* actions = input ? input->GetActionMap() : nullptr;
 	// 操作の案内のキーの名前と、最後に使った機器を Draw で引く
 	actions_ = actions;
@@ -271,12 +271,12 @@ HubEtherBet::Result HubEtherBet::Update(float deltaTime, InputManager* input, bo
 	const UIPointer pointerValue = UIPointer::FromInput(input);
 	const UIPointer* pointer = &pointerValue;
 	stepTime_ += deltaTime;
-	if (inputEnabled || step_ != Step::Adjust) {
+	if (inputEnabled || step_ != Step::kAdjust) {
 		uiAlpha_ = uiFadeSeconds_ > kMinSeconds ? (std::min)(uiAlpha_ + deltaTime / uiFadeSeconds_, 1.0f) : 1.0f;
 	}
 
 	switch (step_) {
-	case Step::Adjust: {
+	case Step::kAdjust: {
 		if (!inputEnabled || !actions) {
 			heldDirection_ = 0;
 			break;
@@ -312,9 +312,9 @@ HubEtherBet::Result HubEtherBet::Update(float deltaTime, InputManager* input, bo
 			}
 			break;
 		}
-		if (actions->IsTriggered(static_cast<int>(Action::MenuCancel))) {
+		if (actions->IsTriggered(static_cast<int>(Action::kMenuCancel))) {
 			SoundManager::GetInstance()->Play2DSound("se_ui_cancel");
-			result = Result::Canceled;
+			result = Result::kCanceled;
 			break;
 		}
 
@@ -341,12 +341,12 @@ HubEtherBet::Result HubEtherBet::Update(float deltaTime, InputManager* input, bo
 		const bool keyD = keyboard && keyboard->PushKey(DIK_D);
 		const bool mouseLeft = pointer->valid && pointer->pressed && hoverArrow_ < 0;
 		const bool mouseRight = pointer->valid && pointer->pressed && hoverArrow_ > 0;
-		const bool leftPressed = actions->IsPressed(static_cast<int>(Action::MenuLeft)) || keyA || mouseLeft;
-		const bool rightPressed = actions->IsPressed(static_cast<int>(Action::MenuRight)) || keyD || mouseRight;
+		const bool leftPressed = actions->IsPressed(static_cast<int>(Action::kMenuLeft)) || keyA || mouseLeft;
+		const bool rightPressed = actions->IsPressed(static_cast<int>(Action::kMenuRight)) || keyD || mouseRight;
 		const int direction = leftPressed == rightPressed ? 0 : (rightPressed ? 1 : -1);
-		const bool leftTriggered = actions->IsTriggered(static_cast<int>(Action::MenuLeft))
+		const bool leftTriggered = actions->IsTriggered(static_cast<int>(Action::kMenuLeft))
 			|| (keyboard && keyboard->TriggerKey(DIK_A)) || (pointer->clicked && hoverArrow_ < 0);
-		const bool rightTriggered = actions->IsTriggered(static_cast<int>(Action::MenuRight))
+		const bool rightTriggered = actions->IsTriggered(static_cast<int>(Action::kMenuRight))
 			|| (keyboard && keyboard->TriggerKey(DIK_D)) || (pointer->clicked && hoverArrow_ > 0);
 		if ((leftTriggered && direction < 0) || (rightTriggered && direction > 0)) {
 			if (Step10(direction)) {
@@ -371,22 +371,22 @@ HubEtherBet::Result HubEtherBet::Update(float deltaTime, InputManager* input, bo
 			heldDirection_ = 0;
 		}
 
-		if (actions->IsTriggered(static_cast<int>(Action::MenuConfirm)) || clickedCenter) {
+		if (actions->IsTriggered(static_cast<int>(Action::kMenuConfirm)) || clickedCenter) {
 			Confirm();
 		}
 		break;
 	}
-	case Step::Confirming: {
+	case Step::kConfirming: {
 		// 球の光が強まって（賭けたエーテルで機体を強くする）、少し待ってから戻る
 		const float t = confirmSeconds_ > kMinSeconds ? std::clamp(stepTime_ / confirmSeconds_, 0.0f, 1.0f) : 1.0f;
 		room_->GetVessel()->SetGlowBoost(1.0f + (confirmGlowBoost_ - 1.0f) * Easing::SmoothStep01(t * 2.0f));
 		if (t >= 1.0f) {
-			step_ = Step::Finished;
-			result = Result::Confirmed;
+			step_ = Step::kFinished;
+			result = Result::kConfirmed;
 		}
 		break;
 	}
-	case Step::Finished:
+	case Step::kFinished:
 		break;
 	}
 
@@ -552,7 +552,7 @@ void HubEtherBet::DrawUi() {
 		const float top = handPanelMargin_;
 
 		// 決定したら所持の下に消費分が出る（所持は無限なので数字は減らない）
-		if (step_ != Step::Adjust) {
+		if (step_ != Step::kAdjust) {
 			const float k = Easing::SmoothStep01(stepTime_ / kCostAppearSeconds);
 			const std::string costText = "- " + FormatThousands(static_cast<int>(std::lround(confirmedCost_)));
 			const float costScale = handScale_ * kCostScaleRatio;
@@ -579,7 +579,7 @@ void HubEtherBet::DrawUi() {
 		const float startX = screenW * 0.5f - totalW * 0.5f;
 		DrawDroplet({ startX + dropH * kDropletRadiusRatio, cy }, dropH, a);
 		tr->DrawText(costText, { startX + dropH * kDropletWidthRatio + gap, cy - textH * 0.5f }, costScale_, white, kTextOutlineWidth, gold);
-		if (step_ == Step::Adjust) {
+		if (step_ == Step::kAdjust) {
 			DrawArrow({ screenW * 0.5f - arrowSpread_, cy }, arrowSize_, false, a, hoverArrow_ < 0 || heldDirection_ < 0);
 			DrawArrow({ screenW * 0.5f + arrowSpread_, cy }, arrowSize_, true, a, hoverArrow_ > 0 || heldDirection_ > 0);
 			// 操作の案内（小さく）。キーは割り当てを最後に使った機器で引く（パッドの A/B/X/Y はボタンの色、それ以外は白）
@@ -593,10 +593,10 @@ void HubEtherBet::DrawUi() {
 				hint.push_back({ label.text, label.hasColor ? Vector4{ label.color.x, label.color.y, label.color.z, a } : Vector4{ 1.0f, 1.0f, 1.0f, a } });
 			};
 			auto addText = [&](const char* text) { hint.push_back({ text, hintColor }); };
-			addKey(Action::MenuLeft);
+			addKey(Action::kMenuLeft);
 			addText(kHintSeparator);
-			addKey(Action::MenuRight);
-			if (actions_ && actions_->GetLastDevice() == InputDeviceKind::KeyboardMouse) {
+			addKey(Action::kMenuRight);
+			if (actions_ && actions_->GetLastDevice() == InputDeviceKind::kKeyboardMouse) {
 				// A/D はアクションの割り当てではなくここで直接読むキーなので、キー 1 つ分の表示名を引く
 				addText(kHintAltSeparator);
 				hint.push_back({ PhysicalBinding::GetDisplayName(PhysicalBinding::Keyboard(DIK_A)), { 1.0f, 1.0f, 1.0f, a } });
@@ -604,9 +604,9 @@ void HubEtherBet::DrawUi() {
 				hint.push_back({ PhysicalBinding::GetDisplayName(PhysicalBinding::Keyboard(DIK_D)), { 1.0f, 1.0f, 1.0f, a } });
 			}
 			addText(kHintSelect);
-			addKey(Action::MenuConfirm);
+			addKey(Action::kMenuConfirm);
 			addText(kHintConfirm);
-			addKey(Action::MenuCancel);
+			addKey(Action::kMenuCancel);
 			addText(kHintCancel);
 			float hintW = 0.0f;
 			for (const HintSegment& segment : hint) {

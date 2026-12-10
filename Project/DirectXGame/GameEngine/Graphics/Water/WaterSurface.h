@@ -341,8 +341,8 @@ public:
 
 private:
 	struct TransformForGPU {
-		Matrix4x4 WVP;
-		Matrix4x4 World;
+		Matrix4x4 wvp;
+		Matrix4x4 world;
 	};
 
 	/// <summary>

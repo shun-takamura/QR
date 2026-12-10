@@ -540,16 +540,16 @@ void DemoScene::Update() {
 
 	// アクション入力のログ出力（ImGuiのLogウィンドウで確認）
 	if (auto* actionMap = GetInput()->GetActionMap()) {
-		for (int i = 0; i < static_cast<int>(Action::Count); ++i) {
+		for (int i = 0; i < static_cast<int>(Action::kCount); ++i) {
 			if (actionMap->IsTriggered(i)) {
 				LogBuffer::GetInstance()->Add(
 					std::string("Action TRIGGER: ") + std::string(GetActionName(static_cast<Action>(i))),
-					LogBuffer::Level::Info);
+					LogBuffer::Level::kInfo);
 			}
 			if (actionMap->IsReleased(i)) {
 				LogBuffer::GetInstance()->Add(
 					std::string("Action RELEASE: ") + std::string(GetActionName(static_cast<Action>(i))),
-					LogBuffer::Level::Info);
+					LogBuffer::Level::kInfo);
 			}
 		}
 	}
@@ -570,7 +570,7 @@ void DemoScene::Update() {
 	// マウス入力
 	MouseInput* mouse = GetInput()->GetMouse();
 
-	if (mouse->IsButtonTriggered(MouseInput::Button::Left)) {
+	if (mouse->IsButtonTriggered(MouseInput::Button::kLeft)) {
 		// 左クリックした瞬間
 	}
 
@@ -717,7 +717,7 @@ void DemoScene::Update() {
 		float t = it->currentTime / it->lifeTime;
 
 		// スケール：初期サイズ → 3倍に拡大（EaseOutCubic）
-		float scaleFactor = 1.0f + kHitPlaneScaleGrowth * Easing::Apply(Easing::Type::EaseOutCubic, t);
+		float scaleFactor = 1.0f + kHitPlaneScaleGrowth * Easing::Apply(Easing::Type::kEaseOutCubic, t);
 		it->mesh->GetTransform().scale = {
 			it->initialScale.x * scaleFactor,
 			it->initialScale.y * scaleFactor,
@@ -725,7 +725,7 @@ void DemoScene::Update() {
 		};
 
 		// アルファ：1.0 → 0.0（フェードアウト、EaseOutCubic）
-		float alpha = 1.0f - Easing::Apply(Easing::Type::EaseOutCubic, t);
+		float alpha = 1.0f - Easing::Apply(Easing::Type::kEaseOutCubic, t);
 		it->mesh->SetColor({ 1.0f, 1.0f, 1.0f, alpha });
 
 		// 毎フレーム更新

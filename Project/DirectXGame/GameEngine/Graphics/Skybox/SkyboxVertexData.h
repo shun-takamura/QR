@@ -7,7 +7,7 @@ namespace ArcanaEngine {
 /// Skybox用の頂点データ
 /// positionのみ
 /// </summary>
-struct VertexData_Skybox {
+struct SkyboxVertexData {
     Vector4 position;
 };
 

@@ -72,8 +72,8 @@ namespace {
 }
 
 LootCatalog* LootCatalog::GetInstance() {
-	static LootCatalog instance;
-	return &instance;
+	static LootCatalog sInstance;
+	return &sInstance;
 }
 
 LootCatalog::LootCatalog() {

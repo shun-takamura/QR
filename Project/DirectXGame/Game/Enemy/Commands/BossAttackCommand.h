@@ -7,13 +7,13 @@
 
 /// <summary>
 /// ボス（縦スライス最小構成）の攻撃コマンド。ループして終了しない。
-///   Phase::Telegraph : telegraphTime_ 秒、プレイヤー方向を向いて予兆（攻撃なし）
-///   Phase::Active    : プレイヤー狙いの弾を1発発射（EnemyAttack タグ＝ジャスト回避対象）
-///   Phase::Recover   : recoverTime_ 秒の硬直後、Telegraph へ戻る
+///   Phase::kTelegraph : telegraphTime_ 秒、プレイヤー方向を向いて予兆（攻撃なし）
+///   Phase::kActive    : プレイヤー狙いの弾を1発発射（EnemyAttack タグ＝ジャスト回避対象）
+///   Phase::kRecover   : recoverTime_ 秒の硬直後、Telegraph へ戻る
 /// タイマーはコマンド内部で持ち、stageTimeSec には依存しない（静止ボスのため）。
 /// </summary>
 class BossAttackCommand : public IEnemyCommand {
-	enum class Phase { Telegraph, Active, Recover };
+	enum class Phase { kTelegraph, kActive, kRecover };
 
 public:
 	/// <summary>ボスの攻撃コマンドを作る</summary>
@@ -26,7 +26,7 @@ public:
 	/// <param name="entity">ボス（使わない）</param>
 	/// <param name="ctx">敵の入力と結果の書き込み先</param>
 	void OnEnter([[maybe_unused]] ArcanaEngine::IImGuiEditable* entity, EnemyContext& ctx) override {
-		phase_ = Phase::Telegraph;
+		phase_ = Phase::kTelegraph;
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
 	}
@@ -39,20 +39,20 @@ public:
 		ctx.billboardToPlayer = true; // 常にプレイヤーを向く（静止ボス）
 		timer_ += dt;
 
-		if (phase_ == Phase::Telegraph) {
+		if (phase_ == Phase::kTelegraph) {
 			// 予兆（攻撃なし）。将来ここで telegraph エフェクトを鳴らす。
 			if (timer_ >= telegraphTime_) {
 				FireAtPlayer(entity, ctx);
-				phase_ = Phase::Active;
+				phase_ = Phase::kActive;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Active) {
+		} else if (phase_ == Phase::kActive) {
 			// 発射直後。1フレームで硬直へ（連射にしたい場合はここを拡張）。
-			phase_ = Phase::Recover;
+			phase_ = Phase::kRecover;
 			timer_ = 0.0f;
 		} else { // Recover
 			if (timer_ >= recoverTime_) {
-				phase_ = Phase::Telegraph;
+				phase_ = Phase::kTelegraph;
 				timer_ = 0.0f;
 			}
 		}
@@ -88,7 +88,7 @@ private:
 		ctx.scene->SpawnEnemyBullet(*bp, d, -1.0f, -1.0f, "EnemyBullet", ctx.player);
 	}
 
-	Phase phase_         = Phase::Telegraph;
+	Phase phase_         = Phase::kTelegraph;
 	float timer_         = 0.0f;
 	float telegraphTime_ = 1.2f;
 	float recoverTime_   = 1.0f;

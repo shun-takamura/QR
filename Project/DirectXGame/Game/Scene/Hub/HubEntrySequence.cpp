@@ -51,13 +51,13 @@ void HubEntrySequence::ResetToDefaults() {
 	// 踊り場と足場は高さ 10.6m で、目はその 1.6m 上。時計の門の針は z 18.55 の面を回るので、その少し手前から
 	track_.SetKeys({
 		// 閉じたタイトルの扉のすぐ手前（時計の門の通り道）。少し見上げる。白フェードが晴れていく
-		{ 0.0f, kDoorEye, kFaceMechYawDegrees, -kDoorPitchDegrees, Ease::Linear, false },
+		{ 0.0f, kDoorEye, kFaceMechYawDegrees, -kDoorPitchDegrees, Ease::kLinear, false },
 		// 踊り場を歩き出す
-		{ kWalkStartTime, kWalkStartEye, kFaceMechYawDegrees, -kWalkStartPitchDegrees, Ease::In, true },
+		{ kWalkStartTime, kWalkStartEye, kFaceMechYawDegrees, -kWalkStartPitchDegrees, Ease::kIn, true },
 		// 足場の上を進む。少し見下ろして足場と鏡の床を見せる
-		{ kBridgeTime, kBridgeEye, kFaceMechYawDegrees, kBridgePitchDegrees, Ease::Linear, true },
+		{ kBridgeTime, kBridgeEye, kFaceMechYawDegrees, kBridgePitchDegrees, Ease::kLinear, true },
 		// 待機の位置で止まる（位置と向きは Start で待機の視点に合わせる）
-		{ kHomeTime, kHomeEye, kFaceMechYawDegrees, -kHomePitchDegrees, Ease::Out, true },
+		{ kHomeTime, kHomeEye, kFaceMechYawDegrees, -kHomePitchDegrees, Ease::kOut, true },
 	});
 	track_.SetBob(kBobAmplitude, kBobStepsPerSecond);
 	endTime_ = kDefaultEndTime;

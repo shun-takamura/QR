@@ -21,9 +21,9 @@ class JsonValue;
 class LaunchTachometer : public CockpitScreenBoard {
 public:
 	enum class Mode {
-		Standby,   // カタパルトの充電中（SPACE を受け付けない）
-		Ready,     // 充電済み：HOLD [SPACE]
-		Launch,    // 射出中
+		kStandby,   // カタパルトの充電中（SPACE を受け付けない）
+		kReady,     // 充電済み：HOLD [SPACE]
+		kLaunch,    // 射出中
 	};
 
 	/// <summary>調整値を既定にする</summary>
@@ -73,7 +73,7 @@ private:
 	float rpm_ = 0.0f;
 	float maxRpm_ = 12000.0f;
 	float redZone_ = 0.85f;
-	Mode mode_ = Mode::Standby;
+	Mode mode_ = Mode::kStandby;
 	float modeTime_ = 0.0f;
 
 	// 調整値（置き場所・発光・色は CockpitScreenBoard）

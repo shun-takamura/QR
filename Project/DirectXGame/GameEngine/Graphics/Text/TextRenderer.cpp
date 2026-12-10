@@ -42,8 +42,8 @@ namespace {
 }
 TextRenderer* TextRenderer::GetInstance()
 {
-	static TextRenderer instance;
-	return &instance;
+	static TextRenderer sInstance;
+	return &sInstance;
 }
 
 void TextRenderer::Initialize(DirectXCore* dxCore, SRVManager* srvManager,

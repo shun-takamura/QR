@@ -70,7 +70,7 @@ private:
 	{
 		Matrix4x4 projectionInverse;  // 64バイト
 		float edgeStrength;           // 4
-		float _padding[3];            // 12（16バイト境界揃え）
+		float padding[3];            // 12（16バイト境界揃え）
 	};
 
 	Matrix4x4 projectionInverse_{};

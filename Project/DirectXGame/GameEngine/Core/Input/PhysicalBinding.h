@@ -12,10 +12,10 @@ namespace ArcanaEngine {
 /// 入力デバイス種別
 /// </summary>
 enum class InputDevice : uint8_t {
-	None = 0,
-	Keyboard,
-	Mouse,
-	Gamepad,
+	kNone = 0,
+	kKeyboard,
+	kMouse,
+	kGamepad,
 };
 
 /// <summary>
@@ -23,8 +23,8 @@ enum class InputDevice : uint8_t {
 /// 割り当て用の InputDevice とは別。InputActionMap::GetLastDevice が返す。
 /// </summary>
 enum class InputDeviceKind : uint8_t {
-	KeyboardMouse = 0,
-	Gamepad,
+	kKeyboardMouse = 0,
+	kGamepad,
 };
 
 /// <summary>
@@ -44,12 +44,12 @@ struct InputPromptLabel {
 ///   - Gamepad:  XINPUT_GAMEPAD_* のビットマスク、または LT/RT 用の擬似コード
 /// </summary>
 struct PhysicalBinding {
-	InputDevice device = InputDevice::None;
+	InputDevice device = InputDevice::kNone;
 	uint32_t code = 0;
 
 	/// <summary>割り当てが空か</summary>
 	/// <returns>デバイスが None なら true</returns>
-	bool IsEmpty() const { return device == InputDevice::None; }
+	bool IsEmpty() const { return device == InputDevice::kNone; }
 	/// <summary>デバイスとコードが同じか</summary>
 	/// <param name="other">比べる相手</param>
 	/// <returns>同じなら true</returns>
@@ -104,19 +104,19 @@ struct PhysicalBinding {
 	/// <param name="dikCode">DIK_* の値</param>
 	/// <returns>割り当て</returns>
 	static PhysicalBinding Keyboard(uint32_t dikCode) {
-		return PhysicalBinding{ InputDevice::Keyboard, dikCode };
+		return PhysicalBinding{ InputDevice::kKeyboard, dikCode };
 	}
 	/// <summary>マウスの割り当てを作る</summary>
 	/// <param name="buttonIndex">MouseCode の値</param>
 	/// <returns>割り当て</returns>
 	static PhysicalBinding Mouse(uint32_t buttonIndex) {
-		return PhysicalBinding{ InputDevice::Mouse, buttonIndex };
+		return PhysicalBinding{ InputDevice::kMouse, buttonIndex };
 	}
 	/// <summary>ゲームパッドの割り当てを作る</summary>
-	/// <param name="code">XINPUT_GAMEPAD_* のビット、または GamepadCode::LT / RT</param>
+	/// <param name="code">XINPUT_GAMEPAD_* のビット、または GamepadCode::kLT / RT</param>
 	/// <returns>割り当て</returns>
 	static PhysicalBinding Gamepad(uint32_t code) {
-		return PhysicalBinding{ InputDevice::Gamepad, code };
+		return PhysicalBinding{ InputDevice::kGamepad, code };
 	}
 };
 
@@ -126,18 +126,18 @@ struct PhysicalBinding {
 namespace GamepadCode {
 	// XInput のビットマスクをそのまま使う（A/B/X/Y/DPad/Start/Back/L3/R3/LB/RB）
 	// それらと衝突しない上位ビットに LT/RT を定義する
-	inline constexpr uint32_t LT = 0x10000;
-	inline constexpr uint32_t RT = 0x20000;
+	inline constexpr uint32_t kLT = 0x10000;
+	inline constexpr uint32_t kRT = 0x20000;
 }
 
 //====================
 // Mouse のボタンインデックス
 //====================
 namespace MouseCode {
-	inline constexpr uint32_t Left = 0;
-	inline constexpr uint32_t Right = 1;
-	inline constexpr uint32_t Middle = 2;
-	inline constexpr uint32_t Button4 = 3;
+	inline constexpr uint32_t kLeft = 0;
+	inline constexpr uint32_t kRight = 1;
+	inline constexpr uint32_t kMiddle = 2;
+	inline constexpr uint32_t kButton4 = 3;
 }
 
 } // namespace ArcanaEngine

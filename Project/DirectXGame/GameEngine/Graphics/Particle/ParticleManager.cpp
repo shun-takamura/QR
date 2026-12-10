@@ -37,8 +37,8 @@ namespace {
 
 ParticleManager* ParticleManager::GetInstance()
 {
-    static ParticleManager instance;
-    return &instance;
+    static ParticleManager sInstance;
+    return &sInstance;
 }
 
 void ParticleManager::Initialize(DirectXCore* dxCore, SRVManager* srvManager)
@@ -117,8 +117,8 @@ void ParticleManager::CreateParticleGroup(const std::string& name, const std::st
     // 初期化
     group.instanceCount = 0;
     for (uint32_t i = 0; i < kMaxInstanceCount; ++i) {
-        group.instancingData[i].WVP = MakeIdentity4x4();
-        group.instancingData[i].World = MakeIdentity4x4();
+        group.instancingData[i].wvp = MakeIdentity4x4();
+        group.instancingData[i].world = MakeIdentity4x4();
     }
 
     // コンテナに登録
@@ -255,7 +255,7 @@ void ParticleManager::Emit(const std::string& name, const EmitParam& param)
         };
 
         // 色
-        if (param.colorMode == ColorMode::Random) {
+        if (param.colorMode == ColorMode::kRandom) {
             particle.color = {
                 distColor(randomEngine_),
                 distColor(randomEngine_),
@@ -370,12 +370,12 @@ void ParticleManager::Update(float deltaTime)
 
             // ビルボードの適用有無で処理を分岐
             Matrix4x4 worldMatrix;
-            if (particle.billboardMode == BillboardMode::Full) {
+            if (particle.billboardMode == BillboardMode::kFull) {
                 // Scale → Rotate（自己回転）→ Billboard（カメラ向き）→ Translate
                 worldMatrix = Multiply(
                     Multiply(Multiply(scaleMatrix, rotateMatrix), billboardMatrix),
                     translateMatrix);
-            } else if (particle.billboardMode == BillboardMode::YAxis) {
+            } else if (particle.billboardMode == BillboardMode::kYAxis) {
                 Matrix4x4 yBillboard = makeYAxisBillboard(particle.transform.translate);
                 worldMatrix = Multiply(
                     Multiply(Multiply(scaleMatrix, rotateMatrix), yBillboard),
@@ -392,8 +392,8 @@ void ParticleManager::Update(float deltaTime)
 
             // インスタンシング用データ1個分の書き込み
             if (instanceIndex < kMaxInstanceCount) {
-                group.instancingData[instanceIndex].WVP = wvpMatrix;
-                group.instancingData[instanceIndex].World = worldMatrix;
+                group.instancingData[instanceIndex].wvp = wvpMatrix;
+                group.instancingData[instanceIndex].world = worldMatrix;
                 group.instancingData[instanceIndex].color = particle.color;
                 instanceIndex++;
             }

@@ -14,22 +14,22 @@ namespace ArcanaEngine {
 /// エフェクト1コンポーネントの種別
 /// </summary>
 enum class EffectComponentType {
-    Primitive,
-    Particle,
-    Light,
+    kPrimitive,
+    kParticle,
+    kLight,
 };
 
 /// <summary>
 /// LightComponent の種別
 /// </summary>
 enum class EffectLightKind {
-    Point,
-    Spot,
+    kPoint,
+    kSpot,
 };
 
 // ライトの種類の名前（添字 = EffectLightKind の値）。保存・ImGui のコンボで共通に使う
 inline constexpr const char* kEffectLightKindNames[] = { "Point", "Spot" };
-static_assert(std::size(kEffectLightKindNames) == static_cast<std::size_t>(EffectLightKind::Spot) + 1,
+static_assert(std::size(kEffectLightKindNames) == static_cast<std::size_t>(EffectLightKind::kSpot) + 1,
     "kEffectLightKindNames が EffectLightKind と合っていない");
 
 /// <summary>
@@ -152,7 +152,7 @@ struct EffectPrimitiveComponent {
     int timeGroup = 0; // World
 
     // ビルボード
-    BillboardMode billboardMode = BillboardMode::Full;
+    BillboardMode billboardMode = BillboardMode::kFull;
 
     // ----- 静的マテリアル設定（PrimitiveInstance Inspector と同じ項目） -----
     bool  depthWrite = false;
@@ -249,7 +249,7 @@ struct EffectParticleComponent {
     uint32_t burstCount = 16;
 
     // ビルボード
-    BillboardMode billboardMode = BillboardMode::Full;
+    BillboardMode billboardMode = BillboardMode::kFull;
 
     // ブレンドモード（GPUParticleManager::BlendMode と互換。None=0, Normal=1, Add=2, Subtract=3, Multiply=4, Screen=5）
     // 加算(Add)では黒系の粒子が映らないため、黒い煙などは Normal を選ぶ。
@@ -350,7 +350,7 @@ struct EffectLightComponent {
     // Inspector / Hierarchy で表示する名前（空ならデフォルト "Light"）
     std::string displayName;
 
-    EffectLightKind kind = EffectLightKind::Point;
+    EffectLightKind kind = EffectLightKind::kPoint;
 
     // エフェクト中心からのオフセット
     Vector3 offset = { 0.0f, 0.0f, 0.0f };
@@ -402,9 +402,9 @@ struct EffectSoundComponent {
 /// </summary>
 namespace EffectBeamAnchor {
     enum : int {
-        Origin,  // エフェクトの中心
-        BeamEnd, // ビームの先（中心から前 +Z へビームの長さだけ進んだ所）
-        Count,
+        kOrigin,  // エフェクトの中心
+        kBeamEnd, // ビームの先（中心から前 +Z へビームの長さだけ進んだ所）
+        kCount,
     };
 }
 
@@ -413,9 +413,9 @@ namespace EffectBeamAnchor {
 /// </summary>
 namespace EffectRibbonMode {
     enum : int {
-        Trail, // エフェクトの中心が通った所をつなぐ（彗星の尾）
-        Beam,  // 中心から前 +Z へまっすぐ伸びる（ビーム）
-        Count,
+        kTrail, // エフェクトの中心が通った所をつなぐ（彗星の尾）
+        kBeam,  // 中心から前 +Z へまっすぐ伸びる（ビーム）
+        kCount,
     };
 }
 
@@ -429,7 +429,7 @@ struct EffectRibbonComponent {
     // Inspector / Hierarchy で表示する名前（空ならデフォルト "Ribbon"）
     std::string displayName;
 
-    int mode = EffectRibbonMode::Trail;
+    int mode = EffectRibbonMode::kTrail;
 
     // エフェクト中心からのオフセット（エフェクトの向きで回す）
     Vector3 offset = { 0.0f, 0.0f, 0.0f };

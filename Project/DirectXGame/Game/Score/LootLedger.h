@@ -8,8 +8,8 @@ class DifficultyProfile;
 
 /// <summary>手に入れた物の出どころ（リザルトで「ステージ報酬」と「部位破壊報酬」を分けて見せる。23_StageClear.md §2）</summary>
 enum class LootSource {
-	Stage,      // 敵・ボスの撃破など（ステージ報酬）
-	PartBreak,  // ボスの部位破壊（部位破壊報酬）
+	kStage,      // 敵・ボスの撃破など（ステージ報酬）
+	kPartBreak,  // ボスの部位破壊（部位破壊報酬）
 };
 
 /// <summary>拾った 1 回ぶん（右下の表示が受け取る）。itemId が "Ether" ならエーテル</summary>
@@ -38,7 +38,7 @@ public:
 	/// <param name="itemId">アイテムの id（"Ether" ならエーテル。空なら何もしない）</param>
 	/// <param name="count">個数（0 以下なら何もしない）</param>
 	/// <param name="source">出どころ</param>
-	void Add(const std::string& itemId, int count, LootSource source = LootSource::Stage);
+	void Add(const std::string& itemId, int count, LootSource source = LootSource::kStage);
 	/// <summary>ボスの報酬（LootCatalog の boss）を足す。エーテルには難易度の報酬倍率を掛ける</summary>
 	void AddBossReward();
 

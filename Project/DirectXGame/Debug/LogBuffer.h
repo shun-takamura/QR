@@ -15,9 +15,9 @@ public:
     /// ログレベル
     /// </summary>
     enum class Level {
-        Info,
-        Warning,
-        Error
+        kInfo,
+        kWarning,
+        kError
     };
 
     /// <summary>
@@ -37,7 +37,7 @@ public:
     /// <summary>
     /// ログを追加
     /// </summary>
-    void Add(const std::string& message, Level level = Level::Info);
+    void Add(const std::string& message, Level level = Level::kInfo);
 
     /// <summary>
     /// ログをクリア

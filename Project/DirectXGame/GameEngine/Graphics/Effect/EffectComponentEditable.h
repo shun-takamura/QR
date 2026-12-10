@@ -14,11 +14,11 @@ class EffectEditorWindow;
 class EffectComponentEditable : public IImGuiEditable {
 public:
     enum class Kind {
-        Primitive,
-        Particle,
-        Light,
-        Sound,
-        Ribbon,
+        kPrimitive,
+        kParticle,
+        kLight,
+        kSound,
+        kRibbon,
     };
 
     /// <summary>自動登録なしで、編集ウィンドウの editBuffer 内の 1 要素を指すラッパーを作る</summary>

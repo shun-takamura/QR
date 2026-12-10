@@ -58,8 +58,8 @@ public:
 	/// <param name="srvIndex">書き込む先のスロット番号（Allocate で得た物）</param>
 	/// <param name="pResource">ビューを作るリソース</param>
 	/// <param name="format">ビューのフォーマット</param>
-	/// <param name="MipLevels">見せるミップ数</param>
-	void CreateSRVForTexture2D(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT MipLevels);
+	/// <param name="mipLevels">見せるミップ数</param>
+	void CreateSRVForTexture2D(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels);
 
 	/// <summary>
 	/// Cubemap用のSRVを指定スロットに生成する
@@ -67,8 +67,8 @@ public:
 	/// <param name="srvIndex">書き込む先のスロット番号（Allocate で得た物）</param>
 	/// <param name="pResource">ビューを作るリソース</param>
 	/// <param name="format">ビューのフォーマット</param>
-	/// <param name="MipLevels">見せるミップ数</param>
-	void CreateSRVForCubemap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT MipLevels);
+	/// <param name="mipLevels">見せるミップ数</param>
+	void CreateSRVForCubemap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels);
 
 	/// <summary>
 	/// キューブでない配列テクスチャ用の SRV（Texture2DArray）を指定スロットに生成する
@@ -76,9 +76,9 @@ public:
 	/// <param name="srvIndex">書き込む先のスロット番号（Allocate で得た物）</param>
 	/// <param name="pResource">ビューを作るリソース</param>
 	/// <param name="format">ビューのフォーマット</param>
-	/// <param name="MipLevels">見せるミップ数</param>
+	/// <param name="mipLevels">見せるミップ数</param>
 	/// <param name="arraySize">配列の枚数</param>
-	void CreateSRVForTexture2DArray(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT MipLevels, UINT arraySize);
+	void CreateSRVForTexture2DArray(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels, UINT arraySize);
 
 	/// <summary>StructuredBuffer 用の SRV を指定スロットに生成する（先頭要素から全体）</summary>
 	/// <param name="srvIndex">書き込む先のスロット番号（Allocate で得た物）</param>
@@ -95,9 +95,9 @@ public:
 	void CreateUAVForStructuredBuffer(uint32_t srvIndex, ID3D12Resource* pResource, UINT elementNums, UINT structureByteStride);
 
 	/// <summary>指定スロットのディスクリプタをルートパラメータのディスクリプタテーブルとしてセットする（先に PreDraw 済みであること）</summary>
-	/// <param name="RootParameterIndex">ルートパラメータの番号</param>
+	/// <param name="rootParameterIndex">ルートパラメータの番号</param>
 	/// <param name="srvIndex">セットするスロット番号</param>
-	void SetGraphicsRootDescriptorTable(UINT RootParameterIndex, uint32_t srvIndex);
+	void SetGraphicsRootDescriptorTable(UINT rootParameterIndex, uint32_t srvIndex);
 
 	/// <summary>指定スロットの CPU ディスクリプタハンドルを返す</summary>
 	/// <param name="index">スロット番号</param>

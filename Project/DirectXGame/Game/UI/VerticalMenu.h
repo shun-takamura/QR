@@ -21,9 +21,9 @@ struct UIPointer;
 class VerticalMenu {
 public:
 	enum class Result {
-		None,
-		Confirmed,
-		Canceled,
+		kNone,
+		kConfirmed,
+		kCanceled,
 	};
 
 	/// <summary>項目を差し替える（すべて選べる状態に戻る）</summary>

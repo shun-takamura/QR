@@ -20,9 +20,9 @@
 /// プリファブの種別
 /// </summary>
 enum class PrefabKind {
-	Object3D,   // 静的モデル
-	Animated,   // アニメーション付きモデル
-	Primitive,  // 自前プリミティブ（Plane/Box/Sphere/Ring/Cylinder/Helix）
+	kObject3D,   // 静的モデル
+	kAnimated,   // アニメーション付きモデル
+	kPrimitive,  // 自前プリミティブ（Plane/Box/Sphere/Ring/Cylinder/Helix）
 };
 
 /// <summary>
@@ -30,31 +30,31 @@ enum class PrefabKind {
 /// enemyType（WaveEntry）が攻撃ロールを決めるのに対し、こちらは移動を決める。
 /// </summary>
 enum class MovementType {
-	SplineFollow,  // 登場スプラインに乗って移動（splineId は配置時に選択）
-	ScreenHover,   // 画面相対点へ飛来→カメラ相対にロックして停止（プレイヤーから見て静止）→一定時間後に逃走
-	Drift,         // 画面内をゆっくり徘徊
-	Static,        // その場（カメラ相対固定）に即出現
+	kSplineFollow,  // 登場スプラインに乗って移動（splineId は配置時に選択）
+	kScreenHover,   // 画面相対点へ飛来→カメラ相対にロックして停止（プレイヤーから見て静止）→一定時間後に逃走
+	kDrift,         // 画面内をゆっくり徘徊
+	kStatic,        // その場（カメラ相対固定）に即出現
 };
 
 // プリファブの種別の名前（添字 = PrefabKind の値）。JSON の "kind" に書く
 inline constexpr const char* kPrefabKindNames[] = { "Object3D", "Animated", "Primitive" };
-static_assert(std::size(kPrefabKindNames) == static_cast<std::size_t>(PrefabKind::Primitive) + 1, "kPrefabKindNames が PrefabKind と合っていない");
+static_assert(std::size(kPrefabKindNames) == static_cast<std::size_t>(PrefabKind::kPrimitive) + 1, "kPrefabKindNames が PrefabKind と合っていない");
 
 // 移動方法の名前（添字 = MovementType の値）。JSON の "movement.type" と Inspector のコンボで共通に使う
 inline constexpr const char* kMovementTypeNames[] = { "SplineFollow", "ScreenHover", "Drift", "Static" };
-static_assert(std::size(kMovementTypeNames) == static_cast<std::size_t>(MovementType::Static) + 1, "kMovementTypeNames が MovementType と合っていない");
+static_assert(std::size(kMovementTypeNames) == static_cast<std::size_t>(MovementType::kStatic) + 1, "kMovementTypeNames が MovementType と合っていない");
 
 /// <summary>移動方法を JSON 保存用の文字列にする</summary>
 /// <param name="m">移動方法</param>
 /// <returns>名前（不明なら "SplineFollow"）</returns>
 inline const char* MovementTypeToStr(MovementType m) {
-	return ArcanaEngine::EnumNameTable::ToName(kMovementTypeNames, m, kMovementTypeNames[static_cast<std::size_t>(MovementType::SplineFollow)]);
+	return ArcanaEngine::EnumNameTable::ToName(kMovementTypeNames, m, kMovementTypeNames[static_cast<std::size_t>(MovementType::kSplineFollow)]);
 }
 /// <summary>JSON の文字列から移動方法を読む</summary>
 /// <param name="s">移動方法の文字列</param>
 /// <param name="fallback">どれにも当たらない時の値</param>
 /// <returns>移動方法。読めなければ fallback</returns>
-inline MovementType MovementTypeFromStr(const std::string& s, MovementType fallback = MovementType::SplineFollow) {
+inline MovementType MovementTypeFromStr(const std::string& s, MovementType fallback = MovementType::kSplineFollow) {
 	return ArcanaEngine::EnumNameTable::FromName(kMovementTypeNames, s, fallback);
 }
 
@@ -78,14 +78,14 @@ struct PrefabDef {
 	/// <summary>JSON に bullet / melee などの指定が無い時に使う既定値（下のメンバーの初期値そのまま）</summary>
 	/// <returns>初期値だけが入った PrefabDef</returns>
 	static const PrefabDef& Defaults() {
-		static const PrefabDef defaults{};
-		return defaults;
+		static const PrefabDef kDefaults{};
+		return kDefaults;
 	}
 
 	std::string name;        // プリファブ名（ファイル名から取得）
 
 	// ----- 種別 -----
-	PrefabKind kind = PrefabKind::Object3D;
+	PrefabKind kind = PrefabKind::kObject3D;
 	// 旧フィールド：true=Animated、kind 導入後も後方互換のため残す
 	bool isAnimated = false;
 
@@ -99,7 +99,7 @@ struct PrefabDef {
 	ArcanaEngine::PrimitivePrefabParams primitiveParams;
 
 	// ----- 分類 -----
-	EntityTag tag = EntityTag::None;
+	EntityTag tag = EntityTag::kNone;
 
 	// ----- デフォルト Transform（配置時に適用、Translate は配置位置） -----
 	ArcanaEngine::Vector3 defaultScale{ 1.0f, 1.0f, 1.0f };
@@ -107,7 +107,7 @@ struct PrefabDef {
 
 	// ----- コライダー（オプション） -----
 	bool          hasCollider = false;
-	ArcanaEngine::ColliderShape colliderShape = ArcanaEngine::ColliderShape::Sphere;
+	ArcanaEngine::ColliderShape colliderShape = ArcanaEngine::ColliderShape::kSphere;
 	ArcanaEngine::Vector3       colliderOffset{ 0.0f, 0.0f, 0.0f };
 	// Sphere
 	float         colliderRadius = 1.0f;
@@ -168,7 +168,7 @@ struct PrefabDef {
 	// ----- Movement（敵プレハブ用：登場/移動の方法と速度） -----
 	// hasMovement=false の敵は従来通り SplineFollow 扱い（後方互換）。
 	bool          hasMovement        = false;
-	MovementType  movementType       = MovementType::SplineFollow;
+	MovementType  movementType       = MovementType::kSplineFollow;
 	float         moveSpeed          = 10.0f;  // SplineFollow の基準速度 / Drift の徘徊速度 [units/sec]
 	float         hoverApproachSpeed = 30.0f;  // ScreenHover: 飛来速度 [units/sec]
 	float         hoverHoldDuration  = 6.0f;   // ScreenHover: 停止して攻撃を続ける時間（経過で逃走）[sec]

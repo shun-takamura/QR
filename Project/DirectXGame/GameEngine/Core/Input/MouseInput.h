@@ -22,10 +22,10 @@ public:
 	/// マウスボタン定数
 	/// </summary>
 	enum class Button {
-		Left = 0,    // 左ボタン
-		Right = 1,   // 右ボタン
-		Middle = 2,  // 中央ボタン（ホイールクリック）
-		Button4 = 3  // 拡張ボタン4
+		kLeft = 0,    // 左ボタン
+		kRight = 1,   // 右ボタン
+		kMiddle = 2,  // 中央ボタン（ホイールクリック）
+		kButton4 = 3  // 拡張ボタン4
 	};
 
 public:

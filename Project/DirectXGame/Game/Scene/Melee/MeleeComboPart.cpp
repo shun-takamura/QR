@@ -43,7 +43,7 @@ namespace {
 	// 既定の溜め攻撃：段階ごとの溜める時間 [秒]・威力の倍率・ゲージ
 	constexpr std::array<float, MeleeChargeSet::kLevelCount> kDefaultChargeHold = { 0.0f, 0.6f, 1.2f };
 	constexpr std::array<float, MeleeChargeSet::kLevelCount> kDefaultChargeGauge = { 4.0f, 6.0f, 8.0f };
-	constexpr std::array<std::array<float, MeleeChargeSet::kLevelCount>, static_cast<size_t>(MeleeComboPart::ChargeKind::Count)>
+	constexpr std::array<std::array<float, MeleeChargeSet::kLevelCount>, static_cast<size_t>(MeleeComboPart::ChargeKind::kCount)>
 		kDefaultChargeDamage = { {
 			{ 1.5f, 2.0f, 3.0f },  // 単独
 			{ 2.0f, 2.8f, 4.0f },  // B4 段目から
@@ -81,7 +81,7 @@ namespace {
 	/// <param name="b">ボタン</param>
 	/// <returns>文字</returns>
 	char RouteChar(MeleeButton b) {
-		return b == MeleeButton::Y ? kRouteCharY : kRouteCharB;
+		return b == MeleeButton::kY ? kRouteCharY : kRouteCharB;
 	}
 
 	/// <summary>押した順番として正しいか（B と Y だけで 1〜kMaxStage 文字）</summary>
@@ -100,11 +100,11 @@ namespace {
 
 	// ヒットストップの段階の名前（JSON の "hitStop"。MeleeHitStopTier の順）
 	constexpr const char* kHitStopTierNames[] = { "none", "short", "medium", "long" };
-	constexpr int kHitStopTierCount = static_cast<int>(MeleeHitStopTier::Count);
+	constexpr int kHitStopTierCount = static_cast<int>(MeleeHitStopTier::kCount);
 
 	// 飛び道具の種類の名前（JSON の "launch"."type"。MeleeLaunchType の順）
 	constexpr const char* kLaunchTypeNames[] = { "none", "wave", "beam" };
-	constexpr int kLaunchTypeCount = static_cast<int>(MeleeLaunchType::Count);
+	constexpr int kLaunchTypeCount = static_cast<int>(MeleeLaunchType::kCount);
 
 	/// <summary>技 1 つ分のキーと変数の一覧（JsonTuning::Reader / Writer に通す）。2 回目以降の判定・移動・ガードは、ある技だけ書く</summary>
 	/// <param name="m">対象（読む時は書き換え可、書く時は const）</param>
@@ -148,7 +148,7 @@ namespace {
 		if (v.IncludeIf(m.poseReturnTime > 0.0f)) {
 			v("poseReturnTime", m.poseReturnTime);
 		}
-		if (v.IncludeIf(m.launch.type != MeleeLaunchType::None)) {
+		if (v.IncludeIf(m.launch.type != MeleeLaunchType::kNone)) {
 			v.Section("launch", [&m](const auto& launch) {
 				launch.Enum("type", m.launch.type, kLaunchTypeNames);
 				launch("prefab", m.launch.prefab);
@@ -372,13 +372,13 @@ void MeleeComboPart::Update(const InputActionMap* actions, float dt, bool accept
 		return;
 	}
 
-	const bool trigB = actions->IsTriggered(static_cast<int>(Action::MeleeWeak));
-	const bool trigY = actions->IsTriggered(static_cast<int>(Action::MeleeStrong));
+	const bool trigB = actions->IsTriggered(static_cast<int>(Action::kMeleeWeak));
+	const bool trigY = actions->IsTriggered(static_cast<int>(Action::kMeleeStrong));
 
 	// 同時押し：判定が出る前にもう片方が押されたら、出した段を取り消して溜めへ
 	// （入れない溜め＝強化の待ち中などは取り消さず、出した段をそのまま出す）
 	if (cancelable_ && pending_ && sinceStepStart_ <= chordWindow_) {
-		const bool otherTrig = (stepButton_ == MeleeButton::B) ? trigY : trigB;
+		const bool otherTrig = (stepButton_ == MeleeButton::kB) ? trigY : trigB;
 		const ChargeKind kind = ChordChargeKind(actions, prevStage_, prevRoute_);
 		if (otherTrig && CanCharge(kind)) {
 			pending_ = false;
@@ -395,8 +395,8 @@ void MeleeComboPart::Update(const InputActionMap* actions, float dt, bool accept
 	// 発生〜スキ中：終わり際の入力だけ覚えておく
 	if (lockTimer_ > 0.0f) {
 		if (lockTimer_ <= inputBuffer_) {
-			if (trigB) { bufferedB_ = true; bufferedBAge_ = 0.0f; lastBuffered_ = MeleeButton::B; }
-			if (trigY) { bufferedY_ = true; bufferedYAge_ = 0.0f; lastBuffered_ = MeleeButton::Y; }
+			if (trigB) { bufferedB_ = true; bufferedBAge_ = 0.0f; lastBuffered_ = MeleeButton::kB; }
+			if (trigY) { bufferedY_ = true; bufferedYAge_ = 0.0f; lastBuffered_ = MeleeButton::kY; }
 		}
 		return;
 	}
@@ -404,8 +404,8 @@ void MeleeComboPart::Update(const InputActionMap* actions, float dt, bool accept
 	// 行動できる：技が決まるこのフレームに Y と B を両方押していれば溜め、そうでなければ次の段。
 	// 押すきっかけは、今押した・受付（スキの終わりの inputBuffer 秒）の中で押した・段を出した後から押し続けている、のどれか。
 	// 受付の中で両方押しても、ここで離していれば溜めにしない（間違えて Y+B になってすぐ離した時は普通の段）
-	const bool pressedBoth = actions->IsPressed(static_cast<int>(Action::MeleeWeak))
-		&& actions->IsPressed(static_cast<int>(Action::MeleeStrong));
+	const bool pressedBoth = actions->IsPressed(static_cast<int>(Action::kMeleeWeak))
+		&& actions->IsPressed(static_cast<int>(Action::kMeleeStrong));
 	const ChargeKind chordKind = ChordChargeKind(actions, stage_, route_);
 	const bool chord = pressedBoth && (trigB || trigY || bufferedB_ || bufferedY_ || holdChordOnUnlock_)
 		&& CanCharge(chordKind);
@@ -414,22 +414,22 @@ void MeleeComboPart::Update(const InputActionMap* actions, float dt, bool accept
 		BeginCharge(chordKind);
 		return;
 	}
-	MeleeButton next = MeleeButton::None;
+	MeleeButton next = MeleeButton::kNone;
 	if (trigB) {
-		next = MeleeButton::B;
+		next = MeleeButton::kB;
 	} else if (trigY) {
-		next = MeleeButton::Y;
+		next = MeleeButton::kY;
 	} else {
 		next = lastBuffered_;
 	}
 	ClearBuffer();
-	if (next != MeleeButton::None) {
+	if (next != MeleeButton::kNone) {
 		BeginStep(next, true);
 	}
 }
 
 void MeleeComboPart::StartStep(MeleeButton button, int stage) {
-	if (button == MeleeButton::None) {
+	if (button == MeleeButton::kNone) {
 		return;
 	}
 	stage = std::clamp(stage, 1, kMaxStage);
@@ -441,7 +441,7 @@ void MeleeComboPart::StartStep(MeleeButton button, int stage) {
 }
 
 void MeleeComboPart::StartChargeAttack(ChargeKind kind, int level, float startChargeTime) {
-	if (kind == ChargeKind::Count) {
+	if (kind == ChargeKind::kCount) {
 		return;
 	}
 	ClearBuffer();
@@ -461,7 +461,7 @@ void MeleeComboPart::StartChargeAttack(ChargeKind kind, int level, float startCh
 	moveActive_ = false;
 	lockTimer_ = 0.0f;
 	cancelable_ = false;
-	if (kind == ChargeKind::Burst) {
+	if (kind == ChargeKind::kBurst) {
 		TakeBurstGunCharge();
 	}
 	if (host_) {
@@ -476,7 +476,7 @@ void MeleeComboPart::StartChargeAttack(ChargeKind kind, int level, float startCh
 }
 
 bool MeleeComboPart::GetAutoChargeHoldClip(ChargeKind kind, std::string& outClip, float& outSpeed) const {
-	if (kind == ChargeKind::Count) {
+	if (kind == ChargeKind::kCount) {
 		return false;
 	}
 	const MeleeChargeSet& set = charges_[static_cast<size_t>(kind)];
@@ -505,7 +505,7 @@ void MeleeComboPart::Reset() {
 	moveActive_ = false;
 	currentGaugeGain_ = 0.0f;
 	cancelable_ = false;
-	stepButton_ = MeleeButton::None;
+	stepButton_ = MeleeButton::kNone;
 	charging_ = false;
 	chargeTimer_ = 0.0f;
 	chargeLevel_ = 0;
@@ -530,7 +530,7 @@ const MeleeMove& MeleeComboPart::FindMove(MeleeButton button, int stage, const s
 			return r.second;
 		}
 	}
-	const auto& base = (button == MeleeButton::Y) ? baseY_ : baseB_;
+	const auto& base = (button == MeleeButton::kY) ? baseY_ : baseB_;
 	return base[static_cast<size_t>(std::clamp(stage, 1, kMaxStage) - 1)];
 }
 
@@ -547,7 +547,7 @@ void MeleeComboPart::BeginStep(MeleeButton button, bool cancelable) {
 	stepButton_ = button;
 	sinceStepStart_ = 0.0f;
 	// Y の 1 段目は盾で殴る技なので、最初の判定の音を盾の音にする
-	nextMoveIsShieldAttack_ = (stage_ == 1 && button == MeleeButton::Y);
+	nextMoveIsShieldAttack_ = (stage_ == 1 && button == MeleeButton::kY);
 	BeginMove(FindMove(button, stage_, route_));
 	// BeginMove で判定が同じフレームに出た時は取り消せない
 	cancelable_ = cancelable && pending_;
@@ -610,7 +610,7 @@ void MeleeComboPart::SpawnPending() {
 	if (host_) {
 		host_->SpawnComboMelee(pendingPrefab_, pendingDamageScale_, 0.0f, 1.0f / currentTempo_, 0);
 		// 技の飛び道具（Y4 からの溜めの斬撃・B4 からの溜めのビーム）
-		if (currentMove_.launch.type != MeleeLaunchType::None) {
+		if (currentMove_.launch.type != MeleeLaunchType::kNone) {
 			host_->LaunchComboProjectile(currentMove_.launch, pendingDamageScale_);
 		}
 	}
@@ -644,7 +644,7 @@ void MeleeComboPart::UpdateMoveTimeline(float dt) {
 
 float MeleeComboPart::GetHitStopSeconds(MeleeHitStopTier tier) const {
 	const size_t i = static_cast<size_t>(tier);
-	if (tier == MeleeHitStopTier::None || i >= hitStopSeconds_.size()) {
+	if (tier == MeleeHitStopTier::kNone || i >= hitStopSeconds_.size()) {
 		return 0.0f;
 	}
 	return hitStopSeconds_[i];
@@ -656,7 +656,7 @@ MeleeMotion MeleeComboPart::GetCurrentMotion() const {
 			if (moveElapsed_ >= motion.start && moveElapsed_ < motion.end) {
 				// 自動で進む・下がる区間は、速くした分だけ速く動いて同じ距離を進む
 				MeleeMotion scaled = motion;
-				if (scaled.mode == MeleeMotionMode::Forward || scaled.mode == MeleeMotionMode::Back) {
+				if (scaled.mode == MeleeMotionMode::kForward || scaled.mode == MeleeMotionMode::kBack) {
 					scaled.speed *= currentTempo_;
 				}
 				return scaled;
@@ -688,14 +688,14 @@ bool MeleeComboPart::GetGuardPushback(float& outDistance, float& outTime) const 
 MeleeComboPart::ChargeKind MeleeComboPart::ResolveChargeKind(int stage, const std::string& route) {
 	// 4 段目を出した後（次を待つ間）なら、4 段目のボタンで派生を分ける
 	if (stage == kMaxStage && !route.empty()) {
-		return (route.back() == kRouteCharY) ? ChargeKind::AfterY4 : ChargeKind::AfterB4;
+		return (route.back() == kRouteCharY) ? ChargeKind::kAfterY4 : ChargeKind::kAfterB4;
 	}
-	return ChargeKind::Solo;
+	return ChargeKind::kSolo;
 }
 
 MeleeComboPart::ChargeKind MeleeComboPart::ChordChargeKind(const InputActionMap* actions, int stage, const std::string& route) {
-	if (actions && actions->IsPressed(static_cast<int>(Action::Fire))) {
-		return ChargeKind::Burst;
+	if (actions && actions->IsPressed(static_cast<int>(Action::kFire))) {
+		return ChargeKind::kBurst;
 	}
 	return ResolveChargeKind(stage, route);
 }
@@ -706,7 +706,7 @@ void MeleeComboPart::TakeBurstGunCharge() {
 }
 
 bool MeleeComboPart::CanCharge(ChargeKind kind) const {
-	if (kind != ChargeKind::Solo) {
+	if (kind != ChargeKind::kSolo) {
 		return true;
 	}
 	return buffLockoutTimer_ <= 0.0f && buffLevel_ < MeleeChargeSet::kLevelCount;
@@ -714,7 +714,7 @@ bool MeleeComboPart::CanCharge(ChargeKind kind) const {
 
 void MeleeComboPart::BeginCharge(ChargeKind kind) {
 	chargeKind_ = kind;
-	if (kind == ChargeKind::Burst) {
+	if (kind == ChargeKind::kBurst) {
 		TakeBurstGunCharge();
 	}
 	autoCharge_ = false;
@@ -748,11 +748,11 @@ void MeleeComboPart::UpdateCharge(const InputActionMap* actions, float dt) {
 		return;
 	}
 	// Y+B の強化の溜めに入ってすぐ（同時押しとみなす間）に RT も押したら、大技の溜めに変える（押す順番を問わない）
-	if (chargeKind_ == ChargeKind::Solo && chargeTimer_ <= chordWindow_
-		&& actions && actions->IsPressed(static_cast<int>(Action::Fire))) {
-		chargeKind_ = ChargeKind::Burst;
+	if (chargeKind_ == ChargeKind::kSolo && chargeTimer_ <= chordWindow_
+		&& actions && actions->IsPressed(static_cast<int>(Action::kFire))) {
+		chargeKind_ = ChargeKind::kBurst;
 		TakeBurstGunCharge();
-		const MeleeChargeSet& burst = charges_[static_cast<size_t>(ChargeKind::Burst)];
+		const MeleeChargeSet& burst = charges_[static_cast<size_t>(ChargeKind::kBurst)];
 		if (host_ && !burst.holdClip.empty()) {
 			host_->PlayComboClip(burst.holdClip, 1.0f, clipFade_, true, 0.0f);
 			clipPlayed_ = true;
@@ -763,8 +763,8 @@ void MeleeComboPart::UpdateCharge(const InputActionMap* actions, float dt) {
 		++chargeLevel_;
 	}
 	const bool held = actions
-		&& actions->IsPressed(static_cast<int>(Action::MeleeWeak))
-		&& actions->IsPressed(static_cast<int>(Action::MeleeStrong));
+		&& actions->IsPressed(static_cast<int>(Action::kMeleeWeak))
+		&& actions->IsPressed(static_cast<int>(Action::kMeleeStrong));
 	if (!held || chargeLevel_ >= MeleeChargeSet::kLevelCount) {
 		ReleaseCharge();
 	}
@@ -777,11 +777,11 @@ void MeleeComboPart::ReleaseCharge() {
 	// 溜め攻撃を放ったらコンボは 1 段目から
 	ResetCombo();
 	cancelable_ = false;
-	if (chargeKind_ == ChargeKind::Solo) {
+	if (chargeKind_ == ChargeKind::kSolo) {
 		ReleaseBuff(level);
 		return;
 	}
-	if (chargeKind_ == ChargeKind::Burst) {
+	if (chargeKind_ == ChargeKind::kBurst) {
 		// 大技：回転斬りは当たっている間ずっと出ていて、同じ相手には溜めに入った時の銃のチャージで決めた間隔ごとに当たる
 		BeginMove(set.levels[static_cast<size_t>(level - 1)].move);
 		moveRehitInterval_ = burstRehitInterval_;
@@ -807,7 +807,7 @@ void MeleeComboPart::ReleaseBuff(int level) {
 	lockTimer_ = buffReleaseLock_;
 	comboTimer_ = buffReleaseLock_;
 	if (host_) {
-		const MeleeMove& m = charges_[static_cast<size_t>(ChargeKind::Solo)].levels[idx].move;
+		const MeleeMove& m = charges_[static_cast<size_t>(ChargeKind::kSolo)].levels[idx].move;
 		if (!m.clip.empty()) {
 			host_->PlayComboClip(m.clip, m.clipSpeed, clipFade_, false, 0.0f);
 			clipPlayed_ = true;
@@ -834,7 +834,7 @@ void MeleeComboPart::ClearBuffer() {
 	bufferedY_ = false;
 	bufferedBAge_ = 0.0f;
 	bufferedYAge_ = 0.0f;
-	lastBuffered_ = MeleeButton::None;
+	lastBuffered_ = MeleeButton::kNone;
 	holdChordOnUnlock_ = false;
 }
 
@@ -951,7 +951,7 @@ void MeleeComboPart::OnImGui() {
 	ImGui::DragFloat("Auto Charge Time", &autoChargeTime_, 0.01f, 0.0f, kImGuiTimeMax, "%.2f s");
 	ImGui::TextDisabled("ジャスト回避の近接派生で、溜めのクリップを速く流す時間（0 なら溜めずにすぐ放つ）");
 	ImGui::DragFloat("Tempo (All)", &globalTempo_, 0.01f, kMinTempo, kImGuiSpeedMax, "%.2f x");
-	ImGui::DragFloat3("Hit Stop Short/Medium/Long", &hitStopSeconds_[static_cast<size_t>(MeleeHitStopTier::Short)],
+	ImGui::DragFloat3("Hit Stop Short/Medium/Long", &hitStopSeconds_[static_cast<size_t>(MeleeHitStopTier::kShort)],
 		0.005f, 0.0f, kImGuiTimeMax, "%.3f s");
 	ImGui::TextDisabled("短＝B の近接 / 中＝Y の近接・多段の 2 回目以降 / 長＝溜め・多段の 1 回目・ジャスト回避の反撃");
 	ImGui::TextDisabled("全部の技の速さ（技ごとの Tempo に掛ける。次の技から効く）");
@@ -991,17 +991,17 @@ void MeleeComboPart::OnImGui() {
 				++i;
 			}
 		}
-		static char newRoute[kTextBufferSize] = "";
-		ImGui::InputText("New Route (B/Y)", newRoute, sizeof(newRoute));
+		static char sNewRoute[kTextBufferSize] = "";
+		ImGui::InputText("New Route (B/Y)", sNewRoute, sizeof(sNewRoute));
 		ImGui::SameLine();
 		if (ImGui::Button("Add")) {
-			const std::string key = newRoute;
+			const std::string key = sNewRoute;
 			const bool exists = std::any_of(routes_.begin(), routes_.end(), [&](const auto& r) { return r.first == key; });
 			if (IsValidRoute(key) && !exists) {
 				// 足した時点では、同じ順番で今出る技を写しておく
-				const MeleeButton last = (key.back() == kRouteCharY) ? MeleeButton::Y : MeleeButton::B;
+				const MeleeButton last = (key.back() == kRouteCharY) ? MeleeButton::kY : MeleeButton::kB;
 				routes_.emplace_back(key, FindMove(last, static_cast<int>(key.size()), key));
-				newRoute[0] = '\0';
+				sNewRoute[0] = '\0';
 			}
 		}
 		ImGui::TreePop();
@@ -1012,7 +1012,7 @@ void MeleeComboPart::OnImGui() {
 		MeleeChargeSet& set = charges_[k];
 		if (ImGui::TreeNode(kChargeLabels[k])) {
 			ImGuiInput::InputString<kTextBufferSize>("Hold Clip", set.holdClip);
-			if (static_cast<ChargeKind>(k) == ChargeKind::Burst) {
+			if (static_cast<ChargeKind>(k) == ChargeKind::kBurst) {
 				ImGui::DragFloat3("Spin Rehit (Gun 0/1/2)", burstRehitIntervals_.data(), 0.005f, 0.0f, kImGuiTimeMax, "%.3f s");
 				ImGui::TextDisabled("回転斬り（Extra Hits）が同じ相手にもう一度当たれるまでの実時間。ヒットストップ中も進む");
 				ImGui::DragInt("Spin Max Hits", &burstMaxHits_, 1.0f, 0, kImGuiMaxHits);

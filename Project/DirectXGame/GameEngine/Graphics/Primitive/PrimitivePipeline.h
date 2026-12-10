@@ -133,16 +133,16 @@ private:
     /// <param name="cullBackface">背面カリングするなら true</param>
     /// <summary>切断（割る）の切り口の描き方で、PSO の深度・ステンシルをどう変えるか（26_ShatterlineSlice.md §3.1）</summary>
     enum class SlicePass {
-        None,  // 変えない
-        Mark,  // 印付け：深度は見ず書かず、色も書かず、ステンシルを反転
-        Cap,   // 切り口：ステンシルの印がある所だけ描いて印を 0 に戻す
+        kNone,  // 変えない
+        kMark,  // 印付け：深度は見ず書かず、色も書かず、ステンシルを反転
+        kCap,   // 切り口：ステンシルの印がある所だけ描いて印を 0 に戻す
     };
     /// <param name="psPath">PS のパス（nullptr なら Primitive.PS）</param>
     /// <param name="target">作った PSO の入れ先（nullptr なら pipelineStates_ の該当する所）</param>
     /// <param name="slicePass">切断の印付け・切り口用に深度・ステンシルを変えるか</param>
     void CreateGraphicsPipelineState(BlendMode mode, bool depthWrite, bool cullBackface,
         const wchar_t* psPath = nullptr, Microsoft::WRL::ComPtr<ID3D12PipelineState>* target = nullptr,
-        SlicePass slicePass = SlicePass::None);
+        SlicePass slicePass = SlicePass::kNone);
     /// <summary>ID Pass のルートシグネチャと PSO を作る</summary>
     void CreateIdPassObjects();
     /// <summary>Distortion Pass の PSO を作る（DistortionMesh.PS、深度は読むだけ）</summary>

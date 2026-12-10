@@ -36,8 +36,8 @@ protected:
         // フレーム予算は「快適に遊べる下限 = 60fps(16.67ms)」で固定。モニタの
         // リフレッシュレートに依存させると、低スペックPC+高Hzモニタで常時フレーム落ち
         // 扱いになるため、プレイ体験として許容できるかを見る固定基準にする。
-        const double budgetMs = kMsPerSecond / kComfortFps_;
-        const double warnMs   = kMsPerSecond / kWarnFps_;
+        const double budgetMs = kMsPerSecond / kComfortFps;
+        const double warnMs   = kMsPerSecond / kWarnFps;
 
         // ===== フレーム時間 / FPS =====
         const double frameMs = p.GetLastFrameMs();
@@ -45,7 +45,7 @@ protected:
         ImGui::Text("Frame: %.3f ms  (%.1f fps)", frameMs, fps);
         ImGui::SameLine();
         ImGui::TextDisabled("| target %.0ffps(%.1fms) | window %.2fs / %d frames",
-            kComfortFps_, budgetMs, p.GetLiveWindowSec(), p.GetLiveWindowFrames());
+            kComfortFps, budgetMs, p.GetLiveWindowSec(), p.GetLiveWindowFrames());
 
         // フレーム時間の折れ線グラフ（直近 N フレーム）。Y上限は快適ラインの2倍。
         {
@@ -61,7 +61,7 @@ protected:
         // （下の UI が上下にガクつくのを防ぐ）。
         if (frameMs > warnMs) {
             ImGui::TextColored(kLowFpsTextColor,
-                "LOW FPS (%.2f ms / %.1f fps < %.0ffps)", frameMs, fps, kWarnFps_);
+                "LOW FPS (%.2f ms / %.1f fps < %.0ffps)", frameMs, fps, kWarnFps);
         } else {
             ImGui::TextColored(kOkTextColor,
                 "OK (%.2f ms / %.1f fps)", frameMs, fps);
@@ -182,8 +182,8 @@ private:
 #ifdef USE_PEPPER
     // 快適に遊べる目安の上限fps（緑の基準線）と、これを割ったら警告にする下限fps。
     // 60Hzモニタが VSync で張り付く 16.6ms で点滅しないよう、警告は 50fps(20ms) に置く。
-    static constexpr double kComfortFps_ = 60.0;
-    static constexpr double kWarnFps_    = 50.0;
+    static constexpr double kComfortFps = 60.0;
+    static constexpr double kWarnFps    = 50.0;
 
     // 1 秒のミリ秒数
     static constexpr double kMsPerSecond = 1000.0;

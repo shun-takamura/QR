@@ -35,25 +35,25 @@ constexpr uint32_t kMagicSize = 4;
 constexpr uint32_t kCubeFaceCount = 6;
 
 // 旧フォーマット FourCC（DDS_PIXELFORMAT.dwFourCC に格納される）
-constexpr uint32_t kFourCC_DXT1 = 0x31545844; // "DXT1"
-constexpr uint32_t kFourCC_DXT3 = 0x33545844; // "DXT3"
-constexpr uint32_t kFourCC_DXT5 = 0x35545844; // "DXT5"
-constexpr uint32_t kFourCC_BC4U = 0x55344342; // "BC4U"
-constexpr uint32_t kFourCC_BC4S = 0x53344342; // "BC4S"
-constexpr uint32_t kFourCC_BC5U = 0x55354342; // "BC5U"
-constexpr uint32_t kFourCC_BC5S = 0x53354342; // "BC5S"
-constexpr uint32_t kFourCC_ATI1 = 0x31495441; // "ATI1" (BC4 互換)
-constexpr uint32_t kFourCC_ATI2 = 0x32495441; // "ATI2" (BC5 互換)
-constexpr uint32_t kFourCC_DX10 = 0x30315844; // "DX10" (DXT10 拡張)
+constexpr uint32_t kFourCCDXT1 = 0x31545844; // "DXT1"
+constexpr uint32_t kFourCCDXT3 = 0x33545844; // "DXT3"
+constexpr uint32_t kFourCCDXT5 = 0x35545844; // "DXT5"
+constexpr uint32_t kFourCCBC4U = 0x55344342; // "BC4U"
+constexpr uint32_t kFourCCBC4S = 0x53344342; // "BC4S"
+constexpr uint32_t kFourCCBC5U = 0x55354342; // "BC5U"
+constexpr uint32_t kFourCCBC5S = 0x53354342; // "BC5S"
+constexpr uint32_t kFourCCATI1 = 0x31495441; // "ATI1" (BC4 互換)
+constexpr uint32_t kFourCCATI2 = 0x32495441; // "ATI2" (BC5 互換)
+constexpr uint32_t kFourCCDX10 = 0x30315844; // "DX10" (DXT10 拡張)
 
 // DDS_PIXELFORMAT.dwFlags
-constexpr uint32_t kDDPF_FOURCC = 0x00000004;
+constexpr uint32_t kDDPFFourCC = 0x00000004;
 
 // DDS_HEADER.dwCaps2（旧形式でのキューブマップ判定）
-constexpr uint32_t kDDSCAPS2_CUBEMAP = 0x00000200;
+constexpr uint32_t kDDSCaps2Cubemap = 0x00000200;
 
 // DDS_HEADER_DXT10.miscFlag（DX10 拡張形式でのキューブマップ判定）
-constexpr uint32_t kDDS_RESOURCE_MISC_TEXTURECUBE = 0x00000004;
+constexpr uint32_t kDDSResourceMiscTextureCube = 0x00000004;
 
 // DDS_PIXELFORMAT 構造（32 バイト）
 struct PixelFormat {
@@ -113,15 +113,15 @@ struct ParsedDDS {
 /// <returns>対応する DXGI_FORMAT。知らない FourCC なら DXGI_FORMAT_UNKNOWN</returns>
 inline DXGI_FORMAT FourCCToFormat(uint32_t fourCC) {
 	switch (fourCC) {
-	case kFourCC_DXT1: return DXGI_FORMAT_BC1_UNORM;
-	case kFourCC_DXT3: return DXGI_FORMAT_BC2_UNORM;
-	case kFourCC_DXT5: return DXGI_FORMAT_BC3_UNORM;
-	case kFourCC_BC4U:
-	case kFourCC_ATI1: return DXGI_FORMAT_BC4_UNORM;
-	case kFourCC_BC4S: return DXGI_FORMAT_BC4_SNORM;
-	case kFourCC_BC5U:
-	case kFourCC_ATI2: return DXGI_FORMAT_BC5_UNORM;
-	case kFourCC_BC5S: return DXGI_FORMAT_BC5_SNORM;
+	case kFourCCDXT1: return DXGI_FORMAT_BC1_UNORM;
+	case kFourCCDXT3: return DXGI_FORMAT_BC2_UNORM;
+	case kFourCCDXT5: return DXGI_FORMAT_BC3_UNORM;
+	case kFourCCBC4U:
+	case kFourCCATI1: return DXGI_FORMAT_BC4_UNORM;
+	case kFourCCBC4S: return DXGI_FORMAT_BC4_SNORM;
+	case kFourCCBC5U:
+	case kFourCCATI2: return DXGI_FORMAT_BC5_UNORM;
+	case kFourCCBC5S: return DXGI_FORMAT_BC5_SNORM;
 	default:           return DXGI_FORMAT_UNKNOWN;
 	}
 }
@@ -165,10 +165,10 @@ inline bool ParseDDS(const void* data, size_t size, ParsedDDS& out) {
 	out.payloadOffset = kMagicSize + kHeaderSize;
 
 	// 旧形式でのキューブマップ判定（DX10 拡張がない場合）
-	out.isCubemap = (header.caps2 & kDDSCAPS2_CUBEMAP) != 0;
+	out.isCubemap = (header.caps2 & kDDSCaps2Cubemap) != 0;
 
-	const bool hasFourCC = (header.ddspf.flags & kDDPF_FOURCC) != 0;
-	const bool hasDXT10 = hasFourCC && header.ddspf.fourCC == kFourCC_DX10;
+	const bool hasFourCC = (header.ddspf.flags & kDDPFFourCC) != 0;
+	const bool hasDXT10 = hasFourCC && header.ddspf.fourCC == kFourCCDX10;
 
 	if (hasDXT10) {
 		if (size < kMagicSize + kHeaderSize + kDXT10HeaderSize) {
@@ -184,7 +184,7 @@ inline bool ParseDDS(const void* data, size_t size, ParsedDDS& out) {
 		out.payloadOffset = kMagicSize + kHeaderSize + kDXT10HeaderSize;
 
 		// DX10 拡張ではキューブマップは miscFlag で判定（caps2 ではなく）
-		if (dxt10.miscFlag & kDDS_RESOURCE_MISC_TEXTURECUBE) {
+		if (dxt10.miscFlag & kDDSResourceMiscTextureCube) {
 			out.isCubemap = true;
 		}
 	} else if (hasFourCC) {

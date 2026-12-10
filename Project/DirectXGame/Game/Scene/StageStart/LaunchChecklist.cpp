@@ -80,7 +80,7 @@ void LaunchChecklist::Update(InputManager* input, float deltaTime, bool autoClea
 		aimDistance_ += pad->GetRightStick().magnitude * aimStickSpeed_ * deltaTime;
 	}
 	if (GetAimProgress() >= 1.0f) {
-		Clear(Item::Aim);
+		Clear(Item::kAim);
 	}
 
 	// スラスター：W A S D（左スティックの 4 方向）
@@ -101,15 +101,15 @@ void LaunchChecklist::Update(InputManager* input, float deltaTime, bool autoClea
 	}
 	for (int i = 0; i < kThrusterDirCount; ++i) thrusterDone_[i] = thrusterDone_[i] || thrusterHeld_[i];
 	if (std::all_of(thrusterDone_.begin(), thrusterDone_.end(), [](bool done) { return done; })) {
-		Clear(Item::Thruster);
+		Clear(Item::kThruster);
 	}
 
 	// 武装：射撃
-	if (InputActionMap* actions = input->GetActionMap(); actions && actions->IsTriggered(static_cast<int>(Action::Fire))) {
+	if (InputActionMap* actions = input->GetActionMap(); actions && actions->IsTriggered(static_cast<int>(Action::kFire))) {
 		weaponCount_ = (std::min)(weaponCount_ + 1, weaponShots_);
 	}
 	if (weaponCount_ >= weaponShots_) {
-		Clear(Item::Weapon);
+		Clear(Item::kWeapon);
 	}
 }
 
@@ -122,7 +122,7 @@ void LaunchChecklist::UpdateAuto(float deltaTime) {
 	};
 	aimDistance_ = aimDistancePx_ * progress(0);
 	if (progress(0) >= 1.0f) {
-		Clear(Item::Aim);
+		Clear(Item::kAim);
 	}
 
 	const float thruster = progress(1);
@@ -132,12 +132,12 @@ void LaunchChecklist::UpdateAuto(float deltaTime) {
 		thrusterHeld_[i] = thruster >= on - kThrusterHeldLead && thruster < on + kThrusterHeldTail;
 	}
 	if (thruster >= 1.0f) {
-		Clear(Item::Thruster);
+		Clear(Item::kThruster);
 	}
 
 	weaponCount_ = static_cast<int>(std::floor(progress(kWeaponItemOrder) * static_cast<float>(weaponShots_)));
 	if (weaponCount_ >= weaponShots_) {
-		Clear(Item::Weapon);
+		Clear(Item::kWeapon);
 	}
 }
 

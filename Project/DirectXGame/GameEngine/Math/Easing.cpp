@@ -16,8 +16,8 @@ namespace Easing {
 
     float Apply(Type type, float t) {
         switch (type) {
-        case Type::Linear:       return Linear(t);
-        case Type::EaseOutCubic: return EaseOutCubic(t);
+        case Type::kLinear:       return Linear(t);
+        case Type::kEaseOutCubic: return EaseOutCubic(t);
         }
         return t; // 未知の型ならLinear扱い
     }

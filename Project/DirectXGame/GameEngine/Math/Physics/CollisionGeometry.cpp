@@ -147,12 +147,12 @@ bool TestOBBOBB(const Vector3& cA, const Vector3 axA[kAxisCount], const Vector3&
 	const Vector3& cB, const Vector3 axB[kAxisCount], const Vector3& heB)
 {
 	constexpr float kEps = 1e-6f;
-	float R[kAxisCount][kAxisCount];
-	float AbsR[kAxisCount][kAxisCount];
+	float rotAB[kAxisCount][kAxisCount];
+	float absRotAB[kAxisCount][kAxisCount];
 	for (int i = 0; i < kAxisCount; ++i) {
 		for (int j = 0; j < kAxisCount; ++j) {
-			R[i][j] = Dot(axA[i], axB[j]);
-			AbsR[i][j] = std::fabs(R[i][j]) + kEps;
+			rotAB[i][j] = Dot(axA[i], axB[j]);
+			absRotAB[i][j] = std::fabs(rotAB[i][j]) + kEps;
 		}
 	}
 	Vector3 tWorld = Subtract(cB, cA);
@@ -167,64 +167,64 @@ bool TestOBBOBB(const Vector3& cA, const Vector3 axA[kAxisCount], const Vector3&
 	// L = A axes
 	for (int i = 0; i < kAxisCount; ++i) {
 		float ra = aE[i];
-		float rb = bE[0] * AbsR[i][0] + bE[1] * AbsR[i][1] + bE[2] * AbsR[i][2];
+		float rb = bE[0] * absRotAB[i][0] + bE[1] * absRotAB[i][1] + bE[2] * absRotAB[i][2];
 		if (std::fabs(t[i]) > ra + rb) {
 			return false;
 		}
 	}
 	// L = B axes
 	for (int j = 0; j < kAxisCount; ++j) {
-		float ra = aE[0] * AbsR[0][j] + aE[1] * AbsR[1][j] + aE[2] * AbsR[2][j];
+		float ra = aE[0] * absRotAB[0][j] + aE[1] * absRotAB[1][j] + aE[2] * absRotAB[2][j];
 		float rb = bE[j];
-		if (std::fabs(t[0] * R[0][j] + t[1] * R[1][j] + t[2] * R[2][j]) > ra + rb) {
+		if (std::fabs(t[0] * rotAB[0][j] + t[1] * rotAB[1][j] + t[2] * rotAB[2][j]) > ra + rb) {
 			return false;
 		}
 	}
 	// L = A0 x B0..B2
-	{ float ra = aE[1]*AbsR[2][0] + aE[2]*AbsR[1][0]; float rb = bE[1]*AbsR[0][2] + bE[2]*AbsR[0][1];
-	  if (std::fabs(t[2]*R[1][0] - t[1]*R[2][0]) > ra+rb) {
+	{ float ra = aE[1]*absRotAB[2][0] + aE[2]*absRotAB[1][0]; float rb = bE[1]*absRotAB[0][2] + bE[2]*absRotAB[0][1];
+	  if (std::fabs(t[2]*rotAB[1][0] - t[1]*rotAB[2][0]) > ra+rb) {
 		return false;
 	  }
 	}
-	{ float ra = aE[1]*AbsR[2][1] + aE[2]*AbsR[1][1]; float rb = bE[0]*AbsR[0][2] + bE[2]*AbsR[0][0];
-	  if (std::fabs(t[2]*R[1][1] - t[1]*R[2][1]) > ra+rb) {
+	{ float ra = aE[1]*absRotAB[2][1] + aE[2]*absRotAB[1][1]; float rb = bE[0]*absRotAB[0][2] + bE[2]*absRotAB[0][0];
+	  if (std::fabs(t[2]*rotAB[1][1] - t[1]*rotAB[2][1]) > ra+rb) {
 		return false;
 	  }
 	}
-	{ float ra = aE[1]*AbsR[2][2] + aE[2]*AbsR[1][2]; float rb = bE[0]*AbsR[0][1] + bE[1]*AbsR[0][0];
-	  if (std::fabs(t[2]*R[1][2] - t[1]*R[2][2]) > ra+rb) {
+	{ float ra = aE[1]*absRotAB[2][2] + aE[2]*absRotAB[1][2]; float rb = bE[0]*absRotAB[0][1] + bE[1]*absRotAB[0][0];
+	  if (std::fabs(t[2]*rotAB[1][2] - t[1]*rotAB[2][2]) > ra+rb) {
 		return false;
 	  }
 	}
 	// L = A1 x B0..B2
-	{ float ra = aE[0]*AbsR[2][0] + aE[2]*AbsR[0][0]; float rb = bE[1]*AbsR[1][2] + bE[2]*AbsR[1][1];
-	  if (std::fabs(t[0]*R[2][0] - t[2]*R[0][0]) > ra+rb) {
+	{ float ra = aE[0]*absRotAB[2][0] + aE[2]*absRotAB[0][0]; float rb = bE[1]*absRotAB[1][2] + bE[2]*absRotAB[1][1];
+	  if (std::fabs(t[0]*rotAB[2][0] - t[2]*rotAB[0][0]) > ra+rb) {
 		return false;
 	  }
 	}
-	{ float ra = aE[0]*AbsR[2][1] + aE[2]*AbsR[0][1]; float rb = bE[0]*AbsR[1][2] + bE[2]*AbsR[1][0];
-	  if (std::fabs(t[0]*R[2][1] - t[2]*R[0][1]) > ra+rb) {
+	{ float ra = aE[0]*absRotAB[2][1] + aE[2]*absRotAB[0][1]; float rb = bE[0]*absRotAB[1][2] + bE[2]*absRotAB[1][0];
+	  if (std::fabs(t[0]*rotAB[2][1] - t[2]*rotAB[0][1]) > ra+rb) {
 		return false;
 	  }
 	}
-	{ float ra = aE[0]*AbsR[2][2] + aE[2]*AbsR[0][2]; float rb = bE[0]*AbsR[1][1] + bE[1]*AbsR[1][0];
-	  if (std::fabs(t[0]*R[2][2] - t[2]*R[0][2]) > ra+rb) {
+	{ float ra = aE[0]*absRotAB[2][2] + aE[2]*absRotAB[0][2]; float rb = bE[0]*absRotAB[1][1] + bE[1]*absRotAB[1][0];
+	  if (std::fabs(t[0]*rotAB[2][2] - t[2]*rotAB[0][2]) > ra+rb) {
 		return false;
 	  }
 	}
 	// L = A2 x B0..B2
-	{ float ra = aE[0]*AbsR[1][0] + aE[1]*AbsR[0][0]; float rb = bE[1]*AbsR[2][2] + bE[2]*AbsR[2][1];
-	  if (std::fabs(t[1]*R[0][0] - t[0]*R[1][0]) > ra+rb) {
+	{ float ra = aE[0]*absRotAB[1][0] + aE[1]*absRotAB[0][0]; float rb = bE[1]*absRotAB[2][2] + bE[2]*absRotAB[2][1];
+	  if (std::fabs(t[1]*rotAB[0][0] - t[0]*rotAB[1][0]) > ra+rb) {
 		return false;
 	  }
 	}
-	{ float ra = aE[0]*AbsR[1][1] + aE[1]*AbsR[0][1]; float rb = bE[0]*AbsR[2][2] + bE[2]*AbsR[2][0];
-	  if (std::fabs(t[1]*R[0][1] - t[0]*R[1][1]) > ra+rb) {
+	{ float ra = aE[0]*absRotAB[1][1] + aE[1]*absRotAB[0][1]; float rb = bE[0]*absRotAB[2][2] + bE[2]*absRotAB[2][0];
+	  if (std::fabs(t[1]*rotAB[0][1] - t[0]*rotAB[1][1]) > ra+rb) {
 		return false;
 	  }
 	}
-	{ float ra = aE[0]*AbsR[1][2] + aE[1]*AbsR[0][2]; float rb = bE[0]*AbsR[2][1] + bE[1]*AbsR[2][0];
-	  if (std::fabs(t[1]*R[0][2] - t[0]*R[1][2]) > ra+rb) {
+	{ float ra = aE[0]*absRotAB[1][2] + aE[1]*absRotAB[0][2]; float rb = bE[0]*absRotAB[2][1] + bE[1]*absRotAB[2][0];
+	  if (std::fabs(t[1]*rotAB[0][2] - t[0]*rotAB[1][2]) > ra+rb) {
 		return false;
 	  }
 	}
@@ -238,9 +238,9 @@ bool TestOBBCapsule(
 	float half = 0.5f * h;
 	Vector3 a = Add(cc, Scale(cax[1], +half));
 	Vector3 b = Add(cc, Scale(cax[1], -half));
-	constexpr int N = 6;
-	for (int i = 0; i <= N; ++i) {
-		float t = static_cast<float>(i) / static_cast<float>(N);
+	constexpr int kN = 6;
+	for (int i = 0; i <= kN; ++i) {
+		float t = static_cast<float>(i) / static_cast<float>(kN);
 		Vector3 p = Add(a, Scale(Subtract(b, a), t));
 		if (TestSphereOBB(p, cr, oc, oax, he)) {
 			return true;
@@ -253,23 +253,23 @@ bool TestPair(const Collider& ca, const WorldData& wA,
 	const Collider& cb, const WorldData& wB)
 {
 	switch (ca.shape) {
-	case ColliderShape::Sphere:
+	case ColliderShape::kSphere:
 		switch (cb.shape) {
-		case ColliderShape::Sphere:  return TestSphereSphere(wA.center, ca.radius, wB.center, cb.radius);
-		case ColliderShape::OBB:     return TestSphereOBB(wA.center, ca.radius, wB.center, wB.axes, cb.halfExtents);
-		case ColliderShape::Capsule: return TestSphereCapsule(wA.center, ca.radius, wB.center, wB.axes, cb.capsuleHeight, cb.capsuleRadius);
+		case ColliderShape::kSphere:  return TestSphereSphere(wA.center, ca.radius, wB.center, cb.radius);
+		case ColliderShape::kOBB:     return TestSphereOBB(wA.center, ca.radius, wB.center, wB.axes, cb.halfExtents);
+		case ColliderShape::kCapsule: return TestSphereCapsule(wA.center, ca.radius, wB.center, wB.axes, cb.capsuleHeight, cb.capsuleRadius);
 		} break;
-	case ColliderShape::OBB:
+	case ColliderShape::kOBB:
 		switch (cb.shape) {
-		case ColliderShape::Sphere:  return TestSphereOBB(wB.center, cb.radius, wA.center, wA.axes, ca.halfExtents);
-		case ColliderShape::OBB:     return TestOBBOBB(wA.center, wA.axes, ca.halfExtents, wB.center, wB.axes, cb.halfExtents);
-		case ColliderShape::Capsule: return TestOBBCapsule(wA.center, wA.axes, ca.halfExtents, wB.center, wB.axes, cb.capsuleHeight, cb.capsuleRadius);
+		case ColliderShape::kSphere:  return TestSphereOBB(wB.center, cb.radius, wA.center, wA.axes, ca.halfExtents);
+		case ColliderShape::kOBB:     return TestOBBOBB(wA.center, wA.axes, ca.halfExtents, wB.center, wB.axes, cb.halfExtents);
+		case ColliderShape::kCapsule: return TestOBBCapsule(wA.center, wA.axes, ca.halfExtents, wB.center, wB.axes, cb.capsuleHeight, cb.capsuleRadius);
 		} break;
-	case ColliderShape::Capsule:
+	case ColliderShape::kCapsule:
 		switch (cb.shape) {
-		case ColliderShape::Sphere:  return TestSphereCapsule(wB.center, cb.radius, wA.center, wA.axes, ca.capsuleHeight, ca.capsuleRadius);
-		case ColliderShape::OBB:     return TestOBBCapsule(wB.center, wB.axes, cb.halfExtents, wA.center, wA.axes, ca.capsuleHeight, ca.capsuleRadius);
-		case ColliderShape::Capsule: return TestCapsuleCapsule(wA.center, wA.axes, ca.capsuleHeight, ca.capsuleRadius, wB.center, wB.axes, cb.capsuleHeight, cb.capsuleRadius);
+		case ColliderShape::kSphere:  return TestSphereCapsule(wB.center, cb.radius, wA.center, wA.axes, ca.capsuleHeight, ca.capsuleRadius);
+		case ColliderShape::kOBB:     return TestOBBCapsule(wB.center, wB.axes, cb.halfExtents, wA.center, wA.axes, ca.capsuleHeight, ca.capsuleRadius);
+		case ColliderShape::kCapsule: return TestCapsuleCapsule(wA.center, wA.axes, ca.capsuleHeight, ca.capsuleRadius, wB.center, wB.axes, cb.capsuleHeight, cb.capsuleRadius);
 		} break;
 	}
 	return false;

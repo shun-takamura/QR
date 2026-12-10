@@ -93,9 +93,9 @@ void Object3DInstance::Update()
     }
 
     Matrix4x4 localMatrix = modelInstance_->GetModelData().rootNode.localMatrix;
-    transformationMatrixData_->World = Multiply(localMatrix, worldMatrix);
-    transformationMatrixData_->WVP = worldViewProjectionMatrix;
-    transformationMatrixData_->WorldInverseTranspose = Transpose(Inverse(transformationMatrixData_->World));
+    transformationMatrixData_->world = Multiply(localMatrix, worldMatrix);
+    transformationMatrixData_->wvp = worldViewProjectionMatrix;
+    transformationMatrixData_->worldInverseTranspose = Transpose(Inverse(transformationMatrixData_->world));
 
     // 割るときの半分ごとの変換行列
     if (slice_.IsSplit()) {
@@ -284,7 +284,7 @@ void Object3DInstance::DrawShadowPass(DirectXCore* dxCore)
         return;
     }
 
-    // VS CBV b0 = TransformationMatrix（シャドウVSは .World を使う）
+    // VS CBV b0 = TransformationMatrix（シャドウVSは .world を使う）
     dxCore->GetCommandList()->SetGraphicsRootConstantBufferView(
         0, transformationMatrixResource_->GetGPUVirtualAddress());
 
@@ -356,9 +356,9 @@ void Object3DInstance::CreateTransformationMatrixResource(DirectXCore* dxCore)
     transformationMatrixResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformationMatrixData_));
 
     // 最初の Update までは描かれないよう 0 行列を書き込む（単位行列だと画面の真ん中に大きく出る）
-    transformationMatrixData_->WVP = MakeZero4x4();
-    transformationMatrixData_->World = MakeZero4x4();
-    transformationMatrixData_->WorldInverseTranspose = MakeZero4x4();
+    transformationMatrixData_->wvp = MakeZero4x4();
+    transformationMatrixData_->world = MakeZero4x4();
+    transformationMatrixData_->worldInverseTranspose = MakeZero4x4();
 }
 
 void Object3DInstance::CreateCameraResource(DirectXCore* dxCore)

@@ -85,8 +85,8 @@ public:
 	void Draw() override;
 
 	/// <summary>トランジションの種類を返す</summary>
-	/// <returns>TransitionType::Ink</returns>
-	TransitionType GetType() const override { return TransitionType::Ink; }
+	/// <returns>TransitionType::kInk</returns>
+	TransitionType GetType() const override { return TransitionType::kInk; }
 	/// <summary>トランジション名を返す</summary>
 	/// <returns>"Ink"</returns>
 	std::string GetName() const override { return "Ink"; }

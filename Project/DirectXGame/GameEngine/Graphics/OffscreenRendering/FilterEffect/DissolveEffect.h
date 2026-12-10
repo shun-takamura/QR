@@ -98,8 +98,8 @@ private:
 	// マスク取得元の種類
 	enum class MaskMode : int
 	{
-		Texture = 0,  // テクスチャから取得
-		GPUNoise = 1, // Shaderで擬似乱数を生成
+		kTexture = 0,  // テクスチャから取得
+		kGPUNoise = 1, // Shaderで擬似乱数を生成
 	};
 
 	struct DissolveParamsCB
@@ -111,7 +111,7 @@ private:
 		float edgeColor[4];  // 16バイト（rgb + intensity）
 		float fillColor[4];  // 16バイト（rgb + intensity）
 		float noiseTime;     // 4
-		float _pad[3];       // 12 → 16バイト
+		float pad[3];       // 12 → 16バイト
 	};
 
 	float threshold_ = 0.0f;
@@ -121,7 +121,7 @@ private:
 	float fillColor_[3] = { 0.0f, 0.0f, 0.0f };
 	float fillIntensity_ = 1.0f;
 
-	MaskMode maskMode_ = MaskMode::Texture;
+	MaskMode maskMode_ = MaskMode::kTexture;
 	float noiseScale_ = 16.0f;
 	float noiseTime_ = 0.0f;
 

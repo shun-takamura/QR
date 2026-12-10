@@ -72,22 +72,22 @@ void BossGravityOrbFx::StopFx(EffectHandle& handle) const {
 
 void BossGravityOrbFx::PlayMonochrome(const char* name, bool impact) const {
 	PostEffect* pe = Game::GetPostEffect();
-	if (!pe || !pe->monochrome) {
+	if (!pe || !pe->monochrome_) {
 		return;
 	}
-	if (pe->monochrome->Play(std::string(name))) {
+	if (pe->monochrome_->Play(std::string(name))) {
 		return;
 	}
 	std::vector<MonochromeKey> keys;
 	if (impact) {
-		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::InvertInk, 0.0f, kImpactInvertHold));
-		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::WhiteInk, 0.0f, kImpactWhiteHold));
-		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::Color, kImpactReturn, 0.0f));
+		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::kInvertInk, 0.0f, kImpactInvertHold));
+		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::kWhiteInk, 0.0f, kImpactWhiteHold));
+		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::kColor, kImpactReturn, 0.0f));
 	} else {
-		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::Ink, 0.0f, kReleaseInkHold));
-		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::Color, kReleaseReturn, 0.0f));
+		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::kInk, 0.0f, kReleaseInkHold));
+		keys.push_back(MonochromeEffect::MakeKey(MonochromeStage::kColor, kReleaseReturn, 0.0f));
 	}
-	pe->monochrome->Play(keys);
+	pe->monochrome_->Play(keys);
 }
 
 void BossGravityOrbFx::AddFlash(float peak, float rise, float hold, float fall) {
@@ -187,8 +187,8 @@ void BossGravityOrbFx::Abort() {
 	StopFx(orb_);
 	StopFx(pillar_);
 	flashes_.clear();
-	if (PostEffect* pe = Game::GetPostEffect(); pe && pe->monochrome && pe->monochrome->IsPlaying()) {
-		pe->monochrome->Stop();
+	if (PostEffect* pe = Game::GetPostEffect(); pe && pe->monochrome_ && pe->monochrome_->IsPlaying()) {
+		pe->monochrome_->Stop();
 	}
 	dark_ = false;
 	if (lightCaptured_) {

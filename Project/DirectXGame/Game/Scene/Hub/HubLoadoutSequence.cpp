@@ -112,7 +112,7 @@ void HubLoadoutSequence::ResetToDefaults() {
 }
 
 void HubLoadoutSequence::StartEnter() {
-	phase_ = Phase::Entering;
+	phase_ = Phase::kEntering;
 	time_ = 0.0f;
 	uiTime_ = -1.0f;
 	swapTime_ = -1.0f;
@@ -121,10 +121,10 @@ void HubLoadoutSequence::StartEnter() {
 }
 
 void HubLoadoutSequence::StartLeave() {
-	if (phase_ != Phase::Browsing) {
+	if (phase_ != Phase::kBrowsing) {
 		return;
 	}
-	phase_ = Phase::Leaving;
+	phase_ = Phase::kLeaving;
 	time_ = 0.0f;
 }
 
@@ -137,7 +137,7 @@ void HubLoadoutSequence::StartSwap() {
 }
 
 void HubLoadoutSequence::Stop() {
-	phase_ = Phase::Idle;
+	phase_ = Phase::kIdle;
 	time_ = 0.0f;
 	uiTime_ = -1.0f;
 	swapTime_ = -1.0f;
@@ -145,26 +145,26 @@ void HubLoadoutSequence::Stop() {
 }
 
 void HubLoadoutSequence::Update(float deltaTime) {
-	if (phase_ == Phase::Idle || phase_ == Phase::Finished) {
+	if (phase_ == Phase::kIdle || phase_ == Phase::kFinished) {
 		return;
 	}
 	time_ += deltaTime;
 	glitchTime_ += deltaTime;
 
 	switch (phase_) {
-	case Phase::Entering:
+	case Phase::kEntering:
 		uiTime_ = time_ - EnterUiStart();
 		if (uiTime_ >= 0.0f) {
-			phase_ = Phase::Browsing;
+			phase_ = Phase::kBrowsing;
 		}
 		break;
-	case Phase::Browsing:
+	case Phase::kBrowsing:
 		uiTime_ += deltaTime;
 		break;
-	case Phase::Leaving:
+	case Phase::kLeaving:
 		uiTime_ += deltaTime;
 		if (time_ >= LeaveEnd()) {
-			phase_ = Phase::Finished;
+			phase_ = Phase::kFinished;
 		}
 		break;
 	default:
@@ -219,7 +219,7 @@ HubLoadoutSequence::View HubLoadoutSequence::Evaluate() const {
 	float templeBump = 0.0f;
 
 	switch (phase_) {
-	case Phase::Entering:
+	case Phase::kEntering:
 		v.consoleCollapse = consoleCollapseSeconds_ > 0.0f ? Easing::Clamp01(t / consoleCollapseSeconds_) : 1.0f;
 		v.exterior = t >= cutTime_;
 		v.templeVisible = t < templeHideTime_;
@@ -227,14 +227,14 @@ HubLoadoutSequence::View HubLoadoutSequence::Evaluate() const {
 		screenBump = Bump(t, cutTime_, cutRise_, cutFall_, cutIntensity_);
 		templeBump = Bump(t, templeHideTime_, templeRise_, templeFall_, templeIntensity_);
 		break;
-	case Phase::Browsing:
+	case Phase::kBrowsing:
 		v.consoleCollapse = 1.0f;
 		v.exterior = true;
 		v.templeVisible = false;
 		v.uiTime = uiTime_;
 		v.inputEnabled = uiTime_ >= inputDelay_;
 		break;
-	case Phase::Leaving:
+	case Phase::kLeaving:
 		v.uiTime = uiTime_;
 		v.uiCollapse = uiCollapseSeconds_ > 0.0f ? Easing::Clamp01(t / uiCollapseSeconds_) : 1.0f;
 		v.templeVisible = t >= templeShowTime_;
@@ -244,7 +244,7 @@ HubLoadoutSequence::View HubLoadoutSequence::Evaluate() const {
 		screenBump = Bump(t, leaveCutTime_, cutRise_, cutFall_, cutIntensity_);
 		templeBump = Bump(t, templeShowTime_, templeRise_, templeFall_, templeIntensity_);
 		break;
-	case Phase::Finished:
+	case Phase::kFinished:
 		v.templeVisible = true;
 		break;
 	default:
@@ -254,17 +254,17 @@ HubLoadoutSequence::View HubLoadoutSequence::Evaluate() const {
 	// 切り替えの山は画面全体、神殿の山は機体を外して神殿だけに
 	if (screenBump >= templeBump) {
 		v.glitch = screenBump;
-		v.glitchMask = GlitchEffect::MaskMode::Screen;
+		v.glitchMask = GlitchEffect::MaskMode::kScreen;
 	} else {
 		v.glitch = templeBump;
-		v.glitchMask = GlitchEffect::MaskMode::Outside;
+		v.glitchMask = GlitchEffect::MaskMode::kOutside;
 	}
 	// 付け替えは機体だけ
 	if (swapTime_ >= 0.0f) {
 		const float swap = Bump(swapTime_, swapPeakTime_, swapPeakTime_, swapFall_, swapIntensity_);
 		if (swap > v.glitch) {
 			v.glitch = swap;
-			v.glitchMask = GlitchEffect::MaskMode::Inside;
+			v.glitchMask = GlitchEffect::MaskMode::kInside;
 		}
 	}
 	return v;

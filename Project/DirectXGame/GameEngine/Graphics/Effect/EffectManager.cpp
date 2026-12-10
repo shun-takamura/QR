@@ -23,8 +23,8 @@ namespace {
 }
 
 EffectManager* EffectManager::GetInstance() {
-    static EffectManager instance;
-    return &instance;
+    static EffectManager sInstance;
+    return &sInstance;
 }
 
 void EffectManager::Initialize(GPUParticleManager* gpuParticleManager) {
@@ -539,8 +539,8 @@ void EffectManager::OnImGui() {
     ImGui::Separator();
 
     // 再生位置（テスト用）
-    static float playPos[3] = { 0.0f, 1.0f, 0.0f };
-    ImGui::DragFloat3("Play Position", playPos, 0.1f);
+    static float sPlayPos[3] = { 0.0f, 1.0f, 0.0f };
+    ImGui::DragFloat3("Play Position", sPlayPos, 0.1f);
     ImGui::Separator();
 
     // 登録済みエフェクトの一覧と Play ボタン
@@ -549,7 +549,7 @@ void EffectManager::OnImGui() {
         ImGui::Text("%s", pair.first.c_str());
         ImGui::SameLine();
         if (ImGui::SmallButton("Play")) {
-            Play(pair.first, Vector3{ playPos[0], playPos[1], playPos[2] });
+            Play(pair.first, Vector3{ sPlayPos[0], sPlayPos[1], sPlayPos[2] });
         }
         ImGui::PopID();
     }

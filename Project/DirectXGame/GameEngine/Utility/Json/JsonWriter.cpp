@@ -143,29 +143,29 @@ namespace {
 	void WriteValue(std::string& out, const JsonValue& value,
 		JsonWriter::Options options, int depth) {
 		switch (value.GetType()) {
-		case JsonValue::Type::Null:
+		case JsonValue::Type::kNull:
 			out += "null";
 			break;
-		case JsonValue::Type::Bool:
+		case JsonValue::Type::kBool:
 			out += value.AsBool() ? "true" : "false";
 			break;
-		case JsonValue::Type::Int: {
+		case JsonValue::Type::kInt: {
 			char buf[kNumberBufferSize];
 			std::snprintf(buf, sizeof(buf), "%lld",
 				static_cast<long long>(value.AsInt()));
 			out += buf;
 			break;
 		}
-		case JsonValue::Type::Double:
+		case JsonValue::Type::kDouble:
 			AppendNumber(out, value.AsDouble());
 			break;
-		case JsonValue::Type::String:
+		case JsonValue::Type::kString:
 			AppendEscapedString(out, value.AsString());
 			break;
-		case JsonValue::Type::Array:
+		case JsonValue::Type::kArray:
 			WriteArray(out, value.AsArray(), options, depth);
 			break;
-		case JsonValue::Type::Object:
+		case JsonValue::Type::kObject:
 			WriteObject(out, value.AsObject(), options, depth);
 			break;
 		}

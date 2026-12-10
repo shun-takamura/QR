@@ -72,29 +72,29 @@ void RailCameraController::Update(float deltaTime) {
 			euler.x += pitchBias_ * w;
 		}
 	} else if (n == 1) {
-		euler = (*rotKeys_)[0]->rotate;
+		euler = (*rotKeys_)[0]->rotate_;
 	} else {
 		const auto& keys = *rotKeys_;
-		if (progress_ <= keys[0]->t) {
-			euler = keys[0]->rotate;
-		} else if (progress_ >= keys[n - 1]->t) {
-			euler = keys[n - 1]->rotate;
+		if (progress_ <= keys[0]->t_) {
+			euler = keys[0]->rotate_;
+		} else if (progress_ >= keys[n - 1]->t_) {
+			euler = keys[n - 1]->rotate_;
 		} else {
-			// progress_ を挟む区間 [A,B] を探す（t 昇順前提）
+			// progress_ を挟む区間 [keyA,keyB] を探す（t 昇順前提）
 			size_t i = 0;
 			for (; i + 1 < n; ++i) {
-				if (progress_ < keys[i + 1]->t) {
+				if (progress_ < keys[i + 1]->t_) {
 					break;
 				}
 			}
-			const CameraRotKey* A = keys[i].get();
-			const CameraRotKey* B = keys[i + 1].get();
-			const float denom = B->t - A->t;
-			float u = denom > kNearZeroProgress ? (progress_ - A->t) / denom : 0.0f;
+			const CameraRotKey* keyA = keys[i].get();
+			const CameraRotKey* keyB = keys[i + 1].get();
+			const float denom = keyB->t_ - keyA->t_;
+			float u = denom > kNearZeroProgress ? (progress_ - keyA->t_) / denom : 0.0f;
 			u = std::clamp(u, 0.0f, 1.0f);
-			const float uu = A->easeToNext.Evaluate(u);
-			const Quaternion q = Slerp(QuaternionFromEulerAxes(A->rotate),
-									   QuaternionFromEulerAxes(B->rotate), uu);
+			const float uu = keyA->easeToNext_.Evaluate(u);
+			const Quaternion q = Slerp(QuaternionFromEulerAxes(keyA->rotate_),
+									   QuaternionFromEulerAxes(keyB->rotate_), uu);
 			euler = EulerFromQuaternion(q);
 		}
 	}

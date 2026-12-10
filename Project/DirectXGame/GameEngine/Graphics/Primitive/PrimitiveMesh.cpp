@@ -32,8 +32,8 @@ namespace {
     /// <summary>InitializeShared の形ごとの共有バッファを持つ表を返す（関数内 static）</summary>
     /// <returns>形のキー → 共有ジオメトリ</returns>
     std::unordered_map<std::string, SharedGeometry>& SharedGeometryCache() {
-        static std::unordered_map<std::string, SharedGeometry> cache;
-        return cache;
+        static std::unordered_map<std::string, SharedGeometry> sCache;
+        return sCache;
     }
 }
 
@@ -76,8 +76,8 @@ void PrimitiveMesh::ResetForReuse() {
     distortionUVScrollAccumulated_ = { 0.0f, 0.0f };
     for (TransformationMatrix* data : { transformData_, transformPreviewData_, transformReflectionData_ }) {
         if (data) {
-            data->WVP = MakeZero4x4();
-            data->World = MakeZero4x4();
+            data->wvp = MakeZero4x4();
+            data->world = MakeZero4x4();
         }
     }
 }
@@ -147,8 +147,8 @@ void PrimitiveMesh::Update(Camera* camera, float deltaTime) {
         // カメラが無いと画面に置けないので描かない（World をそのまま入れると画面の前に出る）
         wvpMatrix = MakeZero4x4();
     }
-    transformData_->WVP = wvpMatrix;
-    transformData_->World = worldMatrix;
+    transformData_->wvp = wvpMatrix;
+    transformData_->world = worldMatrix;
 
     // マテリアルの色・alphaReference・samplerMode を更新
     materialData_->color = color_;
@@ -218,12 +218,12 @@ void PrimitiveMesh::UpdatePreviewWVP(const Matrix4x4& viewMatrix, const Matrix4x
     // プレビュー用のワールド行列（billboardはプレビューカメラ基準で再計算される）
     Matrix4x4 worldMatrix = BuildWorldMatrixFromMatrices(viewMatrix, cameraPos);
     Matrix4x4 wvpMatrix = Multiply(worldMatrix, viewProjectionMatrix);
-    transformPreviewData_->WVP = wvpMatrix;
-    transformPreviewData_->World = worldMatrix;
+    transformPreviewData_->wvp = wvpMatrix;
+    transformPreviewData_->world = worldMatrix;
 }
 
 Matrix4x4 PrimitiveMesh::BuildWorldMatrixFromMatrices(const Matrix4x4& viewMatrix, const Vector3& cameraPos) const {
-    if (billboardMode_ == BillboardMode::None) {
+    if (billboardMode_ == BillboardMode::kNone) {
         if (useQuatRotation_) {
             return MakeAffineMatrix(transform_.scale, rotateQuat_, transform_.translate);
         }
@@ -234,7 +234,7 @@ Matrix4x4 PrimitiveMesh::BuildWorldMatrixFromMatrices(const Matrix4x4& viewMatri
     Matrix4x4 translateMat = MakeTranslateMatrix(transform_);
 
     Matrix4x4 billboardMat = MakeIdentity4x4();
-    if (billboardMode_ == BillboardMode::Full) {
+    if (billboardMode_ == BillboardMode::kFull) {
         billboardMat.m[0][0] = viewMatrix.m[0][0];
         billboardMat.m[0][1] = viewMatrix.m[1][0];
         billboardMat.m[0][2] = viewMatrix.m[2][0];
@@ -259,7 +259,7 @@ Matrix4x4 PrimitiveMesh::BuildWorldMatrixFromMatrices(const Matrix4x4& viewMatri
 }
 
 Matrix4x4 PrimitiveMesh::BuildWorldMatrix(Camera* camera) const {
-    if (billboardMode_ == BillboardMode::None || !camera) {
+    if (billboardMode_ == BillboardMode::kNone || !camera) {
         if (useQuatRotation_) {
             return MakeAffineMatrix(transform_.scale, rotateQuat_, transform_.translate);
         }
@@ -271,7 +271,7 @@ Matrix4x4 PrimitiveMesh::BuildWorldMatrix(Camera* camera) const {
     Matrix4x4 translateMat = MakeTranslateMatrix(transform_);
 
     Matrix4x4 billboardMat = MakeIdentity4x4();
-    if (billboardMode_ == BillboardMode::Full) {
+    if (billboardMode_ == BillboardMode::kFull) {
         const Matrix4x4& view = camera->GetViewMatrix();
         billboardMat.m[0][0] = view.m[0][0];
         billboardMat.m[0][1] = view.m[1][0];
@@ -425,8 +425,8 @@ void PrimitiveMesh::WriteSliceHalves(const Matrix4x4& worldMatrix, const Camera*
         }
         // 半分の動きは本体のワールド行列の後ろに掛ける（ワールドで動かす）
         const Matrix4x4 halfWorld = Multiply(worldMatrix, sliceMotion_[half]);
-        sliceTransformData_[half]->World = halfWorld;
-        sliceTransformData_[half]->WVP = camera ? Multiply(halfWorld, camera->GetViewProjectionMatrix()) : MakeZero4x4();
+        sliceTransformData_[half]->world = halfWorld;
+        sliceTransformData_[half]->wvp = camera ? Multiply(halfWorld, camera->GetViewProjectionMatrix()) : MakeZero4x4();
     }
 }
 
@@ -626,8 +626,8 @@ void PrimitiveMesh::DrawReflection(const Matrix4x4& mirroredView, const Matrix4x
 
     // ビルボードは鏡像の視点基準で組む（鏡像の View で組むと、反射の中でも画面を向く）
     const Matrix4x4 worldMatrix = BuildWorldMatrixFromMatrices(mirroredView, mirroredCameraPos);
-    transformReflectionData_->WVP = Multiply(worldMatrix, mirroredViewProjection);
-    transformReflectionData_->World = worldMatrix;
+    transformReflectionData_->wvp = Multiply(worldMatrix, mirroredViewProjection);
+    transformReflectionData_->world = worldMatrix;
 
     PrimitivePipeline::GetInstance()->PreDraw(blendMode_, depthWrite_, false);
 
@@ -729,8 +729,8 @@ void PrimitiveMesh::CreateTransformResource() {
     transformResource_ = dxCore->CreateBufferResource(sizeof(TransformationMatrix));
     transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_));
     // 最初の Update までは描かれないよう 0 行列を書き込む（単位行列だと画面の真ん中に大きく出る）
-    transformData_->WVP = MakeZero4x4();
-    transformData_->World = MakeZero4x4();
+    transformData_->wvp = MakeZero4x4();
+    transformData_->world = MakeZero4x4();
 }
 
 void PrimitiveMesh::EnsurePreviewTransform() {
@@ -740,8 +740,8 @@ void PrimitiveMesh::EnsurePreviewTransform() {
     // プレビュー用（同じインスタンスを別カメラで描画するため）
     transformPreviewResource_ = PrimitivePipeline::GetInstance()->GetDxCore()->CreateBufferResource(sizeof(TransformationMatrix));
     transformPreviewResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformPreviewData_));
-    transformPreviewData_->WVP = MakeZero4x4();
-    transformPreviewData_->World = MakeZero4x4();
+    transformPreviewData_->wvp = MakeZero4x4();
+    transformPreviewData_->world = MakeZero4x4();
 }
 
 void PrimitiveMesh::EnsureReflectionTransform() {

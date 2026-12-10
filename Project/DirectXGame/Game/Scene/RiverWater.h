@@ -74,7 +74,7 @@ public:
 
 	/// <summary>画面の水滴の濡れ具合の目標（＝航跡の波の強さ）。StagePlayScene が雲の分とまとめて渡す</summary>
 	/// <returns>濡れ具合の目標（川のロード前は 0）</returns>
-	float GetDropletTarget() const { return state_ == LoadState::Ready ? dropletTarget_ : 0.0f; }
+	float GetDropletTarget() const { return state_ == LoadState::kReady ? dropletTarget_ : 0.0f; }
 
 	/// <summary>シーク。ロード開始時刻より後へ飛んだら、その場で読み終える（航跡は切る）</summary>
 	/// <param name="stageSec">飛んだ先のステージ経過秒</param>
@@ -101,18 +101,18 @@ public:
 
 	/// <summary>川のデータを読み終えて描けるか</summary>
 	/// <returns>描けるなら true</returns>
-	bool IsReady() const { return state_ == LoadState::Ready; }
+	bool IsReady() const { return state_ == LoadState::kReady; }
 
 	/// <summary>ロードの状態・水面・反射・航跡の調整 UI（Debug のみ中身あり）</summary>
 	void OnImGui();
 
 private:
 	enum class LoadState {
-		NotStarted, // まだ読んでいない
-		LoadingCPU, // 別スレッドで CPU フェーズ中
-		UploadingGPU, // 川のマップを DirectStorage へ待たずに送った。fence が終わったら仕上げて貼る
-		Ready,      // 描ける
-		Failed,     // 読めなかった（ログに理由）
+		kNotStarted, // まだ読んでいない
+		kLoadingCPU, // 別スレッドで CPU フェーズ中
+		kUploadingGPU, // 川のマップを DirectStorage へ待たずに送った。fence が終わったら仕上げて貼る
+		kReady,      // 描ける
+		kFailed,     // 読めなかった（ログに理由）
 	};
 
 	/// <summary>別スレッドが読んだ RiverTerrain.json の中身</summary>
@@ -192,7 +192,7 @@ private:
 	float reflectionFarClip_ = 2500.0f;  // LowAltitude のフォグの far。これより遠い物は霧で見えない
 	float reflectionCutoffHeight_ = 100.0f; // カメラの高さ（水面から）がこれ以上なら反射のパスを飛ばす [m]
 	float reflectionFadeWidth_ = 30.0f;  // 足切りの手前で映り込みを薄くする幅 [m]
-	bool reflectTags_[static_cast<int>(EntityTag::Count)]{};
+	bool reflectTags_[static_cast<int>(EntityTag::kCount)]{};
 
 	// 反射の確認用（Debug の ImGui だけ）。カメラの前方の水面近くにエフェクトを出す
 	ArcanaEngine::Vector3 lastCameraPosition_{};
@@ -208,7 +208,7 @@ private:
 	/// <summary>反射の確認用に、カメラの前方の水面近くへテストのエフェクトを出す</summary>
 	void PlayTestEffect();
 
-	LoadState state_ = LoadState::NotStarted;
+	LoadState state_ = LoadState::kNotStarted;
 	std::thread loadThread_;
 	std::atomic<bool> cpuDone_{ false };
 	LoadedInfo loaded_; // 別スレッドが書き、cpuDone_ が立った後にメインスレッドが読む

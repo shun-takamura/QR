@@ -78,11 +78,11 @@ void EffectHierarchyWindow::OnDraw() {
         }
         };
 
-    drawGroup("Primitives", EffectComponentEditable::Kind::Primitive);
-    drawGroup("Particles",  EffectComponentEditable::Kind::Particle);
-    drawGroup("Lights",     EffectComponentEditable::Kind::Light);
-    drawGroup("Sounds",     EffectComponentEditable::Kind::Sound);
-    drawGroup("Ribbons",    EffectComponentEditable::Kind::Ribbon);
+    drawGroup("Primitives", EffectComponentEditable::Kind::kPrimitive);
+    drawGroup("Particles",  EffectComponentEditable::Kind::kParticle);
+    drawGroup("Lights",     EffectComponentEditable::Kind::kLight);
+    drawGroup("Sounds",     EffectComponentEditable::Kind::kSound);
+    drawGroup("Ribbons",    EffectComponentEditable::Kind::kRibbon);
 #endif
 }
 

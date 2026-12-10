@@ -364,7 +364,7 @@ private:
     GPUParticleManager* gpuParticleManager_ = nullptr;
 
     // ホスト（ゲーム/エディタアプリ）から注入されたフック
-    static EditorHostHooks hostHooks_;
+    static EditorHostHooks sHostHooks;
 
     // ホストが追加した Inspector / アセットブラウザのセクション
     std::vector<InspectorSection> inspectorSections_;

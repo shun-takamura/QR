@@ -15,14 +15,14 @@ class IImGuiEditable;
 /// コライダー形状。Inspector の Shape コンボで切り替える。
 /// </summary>
 enum class ColliderShape : int {
-	Sphere  = 0,
-	OBB     = 1,
-	Capsule = 2,
+	kSphere  = 0,
+	kOBB     = 1,
+	kCapsule = 2,
 };
 
 // コライダー形状の名前（添字 = ColliderShape の値）。プリファブの保存と Inspector のコンボで共通に使う
 inline constexpr const char* kColliderShapeNames[] = { "Sphere", "OBB", "Capsule" };
-static_assert(std::size(kColliderShapeNames) == static_cast<std::size_t>(ColliderShape::Capsule) + 1, "kColliderShapeNames が ColliderShape と合っていない");
+static_assert(std::size(kColliderShapeNames) == static_cast<std::size_t>(ColliderShape::kCapsule) + 1, "kColliderShapeNames が ColliderShape と合っていない");
 
 /// <summary>
 /// 形状を選べる汎用コライダー。
@@ -38,7 +38,7 @@ struct Collider {
 	bool showDebug = true;
 
 	/// 形状
-	ColliderShape shape = ColliderShape::Sphere;
+	ColliderShape shape = ColliderShape::kSphere;
 
 	/// オーナーの translate からのオフセット（ローカル空間。回転に追従させたい場合は OBB/Capsule の回転に乗る前提）
 	Vector3 offset{ 0.0f, 0.0f, 0.0f };

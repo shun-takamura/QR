@@ -148,9 +148,9 @@ private:
 class AttractMenuTimer {
 public:
 	enum class Step {
-		Wait,        // 何もしない
-		MoveCursor,  // このフレームでカーソルを動かす（1 回だけ返す）
-		Confirm,     // 決定する（Reset するまで毎フレーム返す）
+		kWait,        // 何もしない
+		kMoveCursor,  // このフレームでカーソルを動かす（1 回だけ返す）
+		kConfirm,     // 決定する（Reset するまで毎フレーム返す）
 	};
 
 	/// <summary>経過時間とカーソル移動済みの印を消して最初から数え直す</summary>

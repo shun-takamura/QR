@@ -13,8 +13,8 @@ namespace {
 
 DStorageManager* DStorageManager::GetInstance()
 {
-	static DStorageManager instance;
-	return &instance;
+	static DStorageManager sInstance;
+	return &sInstance;
 }
 
 DStorageManager::~DStorageManager()

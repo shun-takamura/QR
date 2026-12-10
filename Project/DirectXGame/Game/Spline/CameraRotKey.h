@@ -22,15 +22,15 @@ public:
     //====================
     // データ
     //====================
-    float       t = 0.0f;               // progress(0..1) 上の位置
-    ArcanaEngine::Vector3     rotate{ 0.0f, 0.0f, 0.0f }; // 向き（オイラー角ラジアン pitch/yaw/roll）
-    ArcanaEngine::EffectCurve easeToNext;             // 次キーへ向かう緩急（0..1→0..1 再マップ）
+    float       t_ = 0.0f;               // progress(0..1) 上の位置
+    ArcanaEngine::Vector3     rotate_{ 0.0f, 0.0f, 0.0f }; // 向き（オイラー角ラジアン pitch/yaw/roll）
+    ArcanaEngine::EffectCurve easeToNext_;             // 次キーへ向かう緩急（0..1→0..1 再マップ）
 
     //====================
     // IImGuiEditable
     //====================
     /// <summary>表示名を取得する</summary>
-    /// <returns>名前。未設定なら "RotKey t=0.00" の形</returns>
+    /// <returns>名前。未設定なら "RotKey t_=0.00" の形</returns>
     std::string GetName() const override;
     /// <summary>表示名を設定する</summary>
     /// <param name="n">名前</param>
@@ -38,7 +38,7 @@ public:
     /// <summary>型名を取得する</summary>
     /// <returns>"CameraRotKey"</returns>
     std::string GetTypeName() const override { return "CameraRotKey"; }
-    /// <summary>t・向き（度で編集）・緩急カーブを Inspector に出す</summary>
+    /// <summary>t_・向き（度で編集）・緩急カーブを Inspector に出す</summary>
     void        OnImGuiInspector() override;
 
 private:

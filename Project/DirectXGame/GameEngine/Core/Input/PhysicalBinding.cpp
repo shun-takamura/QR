@@ -59,10 +59,10 @@ namespace {
 
 	// ----- Mouse: 文字列 <-> MouseCode -----
 	const NameCodePair kMouseTable[] = {
-		{"Left", MouseCode::Left},
-		{"Right", MouseCode::Right},
-		{"Middle", MouseCode::Middle},
-		{"Button4", MouseCode::Button4},
+		{"Left", MouseCode::kLeft},
+		{"Right", MouseCode::kRight},
+		{"Middle", MouseCode::kMiddle},
+		{"Button4", MouseCode::kButton4},
 	};
 
 	// ----- Gamepad: 文字列 <-> XInputビット or 独自コード -----
@@ -73,8 +73,8 @@ namespace {
 		{"Y", XINPUT_GAMEPAD_Y},
 		{"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
 		{"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER},
-		{"LT", GamepadCode::LT},
-		{"RT", GamepadCode::RT},
+		{"LT", GamepadCode::kLT},
+		{"RT", GamepadCode::kRT},
 		{"Back", XINPUT_GAMEPAD_BACK},
 		{"Start", XINPUT_GAMEPAD_START},
 		{"L3", XINPUT_GAMEPAD_LEFT_THUMB},
@@ -127,10 +127,10 @@ namespace {
 	};
 
 	const NameCodePair kMouseDisplayTable[] = {
-		{"LMB", MouseCode::Left},
-		{"RMB", MouseCode::Right},
-		{"MMB", MouseCode::Middle},
-		{"MB4", MouseCode::Button4},
+		{"LMB", MouseCode::kLeft},
+		{"RMB", MouseCode::kRight},
+		{"MMB", MouseCode::kMiddle},
+		{"MB4", MouseCode::kButton4},
 	};
 
 	// Back / Start は今の Xbox の呼び方（VIEW / MENU）にする
@@ -141,8 +141,8 @@ namespace {
 		{"Y", XINPUT_GAMEPAD_Y},
 		{"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
 		{"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER},
-		{"LT", GamepadCode::LT},
-		{"RT", GamepadCode::RT},
+		{"LT", GamepadCode::kLT},
+		{"RT", GamepadCode::kRT},
 		{"VIEW", XINPUT_GAMEPAD_BACK},
 		{"MENU", XINPUT_GAMEPAD_START},
 		{"L3", XINPUT_GAMEPAD_LEFT_THUMB},
@@ -193,21 +193,21 @@ namespace {
 
 std::string PhysicalBinding::ToString() const {
 	switch (device) {
-	case InputDevice::Keyboard: {
+	case InputDevice::kKeyboard: {
 		auto name = FindName(kKeyboardTable, std::size(kKeyboardTable), code);
 		if (name.empty()) {
 			return {};
 		}
 		return std::string("kb.") + std::string(name);
 	}
-	case InputDevice::Mouse: {
+	case InputDevice::kMouse: {
 		auto name = FindName(kMouseTable, std::size(kMouseTable), code);
 		if (name.empty()) {
 			return {};
 		}
 		return std::string("mouse.") + std::string(name);
 	}
-	case InputDevice::Gamepad: {
+	case InputDevice::kGamepad: {
 		auto name = FindName(kGamepadTable, std::size(kGamepadTable), code);
 		if (name.empty()) {
 			return {};
@@ -247,13 +247,13 @@ PhysicalBinding PhysicalBinding::FromString(std::string_view text) {
 std::string PhysicalBinding::GetDisplayName(PhysicalBinding binding) {
 	std::string_view name;
 	switch (binding.device) {
-	case InputDevice::Keyboard:
+	case InputDevice::kKeyboard:
 		name = FindName(kKeyboardDisplayTable, std::size(kKeyboardDisplayTable), binding.code);
 		break;
-	case InputDevice::Mouse:
+	case InputDevice::kMouse:
 		name = FindName(kMouseDisplayTable, std::size(kMouseDisplayTable), binding.code);
 		break;
-	case InputDevice::Gamepad:
+	case InputDevice::kGamepad:
 		name = FindName(kGamepadDisplayTable, std::size(kGamepadDisplayTable), binding.code);
 		break;
 	default:
@@ -263,7 +263,7 @@ std::string PhysicalBinding::GetDisplayName(PhysicalBinding binding) {
 }
 
 bool PhysicalBinding::GetDisplayColor(PhysicalBinding binding, Vector4& outColor) {
-	if (binding.device != InputDevice::Gamepad) {
+	if (binding.device != InputDevice::kGamepad) {
 		return false;
 	}
 	switch (binding.code) {
@@ -293,10 +293,10 @@ InputPromptLabel PhysicalBinding::GetPromptLabel(PhysicalBinding binding) {
 
 bool PhysicalBinding::IsKind(InputDeviceKind kind) const {
 	switch (kind) {
-	case InputDeviceKind::KeyboardMouse:
-		return device == InputDevice::Keyboard || device == InputDevice::Mouse;
-	case InputDeviceKind::Gamepad:
-		return device == InputDevice::Gamepad;
+	case InputDeviceKind::kKeyboardMouse:
+		return device == InputDevice::kKeyboard || device == InputDevice::kMouse;
+	case InputDeviceKind::kGamepad:
+		return device == InputDevice::kGamepad;
 	default:
 		return false;
 	}

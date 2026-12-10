@@ -991,7 +991,7 @@ void GPUParticleManager::CreateGroupResources(GPUParticleGroup& g, const std::st
     g.perViewData->viewProjection = MakeIdentity4x4();
     g.perViewData->billboardMatrix = MakeIdentity4x4();
     g.perViewData->cameraPosition = { 0.0f, 0.0f, 0.0f };
-    g.perViewData->billboardMode = static_cast<uint32_t>(BillboardMode::Full);
+    g.perViewData->billboardMode = static_cast<uint32_t>(BillboardMode::kFull);
 
     // PerView CB（水面の反射用）
     g.perViewReflectionResource = dxCore_->CreateBufferResource(sizeof(PerView));
@@ -1004,7 +1004,7 @@ void GPUParticleManager::CreateGroupResources(GPUParticleGroup& g, const std::st
     g.perViewPreviewData->viewProjection = MakeIdentity4x4();
     g.perViewPreviewData->billboardMatrix = MakeIdentity4x4();
     g.perViewPreviewData->cameraPosition = { 0.0f, 0.0f, 0.0f };
-    g.perViewPreviewData->billboardMode = static_cast<uint32_t>(BillboardMode::Full);
+    g.perViewPreviewData->billboardMode = static_cast<uint32_t>(BillboardMode::kFull);
 
     // Dissolve CB（描画 PS b2）。既定 enable=0（無効）
     g.dissolveResource = dxCore_->CreateBufferResource(sizeof(DissolveParticle));

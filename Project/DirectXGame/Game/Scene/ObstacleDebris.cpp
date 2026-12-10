@@ -37,7 +37,7 @@ void ObstacleDebris::Initialize(IObstacleDebrisHost* host) {
 void ObstacleDebris::LoadTuning() {
 	JsonValue loaded;
 	if (!JsonTuning::LoadFile(kTuningPath, loaded)) {
-		LogBuffer::GetInstance()->Add(std::string("ObstacleDebris: JSON が無いか読めない: ") + kTuningPath, LogBuffer::Level::Warning);
+		LogBuffer::GetInstance()->Add(std::string("ObstacleDebris: JSON が無いか読めない: ") + kTuningPath, LogBuffer::Level::kWarning);
 		return;
 	}
 	const JsonValue& root = loaded;

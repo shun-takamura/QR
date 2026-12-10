@@ -34,7 +34,7 @@ public:
 	/// <summary>
 	/// 開く側に指定すると、開く演出なしで終わる（覆い切って Hold を抜けた時点で終了し、行き先のシーンが自分で開く）
 	/// </summary>
-	static constexpr TransitionType kRevealByScene = TransitionType::None;
+	static constexpr TransitionType kRevealByScene = TransitionType::kNone;
 
 	/// <summary>
 	/// 覆う側に指定すると、シーンが自分で覆い切った（演じ終えた）ものとして、覆い切った状態から始める。
@@ -42,7 +42,7 @@ public:
 	/// （ただし SceneManager::ChangeScene はこの組み合わせをここへ渡さず、暗転なしで差し替える。16_StageStart.md §4.2）。
 	/// kRevealByScene と同じ値（None ＝ その側はシーンが演じる）で、覆う側と開く側のどちらに書くかで区別する
 	/// </summary>
-	static constexpr TransitionType kCoverByScene = TransitionType::None;
+	static constexpr TransitionType kCoverByScene = TransitionType::kNone;
 
 	/// <summary>白テクスチャを作り、既定のトランジション（Stripe / Fade / Ink / FeatherLand / FeatherRise）を作って登録し、調整値を読む</summary>
 	/// <param name="spriteManager">スプライトの描画に使うマネージャー</param>
@@ -116,7 +116,7 @@ public:
 	BaseTransition* GetCurrentTransition() const { return currentTransition_; }
 
 	/// <summary>現在のトランジションの種類を返す</summary>
-	/// <returns>種類。現在のトランジションが無ければ TransitionType::None</returns>
+	/// <returns>種類。現在のトランジションが無ければ TransitionType::kNone</returns>
 	TransitionType GetCurrentTransitionType() const;
 
 	/// <summary>最後に使ったトランジションの記録を返す</summary>

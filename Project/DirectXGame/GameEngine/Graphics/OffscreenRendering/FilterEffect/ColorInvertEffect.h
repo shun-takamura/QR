@@ -43,7 +43,7 @@ private:
 	struct ColorInvertParamsCB
 	{
 		float intensity = 1.0f;
-		float _padding[3];
+		float padding[3];
 	};
 
 	float intensity_ = 1.0f;

@@ -148,20 +148,20 @@ private:
 	AssetLocator(const AssetLocator&) = delete;
 	AssetLocator& operator=(const AssetLocator&) = delete;
 
-	enum class Mode { Uninitialized, Filesystem, Pack };
-	Mode mode_ = Mode::Uninitialized;
+	enum class Mode { kUninitialized, kFilesystem, kPack };
+	Mode mode_ = Mode::kUninitialized;
 
 	// pack モード用: パスとそのオフセット情報
 	struct PackEntry {
-		uint64_t name_hash;
-		uint64_t payload_offset;
-		uint64_t uncompressed_size;
-		uint64_t compressed_size;  // pack 上の実サイズ (圧縮なしなら uncompressed と同じ)
+		uint64_t nameHash;
+		uint64_t payloadOffset;
+		uint64_t uncompressedSize;
+		uint64_t compressedSize;  // pack 上の実サイズ (圧縮なしなら uncompressed と同じ)
 		uint8_t  compression;      // 0=NONE, 1=GDEFLATE
 		std::string path;
 	};
 	std::string packPath_;
-	std::vector<PackEntry> packIndex_;  // name_hash 昇順ソート済み
+	std::vector<PackEntry> packIndex_;  // nameHash 昇順ソート済み
 
 	/// <summary>パスのハッシュで目次を二分探索し、ハッシュが衝突した時はパス文字列で照合する</summary>
 	/// <param name="path">アセットのパス</param>

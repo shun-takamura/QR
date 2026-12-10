@@ -33,7 +33,7 @@ void StageStreaming::Initialize(IStageStreamingHost* host, const std::string& sc
 	host_ = host;
 	sceneName_ = sceneName;
 	preloadingIndex_ = -1;
-	for (Group& g : groups_) g.state = State::Waiting;
+	for (Group& g : groups_) g.state = State::kWaiting;
 }
 
 bool StageStreaming::HasGroup(const std::string& group) const {
@@ -43,21 +43,21 @@ bool StageStreaming::HasGroup(const std::string& group) const {
 void StageStreaming::Update(float stageSec) {
 	PEPPER_SCOPE("StageStreaming::Update");
 	for (Group& g : groups_) {
-		if (g.state == State::Waiting && stageSec >= g.preloadSec) {
-			g.state = State::Queued;
+		if (g.state == State::kWaiting && stageSec >= g.preloadSec) {
+			g.state = State::kQueued;
 		}
 	}
 	PollPreload();
 	StartQueuedPreload();
 	for (size_t i = 0; i < groups_.size(); ++i) {
 		Group& g = groups_[i];
-		if (g.state == State::Unloaded) {
+		if (g.state == State::kUnloaded) {
 			continue;
 		}
-		if (g.state != State::Created && stageSec >= g.showSec) {
+		if (g.state != State::kCreated && stageSec >= g.showSec) {
 			Create(i);
 		}
-		if (g.state == State::Created && g.unloadSec > 0.0f && stageSec >= g.unloadSec) {
+		if (g.state == State::kCreated && g.unloadSec > 0.0f && stageSec >= g.unloadSec) {
 			Unload(i);
 		}
 	}
@@ -66,12 +66,12 @@ void StageStreaming::Update(float stageSec) {
 void StageStreaming::CreateAll() {
 	for (size_t i = 0; i < groups_.size(); ++i) {
 		if (groups_[i].unloadSec > 0.0f) {
-			if (groups_[i].state == State::Created) {
+			if (groups_[i].state == State::kCreated) {
 				Unload(i);
 			}
 			continue;
 		}
-		if (groups_[i].state != State::Created) {
+		if (groups_[i].state != State::kCreated) {
 			Create(i);
 		}
 	}
@@ -81,23 +81,23 @@ void StageStreaming::Seek(float stageSec) {
 	for (size_t i = 0; i < groups_.size(); ++i) {
 		Group& g = groups_[i];
 		if (g.unloadSec > 0.0f && stageSec >= g.unloadSec) {
-			if (g.state == State::Created) {
+			if (g.state == State::kCreated) {
 				Unload(i);
 			}
 			continue;
 		}
 		// 捨てた後に手前へ戻った：アセットはキャッシュに残っているので、作る時刻を過ぎていればすぐ作れる
-		if (g.state == State::Unloaded) {
-			g.state = State::Ready;
+		if (g.state == State::kUnloaded) {
+			g.state = State::kReady;
 		}
-		if (g.state == State::Created) {
+		if (g.state == State::kCreated) {
 			continue;
 		}
 		// 作る時刻より後へ飛んだら、その場で作る（先読みを待てないため）
 		if (stageSec >= g.showSec) {
 			Create(i);
-		} else if (g.state == State::Waiting && stageSec >= g.preloadSec) {
-			g.state = State::Queued;
+		} else if (g.state == State::kWaiting && stageSec >= g.preloadSec) {
+			g.state = State::kQueued;
 		}
 	}
 	StartQueuedPreload();
@@ -108,9 +108,9 @@ void StageStreaming::PollPreload() {
 		return;
 	}
 	Group& g = groups_[preloadingIndex_];
-	if (g.state == State::Preloading) {
-		g.state = State::Ready;
-		SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+	if (g.state == State::kPreloading) {
+		g.state = State::kReady;
+		SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 			std::format("LOAD kind=stream_preload group={} wall_ms={:.2f}", g.name, LoadProfiler::NowMs() - g.preloadBeginMs));
 	}
 	preloadingIndex_ = -1;
@@ -123,17 +123,17 @@ void StageStreaming::StartQueuedPreload() {
 	}
 	for (size_t i = 0; i < groups_.size(); ++i) {
 		Group& g = groups_[i];
-		if (g.state != State::Queued) {
+		if (g.state != State::kQueued) {
 			continue;
 		}
 		g.preloadBeginMs = LoadProfiler::NowMs();
 		ScenePreloader::GetInstance()->Begin(ManifestName(g));
 		if (ScenePreloader::GetInstance()->IsBusy()) {
-			g.state = State::Preloading;
+			g.state = State::kPreloading;
 			preloadingIndex_ = static_cast<int>(i);
 		} else {
 			// マニフェストが無い（まだ Debug で一度も作っていない）：作る時刻に同期で作る
-			g.state = State::Ready;
+			g.state = State::kReady;
 		}
 		return;
 	}
@@ -141,7 +141,7 @@ void StageStreaming::StartQueuedPreload() {
 
 void StageStreaming::Create(size_t index) {
 	Group& g = groups_[index];
-	if (g.state == State::Created || !host_) {
+	if (g.state == State::kCreated || !host_) {
 		return;
 	}
 
@@ -151,7 +151,7 @@ void StageStreaming::Create(size_t index) {
 	if (preloader->IsBusy()) {
 		const double start = LoadProfiler::NowMs();
 		preloader->CompleteNow();
-		SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+		SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 			std::format("LOAD kind=stream_complete_now group={} wall_ms={:.2f}", g.name, LoadProfiler::NowMs() - start));
 	}
 	PollPreload();
@@ -167,19 +167,19 @@ void StageStreaming::Create(size_t index) {
 #ifdef _DEBUG
 	preloader->EndRecording(ManifestName(g));
 #endif
-	g.state = State::Created;
+	g.state = State::kCreated;
 }
 
 void StageStreaming::Unload(size_t index) {
 	Group& g = groups_[index];
-	if (g.state != State::Created || !host_) {
+	if (g.state != State::kCreated || !host_) {
 		return;
 	}
 	const double start = LoadProfiler::NowMs();
 	const size_t count = host_->DestroyStreamGroup(g.name);
-	SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+	SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 		std::format("LOAD kind=stream_unload group={} count={} wall_ms={:.2f}", g.name, count, LoadProfiler::NowMs() - start));
-	g.state = State::Unloaded;
+	g.state = State::kUnloaded;
 }
 
 void StageStreaming::LoadTuning(const JsonValue& node) {
@@ -241,7 +241,7 @@ void StageStreaming::SaveTuning(JsonValue& node) const {
 const char* StageStreaming::StateName(State s) {
 	// 状態の表示名（添字 = State の値）
 	static constexpr const char* kStateNames[] = { "待ち", "先読みの順番待ち", "先読み中", "先読み済み", "作成済み", "捨てた" };
-	static_assert(std::size(kStateNames) == static_cast<std::size_t>(State::Unloaded) + 1, "kStateNames が State と合っていない");
+	static_assert(std::size(kStateNames) == static_cast<std::size_t>(State::kUnloaded) + 1, "kStateNames が State と合っていない");
 	return EnumNameTable::ToName(kStateNames, s);
 }
 
@@ -253,7 +253,7 @@ bool StageStreaming::OnImGui() {
 	for (size_t i = 0; i < groups_.size(); ++i) {
 		Group& g = groups_[i];
 		ImGui::PushID(static_cast<int>(i));
-		const bool created = g.state == State::Created;
+		const bool created = g.state == State::kCreated;
 		ImGui::TextColored(created ? ImVec4(kCreatedTextR, kCreatedTextG, kCreatedTextB, 1.0f) : ImVec4(kPendingTextR, kPendingTextG, kPendingTextB, 1.0f),
 			"%-12s %s（まだ作っていない配置 %zu）", g.name.c_str(), StateName(g.state),
 			host_ ? host_->GetPendingStreamEntityCount(g.name) : size_t{ 0 });

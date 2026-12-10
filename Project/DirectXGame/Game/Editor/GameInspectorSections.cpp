@@ -77,12 +77,12 @@ GameInspectorView MakeGameInspectorView(IImGuiEditable* selected) {
     // ----- タグごとに表示する設定項目を決める -----
     // 各タグに必要なコンポーネントだけを Inspector / Prefab 保存に出す。
     const EntityTag inspTag = Gameplay::Of(selected).GetTag();
-    view.isPlayer = (inspTag == EntityTag::Player);
-    view.isPlayerBullet = (inspTag == EntityTag::PlayerBullet);
-    view.isPlayerMelee = (inspTag == EntityTag::PlayerMelee);
-    view.isEnemy = (inspTag == EntityTag::Enemy);
-    view.isEnemyAttack = (inspTag == EntityTag::EnemyAttack);
-    view.isBoss = (inspTag == EntityTag::Boss);
+    view.isPlayer = (inspTag == EntityTag::kPlayer);
+    view.isPlayerBullet = (inspTag == EntityTag::kPlayerBullet);
+    view.isPlayerMelee = (inspTag == EntityTag::kPlayerMelee);
+    view.isEnemy = (inspTag == EntityTag::kEnemy);
+    view.isEnemyAttack = (inspTag == EntityTag::kEnemyAttack);
+    view.isBoss = (inspTag == EntityTag::kBoss);
 
     view.showHP = view.isPlayer || view.isEnemy || view.isBoss;
     view.showAttackPower = view.isPlayer;                        // 攻撃力の実数値（プレイヤーのみ）
@@ -298,7 +298,7 @@ void DrawBattleEnemyParams(IImGuiEditable* selected, const GameInspectorView& vi
                 mv.movementType = static_cast<MovementType>(mtIdx);
             }
             ImGui::DragFloat("Move Speed", &mv.moveSpeed, 0.5f, 0.0f, 200.0f, "%.1f /sec");
-            if (mv.movementType == MovementType::ScreenHover) {
+            if (mv.movementType == MovementType::kScreenHover) {
                 ImGui::DragFloat("Hover Approach Speed", &mv.hoverApproachSpeed, 0.5f, 0.0f, 200.0f, "%.1f /sec");
                 ImGui::DragFloat("Hover Hold Duration", &mv.hoverHoldDuration, 0.1f, 0.0f, 60.0f, "%.1f sec");
                 ImGui::Checkbox("Hover Teleport", &mv.hoverTeleport);
@@ -516,13 +516,13 @@ void DrawEffectSlotsSection(IImGuiEditable* selected, const GameInspectorView& v
                 ImGui::SameLine();
             }
         }
-        static char newSlotBuf[kNewSlotBufferSize] = "";
+        static char sNewSlotBuf[kNewSlotBufferSize] = "";
         ImGui::SetNextItemWidth(kNewSlotFieldWidth);
-        ImGui::InputText("##newSlot", newSlotBuf, sizeof(newSlotBuf));
+        ImGui::InputText("##newSlot", sNewSlotBuf, sizeof(sNewSlotBuf));
         ImGui::SameLine();
-        if (ImGui::SmallButton("Add slot") && newSlotBuf[0] != '\0') {
-            effects[newSlotBuf] = "";
-            newSlotBuf[0] = '\0';
+        if (ImGui::SmallButton("Add slot") && sNewSlotBuf[0] != '\0') {
+            effects[sNewSlotBuf] = "";
+            sNewSlotBuf[0] = '\0';
         }
         Gameplay::Of(selected).SetEffects(effects);
     }
@@ -536,7 +536,7 @@ void DrawEffectSlotsSection(IImGuiEditable* selected, const GameInspectorView& v
 /// <param name="def">写す先</param>
 void CapturePrefabShape(IImGuiEditable* selected, bool isObj3D, bool isAnimated, PrefabDef& def) {
     if (isObj3D) {
-        def.kind = PrefabKind::Object3D;
+        def.kind = PrefabKind::kObject3D;
         def.isAnimated = false;
         auto* obj = static_cast<Object3DInstance*>(selected);
         def.modelDir = obj->GetDirectoryPath();
@@ -544,7 +544,7 @@ void CapturePrefabShape(IImGuiEditable* selected, bool isObj3D, bool isAnimated,
         def.defaultScale = obj->GetScale();
         def.defaultRotate = obj->GetRotate();
     } else if (isAnimated) {
-        def.kind = PrefabKind::Animated;
+        def.kind = PrefabKind::kAnimated;
         def.isAnimated = true;
         auto* obj = static_cast<AnimatedObject3DInstance*>(selected);
         def.modelDir = obj->GetDirectoryPath();
@@ -552,7 +552,7 @@ void CapturePrefabShape(IImGuiEditable* selected, bool isObj3D, bool isAnimated,
         def.defaultScale = obj->GetScale();
         def.defaultRotate = obj->GetRotate();
     } else { // isPrimitive
-        def.kind = PrefabKind::Primitive;
+        def.kind = PrefabKind::kPrimitive;
         def.isAnimated = false;
         auto* prim = static_cast<PrimitiveInstance*>(selected);
         const auto& tr = prim->GetMesh().GetTransform();
@@ -721,7 +721,7 @@ void SavePrefabFromSelection(IImGuiEditable* selected, const GameInspectorView& 
     LogBuffer::GetInstance()->Add(
         ok ? ("Prefab saved: " + path)
            : ("Prefab save FAILED: " + path),
-        ok ? LogBuffer::Level::Info : LogBuffer::Level::Error);
+        ok ? LogBuffer::Level::kInfo : LogBuffer::Level::kError);
     if (ok) {
         PrefabManager::GetInstance()->Rescan();
     }
@@ -740,16 +740,16 @@ void DrawSavePrefabSection(IImGuiEditable* selected, const GameInspectorView& vi
     }
     ImGui::Separator();
     if (ImGui::CollapsingHeader("Prefab", ImGuiTreeNodeFlags_DefaultOpen)) {
-        static char prefabNameBuf[kNameBufferSize] = "";
-        static IImGuiEditable* lastSelected = nullptr;
-        if (selected != lastSelected) {
-            std::snprintf(prefabNameBuf, sizeof(prefabNameBuf), "%s",
+        static char sPrefabNameBuf[kNameBufferSize] = "";
+        static IImGuiEditable* sLastSelected = nullptr;
+        if (selected != sLastSelected) {
+            std::snprintf(sPrefabNameBuf, sizeof(sPrefabNameBuf), "%s",
                 selected->GetName().c_str());
-            lastSelected = selected;
+            sLastSelected = selected;
         }
-        ImGui::InputText("Prefab Name", prefabNameBuf, sizeof(prefabNameBuf));
+        ImGui::InputText("Prefab Name", sPrefabNameBuf, sizeof(sPrefabNameBuf));
         if (ImGui::Button("Save as Prefab")) {
-            SavePrefabFromSelection(selected, view, isObj3D, isAnimated, prefabNameBuf);
+            SavePrefabFromSelection(selected, view, isObj3D, isAnimated, sPrefabNameBuf);
         }
     }
 }

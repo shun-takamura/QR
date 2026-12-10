@@ -202,8 +202,8 @@ void BeamBladeRenderer::DrawImpl(const Camera& camera, bool bloomPass)
 	const float eased = extend_ * extend_ * (kSmoothstepSquareCoef - kSmoothstepCubeCoef * extend_);
 
 	TransformForGPU& t = bloomPass ? *bloomTransformData_ : *transformData_;
-	t.WVP = Multiply(world_, camera.GetViewProjectionMatrix());
-	t.World = world_;
+	t.wvp = Multiply(world_, camera.GetViewProjectionMatrix());
+	t.world = world_;
 	t.length = a.length;
 	t.halfWidth = a.halfWidth;
 	t.halfThickness = a.halfThickness;

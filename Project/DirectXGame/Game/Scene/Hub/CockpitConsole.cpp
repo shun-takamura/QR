@@ -180,7 +180,7 @@ namespace {
 	};
 
 	// 今の細かい配置（LoadTuning で Hub.json の cockpitConsole の layout 欄から読む）
-	ConsoleLayout consoleLayout;
+	ConsoleLayout gConsoleLayout;
 
 	// 緑ネオンの色の初期値
 	constexpr Vector4 kDefaultColor = { 0.35f, 1.0f, 0.6f, 1.0f };
@@ -248,26 +248,26 @@ CockpitConsole::Result CockpitConsole::Update(InputActionMap* actions, const UIP
 	Vector2 screenSize, bool inputEnabled) {
 	PlaceMenu(screenSize);
 	if (!inputEnabled || !actions) {
-		return Result::None;
+		return Result::kNone;
 	}
 
 	const VerticalMenu::Result result = menu_.Update(actions, pointer);
-	if (result == VerticalMenu::Result::Canceled) {
-		return Result::BackToHub;
+	if (result == VerticalMenu::Result::kCanceled) {
+		return Result::kBackToHub;
 	}
-	if (result == VerticalMenu::Result::Confirmed) {
+	if (result == VerticalMenu::Result::kConfirmed) {
 		switch (menu_.GetSelectedIndex()) {
-		case kItemStage1:    return Result::Stage1;
-		case kItemLoadout:   return Result::Loadout;
-		case kItemBackToHub: return Result::BackToHub;
+		case kItemStage1:    return Result::kStage1;
+		case kItemLoadout:   return Result::kLoadout;
+		case kItemBackToHub: return Result::kBackToHub;
 		default: break;
 		}
 	}
-	return Result::None;
+	return Result::kNone;
 }
 
 void CockpitConsole::SelectItem(Result item, bool playSound) {
-	const int index = (item == Result::Stage1) ? kItemStage1 : (item == Result::Loadout) ? kItemLoadout : kItemBackToHub;
+	const int index = (item == Result::kStage1) ? kItemStage1 : (item == Result::kLoadout) ? kItemLoadout : kItemBackToHub;
 	if (menu_.GetSelectedIndex() == index) {
 		return;
 	}
@@ -306,11 +306,11 @@ void CockpitConsole::Draw(Vector2 screenSize, float backgroundAlpha, float menuT
 
 	const Vector2 center = { screenSize.x * 0.5f, screenSize.y * 0.5f };
 	// ブラウン管が切れるように：前半で縦に潰れて横線になり、後半で横線が縮んで点になる
-	const float squash = Easing::Clamp01(collapse / consoleLayout.collapseSquashEnd);
-	const float shrink = Easing::Clamp01((collapse - consoleLayout.collapseSquashEnd) / consoleLayout.collapseShrinkSpan);
-	const float scaleY = 1.0f + (consoleLayout.collapsedScaleY - 1.0f) * squash * squash;
-	const float scaleX = (std::max)(1.0f - shrink * shrink, consoleLayout.minCollapseScaleX);
-	brightness_ = 1.0f + consoleLayout.collapseBrightnessBoost * squash;
+	const float squash = Easing::Clamp01(collapse / gConsoleLayout.collapseSquashEnd);
+	const float shrink = Easing::Clamp01((collapse - gConsoleLayout.collapseSquashEnd) / gConsoleLayout.collapseShrinkSpan);
+	const float scaleY = 1.0f + (gConsoleLayout.collapsedScaleY - 1.0f) * squash * squash;
+	const float scaleX = (std::max)(1.0f - shrink * shrink, gConsoleLayout.minCollapseScaleX);
+	brightness_ = 1.0f + gConsoleLayout.collapseBrightnessBoost * squash;
 	if (collapse > 0.0f) {
 		tr->SetTransform(center, { scaleX, scaleY });
 	}
@@ -325,14 +325,14 @@ void CockpitConsole::Draw(Vector2 screenSize, float backgroundAlpha, float menuT
 
 	// 潰れていく間の横線と、最後の点
 	if (collapse > 0.0f) {
-		const float lineWidth = screenSize.x * consoleLayout.collapseLineWidthRatio * scaleX;
-		const float lineHeight = consoleLayout.collapseLineMinHeight + consoleLayout.collapseLineExtraHeight * (1.0f - squash);
-		const float alpha = squash * (1.0f - shrink * consoleLayout.collapseLineShrinkFade);
+		const float lineWidth = screenSize.x * gConsoleLayout.collapseLineWidthRatio * scaleX;
+		const float lineHeight = gConsoleLayout.collapseLineMinHeight + gConsoleLayout.collapseLineExtraHeight * (1.0f - squash);
+		const float alpha = squash * (1.0f - shrink * gConsoleLayout.collapseLineShrinkFade);
 		Rect({ center.x - lineWidth * 0.5f, center.y - lineHeight * 0.5f }, { lineWidth, lineHeight },
-			WithAlpha(color_, alpha), consoleLayout.collapseLineGlow);
+			WithAlpha(color_, alpha), gConsoleLayout.collapseLineGlow);
 		if (shrink > 0.0f) {
-			const float dot = consoleLayout.collapseDotExtraSize * (1.0f - shrink) + consoleLayout.collapseDotMinSize;
-			Rect({ center.x - dot * 0.5f, center.y - dot * 0.5f }, { dot, dot }, WithAlpha(color_, 1.0f - shrink), consoleLayout.collapseDotGlow);
+			const float dot = gConsoleLayout.collapseDotExtraSize * (1.0f - shrink) + gConsoleLayout.collapseDotMinSize;
+			Rect({ center.x - dot * 0.5f, center.y - dot * 0.5f }, { dot, dot }, WithAlpha(color_, 1.0f - shrink), gConsoleLayout.collapseDotGlow);
 		}
 	}
 	brightness_ = 1.0f;
@@ -341,110 +341,110 @@ void CockpitConsole::Draw(Vector2 screenSize, float backgroundAlpha, float menuT
 void CockpitConsole::DrawBackground(Vector2 screen, float alpha, float time) {
 	const float w = screen.x;
 	const float h = screen.y;
-	const Vector4 line = WithAlpha(color_, consoleLayout.backgroundLineAlpha * alpha);
-	const Vector4 faint = WithAlpha(color_, consoleLayout.backgroundFaintAlpha * alpha);
+	const Vector4 line = WithAlpha(color_, gConsoleLayout.backgroundLineAlpha * alpha);
+	const Vector4 faint = WithAlpha(color_, gConsoleLayout.backgroundFaintAlpha * alpha);
 	const Vector4 dim = WithAlpha(dimColor_, alpha);
 
 	// 上下の枠の線：中央だけ内側へ段になって下がる（台形の出っ張り）
 	auto drawFrame = [&](float y, float inward) {
-		const float x0 = w * consoleLayout.frameLeft, x1 = w * consoleLayout.frameStepStart, x2 = w * consoleLayout.frameInnerLeft, x3 = w * consoleLayout.frameInnerRight, x4 = w * consoleLayout.frameStepEnd, x5 = w * consoleLayout.frameRight;
-		Rect({ x0, y }, { x1 - x0, consoleLayout.thick }, line, lineGlow_);
-		Rect({ x4, y }, { x5 - x4, consoleLayout.thick }, line, lineGlow_);
-		Rect({ x2, y + inward }, { x3 - x2, consoleLayout.thick }, line, lineGlow_);
+		const float x0 = w * gConsoleLayout.frameLeft, x1 = w * gConsoleLayout.frameStepStart, x2 = w * gConsoleLayout.frameInnerLeft, x3 = w * gConsoleLayout.frameInnerRight, x4 = w * gConsoleLayout.frameStepEnd, x5 = w * gConsoleLayout.frameRight;
+		Rect({ x0, y }, { x1 - x0, gConsoleLayout.thick }, line, lineGlow_);
+		Rect({ x4, y }, { x5 - x4, gConsoleLayout.thick }, line, lineGlow_);
+		Rect({ x2, y + inward }, { x3 - x2, gConsoleLayout.thick }, line, lineGlow_);
 		// 斜めのつなぎは小さな段で
 		constexpr int kSteps = 6;
 		for (int i = 0; i < kSteps; ++i) {
 			const float t = static_cast<float>(i) / kSteps;
 			const float stepW = (x2 - x1) / kSteps + 1.0f;
-			Rect({ x1 + (x2 - x1) * t, y + inward * t }, { stepW, consoleLayout.thick }, line, lineGlow_);
-			Rect({ x4 - (x4 - x3) * t - stepW, y + inward * t }, { stepW, consoleLayout.thick }, line, lineGlow_);
+			Rect({ x1 + (x2 - x1) * t, y + inward * t }, { stepW, gConsoleLayout.thick }, line, lineGlow_);
+			Rect({ x4 - (x4 - x3) * t - stepW, y + inward * t }, { stepW, gConsoleLayout.thick }, line, lineGlow_);
 		}
 	};
-	drawFrame(h * consoleLayout.topFrameY, consoleLayout.frameInwardStep);
-	drawFrame(h * consoleLayout.bottomFrameY, -consoleLayout.frameInwardStep);
+	drawFrame(h * gConsoleLayout.topFrameY, gConsoleLayout.frameInwardStep);
+	drawFrame(h * gConsoleLayout.bottomFrameY, -gConsoleLayout.frameInwardStep);
 
 	// 中央の円の計器：点を並べた輪を 2 本（外は回り、内は逆に回る）
 	const Vector2 c = { w * 0.5f, h * 0.5f };
 	const float radius = ringRadius_ * h;
 	constexpr int kOuterDots = 120;
 	for (int i = 0; i < kOuterDots; ++i) {
-		if (i % consoleLayout.outerDotsPerSegment >= consoleLayout.outerDotsShownPerSegment) { // 4 か所の切れ目
+		if (i % gConsoleLayout.outerDotsPerSegment >= gConsoleLayout.outerDotsShownPerSegment) { // 4 か所の切れ目
 			continue;
 		}
 		const float a = static_cast<float>(i) / kOuterDots * 2.0f * kPi + time * ringSpeed_;
-		const float size = (i % consoleLayout.outerMajorDotInterval == 0) ? consoleLayout.outerMajorDotSize : consoleLayout.outerMinorDotSize;
+		const float size = (i % gConsoleLayout.outerMajorDotInterval == 0) ? gConsoleLayout.outerMajorDotSize : gConsoleLayout.outerMinorDotSize;
 		Rect({ c.x + std::cos(a) * radius - size * 0.5f, c.y + std::sin(a) * radius - size * 0.5f }, { size, size },
-			faint, consoleLayout.outerDotGlow);
+			faint, gConsoleLayout.outerDotGlow);
 	}
 	constexpr int kInnerDots = 72;
-	const float inner = radius * consoleLayout.innerRingRadiusRatio;
+	const float inner = radius * gConsoleLayout.innerRingRadiusRatio;
 	for (int i = 0; i < kInnerDots; ++i) {
-		const float a = static_cast<float>(i) / kInnerDots * 2.0f * kPi - time * ringSpeed_ * consoleLayout.innerRingSpeedRatio;
-		Rect({ c.x + std::cos(a) * inner - 1.0f, c.y + std::sin(a) * inner - 1.0f }, consoleLayout.innerDotSize, dim, 0.0f);
+		const float a = static_cast<float>(i) / kInnerDots * 2.0f * kPi - time * ringSpeed_ * gConsoleLayout.innerRingSpeedRatio;
+		Rect({ c.x + std::cos(a) * inner - 1.0f, c.y + std::sin(a) * inner - 1.0f }, gConsoleLayout.innerDotSize, dim, 0.0f);
 	}
 	// 輪の外の十字の目盛り
-	Rect({ c.x - radius * consoleLayout.tickLeftStart, c.y - 1.0f }, { radius * consoleLayout.tickHorizontalLength, consoleLayout.thick }, faint, consoleLayout.tickGlow);
-	Rect({ c.x + radius * consoleLayout.tickNearStart, c.y - 1.0f }, { radius * consoleLayout.tickHorizontalLength, consoleLayout.thick }, faint, consoleLayout.tickGlow);
-	Rect({ c.x - 1.0f, c.y - radius * consoleLayout.tickTopStart }, { consoleLayout.thick, radius * consoleLayout.tickVerticalLength }, faint, consoleLayout.tickGlow);
-	Rect({ c.x - 1.0f, c.y + radius * consoleLayout.tickNearStart }, { consoleLayout.thick, radius * consoleLayout.tickVerticalLength }, faint, consoleLayout.tickGlow);
+	Rect({ c.x - radius * gConsoleLayout.tickLeftStart, c.y - 1.0f }, { radius * gConsoleLayout.tickHorizontalLength, gConsoleLayout.thick }, faint, gConsoleLayout.tickGlow);
+	Rect({ c.x + radius * gConsoleLayout.tickNearStart, c.y - 1.0f }, { radius * gConsoleLayout.tickHorizontalLength, gConsoleLayout.thick }, faint, gConsoleLayout.tickGlow);
+	Rect({ c.x - 1.0f, c.y - radius * gConsoleLayout.tickTopStart }, { gConsoleLayout.thick, radius * gConsoleLayout.tickVerticalLength }, faint, gConsoleLayout.tickGlow);
+	Rect({ c.x - 1.0f, c.y + radius * gConsoleLayout.tickNearStart }, { gConsoleLayout.thick, radius * gConsoleLayout.tickVerticalLength }, faint, gConsoleLayout.tickGlow);
 
 	// 飾りの文字
-	const float labelScale = consoleLayout.decorLabelScale;
-	Text("MAIN VISION", { w * consoleLayout.frameLeft, h * consoleLayout.topFrameY + consoleLayout.decorLabelBelowFrame }, labelScale, faint, 0.0f);
-	Text("EXTERIOR FEED // SANCTUM", { w * consoleLayout.decorRightLabelX, h * consoleLayout.topFrameY + consoleLayout.decorLabelBelowFrame }, labelScale, faint, 0.0f);
-	Text("SYNC 100%  LINK STABLE", { w * consoleLayout.frameLeft, h * consoleLayout.bottomFrameY - consoleLayout.decorLabelAboveFrame }, labelScale, faint, 0.0f);
+	const float labelScale = gConsoleLayout.decorLabelScale;
+	Text("MAIN VISION", { w * gConsoleLayout.frameLeft, h * gConsoleLayout.topFrameY + gConsoleLayout.decorLabelBelowFrame }, labelScale, faint, 0.0f);
+	Text("EXTERIOR FEED // SANCTUM", { w * gConsoleLayout.decorRightLabelX, h * gConsoleLayout.topFrameY + gConsoleLayout.decorLabelBelowFrame }, labelScale, faint, 0.0f);
+	Text("SYNC 100%  LINK STABLE", { w * gConsoleLayout.frameLeft, h * gConsoleLayout.bottomFrameY - gConsoleLayout.decorLabelAboveFrame }, labelScale, faint, 0.0f);
 	char timeCode[32];
 	std::snprintf(timeCode, sizeof(timeCode), "T+%07.2f", time);
-	Text(timeCode, { w * consoleLayout.timeCodeX, h * consoleLayout.bottomFrameY - consoleLayout.decorLabelAboveFrame }, labelScale, faint, 0.0f);
+	Text(timeCode, { w * gConsoleLayout.timeCodeX, h * gConsoleLayout.bottomFrameY - gConsoleLayout.decorLabelAboveFrame }, labelScale, faint, 0.0f);
 }
 
 void CockpitConsole::DrawMenu(Vector2 screen, float menuTime) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float panelAlpha = CockpitReveal::Flicker(menuTime, consoleLayout.panelFlickerSeconds);
+	const float panelAlpha = CockpitReveal::Flicker(menuTime, gConsoleLayout.panelFlickerSeconds);
 	if (panelAlpha <= 0.0f) {
 		return;
 	}
 
 	const int count = menu_.GetItemCount();
 	const float panelW = screen.x * panelWidth_;
-	const float panelH = menuLineHeight_ * static_cast<float>(count) + consoleLayout.panelExtraHeight;
+	const float panelH = menuLineHeight_ * static_cast<float>(count) + gConsoleLayout.panelExtraHeight;
 	const float x0 = (screen.x - panelW) * 0.5f;
-	const float y0 = screen.y * menuCenterY_ - panelH * 0.5f + consoleLayout.panelOffsetY;
+	const float y0 = screen.y * menuCenterY_ - panelH * 0.5f + gConsoleLayout.panelOffsetY;
 	const float x1 = x0 + panelW;
 	const float y1 = y0 + panelH;
 
 	// 枠：薄い塗りと細い線、四隅だけ明るい鉤
-	Rect({ x0, y0 }, { panelW, panelH }, { consoleLayout.panelFillRed, consoleLayout.panelFillGreen, consoleLayout.panelFillBlue, consoleLayout.panelFillAlpha * panelAlpha }, 0.0f);
+	Rect({ x0, y0 }, { panelW, panelH }, { gConsoleLayout.panelFillRed, gConsoleLayout.panelFillGreen, gConsoleLayout.panelFillBlue, gConsoleLayout.panelFillAlpha * panelAlpha }, 0.0f);
 	const Vector4 frame = WithAlpha(dimColor_, panelAlpha);
-	Rect({ x0, y0 }, { panelW, consoleLayout.panelLineThickness }, frame, 0.0f);
-	Rect({ x0, y1 - consoleLayout.panelLineThickness }, { panelW, consoleLayout.panelLineThickness }, frame, 0.0f);
-	Rect({ x0, y0 }, { consoleLayout.panelLineThickness, panelH }, frame, 0.0f);
-	Rect({ x1 - consoleLayout.panelLineThickness, y0 }, { consoleLayout.panelLineThickness, panelH }, frame, 0.0f);
+	Rect({ x0, y0 }, { panelW, gConsoleLayout.panelLineThickness }, frame, 0.0f);
+	Rect({ x0, y1 - gConsoleLayout.panelLineThickness }, { panelW, gConsoleLayout.panelLineThickness }, frame, 0.0f);
+	Rect({ x0, y0 }, { gConsoleLayout.panelLineThickness, panelH }, frame, 0.0f);
+	Rect({ x1 - gConsoleLayout.panelLineThickness, y0 }, { gConsoleLayout.panelLineThickness, panelH }, frame, 0.0f);
 	const Vector4 corner = WithAlpha(color_, panelAlpha);
-	for (const float cx : { x0, x1 - consoleLayout.corner }) {
-		for (const float cy : { y0, y1 - consoleLayout.cornerThick }) {
-			Rect({ cx, cy }, { consoleLayout.corner, consoleLayout.cornerThick }, corner, lineGlow_);
+	for (const float cx : { x0, x1 - gConsoleLayout.corner }) {
+		for (const float cy : { y0, y1 - gConsoleLayout.cornerThick }) {
+			Rect({ cx, cy }, { gConsoleLayout.corner, gConsoleLayout.cornerThick }, corner, lineGlow_);
 		}
 	}
-	for (const float cx : { x0, x1 - consoleLayout.cornerThick }) {
-		for (const float cy : { y0, y1 - consoleLayout.corner }) {
-			Rect({ cx, cy }, { consoleLayout.cornerThick, consoleLayout.corner }, corner, lineGlow_);
+	for (const float cx : { x0, x1 - gConsoleLayout.cornerThick }) {
+		for (const float cy : { y0, y1 - gConsoleLayout.corner }) {
+			Rect({ cx, cy }, { gConsoleLayout.cornerThick, gConsoleLayout.corner }, corner, lineGlow_);
 		}
 	}
 
 	// 上の見出しの札
-	const float tabW = panelW * consoleLayout.tabWidthRatio;
-	const float tabH = consoleLayout.tabHeight;
-	Rect({ (screen.x - tabW) * 0.5f, y0 - tabH * 0.5f }, { tabW, tabH }, WithAlpha(color_, consoleLayout.tabAlpha * panelAlpha), consoleLayout.tabGlow);
+	const float tabW = panelW * gConsoleLayout.tabWidthRatio;
+	const float tabH = gConsoleLayout.tabHeight;
+	Rect({ (screen.x - tabW) * 0.5f, y0 - tabH * 0.5f }, { tabW, tabH }, WithAlpha(color_, gConsoleLayout.tabAlpha * panelAlpha), gConsoleLayout.tabGlow);
 	const char* heading = "SORTIE";
-	const float headingScale = consoleLayout.headingScale;
+	const float headingScale = gConsoleLayout.headingScale;
 	const float headingW = tr->MeasureWidth(heading, headingScale);
 	Text(heading, { (screen.x - headingW) * 0.5f, y0 - tabH * 0.5f + 1.0f }, headingScale,
-		{ 0.0f, consoleLayout.headingTextGreen, consoleLayout.headingTextBlue, panelAlpha }, 0.0f);
+		{ 0.0f, gConsoleLayout.headingTextGreen, gConsoleLayout.headingTextBlue, panelAlpha }, 0.0f);
 
 	// 項目：1 行ずつチラついて出る
 	for (int i = 0; i < count; ++i) {
-		const float appear = CockpitReveal::Flicker(menuTime - consoleLayout.itemAppearDelay - itemStagger_ * static_cast<float>(i), consoleLayout.itemFlickerSeconds);
+		const float appear = CockpitReveal::Flicker(menuTime - gConsoleLayout.itemAppearDelay - itemStagger_ * static_cast<float>(i), gConsoleLayout.itemFlickerSeconds);
 		if (appear <= 0.0f) {
 			continue;
 		}
@@ -452,15 +452,15 @@ void CockpitConsole::DrawMenu(Vector2 screen, float menuTime) {
 		const bool enabled = menu_.IsItemEnabled(i);
 		const Vector2 pos = menu_.GetItemDrawPosition(i);
 		if (selected && enabled) {
-			Rect({ x0 + consoleLayout.highlightInsetX, pos.y - consoleLayout.highlightOffsetY }, { panelW - consoleLayout.highlightWidthTrim, menuLineHeight_ * consoleLayout.highlightHeightRatio },
-				WithAlpha(color_, consoleLayout.highlightAlpha * appear), consoleLayout.highlightGlow);
+			Rect({ x0 + gConsoleLayout.highlightInsetX, pos.y - gConsoleLayout.highlightOffsetY }, { panelW - gConsoleLayout.highlightWidthTrim, menuLineHeight_ * gConsoleLayout.highlightHeightRatio },
+				WithAlpha(color_, gConsoleLayout.highlightAlpha * appear), gConsoleLayout.highlightGlow);
 		}
 		const Vector4 textColor = !enabled ? WithAlpha(dimColor_, appear)
-			: WithAlpha(color_, (selected ? 1.0f : consoleLayout.unselectedAlpha) * appear);
-		const float glow = !enabled ? 0.0f : (selected ? textGlow_ : textGlow_ * consoleLayout.unselectedGlowRatio);
+			: WithAlpha(color_, (selected ? 1.0f : gConsoleLayout.unselectedAlpha) * appear);
+		const float glow = !enabled ? 0.0f : (selected ? textGlow_ : textGlow_ * gConsoleLayout.unselectedGlowRatio);
 		Text(menu_.GetItemLabel(i), pos, menuScale_, textColor, glow);
 		if (!enabled) {
-			Text("LOCKED", { x1 - consoleLayout.lockedLabelOffsetX, pos.y + consoleLayout.lockedLabelOffsetY }, consoleLayout.lockedLabelScale, WithAlpha(dimColor_, appear), 0.0f);
+			Text("LOCKED", { x1 - gConsoleLayout.lockedLabelOffsetX, pos.y + gConsoleLayout.lockedLabelOffsetY }, gConsoleLayout.lockedLabelScale, WithAlpha(dimColor_, appear), 0.0f);
 		}
 	}
 }
@@ -470,7 +470,7 @@ void CockpitConsole::LoadTuning(const JsonValue& node) {
 		return;
 	}
 	// 細かい配置（無いキーは初期値のまま）
-	JsonTuning::Load(node["layout"], consoleLayout);
+	JsonTuning::Load(node["layout"], gConsoleLayout);
 	auto readFloat = [&node](const char* key, float& value) {
 		value = static_cast<float>(node[key].AsDouble(value));
 	};
@@ -489,7 +489,7 @@ void CockpitConsole::LoadTuning(const JsonValue& node) {
 
 void CockpitConsole::SaveTuning(JsonValue& node) const {
 	node = JsonValue::MakeObject();
-	node["layout"] = JsonTuning::Save(consoleLayout);
+	node["layout"] = JsonTuning::Save(gConsoleLayout);
 	node["color"] = MakeVector4(color_);
 	node["dimColor"] = MakeVector4(dimColor_);
 	auto write = [&node](const char* key, float value) {

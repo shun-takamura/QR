@@ -510,7 +510,7 @@ bool SceneEditorWindow::IsSameSceneAsFile(const std::string& serialized) const {
     if (!file.success || !current.success) {
         LogBuffer::GetInstance()->Add(
             std::string("Scene auto save skipped (cannot read): ") + scenePathBuf_,
-            LogBuffer::Level::Warning);
+            LogBuffer::Level::kWarning);
         return false;
     }
 
@@ -519,7 +519,7 @@ bool SceneEditorWindow::IsSameSceneAsFile(const std::string& serialized) const {
     if (fileScene != currentScene) {
         LogBuffer::GetInstance()->Add(
             "Scene auto save skipped: " + currentScene + " != " + fileScene + " (" + scenePathBuf_ + ")",
-            LogBuffer::Level::Warning);
+            LogBuffer::Level::kWarning);
         return false;
     }
     return true;

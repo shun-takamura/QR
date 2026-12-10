@@ -81,8 +81,8 @@ namespace {
 }
 
 MainWeaponCatalog* MainWeaponCatalog::GetInstance() {
-	static MainWeaponCatalog instance;
-	return &instance;
+	static MainWeaponCatalog sInstance;
+	return &sInstance;
 }
 
 MainWeaponCatalog::MainWeaponCatalog() {

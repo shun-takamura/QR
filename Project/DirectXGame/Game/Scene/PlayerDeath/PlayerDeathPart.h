@@ -49,16 +49,16 @@ public:
 class PlayerDeathPart {
 public:
 	enum class Kind {
-		Rail,   // シューティング（§1.1）
-		Boss,   // ボス戦（§1.2）
+		kRail,   // シューティング（§1.1）
+		kBoss,   // ボス戦（§1.2）
 	};
 	enum class State {
-		Idle,
-		Prelude,   // 種類ごとの前置き（G3：膝つき・スラスターの咳き込み）
-		Glow,      // 機体がエーテルの色で光る
-		Unravel,   // 下から上へほどけ、糸と粒が昇る
-		Linger,    // 機体は消えた。糸と粒が昇り切るのを待つ
-		Finished,  // ホストへ GAMEOVER を頼んだ（シーンが替わるまでこのまま）
+		kIdle,
+		kPrelude,   // 種類ごとの前置き（G3：膝つき・スラスターの咳き込み）
+		kGlow,      // 機体がエーテルの色で光る
+		kUnravel,   // 下から上へほどけ、糸と粒が昇る
+		kLinger,    // 機体は消えた。糸と粒が昇り切るのを待つ
+		kFinished,  // ホストへ GAMEOVER を頼んだ（シーンが替わるまでこのまま）
 	};
 
 	/// <summary>光の糸（EtherStrands）を作る</summary>
@@ -93,7 +93,7 @@ public:
 
 	/// <summary>演出の途中かを返す（StagePlay は操作を受け付けず・被弾させない）</summary>
 	/// <returns>Idle 以外なら true</returns>
-	bool IsActive() const { return state_ != State::Idle; }
+	bool IsActive() const { return state_ != State::kIdle; }
 	/// <summary>今の段階を返す</summary>
 	/// <returns>段階</returns>
 	State GetState() const { return state_; }
@@ -184,8 +184,8 @@ private:
 	ArcanaEngine::AnimatedObject3DInstance* player_ = nullptr;   // 参照のみ（シーンの動的な一覧 GetDynamicAnimated が持つ）
 	std::unique_ptr<EtherStrands> strands_;
 
-	Kind kind_ = Kind::Rail;
-	State state_ = State::Idle;
+	Kind kind_ = Kind::kRail;
+	State state_ = State::kIdle;
 	float stateTime_ = 0.0f;
 	float elapsed_ = 0.0f;       // Begin からの秒（カメラの重み）
 	float wingBurnTime_ = -1.0f; // 羽根が燃え始めてからの秒（負＝燃えていない）

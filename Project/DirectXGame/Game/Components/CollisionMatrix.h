@@ -17,14 +17,14 @@ namespace CollisionMatrix {
 	/// <returns>コライダーを持ちうるタグなら true</returns>
 	inline bool IsCollidableTag(EntityTag t) {
 		switch (t) {
-		case EntityTag::Player:
-		case EntityTag::PlayerBullet:
-		case EntityTag::PlayerMelee:
-		case EntityTag::Enemy:
-		case EntityTag::EnemyAttack:
-		case EntityTag::Boss:
-		case EntityTag::Terrain:
-		case EntityTag::EnemyGuard:
+		case EntityTag::kPlayer:
+		case EntityTag::kPlayerBullet:
+		case EntityTag::kPlayerMelee:
+		case EntityTag::kEnemy:
+		case EntityTag::kEnemyAttack:
+		case EntityTag::kBoss:
+		case EntityTag::kTerrain:
+		case EntityTag::kEnemyGuard:
 			return true;
 		default:
 			return false;
@@ -49,47 +49,47 @@ namespace CollisionMatrix {
 		}
 
 		// 敵の外殻は自機の弾・近接だけに当たる（敵・地形・自機の体とは判定しない）
-		if (b == EntityTag::EnemyGuard) {
-			return a == EntityTag::PlayerBullet || a == EntityTag::PlayerMelee;
+		if (b == EntityTag::kEnemyGuard) {
+			return a == EntityTag::kPlayerBullet || a == EntityTag::kPlayerMelee;
 		}
 
 		// --- 明示的にスキップするペア ---
 		// 自機 vs 自機弾 / 自機 vs 自機近接（自分の攻撃は自分に当たらない）
-		if (a == EntityTag::Player && b == EntityTag::PlayerBullet) {
+		if (a == EntityTag::kPlayer && b == EntityTag::kPlayerBullet) {
 			return false;
 		}
-		if (a == EntityTag::Player && b == EntityTag::PlayerMelee) {
+		if (a == EntityTag::kPlayer && b == EntityTag::kPlayerMelee) {
 			return false;
 		}
 		// 敵 vs 敵弾、ボス vs 敵弾（敵は自分の弾に当たらない）
-		if (a == EntityTag::Enemy && b == EntityTag::EnemyAttack) {
+		if (a == EntityTag::kEnemy && b == EntityTag::kEnemyAttack) {
 			return false;
 		}
-		if (a == EntityTag::EnemyAttack && b == EntityTag::Boss) {
+		if (a == EntityTag::kEnemyAttack && b == EntityTag::kBoss) {
 			return false;
 		}
 		// 自機の攻撃同士・自機攻撃 vs 敵弾は相殺しない
-		if (a == EntityTag::PlayerBullet && b == EntityTag::PlayerMelee) {
+		if (a == EntityTag::kPlayerBullet && b == EntityTag::kPlayerMelee) {
 			return false;
 		}
-		if (a == EntityTag::PlayerBullet && b == EntityTag::EnemyAttack) {
+		if (a == EntityTag::kPlayerBullet && b == EntityTag::kEnemyAttack) {
 			return false;
 		}
-		if (a == EntityTag::PlayerMelee && b == EntityTag::EnemyAttack) {
+		if (a == EntityTag::kPlayerMelee && b == EntityTag::kEnemyAttack) {
 			return false;
 		}
 		// 敵同士、ボス同士は無し
-		if (a == EntityTag::Enemy && b == EntityTag::Enemy) {
+		if (a == EntityTag::kEnemy && b == EntityTag::kEnemy) {
 			return false;
 		}
-		if (a == EntityTag::Enemy && b == EntityTag::Boss) {
+		if (a == EntityTag::kEnemy && b == EntityTag::kBoss) {
 			return false;
 		}
-		if (a == EntityTag::Boss && b == EntityTag::Boss) {
+		if (a == EntityTag::kBoss && b == EntityTag::kBoss) {
 			return false;
 		}
 		// 地形同士は無し
-		if (a == EntityTag::Terrain && b == EntityTag::Terrain) {
+		if (a == EntityTag::kTerrain && b == EntityTag::kTerrain) {
 			return false;
 		}
 

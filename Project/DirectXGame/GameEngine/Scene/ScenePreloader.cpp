@@ -38,8 +38,8 @@ namespace {
 }
 
 ScenePreloader* ScenePreloader::GetInstance() {
-	static ScenePreloader instance;
-	return &instance;
+	static ScenePreloader sInstance;
+	return &sInstance;
 }
 
 void ScenePreloader::Initialize(DirectXCore* dxCore) {
@@ -51,7 +51,7 @@ void ScenePreloader::Finalize() {
 	textureBatches_.clear();
 	pendingMeshes_.clear();
 	manifest_.Clear();
-	stage_ = Stage::Idle;
+	stage_ = Stage::kIdle;
 	dxCore_ = nullptr;
 }
 
@@ -76,48 +76,48 @@ void ScenePreloader::Begin(const std::string& sceneName) {
 	textureBatches_.clear();
 	if (!LoadManifest(ManifestPath(sceneName), manifest_) || manifest_.Empty()) {
 		// マニフェストが無い（まだ一度も Debug でそのシーンを読んでいない）：何もしない。シーンは今までどおり同期で読む
-		stage_ = Stage::Done;
+		stage_ = Stage::kDone;
 		return;
 	}
 	beginMs_ = LoadProfiler::NowMs();
-	StartWorker(Stage::CpuTextures);
+	StartWorker(Stage::kCpuTextures);
 }
 
 void ScenePreloader::Update() {
 	switch (stage_) {
-	case Stage::CpuTextures:
+	case Stage::kCpuTextures:
 		if (workerDone_) {
 			JoinWorker();
-			stage_ = Stage::GpuTextures;
+			stage_ = Stage::kGpuTextures;
 		}
 		break;
-	case Stage::GpuTextures:
+	case Stage::kGpuTextures:
 		UpdateGpuTextures(kGpuBudgetMs);
 		FinishCompletedTextureBatches(false);
 		if (nextTexture_ >= manifest_.textures.size() && nextMesh_ >= pendingMeshes_.size()) {
-			stage_ = Stage::WaitTextures;
+			stage_ = Stage::kWaitTextures;
 		}
 		break;
-	case Stage::WaitTextures:
+	case Stage::kWaitTextures:
 		FinishCompletedTextureBatches(false);
 		if (textureBatches_.empty()) {
 			StartModels();
 		}
 		break;
-	case Stage::CpuModels:
+	case Stage::kCpuModels:
 		if (workerDone_) {
 			JoinWorker();
-			stage_ = Stage::GpuModels;
+			stage_ = Stage::kGpuModels;
 		}
 		break;
-	case Stage::GpuModels:
+	case Stage::kGpuModels:
 		UpdateGpuModels(kGpuBudgetMs);
 		FinishCompletedTextureBatches(false);
 		if (nextModel_ >= manifest_.models.size()) {
-			stage_ = Stage::WaitModels;
+			stage_ = Stage::kWaitModels;
 		}
 		break;
-	case Stage::WaitModels:
+	case Stage::kWaitModels:
 		FinishCompletedTextureBatches(false);
 		if (textureBatches_.empty()) {
 			Finish();
@@ -134,7 +134,7 @@ void ScenePreloader::CompleteNow() {
 	}
 
 	JoinWorker();
-	if (stage_ == Stage::CpuTextures || stage_ == Stage::GpuTextures || stage_ == Stage::WaitTextures) {
+	if (stage_ == Stage::kCpuTextures || stage_ == Stage::kGpuTextures || stage_ == Stage::kWaitTextures) {
 		// 残りのテクスチャをまとめて送り、1 回だけ待って仕上げる
 		UpdateGpuTextures(kUnlimitedBudgetMs);
 		FinishCompletedTextureBatches(true);
@@ -150,15 +150,15 @@ void ScenePreloader::CompleteNow() {
 
 float ScenePreloader::GetProgress() const {
 	switch (stage_) {
-	case Stage::Idle:        return 0.0f;
-	case Stage::CpuTextures: return kProgressCpuTextures;
-	case Stage::GpuTextures:
+	case Stage::kIdle:        return 0.0f;
+	case Stage::kCpuTextures: return kProgressCpuTextures;
+	case Stage::kGpuTextures:
 		return kProgressCpuTextures + kProgressGpuTexturesRange * (manifest_.textures.empty() ? 1.0f
 			: static_cast<float>(nextTexture_) / static_cast<float>(manifest_.textures.size()));
-	case Stage::WaitTextures: return kProgressWaitTextures;
-	case Stage::CpuModels:    return kProgressCpuModels;
-	case Stage::GpuModels:    return kProgressGpuModels;
-	case Stage::WaitModels:   return kProgressWaitModels;
+	case Stage::kWaitTextures: return kProgressWaitTextures;
+	case Stage::kCpuModels:    return kProgressCpuModels;
+	case Stage::kGpuModels:    return kProgressGpuModels;
+	case Stage::kWaitModels:   return kProgressWaitModels;
 	default:                  return 1.0f;
 	}
 }
@@ -168,7 +168,7 @@ void ScenePreloader::StartWorker(Stage stage) {
 	stage_ = stage;
 	workerDone_ = false;
 
-	if (stage == Stage::CpuTextures) {
+	if (stage == Stage::kCpuTextures) {
 		worker_ = std::thread([this]() {
 			// WIC（png などのデコード）はスレッドごとに COM の初期化が要る
 			const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -292,15 +292,15 @@ void ScenePreloader::StartModels() {
 		Finish();
 		return;
 	}
-	StartWorker(Stage::CpuModels);
+	StartWorker(Stage::kCpuModels);
 }
 
 void ScenePreloader::Finish() {
-	if (stage_ == Stage::Done || stage_ == Stage::Idle) {
+	if (stage_ == Stage::kDone || stage_ == Stage::kIdle) {
 		return;
 	}
-	stage_ = Stage::Done;
-	SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+	stage_ = Stage::kDone;
+	SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 		std::format("LOAD kind=preload scene={} shaders={} textures={} models={} animated_models={} animations={} wall_ms={:.2f}",
 			sceneName_, manifest_.shaders.size(), manifest_.textures.size(), manifest_.models.size(),
 			pendingMeshes_.size(), manifest_.animations.size(), LoadProfiler::NowMs() - beginMs_));

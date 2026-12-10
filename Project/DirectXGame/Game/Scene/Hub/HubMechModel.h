@@ -28,13 +28,13 @@ class HubMechModel {
 public:
 	/// <summary>右手の動き（PlayerModel のクリップ。rig_player_mech.py の BODY_CLIPS）</summary>
 	enum class ArmClip {
-		Offer,     // 直立 → 手を胸の前へ差し出す（時刻 0 は直立＝Stand と同じ）。最後のコマで止まる
-		Retract,   // 差し出した手を戻して直立へ
+		kOffer,     // 直立 → 手を胸の前へ差し出す（時刻 0 は直立＝Stand と同じ）。最後のコマで止まる
+		kRetract,   // 差し出した手を戻して直立へ
 	};
 
 	/// <summary>機体の見え方（乗り込み・降りるの時間軸が時刻から決める）</summary>
 	struct Pose {
-		ArmClip arm = ArmClip::Offer;
+		ArmClip arm = ArmClip::kOffer;
 		float armTime = 0.0f;     // クリップの時刻 [秒]（長さを超えたら最後のコマ）
 		float chestOpen = 0.0f;   // 胸の入口の開き具合（0 = 閉じている、1 = 開き切り）
 	};
@@ -126,7 +126,7 @@ private:
 	Pose pose_{};
 	// 今読み込んでいるクリップ（切り替えるときだけ .anim を読む）
 	bool armLoaded_ = false;
-	ArmClip loadedArm_ = ArmClip::Offer;
+	ArmClip loadedArm_ = ArmClip::kOffer;
 
 	// 調整値（Hub.json の "mech"。ハッチの開いた角度 hatchOpenDegrees は CockpitModel が持つ）
 	bool drawBody_ = true;   // デバッグ：本体を隠してコクピットとハッチだけ見る

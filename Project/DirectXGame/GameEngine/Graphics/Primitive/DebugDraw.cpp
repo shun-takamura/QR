@@ -153,7 +153,7 @@ namespace DebugDraw {
 		}
 
 		// セグメントごとに 4 制御点を取り出してサンプリング。端は重複させる。
-		auto At = [&](int idx) -> const Vector3& {
+		auto at = [&](int idx) -> const Vector3& {
 			if (idx < 0) {
 				return controlPoints[0];
 			}
@@ -165,10 +165,10 @@ namespace DebugDraw {
 
 		auto* lr = LineRenderer::GetInstance();
 		for (size_t seg = 0; seg + 1 < n; ++seg) {
-			const Vector3& p0 = At(static_cast<int>(seg) - 1);
-			const Vector3& p1 = At(static_cast<int>(seg));
-			const Vector3& p2 = At(static_cast<int>(seg) + 1);
-			const Vector3& p3 = At(static_cast<int>(seg) + 2);
+			const Vector3& p0 = at(static_cast<int>(seg) - 1);
+			const Vector3& p1 = at(static_cast<int>(seg));
+			const Vector3& p2 = at(static_cast<int>(seg) + 1);
+			const Vector3& p3 = at(static_cast<int>(seg) + 2);
 
 			Vector3 prev = p1;
 			for (int i = 1; i <= samplesPerSegment; ++i) {

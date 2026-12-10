@@ -127,7 +127,7 @@ namespace {
 	constexpr const char* kInspectionStepNames[] = { "Checking", "PowerUp", "Ready" };
 	// 状態の名前（添字 = StageStartPart::State の値）
 	constexpr const char* kStateNames[] = { "Descent", "Inspection", "Launch", "WhiteOut", "CloudTop", "Finished" };
-	static_assert(std::size(kStateNames) == static_cast<std::size_t>(StageStartPart::State::Finished) + 1, "kStateNames が State と合っていない");
+	static_assert(std::size(kStateNames) == static_cast<std::size_t>(StageStartPart::State::kFinished) + 1, "kStateNames が State と合っていない");
 
 	/// <summary>機体確認の項目の名前を返す（ImGui の表示用）</summary>
 	/// <param name="step">項目の番号 0〜2</param>
@@ -208,7 +208,7 @@ void StageStartPart::Initialize(IStageStartHost* host, Camera* camera, Object3DM
 	}
 	active_ = false;
 	// ここまでで閉じていない時間（IBL の読み込みなど）は StagePlay/StageStart との差
-	state_ = State::Finished;
+	state_ = State::kFinished;
 }
 
 void StageStartPart::InitializeMech(Object3DManager* object3DManager, SkinningComputeManager* skinningComputeManager,
@@ -225,12 +225,12 @@ void StageStartPart::InitializeMech(Object3DManager* object3DManager, SkinningCo
 	mech_ = std::make_unique<AnimatedObject3DInstance>();
 	mech_->Initialize(object3DManager, skinningComputeManager, dxCore, srvManager, mechModel_.get(), "StageStartMech");
 	PlayMechPose(mechPose_);
-	mech_->SetVisible(active_ && view_ == View::ThirdPerson);
+	mech_->SetVisible(active_ && view_ == View::kThirdPerson);
 }
 
 void StageStartPart::Finalize() {
 	glare_ = 0.0f;
-	if (auto* blur = Game::GetPostEffect()->radialBlur) {
+	if (auto* blur = Game::GetPostEffect()->radialBlur_) {
 		blur->SetEnabled(false);
 		blur->SetDepthThreshold(0.0f);
 	}
@@ -291,11 +291,11 @@ void StageStartPart::BeginDescent(const StageStartHandoff& handoff) {
 	if (object3DManager_) {
 		object3DManager_->DisableFog();
 	}
-	view_ = View::FirstPerson;
+	view_ = View::kFirstPerson;
 	lcdScroll_ = 0.0f;
 	mechTravel_ = 0.0f;
 	smoothedTargetValid_ = false;
-	PlayMechPose(MechPose::Stand);
+	PlayMechPose(MechPose::kStand);
 	arrived_ = false;
 	currentIblPath_.clear();
 	facility_->ResetLaunchState();
@@ -318,31 +318,31 @@ void StageStartPart::BeginDescent(const StageStartHandoff& handoff) {
 	cruiseSeconds_ = (startLiftY_ - brakeDistance_) / cruiseSpeed_;
 	brakeSeconds_ = 2.0f * brakeDistance_ / cruiseSpeed_;   // 速さ v·(1 − smoothstep(u)) の積分 = v·T/2
 
-	Enter(State::Descent);
+	Enter(State::kDescent);
 	UpdateDescent(0.0f);
 }
 
 void StageStartPart::BeginFromCloudTop() {
 	active_ = true;
 	AcquireLights();
-	view_ = View::ThirdPerson;
-	Enter(State::CloudTop);
+	view_ = View::kThirdPerson;
+	Enter(State::kCloudTop);
 }
 
 void StageStartPart::BeginInspection(const StageStartHandoff& handoff) {
 	BeginDescent(handoff);
 	facility_->SetLiftY(0.0f);
 	arrived_ = true;
-	Enter(State::Inspection);
+	Enter(State::kInspection);
 }
 
 void StageStartPart::Enter(State state) {
 	state_ = state;
 	stateTime_ = 0.0f;
-	if (state == State::Inspection) {
+	if (state == State::kInspection) {
 		checklist_->Reset();
 		checklistClearedCount_ = 0;
-		inspectionStep_ = InspectionStep::Checking;
+		inspectionStep_ = InspectionStep::kChecking;
 		inspectionStepTime_ = 0.0f;
 		// ケーブルは降りている間は出さず、カタパルトに着いたらつながった状態で出す（降りてくる機体に壁から届くのは不自然）。
 		// 形は次の Update で、そのフレームの機体のボーンの位置から作る
@@ -351,19 +351,19 @@ void StageStartPart::Enter(State state) {
 		launch_->Reset();
 		lightning_->Reset();
 		mechTravel_ = 0.0f;
-		if (mechPose_ != MechPose::Stand) {
-			PlayMechPose(MechPose::Stand);
+		if (mechPose_ != MechPose::kStand) {
+			PlayMechPose(MechPose::kStand);
 		}
 	}
-	if (state == State::Launch) {
+	if (state == State::kLaunch) {
 		// 出力が 100% になった（デバッグの Next State でも来る）：カタパルトが撃ち出す
-		if (launch_->GetPhase() != CatapultLaunch::Phase::Launching) {
+		if (launch_->GetPhase() != CatapultLaunch::Phase::kLaunching) {
 			launch_->BeginLaunch();
 		}
 		exitCrossTime_ = -1.0f;
 		// 前傾は SPACE を押し始めたときに始めている。まだなら（デバッグ）ここで
-		if (mechPose_ == MechPose::Stand) {
-			PlayMechPose(MechPose::Ignite);
+		if (mechPose_ == MechPose::kStand) {
+			PlayMechPose(MechPose::kIgnite);
 		}
 		camera_->Shake(launch_->GetLaunchShakeIntensity(), launch_->GetLaunchShakeSeconds());
 		PlayStageStartSe(kSeLaunch);
@@ -375,7 +375,7 @@ void StageStartPart::PlayMechPose(MechPose pose) {
 	if (!mech_) {
 		return;
 	}
-	static_assert(std::size(kMechPoseClips) == static_cast<std::size_t>(MechPose::Launch) + 1, "kMechPoseClips が MechPose と合っていない");
+	static_assert(std::size(kMechPoseClips) == static_cast<std::size_t>(MechPose::kLaunch) + 1, "kMechPoseClips が MechPose と合っていない");
 	const std::size_t index = static_cast<std::size_t>(pose);
 	if (index >= std::size(kMechPoseClips)) {
 		return;
@@ -391,20 +391,20 @@ void StageStartPart::UpdateMechPose(float deltaTime) {
 	}
 	mech_->Update(deltaTime);
 	// Ignite は最後のコマで止まる（IsPlaying が false）→ 前傾の保持へ
-	if (mechPose_ == MechPose::Ignite && !mech_->IsPlaying()) {
-		PlayMechPose(MechPose::Catapult);
+	if (mechPose_ == MechPose::kIgnite && !mech_->IsPlaying()) {
+		PlayMechPose(MechPose::kCatapult);
 	}
 }
 
 void StageStartPart::Finish() {
-	Enter(State::Finished);
+	Enter(State::kFinished);
 	active_ = false;
 	if (mech_) {
 		mech_->SetVisible(false);
 	}
 	thrusters_->StopAll();
 	glare_ = 0.0f;
-	if (auto* blur = Game::GetPostEffect()->radialBlur) {
+	if (auto* blur = Game::GetPostEffect()->radialBlur_) {
 		blur->SetEnabled(false);
 		blur->SetDepthThreshold(0.0f);
 	}
@@ -439,7 +439,7 @@ void StageStartPart::UpdateDescent(float deltaTime) {
 		PlayStageStartSe(kSeLiftArrive);
 	}
 	if (arrived_ && stateTime_ >= cruiseSeconds_ + brakeSeconds_ + settleSeconds_) {
-		Enter(State::Inspection);
+		Enter(State::kInspection);
 	}
 }
 
@@ -449,15 +449,15 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 	// デモモードの三人称の周：カタパルトに着いたら視点を切り替えてから機体確認を進める（降下 → 切り替え → 機体確認）
 	float attractCheckStart = boardAppearDelay_;
 	if (attract && attractMode->IsThirdPersonLap()) {
-		if (view_ == View::FirstPerson && stateTime_ >= attractViewSwitchDelay_) {
-			view_ = View::ThirdPerson;
+		if (view_ == View::kFirstPerson && stateTime_ >= attractViewSwitchDelay_) {
+			view_ = View::kThirdPerson;
 			smoothedTargetValid_ = false;
 		}
 		attractCheckStart = attractViewSwitchDelay_ + boardAppearDelay_;
 	}
 	inspectionStepTime_ += deltaTime;
 	switch (inspectionStep_) {
-	case InspectionStep::Checking:
+	case InspectionStep::kChecking:
 		// 表示板が出てから受け付ける
 		checklist_->Update(stateTime_ >= boardAppearDelay_ ? input : nullptr, deltaTime, attract && stateTime_ >= attractCheckStart);
 		// 項目が CLEAR になった音。最後の 1 つは「全部 CLEAR」の音だけ鳴らす（同じフレームに重ねない）
@@ -471,7 +471,7 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 		if (checklist_->IsAllClear() && !holdChecking_) {
 			// 液晶はすぐ LAUNCH READY、ネオンは一度消えて機体の位置から射出口へ緑で点け直す
 			facility_->BeginReadySequence();
-			inspectionStep_ = InspectionStep::PowerUp;
+			inspectionStep_ = InspectionStep::kPowerUp;
 			inspectionStepTime_ = 0.0f;
 			// カタパルトの充電はネオンの点け直しと同時に始める（点き切ってから充電すると待ちが長かった。2026-10-19 実機）。
 			// 充電の秒が点け直しより短ければ、ネオンが端まで行った所で CHARGED になる
@@ -481,31 +481,31 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 			PlayStageStartSe(kSeRailPower);
 		}
 		break;
-	case InspectionStep::PowerUp:
+	case InspectionStep::kPowerUp:
 		checklist_->Update(nullptr, deltaTime, false);
 		facility_->AdvanceReadySequence(deltaTime);
 		launch_->Update(deltaTime, false);
 		if (facility_->IsLaunchReady()) {
 			// 射出口まで点き切った：充電が済んでいれば SPACE を受け付ける
-			inspectionStep_ = InspectionStep::Ready;
+			inspectionStep_ = InspectionStep::kReady;
 			inspectionStepTime_ = 0.0f;
 			// 射出口まで電気が通り切った
 			PlayStageStartSe(kSeRailPower);
 		}
 		break;
-	case InspectionStep::Ready: {
+	case InspectionStep::kReady: {
 		checklist_->Update(nullptr, deltaTime, false);
 		// SPACE はスラスターの出力：押している間タコメーターが上がり、離すと下がる。100% で射出（2026-10-19 ユーザー決定）
 		InputActionMap* actions = input ? input->GetActionMap() : nullptr;
-		const bool held = (actions && actions->IsPressed(static_cast<int>(Action::Launch)))
+		const bool held = (actions && actions->IsPressed(static_cast<int>(Action::kLaunch)))
 			|| (attract && launch_->IsCharged() && launch_->GetPhaseTime() >= attractLaunchWait_);
 		launch_->Update(deltaTime, held);
 		// カタパルトの充電が済んだら前傾へ（2026-10-19 ユーザー：SPACE を待たずに構える）
-		if (launch_->IsCharged() && mechPose_ == MechPose::Stand) {
-			PlayMechPose(MechPose::Ignite);
+		if (launch_->IsCharged() && mechPose_ == MechPose::kStand) {
+			PlayMechPose(MechPose::kIgnite);
 		}
 		if (launch_->IsThrustFull()) {
-			Enter(State::Launch);
+			Enter(State::kLaunch);
 		}
 		break;
 	}
@@ -513,36 +513,36 @@ void StageStartPart::UpdateInspection(InputManager* input, float deltaTime) {
 }
 
 void StageStartPart::UpdateBoard(float deltaTime, Vector2 screenSize) {
-	LaunchControlBoard::Status status = LaunchControlBoard::Status::Checking;
+	LaunchControlBoard::Status status = LaunchControlBoard::Status::kChecking;
 	float appear = -1.0f;
-	if (state_ == State::Inspection) {
+	if (state_ == State::kInspection) {
 		appear = stateTime_ - boardAppearDelay_;
 		switch (inspectionStep_) {
-		case InspectionStep::Checking: status = LaunchControlBoard::Status::Checking; break;
-		case InspectionStep::PowerUp:  status = LaunchControlBoard::Status::PowerUp;  break;
-		case InspectionStep::Ready:
-			status = launch_->IsCharged() ? LaunchControlBoard::Status::Ready : LaunchControlBoard::Status::Charging;
+		case InspectionStep::kChecking: status = LaunchControlBoard::Status::kChecking; break;
+		case InspectionStep::kPowerUp:  status = LaunchControlBoard::Status::kPowerUp;  break;
+		case InspectionStep::kReady:
+			status = launch_->IsCharged() ? LaunchControlBoard::Status::kReady : LaunchControlBoard::Status::kCharging;
 			break;
 		}
-	} else if (state_ == State::Launch) {
+	} else if (state_ == State::kLaunch) {
 		// 発進の間も出しておく（給電ケーブルの PURGE を見せる）
 		appear = kFullyShownTime;
-		status = LaunchControlBoard::Status::Launch;
+		status = LaunchControlBoard::Status::kLaunch;
 	}
-	const bool charging = state_ == State::Inspection && inspectionStep_ == InspectionStep::Ready;
-	const float statusTime = state_ == State::Launch ? stateTime_ : charging ? launch_->GetPhaseTime() : inspectionStepTime_;
+	const bool charging = state_ == State::kInspection && inspectionStep_ == InspectionStep::kReady;
+	const float statusTime = state_ == State::kLaunch ? stateTime_ : charging ? launch_->GetPhaseTime() : inspectionStepTime_;
 	board_->SetState(checklist_.get(), status, statusTime, appear, !cable_->IsAttached());
 	// タコメーター：ネオンの点け直し（充電）が始まったら出る（ネオンが点き切って充電が済むまで STANDBY、済んだら HOLD [SPACE]）
 	{
 		float tachoAppear = -1.0f;
-		LaunchTachometer::Mode mode = LaunchTachometer::Mode::Standby;
-		const bool poweringUp = state_ == State::Inspection && inspectionStep_ == InspectionStep::PowerUp;
+		LaunchTachometer::Mode mode = LaunchTachometer::Mode::kStandby;
+		const bool poweringUp = state_ == State::kInspection && inspectionStep_ == InspectionStep::kPowerUp;
 		if (charging || poweringUp) {
 			tachoAppear = stateTime_ - powerUpStartTime_;
-			mode = charging && launch_->IsCharged() ? LaunchTachometer::Mode::Ready : LaunchTachometer::Mode::Standby;
-		} else if (state_ == State::Launch) {
+			mode = charging && launch_->IsCharged() ? LaunchTachometer::Mode::kReady : LaunchTachometer::Mode::kStandby;
+		} else if (state_ == State::kLaunch) {
 			tachoAppear = kFullyShownTime;
-			mode = LaunchTachometer::Mode::Launch;
+			mode = LaunchTachometer::Mode::kLaunch;
 		}
 		tachometer_->SetState(launch_->GetThrust(), launch_->GetRpm(), launch_->GetMaxRpm(), launch_->GetRedZone(), mode,
 			launch_->GetPhaseTime(), tachoAppear);
@@ -565,12 +565,12 @@ float StageStartPart::ClampTravel() const {
 
 void StageStartPart::UpdateLightning(float deltaTime) {
 	CatapultLightning::Drive drive;
-	if (state_ == State::Inspection) {
-		drive.sweeping = inspectionStep_ == InspectionStep::PowerUp;
+	if (state_ == State::kInspection) {
+		drive.sweeping = inspectionStep_ == InspectionStep::kPowerUp;
 		drive.sweepFrontZ = facility_->GetSweepFrontZ();
-		drive.charged = inspectionStep_ == InspectionStep::Ready;
+		drive.charged = inspectionStep_ == InspectionStep::kReady;
 		drive.thrust = launch_->GetThrust();
-	} else if (state_ == State::Launch) {
+	} else if (state_ == State::kLaunch) {
 		// 射出口を出た後も続け、機体が通り過ぎた所から収まっていく。足元の雷は固定台がレールの終わりで止まるまで
 		drive.launching = true;
 		drive.clampRunning = MechTravel() < geometry_.catapultTunnelEndZ - clampStopBeforeExit_;
@@ -582,11 +582,11 @@ void StageStartPart::UpdateLightning(float deltaTime) {
 
 void StageStartPart::UpdateThrusters() {
 	using Size = MechThrusters::Size;
-	MechThrusters::Sizes sizes = MechThrusters::All(Size::Off);
+	MechThrusters::Sizes sizes = MechThrusters::All(Size::kOff);
 	// 一人称では噴かさない（背中の噴射が目の位置に入り込む。ケーブルと同じ理由）
-	if (view_ == View::ThirdPerson && mech_) {
-		if (state_ == State::Inspection) {
-			if (inspectionStep_ == InspectionStep::Ready) {
+	if (view_ == View::kThirdPerson && mech_) {
+		if (state_ == State::kInspection) {
+			if (inspectionStep_ == InspectionStep::kReady) {
 				// 射出の SPACE：出力に合わせて小 → 中 → 大（押していなくても小）
 				sizes = thrusters_->FromThrust(launch_->GetThrust());
 			} else {
@@ -595,15 +595,15 @@ void StageStartPart::UpdateThrusters() {
 					checklist_->IsThrusterHeld(LaunchChecklist::kThrusterLeft), checklist_->IsThrusterHeld(LaunchChecklist::kThrusterDown),
 					checklist_->IsThrusterHeld(LaunchChecklist::kThrusterRight));
 			}
-		} else if (state_ == State::Launch || state_ == State::WhiteOut) {
-			sizes = MechThrusters::All(Size::Large);
+		} else if (state_ == State::kLaunch || state_ == State::kWhiteOut) {
+			sizes = MechThrusters::All(Size::kLarge);
 		}
 	}
 	thrusters_->Update(mech_.get(), sizes);
 }
 
 float StageStartPart::SpeedFactor() const {
-	if (state_ != State::Launch) {
+	if (state_ != State::kLaunch) {
 		return 0.0f;
 	}
 	const float maxSpeed = launch_->GetMaxSpeed();
@@ -617,24 +617,24 @@ float StageStartPart::SpeedFactor() const {
 }
 
 void StageStartPart::ApplyRadialBlur() {
-	auto* blur = Game::GetPostEffect()->radialBlur;
+	auto* blur = Game::GetPostEffect()->radialBlur_;
 	if (!blur) {
 		return;
 	}
-	const bool use = view_ == View::FirstPerson || radialBlurThirdPerson_;
+	const bool use = view_ == View::kFirstPerson || radialBlurThirdPerson_;
 	const float width = use ? radialBlurMax_ * SpeedFactor() : 0.0f;
 	blur->SetEnabled(width > 0.0f);
 	blur->SetCenter(0.5f, 0.5f);
 	blur->SetBlurWidth(width);
 	// 一人称はコクピットの内装・表示板（目の近く）にかけない：その距離より手前の深度の画素はぼかさない
-	const float threshold = view_ == View::FirstPerson
+	const float threshold = view_ == View::kFirstPerson
 		? RadialBlurEffect::DepthAtDistance(radialBlurMaskDistance_, camera_->GetNearClip(), camera_->GetFarClip()) : 0.0f;
 	blur->SetDepthThreshold(threshold);
 }
 
 void StageStartPart::UpdateGlare() {
 	glare_ = 0.0f;
-	if (state_ != State::Launch) {
+	if (state_ != State::kLaunch) {
 		return;
 	}
 	// 目（三人称は機体の目の高さの所）が射出口を抜けた時刻。画角・ブラーを戻すのにも使う
@@ -643,7 +643,7 @@ void StageStartPart::UpdateGlare() {
 	if (toExit <= 0.0f && exitCrossTime_ < 0.0f) {
 		exitCrossTime_ = stateTime_;
 	}
-	if (view_ != View::FirstPerson) {
+	if (view_ != View::kFirstPerson) {
 		return;
 	}
 	if (exitCrossTime_ < 0.0f) {
@@ -667,7 +667,7 @@ void StageStartPart::DrawScreenOverlay(float screenWidth, float screenHeight) {
 	}
 	// スキップの案内（右上。白フェードを始めたら消す）。デモモードでも「スキップできる」ことを見せるため出す
 	// （長押しの判定はデモ中は止めたまま＝Update）
-	if (active_ && skipFadeTime_ < 0.0f && (state_ == State::Descent || state_ == State::Inspection)) {
+	if (active_ && skipFadeTime_ < 0.0f && (state_ == State::kDescent || state_ == State::kInspection)) {
 		skip_->Draw(screenWidth);
 	}
 	const float white = SkipWhiteAlpha();
@@ -712,15 +712,15 @@ void StageStartPart::JumpToCloudTop() {
 	thrusters_->StopAll();
 	lightning_->Reset();
 	glare_ = 0.0f;
-	Enter(State::CloudTop);
+	Enter(State::kCloudTop);
 }
 
 bool StageStartPart::ArePanelsHidden() const {
 	// 三人称のパネルはカタパルトに据え付けてあるので、射出が始まったら消す（走る機体と重ならないように）
-	if (view_ != View::ThirdPerson) {
+	if (view_ != View::kThirdPerson) {
 		return false;
 	}
-	return (state_ == State::Launch && stateTime_ >= launchPanelHideDelay_) || state_ == State::WhiteOut || state_ == State::CloudTop;
+	return (state_ == State::kLaunch && stateTime_ >= launchPanelHideDelay_) || state_ == State::kWhiteOut || state_ == State::kCloudTop;
 }
 
 void StageStartPart::Update(InputManager* input, float deltaTime, Vector2 screenSize) {
@@ -735,21 +735,21 @@ void StageStartPart::Update(InputManager* input, float deltaTime, Vector2 screen
 	tachometer_->SetActionMap(actions);
 
 	// スキップ：降下と機体確認の間、LSHIFT の長押しで白フェード → 雲の上（UpdateOverlay で飛ぶ）
-	if (skipFadeTime_ < 0.0f && (state_ == State::Descent || state_ == State::Inspection) && !AttractMode::GetInstance()->IsEnabled()) {
-		if (skip_->Update(deltaTime, actions && actions->IsPressed(static_cast<int>(Action::SkipIntro)))) {
+	if (skipFadeTime_ < 0.0f && (state_ == State::kDescent || state_ == State::kInspection) && !AttractMode::GetInstance()->IsEnabled()) {
+		if (skip_->Update(deltaTime, actions && actions->IsPressed(static_cast<int>(Action::kSkipIntro)))) {
 			skipFadeTime_ = 0.0f;
 			skipJumped_ = false;
 		}
 	}
 
 	switch (state_) {
-	case State::Descent:
+	case State::kDescent:
 		UpdateDescent(deltaTime);
 		break;
-	case State::Inspection:
+	case State::kInspection:
 		UpdateInspection(input, deltaTime);
 		break;
-	case State::Launch:
+	case State::kLaunch:
 		// カタパルトで加速し、前進量で機体・固定台・一人称の目が前へ出る。途中（7 割）で給電ケーブルをパージ
 		launch_->Update(deltaTime, true);
 		mechTravel_ = launch_->GetTravel();
@@ -757,31 +757,31 @@ void StageStartPart::Update(InputManager* input, float deltaTime, Vector2 screen
 			cable_->Purge();
 		}
 		// 射出口に着く瞬間に脚を伸ばしてけり出す（最初のコマは前傾と同じ姿勢なのでフェードなし）
-		if (mechPose_ != MechPose::Launch && launch_->GetTimeSinceExit() >= -kickLeadSeconds_) {
-			PlayMechPose(MechPose::Launch);
+		if (mechPose_ != MechPose::kLaunch && launch_->GetTimeSinceExit() >= -kickLeadSeconds_) {
+			PlayMechPose(MechPose::kLaunch);
 		}
 		// 射出口を出ても少し飛び続けて見送る（三人称は機体とケーブル、一人称は空へ飛び出す所）
-		if (launch_->GetTimeSinceExit() >= (view_ == View::FirstPerson ? firstPersonAfterExitSeconds_ : thirdPersonAfterExitSeconds_)) {
-			Enter(State::WhiteOut);
+		if (launch_->GetTimeSinceExit() >= (view_ == View::kFirstPerson ? firstPersonAfterExitSeconds_ : thirdPersonAfterExitSeconds_)) {
+			Enter(State::kWhiteOut);
 		}
 		break;
-	case State::WhiteOut:   // F5：パッと切り替える区切り
-		Enter(State::CloudTop);
+	case State::kWhiteOut:   // F5：パッと切り替える区切り
+		Enter(State::kCloudTop);
 		break;
-	case State::CloudTop:
+	case State::kCloudTop:
 		// カタパルトを片付けてステージの環境へ戻し、雲の上の場面（レールの上で回り込むカメラ・羽根の展開）を始める（F6）
 		Finish();
 		if (host_) {
 			host_->BeginCloudTop();
 		}
 		return;
-	case State::Finished:
+	case State::kFinished:
 		return;
 	}
 
 	// 一人称 ↔ 三人称。降りている間は一人称のまま（HUB からの続き）
-	if (state_ != State::Descent && actions && actions->IsTriggered(static_cast<int>(Action::ViewToggle))) {
-		view_ = (view_ == View::FirstPerson) ? View::ThirdPerson : View::FirstPerson;
+	if (state_ != State::kDescent && actions && actions->IsTriggered(static_cast<int>(Action::kViewToggle))) {
+		view_ = (view_ == View::kFirstPerson) ? View::kThirdPerson : View::kFirstPerson;
 		smoothedTargetValid_ = false;   // 切り替えは瞬時（遅れの続きから追わない）
 	}
 
@@ -805,7 +805,7 @@ void StageStartPart::LateUpdate(float deltaTime, Vector2 screenSize) {
 	UpdateGlare();
 	ApplyRadialBlur();
 	// 機体の姿勢（ボーン）が決まってから
-	if (state_ != State::Descent) {
+	if (state_ != State::kDescent) {
 		const Vector3 attach = CableAttachWorld();
 		const Vector3 restAttach = { attach.x, attach.y, attach.z - MechTravel() };
 		// 外れたケーブルを三人称のカメラの目の前に横切らせる
@@ -830,7 +830,7 @@ void StageStartPart::ApplyCamera(float deltaTime) {
 		facility_->SetExitLightLevel(1.0f + (exitDimNear_ - 1.0f) * Easing::SmoothStep01(nearness));
 	}
 	camera_->SetNearClip(nearClip_);
-	if (view_ == View::FirstPerson) {
+	if (view_ == View::kFirstPerson) {
 		const Vector3& e = handoff_.eyeOffset;
 		// 射出の速さに合わせて画角を広げる（射出口が迫ってくる感じ）
 		camera_->SetFovY(handoff_.fovY + DegToRad(fovKickDegrees_) * SpeedFactor());
@@ -860,7 +860,7 @@ void StageStartPart::ApplyCamera(float deltaTime) {
 		mech_->SetTranslate(mechOrigin);
 		mech_->SetRotate({ 0.0f, 0.0f, 0.0f });
 		mech_->SetScale({ mechScale_, mechScale_, mechScale_ });
-		mech_->SetVisible(view_ == View::ThirdPerson);
+		mech_->SetVisible(view_ == View::kThirdPerson);
 	}
 	if (host_) {
 		host_->SetPlayerHidden(true);
@@ -921,11 +921,11 @@ void StageStartPart::ApplyLighting(Vector2 screenSize) {
 	const std::string& hallIbl = (facility_->IsLaunchReady() && !catapultReadyIblPath_.empty()) ? catapultReadyIblPath_ : catapultIblPath_;
 	SetEnvironmentTexture(inHall ? hallIbl : handoff_.iblPath);
 
-	facility_->Update(state_ == State::Descent && !arrived_ ? lampLevelInShaft_ : 1.0f, lcdScroll_);
+	facility_->Update(state_ == State::kDescent && !arrived_ ? lampLevelInShaft_ : 1.0f, lcdScroll_);
 
 	// コクピットの灯り（一人称のときだけ。三人称では内装を描かない）
 	const Vector3 sign = { cockpitSignColor_.x, cockpitSignColor_.y, cockpitSignColor_.z };
-	if (view_ == View::FirstPerson) {
+	if (view_ == View::kFirstPerson) {
 		cockpitLighting_->Apply(*cockpit_, handoff_.cockpitLightLevel, handoff_.revealAmount, screenSize, sign);
 	} else {
 		cockpitLighting_->Apply(*cockpit_, 0.0f, 0.0f, screenSize, sign);
@@ -947,7 +947,7 @@ void StageStartPart::Draw(DirectXCore* dxCore) {
 		return;
 	}
 	facility_->Draw(dxCore);
-	if (view_ == View::FirstPerson) {
+	if (view_ == View::kFirstPerson) {
 		cockpit_->Draw(dxCore);
 		// 宙に浮く表示板・タコメーターは半透明なので最後に
 		board_->Draw(dxCore, true);
@@ -967,7 +967,7 @@ void StageStartPart::Draw(DirectXCore* dxCore) {
 			mech_->Draw(dxCore);
 		}
 		// ケーブル（PrimitivePipeline に切り替えるので最後に）
-		if (state_ != State::Descent) {
+		if (state_ != State::kDescent) {
 			cable_->Draw(camera_);
 		}
 		// 雷（加算・半透明）は最後に
@@ -992,13 +992,13 @@ void StageStartPart::DrawBloom(DirectXCore* dxCore) {
 		return;
 	}
 	facility_->DrawBloom(dxCore, 1.0f);
-	if (view_ == View::FirstPerson && cockpitLighting_->HasBloom()) {
+	if (view_ == View::kFirstPerson && cockpitLighting_->HasBloom()) {
 		cockpit_->DrawBloom(dxCore, cockpitLighting_->GetBloomScale(), cockpitLighting_->IsRevealing());
 	}
 	lightning_->DrawBloom();
 	if (!ArePanelsHidden()) {
-		board_->DrawBloom(dxCore, view_ == View::FirstPerson);
-		tachometer_->DrawBloom(dxCore, view_ == View::FirstPerson);
+		board_->DrawBloom(dxCore, view_ == View::kFirstPerson);
+		tachometer_->DrawBloom(dxCore, view_ == View::kFirstPerson);
 	}
 }
 
@@ -1099,27 +1099,27 @@ void StageStartPart::OnImGui() {
 #ifdef _DEBUG
 void StageStartPart::DrawStateControls() {
 	ImGui::Text("state = %s (%.2f s)  view = %s  active = %s", StateName(state_), stateTime_,
-		view_ == View::FirstPerson ? "1st" : "3rd", active_ ? "yes" : "no");
-	if (state_ == State::Descent) {
+		view_ == View::kFirstPerson ? "1st" : "3rd", active_ ? "yes" : "no");
+	if (state_ == State::kDescent) {
 		ImGui::Text("descent: start %.2f m  cruise %.2f s  brake %.2f s", startLiftY_, cruiseSeconds_, brakeSeconds_);
 	}
-	if (state_ == State::Inspection) {
+	if (state_ == State::kInspection) {
 		ImGui::Text("inspection: %s (%.2f s)", InspectionStepName(static_cast<int>(inspectionStep_)), inspectionStepTime_);
 	}
 	ImGui::Text("handoff: phase %.2f m  speed %.2f m/s  ibl %s", handoff_.shaftPhase, handoff_.descentSpeed, handoff_.iblPath.c_str());
 	// 降下から流すボタンは StagePlay 側（フェーズも一緒に切り替えるため）
 	if (ImGui::Button("Next State") && active_) {
 		switch (state_) {
-		case State::Descent:    Enter(State::Inspection); facility_->SetLiftY(0.0f); arrived_ = true; break;
-		case State::Inspection: Enter(State::Launch); break;
+		case State::kDescent:    Enter(State::kInspection); facility_->SetLiftY(0.0f); arrived_ = true; break;
+		case State::kInspection: Enter(State::kLaunch); break;
 		default: break;
 		}
 	}
 	ImGui::SameLine();
 	// 機体確認をやり直す（項目・ネオン・液晶・IBL を発進不可へ）
-	if (ImGui::Button("Restart Inspection") && active_ && state_ != State::Descent) {
+	if (ImGui::Button("Restart Inspection") && active_ && state_ != State::kDescent) {
 		facility_->ResetLaunchState();
-		Enter(State::Inspection);
+		Enter(State::kInspection);
 	}
 	{
 		int start = static_cast<int>(debugStart_);
@@ -1171,18 +1171,18 @@ void StageStartPart::DrawDescentAndViewTuning() {
 		previewTravel_ = 0.0f;
 	}
 	// 発進（F5）の前に姿勢の移り変わりを確かめる
-	ImGui::Text("Pose: %s", mechPose_ == MechPose::Stand ? "Stand" : mechPose_ == MechPose::Ignite ? "Ignite"
-		: mechPose_ == MechPose::Catapult ? "Catapult" : "Launch");
+	ImGui::Text("Pose: %s", mechPose_ == MechPose::kStand ? "Stand" : mechPose_ == MechPose::kIgnite ? "Ignite"
+		: mechPose_ == MechPose::kCatapult ? "Catapult" : "Launch");
 	if (ImGui::Button("Pose: Stand")) {
-		PlayMechPose(MechPose::Stand);
+		PlayMechPose(MechPose::kStand);
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("Pose: Ignite")) {
-		PlayMechPose(MechPose::Ignite);
+		PlayMechPose(MechPose::kIgnite);
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("Pose: Launch")) {
-		PlayMechPose(MechPose::Launch);
+		PlayMechPose(MechPose::kLaunch);
 	}
 	ImGui::DragFloat("3rd FovY (deg)", &thirdPersonFovDegrees_, 0.1f, 10.0f, 120.0f);
 	ImGui::DragFloat("Mech Scale", &mechScale_, 0.01f, 0.01f, 100.0f);

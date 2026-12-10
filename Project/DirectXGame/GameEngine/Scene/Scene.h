@@ -339,18 +339,18 @@ public:
 	float GetScaledDeltaTime() const;
 	/// <summary>World グループ（シーン全体）のタイムスケール</summary>
 	/// <returns>倍率</returns>
-	float GetSceneTimeScale() const { return timeScales_[static_cast<int>(TimeGroup::World)]; }
+	float GetSceneTimeScale() const { return timeScales_[static_cast<int>(TimeGroup::kWorld)]; }
 	/// <summary>World グループ（シーン全体）のタイムスケールを設定する（負の値は 0 にする）</summary>
 	/// <param name="scale">倍率</param>
 	void SetSceneTimeScale(float scale) {
-		timeScales_[static_cast<int>(TimeGroup::World)] = (scale < 0.0f) ? 0.0f : scale;
+		timeScales_[static_cast<int>(TimeGroup::kWorld)] = (scale < 0.0f) ? 0.0f : scale;
 	}
 	/// <summary>指定グループのタイムスケール</summary>
 	/// <param name="g">グループ</param>
 	/// <returns>倍率（範囲外のグループは 1）</returns>
 	float GetTimeScale(TimeGroup g) const {
 		int i = static_cast<int>(g);
-		if (i < 0 || i >= static_cast<int>(TimeGroup::Count)) {
+		if (i < 0 || i >= static_cast<int>(TimeGroup::kCount)) {
 			return 1.0f;
 		}
 		return timeScales_[i];
@@ -360,7 +360,7 @@ public:
 	/// <param name="scale">倍率</param>
 	void SetTimeScale(TimeGroup g, float scale) {
 		int i = static_cast<int>(g);
-		if (i < 0 || i >= static_cast<int>(TimeGroup::Count)) {
+		if (i < 0 || i >= static_cast<int>(TimeGroup::kCount)) {
 			return;
 		}
 		timeScales_[i] = (scale < 0.0f) ? 0.0f : scale;
@@ -568,9 +568,9 @@ private:
 	std::vector<std::unique_ptr<AnimatedObject3DInstance>>  dynamicAnimated_;
 
 	// グループ別タイムスケール [0]=World, [1]=Player, [2]=UI, [3]=Effect
-	float timeScales_[static_cast<int>(TimeGroup::Count)] = { 1.0f, 1.0f, 1.0f, 1.0f };
-	float hitStopTimers_[static_cast<int>(TimeGroup::Count)] = { 0.0f, 0.0f, 0.0f, 0.0f }; // ヒットストップの残り [秒]（実時間）
-	float hitStopScales_[static_cast<int>(TimeGroup::Count)] = { 1.0f, 1.0f, 1.0f, 1.0f }; // ヒットストップ中の倍率
+	float timeScales_[static_cast<int>(TimeGroup::kCount)] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	float hitStopTimers_[static_cast<int>(TimeGroup::kCount)] = { 0.0f, 0.0f, 0.0f, 0.0f }; // ヒットストップの残り [秒]（実時間）
+	float hitStopScales_[static_cast<int>(TimeGroup::kCount)] = { 1.0f, 1.0f, 1.0f, 1.0f }; // ヒットストップ中の倍率
 
 	// シーン開始からの経過秒
 	float elapsedSeconds_ = 0.0f;

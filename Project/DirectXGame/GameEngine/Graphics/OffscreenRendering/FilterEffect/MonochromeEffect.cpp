@@ -42,7 +42,7 @@ namespace {
 
 	// ImGui の段階のボタン・コンボに出す名前（MonochromeStage の順）
 	constexpr const char* kStageNames[] = { "Color", "Ink", "StrongGray", "WhiteInk", "InvertInk" };
-	static_assert(std::size(kStageNames) == static_cast<size_t>(MonochromeStage::Count));
+	static_assert(std::size(kStageNames) == static_cast<size_t>(MonochromeStage::kCount));
 
 	// ----- 見本の並び（JSON が無いとき）：溜め → 2 値 → グレー → 白 → 反転 → 色に戻る -----
 	constexpr const char* kSampleSequenceName = "Sample";
@@ -273,11 +273,11 @@ float MonochromeEffect::GetDuration(const std::vector<MonochromeKey>& keys)
 MonochromeParams MonochromeEffect::GetStagePreset(MonochromeStage stage)
 {
 	switch (stage) {
-	case MonochromeStage::Ink:        return kInkPreset;
-	case MonochromeStage::StrongGray: return kStrongGrayPreset;
-	case MonochromeStage::WhiteInk:   return kWhiteInkPreset;
-	case MonochromeStage::InvertInk:  return kInvertInkPreset;
-	case MonochromeStage::Color:
+	case MonochromeStage::kInk:        return kInkPreset;
+	case MonochromeStage::kStrongGray: return kStrongGrayPreset;
+	case MonochromeStage::kWhiteInk:   return kWhiteInkPreset;
+	case MonochromeStage::kInvertInk:  return kInvertInkPreset;
+	case MonochromeStage::kColor:
 	default:                          return kColorPreset;
 	}
 }
@@ -300,12 +300,12 @@ void MonochromeEffect::AddSampleSequence()
 	MonochromeSequence sample;
 	sample.name = kSampleSequenceName;
 	sample.keys = {
-		MakeKey(MonochromeStage::Color, 0.0f, kSampleChargeHold),
-		MakeKey(MonochromeStage::Ink, 0.0f, kSampleStageHold),
-		MakeKey(MonochromeStage::StrongGray, kSampleGrayBlend, kSampleStageHold),
-		MakeKey(MonochromeStage::WhiteInk, 0.0f, kSampleStageHold),
-		MakeKey(MonochromeStage::InvertInk, 0.0f, kSampleStageHold),
-		MakeKey(MonochromeStage::Color, kSampleReturnBlend, kSampleReturnHold),
+		MakeKey(MonochromeStage::kColor, 0.0f, kSampleChargeHold),
+		MakeKey(MonochromeStage::kInk, 0.0f, kSampleStageHold),
+		MakeKey(MonochromeStage::kStrongGray, kSampleGrayBlend, kSampleStageHold),
+		MakeKey(MonochromeStage::kWhiteInk, 0.0f, kSampleStageHold),
+		MakeKey(MonochromeStage::kInvertInk, 0.0f, kSampleStageHold),
+		MakeKey(MonochromeStage::kColor, kSampleReturnBlend, kSampleReturnHold),
 	};
 	sequences_.push_back(std::move(sample));
 }
@@ -389,7 +389,7 @@ void MonochromeEffect::ShowImGui()
 
 	// 段階のボタン：押すと再生を止めてその見た目にする
 	ImGui::TextUnformatted("段階");
-	for (int s = 0; s < static_cast<int>(MonochromeStage::Count); ++s) {
+	for (int s = 0; s < static_cast<int>(MonochromeStage::kCount); ++s) {
 		if (s > 0) {
 			ImGui::SameLine();
 		}
@@ -444,7 +444,7 @@ void MonochromeEffect::ShowSequenceEditor()
 	if (ImGui::Button("新規")) {
 		MonochromeSequence sequence;
 		sequence.name = "New" + std::to_string(sequences_.size());
-		sequence.keys.push_back(MakeKey(MonochromeStage::Color, 0.0f, kNewKeyHold));
+		sequence.keys.push_back(MakeKey(MonochromeStage::kColor, 0.0f, kNewKeyHold));
 		sequences_.push_back(std::move(sequence));
 		editSequence_ = static_cast<int>(sequences_.size()) - 1;
 	}
@@ -494,7 +494,7 @@ void MonochromeEffect::ShowSequenceEditor()
 		ImGui::DragFloat("とどまる時間[s]", &key.holdTime, 0.01f, 0.0f, 10.0f);
 
 		// 段階の初期値を入れる・今の見た目を入れる・このコマを見る
-		for (int s = 0; s < static_cast<int>(MonochromeStage::Count); ++s) {
+		for (int s = 0; s < static_cast<int>(MonochromeStage::kCount); ++s) {
 			if (s > 0) {
 				ImGui::SameLine();
 			}
@@ -523,7 +523,7 @@ void MonochromeEffect::ShowSequenceEditor()
 		sequence.keys.erase(sequence.keys.begin() + removeIndex);
 	}
 	if (ImGui::Button("コマを足す")) {
-		sequence.keys.push_back(MakeKey(MonochromeStage::Color, 0.0f, kNewKeyHold));
+		sequence.keys.push_back(MakeKey(MonochromeStage::kColor, 0.0f, kNewKeyHold));
 	}
 
 	// 保存

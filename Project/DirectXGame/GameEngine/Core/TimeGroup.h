@@ -23,16 +23,16 @@ namespace ArcanaEngine {
 ///   ディスラプター（全停止演出） : World=0.0,  Player=0.0, UI=1.0, Effect=1.0
 /// </summary>
 enum class TimeGroup : int {
-    World = 0,
-    Player,
-    UI,
-    Effect,
-    Count
+    kWorld = 0,
+    kPlayer,
+    kUI,
+    kEffect,
+    kCount
 };
 
 // グループの名前（添字 = TimeGroup の値）。保存・ImGui のコンボ・ログで共通に使う
 inline constexpr const char* kTimeGroupNames[] = { "World", "Player", "UI", "Effect" };
-static_assert(std::size(kTimeGroupNames) == static_cast<std::size_t>(TimeGroup::Count), "kTimeGroupNames が TimeGroup と合っていない");
+static_assert(std::size(kTimeGroupNames) == static_cast<std::size_t>(TimeGroup::kCount), "kTimeGroupNames が TimeGroup と合っていない");
 
 /// <summary>グループの名前を取得する（保存・ImGui・ログ用）</summary>
 /// <param name="g">グループ</param>

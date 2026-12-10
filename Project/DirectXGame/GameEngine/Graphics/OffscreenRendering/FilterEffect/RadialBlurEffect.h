@@ -89,7 +89,7 @@ private:
 		float blurWidth;   // 4
 		int numSamples;    // 4 → 16バイト
 		float depthThreshold;  // 4
-		float _padding[3];     // → 合計32バイト
+		float padding[3];     // → 合計32バイト
 	};
 
 	float centerArray_[2] = { 0.5f, 0.5f };

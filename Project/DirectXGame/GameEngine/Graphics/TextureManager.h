@@ -25,8 +25,8 @@ private:
 	struct TextureData {
 		// CPU/GPU 二段ロードの状態。Unloaded → CPUReady → GPUReady と遷移する。
 		// GPUPending は DirectStorage へ送ったが転送の完了を待っていない（BeginTextureGPUAsync → FinishTextureGPU の間）
-		enum class LoadState { Unloaded, CPUReady, GPUPending, GPUReady };
-		LoadState loadState = LoadState::Unloaded;
+		enum class LoadState { kUnloaded, kCPUReady, kGPUPending, kGPUReady };
+		LoadState loadState = LoadState::kUnloaded;
 
 		DirectX::TexMetadata metadata;
 		Microsoft::WRL::ComPtr<ID3D12Resource> resource;
@@ -50,7 +50,7 @@ private:
 	};
 
 	// SRVインデックスの開始番号(0番はImGui)
-	static uint32_t kSRVIndexTop;
+	static uint32_t sSRVIndexTop;
 
 	// テクスチャデータの配列。読み込み済みのテクスチャ枚数のカウントが可能
 	std::unordered_map<std::string, TextureData>textureDatas;

@@ -24,18 +24,18 @@ class JsonValue;
 /// </summary>
 class MechThrusters {
 public:
-	enum class Size { Off, Small, Medium, Large };
+	enum class Size { kOff, kSmall, kMedium, kLarge };
 	// Size の数（Off を含む）
-	static constexpr std::size_t kSizeCount = static_cast<std::size_t>(Size::Large) + 1;
+	static constexpr std::size_t kSizeCount = static_cast<std::size_t>(Size::kLarge) + 1;
 	enum Index { kBackLeft, kBackRight, kCalfLeft, kCalfRight, kCount };
 	using Sizes = std::array<Size, kCount>;
 
 	/// <summary>既定値の組（JSON に無いときに使う）。Catapult＝演出の 10.625 倍の機体、Player＝ゲームの自機（大きさ 1・向きに合わせる）</summary>
-	enum class Preset { Catapult, Player };
+	enum class Preset { kCatapult, kPlayer };
 
 	/// <summary>既定値の組で 4 基の付ける所（ボーン・ずらし・噴く向き）を決める</summary>
 	/// <param name="preset">Catapult＝演出の 10.625 倍の機体、Player＝ゲームの自機（大きさ 1・向きに合わせる）</param>
-	explicit MechThrusters(Preset preset = Preset::Catapult);
+	explicit MechThrusters(Preset preset = Preset::kCatapult);
 	~MechThrusters();
 
 	/// <summary>全部止める（演出の終わり・一人称に切り替えたとき）</summary>

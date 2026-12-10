@@ -114,8 +114,8 @@ protected:
 
 private:
     // 生成/破棄フック（ゲーム側が SetHooks で登録）
-    static LifecycleHook s_onConstructed;
-    static LifecycleHook s_onDestroyed;
+    static LifecycleHook sOnConstructed;
+    static LifecycleHook sOnDestroyed;
 };
 
 } // namespace ArcanaEngine

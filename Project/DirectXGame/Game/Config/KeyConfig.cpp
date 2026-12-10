@@ -36,7 +36,7 @@ namespace {
 	/// <returns>JSON オブジェクト</returns>
 	JsonValue BuildBindingsJson(const InputActionMap& map) {
 		JsonValue bindings = JsonValue::MakeObject();
-		for (int i = 0; i < static_cast<int>(Action::Count); ++i) {
+		for (int i = 0; i < static_cast<int>(Action::kCount); ++i) {
 			Action a = static_cast<Action>(i);
 			const auto& slots = map.GetSlots(i);
 
@@ -62,7 +62,7 @@ namespace {
 		const auto& obj = bindings.AsObject();
 		for (const auto& [name, value] : obj) {
 			Action a = ActionFromName(name);
-			if (a == Action::Count) {
+			if (a == Action::kCount) {
 				continue;
 			}
 			if (!value.IsArray()) {
@@ -107,72 +107,72 @@ const char* KeyConfig::GetDefaultFilePath() { return kDefaultPath; }
 const char* KeyConfig::GetUserFilePath()    { return kUserPath; }
 
 void KeyConfig::ApplyHardcodedDefaults(InputActionMap& map) {
-	map.Resize(static_cast<size_t>(Action::Count));
+	map.Resize(static_cast<size_t>(Action::kCount));
 
 	// ===== ゲームプレイ =====
-	Set(map, Action::Fire,
-		PhysicalBinding::Mouse(MouseCode::Left),
-		PhysicalBinding::Gamepad(GamepadCode::RT));
-	Set(map, Action::PrecisionAim,
-		PhysicalBinding::Mouse(MouseCode::Right),
-		PhysicalBinding::Gamepad(GamepadCode::LT));
-	Set(map, Action::MeleeStrong,
+	Set(map, Action::kFire,
+		PhysicalBinding::Mouse(MouseCode::kLeft),
+		PhysicalBinding::Gamepad(GamepadCode::kRT));
+	Set(map, Action::kPrecisionAim,
+		PhysicalBinding::Mouse(MouseCode::kRight),
+		PhysicalBinding::Gamepad(GamepadCode::kLT));
+	Set(map, Action::kMeleeStrong,
 		PhysicalBinding::Keyboard(DIK_Q),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_Y));
-	Set(map, Action::MeleeWeak,
+	Set(map, Action::kMeleeWeak,
 		PhysicalBinding::Keyboard(DIK_E),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_B));
-	Set(map, Action::Dodge,
+	Set(map, Action::kDodge,
 		PhysicalBinding::Keyboard(DIK_SPACE),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_A));
-	Set(map, Action::Heal,
+	Set(map, Action::kHeal,
 		PhysicalBinding::Keyboard(DIK_R),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_X));
 	// 必殺技は L3（R3 はカメラのロック、LB は盾。2026-11-30 ユーザー）
-	Set(map, Action::Ultimate,
+	Set(map, Action::kUltimate,
 		PhysicalBinding::Keyboard(DIK_F),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_LEFT_THUMB));
-	Set(map, Action::FlightSkill,
+	Set(map, Action::kFlightSkill,
 		PhysicalBinding::Keyboard(DIK_C),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_RIGHT_SHOULDER));
-	Set(map, Action::LockCamButton,
+	Set(map, Action::kLockCamButton,
 		PhysicalBinding::Keyboard(DIK_TAB),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_RIGHT_THUMB));
 	// スタート演出のスキップ（SkipIntro）と同じ LShift だが、スキップは演出の間しか読まないのでぶつからない
-	Set(map, Action::ShieldGuard,
+	Set(map, Action::kShieldGuard,
 		PhysicalBinding::Keyboard(DIK_LSHIFT),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_LEFT_SHOULDER));
-	Set(map, Action::Pause,
+	Set(map, Action::kPause,
 		PhysicalBinding::Keyboard(DIK_ESCAPE),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_START));
-	Set(map, Action::ViewToggle,
+	Set(map, Action::kViewToggle,
 		PhysicalBinding::Keyboard(DIK_V),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_BACK));
 	// 回避（Dodge）と同じキーだが、機体確認の間しか読まないのでぶつからない
-	Set(map, Action::Launch,
+	Set(map, Action::kLaunch,
 		PhysicalBinding::Keyboard(DIK_SPACE),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_A));
-	Set(map, Action::SkipIntro,
+	Set(map, Action::kSkipIntro,
 		PhysicalBinding::Keyboard(DIK_LSHIFT),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_Y));
 
 	// ===== メニュー =====
-	Set(map, Action::MenuConfirm,
+	Set(map, Action::kMenuConfirm,
 		PhysicalBinding::Keyboard(DIK_RETURN),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_A));
-	Set(map, Action::MenuCancel,
+	Set(map, Action::kMenuCancel,
 		PhysicalBinding::Keyboard(DIK_BACK),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_B));
-	Set(map, Action::MenuUp,
+	Set(map, Action::kMenuUp,
 		PhysicalBinding::Keyboard(DIK_UP),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_DPAD_UP));
-	Set(map, Action::MenuDown,
+	Set(map, Action::kMenuDown,
 		PhysicalBinding::Keyboard(DIK_DOWN),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_DPAD_DOWN));
-	Set(map, Action::MenuLeft,
+	Set(map, Action::kMenuLeft,
 		PhysicalBinding::Keyboard(DIK_LEFT),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_DPAD_LEFT));
-	Set(map, Action::MenuRight,
+	Set(map, Action::kMenuRight,
 		PhysicalBinding::Keyboard(DIK_RIGHT),
 		PhysicalBinding::Gamepad(XINPUT_GAMEPAD_DPAD_RIGHT));
 }

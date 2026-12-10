@@ -492,7 +492,7 @@ public:
 	/// <summary>予兆から始める（タイマーと撃った斉射の数を 0 に）</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnEnter(BossStateContext& ctx) override {
-		phase_ = Phase::Telegraph;
+		phase_ = Phase::kTelegraph;
 		timer_ = 0.0f;
 		volleysFired_ = 0;
 		ctx.billboardToPlayer = true;
@@ -505,30 +505,30 @@ public:
 		ctx.billboardToPlayer = true;
 		timer_ += dt;
 
-		if (phase_ == Phase::Telegraph) {
+		if (phase_ == Phase::kTelegraph) {
 			SetBossTelegraphTint(ctx, kBossBarrageTelegraphTint, timer_, telegraphTime_);
 			if (timer_ >= telegraphTime_) {
-				phase_ = Phase::Firing;
+				phase_ = Phase::kFiring;
 				timer_ = GetVolleyInterval(); // 1 斉射目を即発射
 			}
-		} else if (phase_ == Phase::Firing) {
+		} else if (phase_ == Phase::kFiring) {
 			if (timer_ >= GetVolleyInterval()) {
 				timer_ = 0.0f;
 				FireVolley(ctx);
 				if (++volleysFired_ >= GetVolleyCount()) {
-					phase_ = Phase::Recover;
+					phase_ = Phase::kRecover;
 				}
 			}
-		} else if (phase_ == Phase::Recover) {
+		} else if (phase_ == Phase::kRecover) {
 			if (timer_ >= GetRecoverTime()) {
-				phase_ = Phase::Done;
+				phase_ = Phase::kDone;
 			}
 		}
 	}
 
 	/// <summary>攻撃が終わったか</summary>
 	/// <returns>硬直まで終わったら true</returns>
-	bool IsFinished() const override { return phase_ == Phase::Done; }
+	bool IsFinished() const override { return phase_ == Phase::kDone; }
 
 protected:
 	/// <summary>予兆の長さを決めて作る</summary>
@@ -552,9 +552,9 @@ protected:
 	int GetVolleysFired() const { return volleysFired_; }
 
 private:
-	enum class Phase { Telegraph, Firing, Recover, Done };
+	enum class Phase { kTelegraph, kFiring, kRecover, kDone };
 
-	Phase phase_ = Phase::Telegraph;
+	Phase phase_ = Phase::kTelegraph;
 	float timer_ = 0.0f;
 	int volleysFired_ = 0;
 	float telegraphTime_ = 0.0f;

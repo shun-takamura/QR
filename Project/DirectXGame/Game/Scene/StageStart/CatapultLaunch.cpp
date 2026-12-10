@@ -32,28 +32,28 @@ namespace {
 	const char* PhaseName(CatapultLaunch::Phase phase) {
 		// 段階の名前（添字 = Phase の値）
 		static constexpr const char* kPhaseNames[] = { "Idle", "Charging", "Charged", "Launching" };
-		static_assert(std::size(kPhaseNames) == static_cast<std::size_t>(CatapultLaunch::Phase::Launching) + 1, "kPhaseNames が Phase と合っていない");
+		static_assert(std::size(kPhaseNames) == static_cast<std::size_t>(CatapultLaunch::Phase::kLaunching) + 1, "kPhaseNames が Phase と合っていない");
 		return EnumNameTable::ToName(kPhaseNames, phase);
 	}
 }
 
 void CatapultLaunch::Reset() {
-	phase_ = Phase::Idle;
+	phase_ = Phase::kIdle;
 	phaseTime_ = 0.0f;
 	thrust_ = 0.0f;
 	thrustStarted_ = false;
 }
 
 void CatapultLaunch::BeginCharge() {
-	if (phase_ != Phase::Idle) {
+	if (phase_ != Phase::kIdle) {
 		return;
 	}
-	phase_ = Phase::Charging;
+	phase_ = Phase::kCharging;
 	phaseTime_ = 0.0f;
 }
 
 void CatapultLaunch::BeginLaunch() {
-	phase_ = Phase::Launching;
+	phase_ = Phase::kLaunching;
 	phaseTime_ = 0.0f;
 	thrust_ = 1.0f;
 	thrustStarted_ = true;
@@ -63,15 +63,15 @@ void CatapultLaunch::Update(float deltaTime, bool thrustHeld) {
 	time_ += deltaTime;
 	phaseTime_ += deltaTime;
 	switch (phase_) {
-	case Phase::Idle:
+	case Phase::kIdle:
 		break;
-	case Phase::Charging:
+	case Phase::kCharging:
 		if (phaseTime_ >= chargeSeconds_) {
-			phase_ = Phase::Charged;
+			phase_ = Phase::kCharged;
 			phaseTime_ = 0.0f;
 		}
 		break;
-	case Phase::Charged:
+	case Phase::kCharged:
 		// 押している間は上がり、離すと下がる
 		if (thrustHeld) {
 			thrust_ += deltaTime / (std::max)(thrustRiseSeconds_, kMinSeconds);
@@ -81,7 +81,7 @@ void CatapultLaunch::Update(float deltaTime, bool thrustHeld) {
 		}
 		thrust_ = std::clamp(thrust_, 0.0f, 1.0f);
 		break;
-	case Phase::Launching:
+	case Phase::kLaunching:
 		thrust_ = 1.0f;
 		break;
 	}
@@ -98,31 +98,31 @@ float CatapultLaunch::GetRpm() const {
 }
 
 float CatapultLaunch::GetTravel() const {
-	if (phase_ != Phase::Launching) {
+	if (phase_ != Phase::kLaunching) {
 		return 0.0f;
 	}
-	const float T = (std::max)(launchSeconds_, kMinSeconds);
+	const float launchTime = (std::max)(launchSeconds_, kMinSeconds);
 	const float p = (std::max)(launchExponent_, 1.0f);
-	if (phaseTime_ <= T) {
-		return exitTravel_ * std::pow(phaseTime_ / T, p);
+	if (phaseTime_ <= launchTime) {
+		return exitTravel_ * std::pow(phaseTime_ / launchTime, p);
 	}
 	// 射出口を過ぎたら最後の速さのまま
-	return exitTravel_ + GetSpeed() * (phaseTime_ - T);
+	return exitTravel_ + GetSpeed() * (phaseTime_ - launchTime);
 }
 
 float CatapultLaunch::GetSpeed() const {
-	if (phase_ != Phase::Launching) {
+	if (phase_ != Phase::kLaunching) {
 		return 0.0f;
 	}
-	const float T = (std::max)(launchSeconds_, kMinSeconds);
+	const float launchTime = (std::max)(launchSeconds_, kMinSeconds);
 	const float p = (std::max)(launchExponent_, 1.0f);
-	const float t = (std::min)(phaseTime_, T);
-	return exitTravel_ * p * std::pow(t / T, p - 1.0f) / T;
+	const float t = (std::min)(phaseTime_, launchTime);
+	return exitTravel_ * p * std::pow(t / launchTime, p - 1.0f) / launchTime;
 }
 
 float CatapultLaunch::GetMaxSpeed() const {
-	const float T = (std::max)(launchSeconds_, kMinSeconds);
-	return exitTravel_ * (std::max)(launchExponent_, 1.0f) / T;
+	const float launchTime = (std::max)(launchSeconds_, kMinSeconds);
+	return exitTravel_ * (std::max)(launchExponent_, 1.0f) / launchTime;
 }
 
 void CatapultLaunch::LoadTuning(const JsonValue& node) {

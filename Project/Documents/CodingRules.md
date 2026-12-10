@@ -17,6 +17,7 @@
 5. [new/delete 禁止](#5-newdelete-禁止)
 6. [マジックナンバー撲滅](#6-マジックナンバー撲滅)
 7. [エンジンnamespace](#7-エンジンnamespace)
+8. [命名規則](#8-命名規則)
 
 ---
 
@@ -533,3 +534,83 @@
 - **HLSL**（`Resources/Shaders/`）。
 - **マクロだけのヘッダー**（`PepperMacros.h`。中の名前だけ `::ArcanaEngine::` から書く）。
 - **ImGui の `ImGui::` 名前空間**と、Windows・DirectX の型。
+
+---
+
+## 8. 命名規則
+
+### 決まり
+
+学校の資料「教材テキスト用C++命名規則」に合わせる。
+
+| 種類 | 書き方 | 例 |
+|---|---|---|
+| ファイル名・フォルダ名 | CamelCase（.h と .cpp は同じ名前） | `LikeThis.h` / `LikeThis.cpp` |
+| クラス・構造体・enum | CamelCase（enum は `enum class` を使う） | `class LikeThis` |
+| 関数 | CamelCase | `void LikeThis();` |
+| クラスのメンバ変数 | lowerCamel + `_` | `int32_t likeThis_;` |
+| 構造体のメンバ変数・引数・ローカル変数 | lowerCamel（`_` は付けない） | `int32_t likeThis;` |
+| static 変数（関数の中・クラスの static メンバ） | `s` + CamelCase | `static int32_t sLikeThis;` |
+| グローバル変数（無名名前空間の変数も） | `g` + CamelCase（なるべく使わない） | `int32_t gLikeThis;` |
+| 定数・列挙子 | `k` + CamelCase | `constexpr int32_t kLikeThis = 10;`・`enum class Sample { kLikeThis };` |
+| namespace | CamelCase（このプロジェクトの例外。下を見る） | `namespace ArcanaEngine {}` |
+
+- **「クラス」か「構造体」かは `class` / `struct` のキーワードで決める。** `class` で書いた物のメンバは、public でも `_` を付ける（`PostEffect` の `bloom_`、`CameraRotKey` の `t_`）。`struct` のメンバには付けない。
+- **定数とは、値が変わらない物。** `constexpr` と、`static const` の物は `k` にする。`const char* kName`（指す先が const の文字列の表）も定数として `k` にする。
+  - 実行中に計算した値を入れて変えないだけの `const` のローカル変数（`const float t = ...;`）は、ふつうのローカル変数として lowerCamel にする。
+  - 変えられる static は、定数のように使っていても `s` にする（`static InputActionMap sNoInput;`）。
+- **略語は大文字のかたまりのまま 1 語として扱う。** `GPUParticleManager`・`SRVManager`・`DDSHeader`・`QRCodeReader`・`HP`、`kFourCCDXT1`、`sGPUParticleManager`、`outGPUMaterial`。`Gpu` のように頭だけ大文字にはしない。
+- **名前に `_` を入れない**（クラスのメンバの末尾の `_` だけ）。snake_case（`tex_left`）・`m_`・`s_`・`g_`・先頭の `_`（`_padding`）・定数の途中の `_`（`kFourCC_DXT1`）は使わない。
+- **1 文字の大文字や数式の記号をローカル変数にしない。** `T`・`N`・`B`・`R` は、`tangentDir`・`normalDir`・`binormalDir`・`rotAB` のように意味の分かる lowerCamel にする。ラムダを入れる変数も lowerCamel（`at`・`finishModel`）。
+- **マクロは資料に無いので、UPPER_SNAKE_CASE にする**（`PEPPER_SCOPE`・`LOAD_PHASE`・`DIRECTINPUT_VERSION`）。ほかの名前とぶつからないようにするため。
+- **namespace は資料と違い、PascalCase のままにする（このプロジェクトの例外）。** `ArcanaEngine`・`Easing`・`JsonTuning`・`CollisionGeometry` など。Windows・DirectX（`Microsoft::WRL`・`DirectX`）・Unreal Engine の書き方に合わせた。提出して直すように言われたら、資料どおり camelCase（`arcanaEngine`）に直す（第7章も一緒に直す）。
+- **名前を変えても、文字列は変えない。** JSON のキー・`EnumNameTable` の名前の表・ImGui のラベル・エフェクト名・プレハブ名は、コードの識別子とは別の物としてそのまま残す（変えるとデータが読めなくなる）。
+
+### なぜ
+
+- 名前の形を見ただけで、それが何か（型・関数・メンバ・ローカル・static・定数）が分かる。`kIdle` なら列挙子か定数、`sInstance` なら関数を抜けても残る static、`bloom_` ならクラスの持ち物。
+- 書き方が人によって違うと、読む人が名前ごとに「これは何か」を調べ直す手間がかかる。実際に、列挙子は 747 個のうち 227 個だけに `k` が付いていて、同じファイルの中でも `kIdle` と `Idle` が混ざっていた。
+- `_` の付け方がそろっていれば、メンバへの代入とローカル変数への代入を取り違えない。
+
+### やり方
+
+1. **探す**
+   - 列挙子：`enum` の `{ }` の中で `k` で始まらない物。
+   - static・グローバル：関数の中の `static`（`static const` を除く）、クラスの `static` メンバ、無名名前空間・ファイルの頭の変数。
+   - メンバ：`class` の中で `_` で終わらない変数、`struct` の中で `_` の付いた変数・大文字で始まる変数（`WVP`）。
+   - snake_case：`[a-z]+_[a-z]` の形の識別子（`static_cast`・`push_back` のような標準ライブラリと、`sprintf_s` のような C の関数は除く）。
+   - `externals/` と、提出用に書き出した写し（`tools/PortfolioPipeline/Generated/`）は見ない。
+2. **置き換える範囲を決める（別の名前を巻き込まない）**
+   - スコープ付き enum の列挙子：`Enum::Idle` のように enum の名前が付いた所だけ置き換える。`Left`・`Player`・`Object3D` のように、クラス名やほかの変数と同じ名前があるため。`using B = MouseInput::Button;` のような別名の所も忘れない。
+   - スコープの無い enum（`Frustum::PlaneIndex`・名前空間の中の名前の無い enum）は、クラスの中で修飾なしで使われているので、ファイルを見て手で直す。
+   - 関数の中の static・ローカル変数：宣言のある `{ }` の中だけで置き換える（`instance`・`sel`・`T` は、ほかの関数にも同じ名前がある）。
+   - メンバ：宣言のあるクラスのファイルと、`.` / `->` で使っているファイルだけで置き換える。`t`・`rotate` のようにどこにでもある名前は、使っている所の型を確かめる。
+3. **新しい名前がぶつからないか確かめる**
+   - 同じ範囲に、新しい名前と同じ物が無いこと（`T` → `t` にすると、すでにある `t` とぶつかった。`launchTime` にした）。
+   - Windows のマクロ（`min`・`max`・`small`・`near`・`far`）と同じ名前にしない。`kNear` のように `k` が付けばぶつからない。
+4. **書き換える**
+   - Python で、単語の境目（`\b`）で置き換える。文字列の中は触らない（コメントの中の名前は合わせて直してよい）。
+   - 改行（CRLF/LF）と BOM を元のまま残す（Git Bash の `sed -i` は使わない）。
+5. **確かめる**
+   - 探す時のスクリプトをもう一度流し、外れが 0 になったこと。
+   - Visual Studio でビルドする。
+
+### このプロジェクトでの例
+
+- **列挙子**：すべての enum（154 個・747 個）に `k`。`Phase::kIdle`・`EntityTag::kNone`・`TimeGroup::kWorld`・`Frustum::kNear`・`EffectMeshType::kBox`。ついでに、つづり違いの `kBlendModeMultily` を `kBlendModeMultiply` に直した（`Object3DManager`・`SpriteManager`）。
+- **static**：シングルトンの `GetInstance` の `sInstance`（34 か所）、`Game::sPostEffect`・`sGPUParticleManager`、`CollisionSystem`・`ImGuiManager` の `sHostHooks`、`IImGuiEditable::sOnConstructed`・`sOnDestroyed`、`TextureManager::sSRVIndexTop`、ImGui の入力バッファ（`sNameBuf` など）。
+- **グローバル**：`gStore`（`Gameplay.cpp`）・`gColliders`（`CollisionSystem.cpp`）・`gDumpDir`・`gProvider`・`gGrids`、ファイル単位の UI の配置（`ResultScene.cpp` の `gResultLayout`、`LoadoutScreen.cpp` の `gLoadoutLayout`、`CockpitConsole.cpp` の `gConsoleLayout`、`LaunchControlBoard.cpp` の `gLaunchBoardLayout`）。
+- **定数**：`PhysicalBinding.h` の `GamepadCode::kLT`・`MouseCode::kLeft`、`DDSHeader.h` の `kFourCCDXT1`・`kDDPFFourCC`・`kDDSCaps2Cubemap`、関数の中の `static const` の `kDefaults`（`Prefab.h`）・`kRules`（`EnemyCommandFactory.cpp`）・`kPath`（`PathManager.cpp`）。
+- **構造体のメンバ**：GPU に送る構造体の `wvp`・`world`・`worldInverseTranspose`（`TransformationMatrix.h` など。HLSL 側はレジスタで結び付くので名前は合わせなくてよい）、`padding`、`AssetLocator` の `PackEntry` の `nameHash`・`payloadOffset`、`AnimatedMeshCache.cpp` の `SkelJoint` の `parentIndex`・`bindRotation`。
+- **クラスのメンバ**：`PostEffect` のフィルタ（`bloom_`・`monochrome_` など 19 個）、`CameraRotKey` の `t_`・`rotate_`・`easeToNext_`、`TitleDemoMovie` の `idleSeconds_` など、`SpriteInstance::transform_`、`LoadoutAttachments::PreviewHost` の `anchor_`・`aim_`・`gameSession_`。
+- **ローカル・引数**：`SpriteInstance.cpp` の `texLeft` など、`SRVManager` の `mipLevels`・`rootParameterIndex`・`cpuHandle`、`Material.h` の `outGPUMaterial`・`outData`、`RailCameraController.cpp` の `keyA`・`keyB`、`CollisionGeometry.cpp` の `rotAB`・`absRotAB`。
+- **型名**：`VertexData_Skybox` → `SkyboxVertexData`（ファイル名と同じに）。
+
+### 対象外
+
+- **`DemoScene`**（消さない・触らない約束のシーン）の中だけの名前。enum の名前を変えた時のように、ビルドを通すのに要る所だけ直す。
+- **外部の API・ライブラリの名前**：Windows・DirectX の構造体のメンバ（`desc.MipLevels`）、標準ライブラリ、`externals/` の中、C の関数（`sprintf_s`・`quirc_decode`）。
+- **`main.cpp` の `WinMain`**（Windows が決めた名前）と、HLSL（`Resources/Shaders/`）。
+- **マクロ**（上のとおり UPPER_SNAKE_CASE）と、`[[maybe_unused]]` のような属性。
+- **文字列**：JSON のキー・名前の表・ImGui のラベル（`"t"`・`"rotate"`・`"idleSeconds"` などは、メンバの名前を変えてもそのまま）。
+- **資料の後半「軽めのコーディングガイドライン」**（class に public なメンバ変数を作らない・構造体にメンバ関数を作らない・`int` ではなく `int32_t`）。命名ではないので、この章では扱わない。

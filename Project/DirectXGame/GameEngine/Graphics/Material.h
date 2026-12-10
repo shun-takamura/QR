@@ -298,12 +298,12 @@ inline constexpr float kMatFileDefaultWetness = 0.45f;             // 濡れた�
 /// 古い版に無い値は既定値で補う
 /// </summary>
 /// <param name="matPath">.mat ファイルのパス（AssetLocator で開く）</param>
-/// <param name="out_data">テクスチャ類のパスを書き込む先</param>
-/// <param name="out_gpu_material">nullptr でなければ GPU 用パラメータも上書きする</param>
+/// <param name="outData">テクスチャ類のパスを書き込む先</param>
+/// <param name="outGPUMaterial">nullptr でなければ GPU 用パラメータも上書きする</param>
 /// <returns>成功時 true。開けない・マジックが違う・版が 1〜5 でなければ false</returns>
 inline bool LoadMatFile(const std::string& matPath,
-                        MaterialData& out_data,
-                        Material* out_gpu_material = nullptr)
+                        MaterialData& outData,
+                        Material* outGPUMaterial = nullptr)
 {
 	auto h = AssetLocator::GetInstance()->Open(matPath);
 	if (!h.IsValid()) {
@@ -324,7 +324,7 @@ inline bool LoadMatFile(const std::string& matPath,
 
 	char baseColorPath[kMatFilePathLength]{};
 	h.Read(baseColorPath, kMatFilePathLength);
-	out_data.textureFilePath = std::string(baseColorPath);
+	outData.textureFilePath = std::string(baseColorPath);
 
 	float color[4]{};
 	int32_t enableLighting = 0;
@@ -351,7 +351,7 @@ inline bool LoadMatFile(const std::string& matPath,
 	if (version >= kMatFileVersionNormalMap) {
 		char normalMapPath[kMatFilePathLength]{};
 		h.Read(normalMapPath, kMatFilePathLength);
-		out_data.normalMapFilePath = std::string(normalMapPath);
+		outData.normalMapFilePath = std::string(normalMapPath);
 	}
 
 	// v4 で追加された視差（ハイトマップと深さ）
@@ -359,7 +359,7 @@ inline bool LoadMatFile(const std::string& matPath,
 	if (version >= kMatFileVersionParallax) {
 		char heightMapPath[kMatFilePathLength]{};
 		h.Read(heightMapPath, kMatFilePathLength);
-		out_data.heightMapFilePath = std::string(heightMapPath);
+		outData.heightMapFilePath = std::string(heightMapPath);
 		h.Read(&parallaxDepth, kMatFileFieldSize);
 	}
 
@@ -372,29 +372,29 @@ inline bool LoadMatFile(const std::string& matPath,
 		char normalArrayPath[kMatFilePathLength]{};
 		h.Read(colorArrayPath, kMatFilePathLength);
 		h.Read(normalArrayPath, kMatFilePathLength);
-		out_data.terrainColorArrayPath = std::string(colorArrayPath);
-		out_data.terrainNormalArrayPath = std::string(normalArrayPath);
+		outData.terrainColorArrayPath = std::string(colorArrayPath);
+		outData.terrainNormalArrayPath = std::string(normalArrayPath);
 		h.Read(terrainTile, sizeof(terrainTile));
 		h.Read(terrainRoughness, sizeof(terrainRoughness));
 		h.Read(terrainExtra, sizeof(terrainExtra));
 	}
 
-	if (out_gpu_material) {
-		out_gpu_material->color = Vector4(color[0], color[1], color[2], color[3]);
-		out_gpu_material->enableLighting = enableLighting;
-		out_gpu_material->shininess = shininess;
-		out_gpu_material->environmentCoefficient = envCoeff;
-		out_gpu_material->useEnvironmentMap = useEnvMap;
-		out_gpu_material->metallic = metallic;
-		out_gpu_material->roughness = roughness;
-		out_gpu_material->shadingModel = shadingModel;
-		out_gpu_material->useNormalMap = out_data.normalMapFilePath.empty() ? 0 : 1;
+	if (outGPUMaterial) {
+		outGPUMaterial->color = Vector4(color[0], color[1], color[2], color[3]);
+		outGPUMaterial->enableLighting = enableLighting;
+		outGPUMaterial->shininess = shininess;
+		outGPUMaterial->environmentCoefficient = envCoeff;
+		outGPUMaterial->useEnvironmentMap = useEnvMap;
+		outGPUMaterial->metallic = metallic;
+		outGPUMaterial->roughness = roughness;
+		outGPUMaterial->shadingModel = shadingModel;
+		outGPUMaterial->useNormalMap = outData.normalMapFilePath.empty() ? 0 : 1;
 		// ハイトマップの読み込みに失敗したら呼び出し側で 0 に戻す
-		out_gpu_material->useParallax = out_data.heightMapFilePath.empty() ? 0 : 1;
-		out_gpu_material->parallaxDepth = parallaxDepth;
-		out_gpu_material->terrainTile = Vector4(terrainTile[0], terrainTile[1], terrainTile[2], terrainExtra[0]);
-		out_gpu_material->terrainRoughness = Vector4(terrainRoughness[0], terrainRoughness[1], terrainRoughness[2], terrainExtra[1]);
-		out_gpu_material->terrainParams = Vector4(terrainExtra[2], terrainExtra[3], 0.0f, 0.0f);
+		outGPUMaterial->useParallax = outData.heightMapFilePath.empty() ? 0 : 1;
+		outGPUMaterial->parallaxDepth = parallaxDepth;
+		outGPUMaterial->terrainTile = Vector4(terrainTile[0], terrainTile[1], terrainTile[2], terrainExtra[0]);
+		outGPUMaterial->terrainRoughness = Vector4(terrainRoughness[0], terrainRoughness[1], terrainRoughness[2], terrainExtra[1]);
+		outGPUMaterial->terrainParams = Vector4(terrainExtra[2], terrainExtra[3], 0.0f, 0.0f);
 	}
 	return true;
 }

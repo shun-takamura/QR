@@ -322,7 +322,7 @@ float Scene::GetScaledDeltaTime() const
 	if (!dxCore_) {
 		return 0.0f;
 	}
-	return dxCore_->GetScaledDeltaTime() * timeScales_[static_cast<int>(TimeGroup::World)] * GetHitStopFactor(TimeGroup::World);
+	return dxCore_->GetScaledDeltaTime() * timeScales_[static_cast<int>(TimeGroup::kWorld)] * GetHitStopFactor(TimeGroup::kWorld);
 }
 
 float Scene::GetScaledDeltaTime(TimeGroup g) const
@@ -331,7 +331,7 @@ float Scene::GetScaledDeltaTime(TimeGroup g) const
 		return 0.0f;
 	}
 	int i = static_cast<int>(g);
-	if (i < 0 || i >= static_cast<int>(TimeGroup::Count)) {
+	if (i < 0 || i >= static_cast<int>(TimeGroup::kCount)) {
 		return dxCore_->GetScaledDeltaTime();
 	}
 	return dxCore_->GetScaledDeltaTime() * timeScales_[i] * GetHitStopFactor(g);
@@ -340,7 +340,7 @@ float Scene::GetScaledDeltaTime(TimeGroup g) const
 void Scene::RequestHitStop(TimeGroup g, float duration, float scale)
 {
 	const int i = static_cast<int>(g);
-	if (i < 0 || i >= static_cast<int>(TimeGroup::Count) || duration <= 0.0f) {
+	if (i < 0 || i >= static_cast<int>(TimeGroup::kCount) || duration <= 0.0f) {
 		return;
 	}
 	const float clamped = (scale < 0.0f) ? 0.0f : scale;
@@ -358,7 +358,7 @@ void Scene::UpdateHitStop()
 {
 	// 止めている長さは実時間で数える（止めた時間そのもので数えると解けない）
 	const float realDt = dxCore_ ? dxCore_->GetScaledDeltaTime() : 0.0f;
-	for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+	for (int i = 0; i < static_cast<int>(TimeGroup::kCount); ++i) {
 		if (hitStopTimers_[i] <= 0.0f) {
 			continue;
 		}
@@ -372,7 +372,7 @@ void Scene::UpdateHitStop()
 
 void Scene::ClearHitStop()
 {
-	for (int i = 0; i < static_cast<int>(TimeGroup::Count); ++i) {
+	for (int i = 0; i < static_cast<int>(TimeGroup::kCount); ++i) {
 		hitStopTimers_[i] = 0.0f;
 		hitStopScales_[i] = 1.0f;
 	}
@@ -381,7 +381,7 @@ void Scene::ClearHitStop()
 float Scene::GetHitStopFactor(TimeGroup g) const
 {
 	const int i = static_cast<int>(g);
-	if (i < 0 || i >= static_cast<int>(TimeGroup::Count) || hitStopTimers_[i] <= 0.0f) {
+	if (i < 0 || i >= static_cast<int>(TimeGroup::kCount) || hitStopTimers_[i] <= 0.0f) {
 		return 1.0f;
 	}
 	return hitStopScales_[i];
@@ -652,7 +652,7 @@ void Scene::UpdateDynamicAnimated(float deltaTime) {
 	for (auto& a : dynamicAnimated_) {
 		// World 以外の時間を指定した物（自機＝Player など）はその時間で進める（ワールドが止まっても動く）
 		const TimeGroup g = a->GetTimeGroup();
-		a->Update(g == TimeGroup::World ? deltaTime : GetScaledDeltaTime(g));
+		a->Update(g == TimeGroup::kWorld ? deltaTime : GetScaledDeltaTime(g));
 	}
 }
 

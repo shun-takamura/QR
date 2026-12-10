@@ -44,8 +44,8 @@ namespace {
 }
 
 PrimitivePipeline* PrimitivePipeline::GetInstance() {
-    static PrimitivePipeline instance;
-    return &instance;
+    static PrimitivePipeline sInstance;
+    return &sInstance;
 }
 
 void PrimitivePipeline::Initialize(DirectXCore* dxCore, SRVManager* srvManager) {
@@ -64,9 +64,9 @@ void PrimitivePipeline::Initialize(DirectXCore* dxCore, SRVManager* srvManager) 
     }
     // 切断（割る）の印付けと切り口：ブレンドなし・カリングなし（ステンシルの印は面の枚数で決まる）
     CreateGraphicsPipelineState(kBlendModeNone, false, false,
-        L"Resources/Shaders/Primitive/PrimitiveSliceMark.PS.hlsl", &sliceMarkPipelineState_, SlicePass::Mark);
+        L"Resources/Shaders/Primitive/PrimitiveSliceMark.PS.hlsl", &sliceMarkPipelineState_, SlicePass::kMark);
     CreateGraphicsPipelineState(kBlendModeNone, true, false,
-        L"Resources/Shaders/Primitive/PrimitiveSliceCap.PS.hlsl", &sliceCapPipelineState_, SlicePass::Cap);
+        L"Resources/Shaders/Primitive/PrimitiveSliceCap.PS.hlsl", &sliceCapPipelineState_, SlicePass::kCap);
 
     CreateIdPassObjects();
     CreateDistortionPassObjects();
@@ -232,10 +232,10 @@ void PrimitivePipeline::CreateGraphicsPipelineState(BlendMode blendMode, bool de
     }
     depthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
     // 切断（割る）の印付け・切り口はステンシルを使う。印付けは色も書かない
-    if (slicePass == SlicePass::Mark) {
+    if (slicePass == SlicePass::kMark) {
         SetSliceMarkDepthStencil(depthStencil);
         blend.RenderTarget[0].RenderTargetWriteMask = 0;
-    } else if (slicePass == SlicePass::Cap) {
+    } else if (slicePass == SlicePass::kCap) {
         SetSliceCapDepthStencil(depthStencil, depthWrite);
     }
 

@@ -88,7 +88,7 @@ namespace {
 			return;
 		}
 		const EntityTag tag = Gameplay::Of(e).GetTag();
-		if (tag != EntityTag::Enemy && tag != EntityTag::Boss) {
+		if (tag != EntityTag::kEnemy && tag != EntityTag::kBoss) {
 			return;
 		}
 		HP& hp = Gameplay::Of(e).GetHP();
@@ -96,7 +96,7 @@ namespace {
 			return;
 		}
 		hp.maxHP = DifficultyProfile::ScaleInt(hp.maxHP,
-			tag == EntityTag::Boss ? difficulty.GetBossHpScale() : difficulty.GetEnemyHpScale());
+			tag == EntityTag::kBoss ? difficulty.GetBossHpScale() : difficulty.GetEnemyHpScale());
 		hp.currentHP = hp.maxHP;
 	}
 
@@ -330,7 +330,7 @@ IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, cons
 	PEPPER_SCOPE("GameScene::InstantiatePrefab");
 	const PrefabDef* def = PrefabManager::GetInstance()->Find(prefabName);
 	if (!def) {
-		LogBuffer::GetInstance()->Add("Prefab not found: " + prefabName, LogBuffer::Level::Warning);
+		LogBuffer::GetInstance()->Add("Prefab not found: " + prefabName, LogBuffer::Level::kWarning);
 		return nullptr;
 	}
 
@@ -353,7 +353,7 @@ IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, cons
 		return back;
 	};
 
-	if (def->kind == PrefabKind::Primitive) {
+	if (def->kind == PrefabKind::kPrimitive) {
 		PrimitiveInstance::PrimitiveType primitiveType{};
 		if (!PrimitiveInstance::PrimitiveTypeFromInt(def->primitiveParams.primitiveType, primitiveType)) {
 			return nullptr;
@@ -376,7 +376,7 @@ IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, cons
 		// 定数バッファを今の位置で確定させる（次の Update まで原点に描かれないように）
 		back->Update();
 		return back;
-	} else if (def->kind == PrefabKind::Animated || def->isAnimated) {
+	} else if (def->kind == PrefabKind::kAnimated || def->isAnimated) {
 		AnimatedObject3DInstance* back = nullptr;
 		{ PEPPER_SCOPE("InstantiatePrefab::AddAnimated"); back = AddDynamicAnimated(def->modelDir, def->modelFile, worldPos); }
 		if (!back) {
@@ -405,7 +405,7 @@ IImGuiEditable* GameScene::SpawnEnemyOnSpline(const std::string& prefabName,
 	if (!spline || spline->GetPointCount() < kMinSplinePointCount) {
 		LogBuffer::GetInstance()->Add(
 			std::string("SpawnEnemyOnSpline: invalid spline for ") + prefabName,
-			LogBuffer::Level::Warning);
+			LogBuffer::Level::kWarning);
 		return nullptr;
 	}
 
@@ -416,7 +416,7 @@ IImGuiEditable* GameScene::SpawnEnemyOnSpline(const std::string& prefabName,
 	if (!spawned) {
 		LogBuffer::GetInstance()->Add(
 			std::string("SpawnEnemyOnSpline: prefab not found or not instantiable: ") + prefabName,
-			LogBuffer::Level::Warning);
+			LogBuffer::Level::kWarning);
 		return nullptr;
 	}
 	ApplyDifficultyHp(spawned, *GetGameSession()->GetDifficultyProfile());
@@ -610,7 +610,7 @@ Vector3 GameScene::GetShotAimPoint(IImGuiEditable* target) {
 	if (!tp) {
 		return { 0.0f, 0.0f, 0.0f };
 	}
-	if (Gameplay::Of(target).GetTag() != EntityTag::Player) {
+	if (Gameplay::Of(target).GetTag() != EntityTag::kPlayer) {
 		return *tp;
 	}
 	// シーンが判定の姿勢を決めていればその中心（当たり判定と同じ点を狙う）
@@ -662,7 +662,7 @@ void GameScene::SpawnEnemyBullet(const Vector3& pos, const Vector3& direction,
 	if (!spawned) {
 		LogBuffer::GetInstance()->Add(
 			std::string("SpawnEnemyBullet: prefab not spawned as primitive: ") + prefabName,
-			LogBuffer::Level::Warning);
+			LogBuffer::Level::kWarning);
 		return;
 	}
 
@@ -671,7 +671,7 @@ void GameScene::SpawnEnemyBullet(const Vector3& pos, const Vector3& direction,
 		if (!other) {
 			return;
 		}
-		if (Gameplay::Of(other).GetTag() != EntityTag::Player) {
+		if (Gameplay::Of(other).GetTag() != EntityTag::kPlayer) {
 			return;
 		}
 		if (BulletRuntime* b = FindBullet(spawned)) {
@@ -775,7 +775,7 @@ void GameScene::ForEachEnemyBullet(const std::function<void(PrimitiveInstance* b
 		if (!prim || b.remainingLifetime < 0.0f) {
 			continue;
 		}
-		if (Gameplay::Of(prim).GetTag() != EntityTag::EnemyAttack) {
+		if (Gameplay::Of(prim).GetTag() != EntityTag::kEnemyAttack) {
 			continue;
 		}
 		fn(prim);
@@ -801,7 +801,7 @@ void GameScene::KillBullet(const IImGuiEditable* bullet) {
 
 void GameScene::KillAllEnemyBullets() {
 	for (auto& [prim, b] : bullets_) {
-		if (prim && Gameplay::Of(prim).GetTag() == EntityTag::EnemyAttack) {
+		if (prim && Gameplay::Of(prim).GetTag() == EntityTag::kEnemyAttack) {
 			b.remainingLifetime = -1.0f;
 		}
 	}
@@ -882,7 +882,7 @@ void GameScene::ApplyEnemyRepulsion(IImGuiEditable* self) {
 			return;
 		}
 		const EntityTag tag = Gameplay::Of(other).GetTag();
-		if (tag != EntityTag::Enemy) {
+		if (tag != EntityTag::kEnemy) {
 			return;
 		}
 		Vector3* op = other->GetEditableTranslate();
@@ -1008,7 +1008,7 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 		// プレハブが Primitive 種別でなかった、または見つからなかった
 		LogBuffer::GetInstance()->Add(
 			std::string("SpawnPlayerBullet: prefab not spawned as primitive: ") + prefabName,
-			LogBuffer::Level::Warning);
+			LogBuffer::Level::kWarning);
 		return;
 	}
 
@@ -1068,7 +1068,7 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 				return;
 			}
 			const EntityTag tag = Gameplay::Of(other).GetTag();
-			if (tag != EntityTag::Enemy && tag != EntityTag::Boss && tag != EntityTag::EnemyGuard) {
+			if (tag != EntityTag::kEnemy && tag != EntityTag::kBoss && tag != EntityTag::kEnemyGuard) {
 				return;
 			}
 			BulletRuntime* b = FindBullet(spawned);
@@ -1083,9 +1083,9 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 
 			// 外殻（Rusher の頭骨）と、外殻に守られているコア：貫通しない弾は弾かれて消える（ダメージなし。27 番 §5）。
 			// 貫通弾は外殻を素通りしてコアへ入る（コアの装甲も無視する）
-			if (tag == EntityTag::EnemyGuard || Gameplay::Of(other).GetRigState().armored) {
+			if (tag == EntityTag::kEnemyGuard || Gameplay::Of(other).GetRigState().armored) {
 				if (b->penetrate) {
-					if (tag == EntityTag::EnemyGuard) {
+					if (tag == EntityTag::kEnemyGuard) {
 						// CreateBall の球は貫通弾も効かない：素通りさせ、効かない火花だけ 1 発に 1 回出す（27 番 §6）
 						if (IsEnemyBallEntity(other) && b->hitCooldowns.emplace(other, 0.0f).second) {
 							PlayGuardEffect(other, hitPos);
@@ -1198,7 +1198,7 @@ void GameScene::SpawnPlayerMelee(IImGuiEditable* owner,
 	if (!spawned) {
 		LogBuffer::GetInstance()->Add(
 			std::string("SpawnPlayerMelee: prefab not spawned as primitive: ") + prefabName,
-			LogBuffer::Level::Warning);
+			LogBuffer::Level::kWarning);
 		return;
 	}
 
@@ -1245,7 +1245,7 @@ void GameScene::SpawnPlayerMelee(IImGuiEditable* owner,
 			return;
 		}
 		const EntityTag tag = Gameplay::Of(other).GetTag();
-		if (tag != EntityTag::Enemy && tag != EntityTag::Boss && tag != EntityTag::EnemyGuard) {
+		if (tag != EntityTag::kEnemy && tag != EntityTag::kBoss && tag != EntityTag::kEnemyGuard) {
 			return;
 		}
 
@@ -1254,7 +1254,7 @@ void GameScene::SpawnPlayerMelee(IImGuiEditable* owner,
 				continue;
 			}
 			// 外殻だけに当たった：弾かれた火花だけ出す（1 回の判定で 1 回）。コアまで届けばコアの判定でダメージが入る（27 番 §5）
-			if (tag == EntityTag::EnemyGuard) {
+			if (tag == EntityTag::kEnemyGuard) {
 				// CreateBall の球は近接で打ち返す（EnemyBallPart が処理する）ので、弾かれた火花は出さない
 				if (IsEnemyBallEntity(other)) {
 					break;
@@ -1329,11 +1329,11 @@ void GameScene::SpawnPlayerMelee(IImGuiEditable* owner,
 		mr.bladeReachRail = melee.meleeBladeReachRail;
 		mr.bladeReachBoss = melee.meleeBladeReachBoss;
 		Collider& bc = Gameplay::Of(spawned).GetCollider();
-		bc.shape = ColliderShape::Capsule;
+		bc.shape = ColliderShape::kCapsule;
 		bc.offset = { 0.0f, 0.0f, 0.0f };
 		bc.capsuleRadius = melee.meleeBladeRadius;
 		if (!FitMeleeToBlade(mr)) {
-			bc.shape = ColliderShape::Sphere;
+			bc.shape = ColliderShape::kSphere;
 			mr.followBlade = false;
 		}
 	}
@@ -1381,7 +1381,7 @@ void GameScene::PlayHitEffects(IImGuiEditable* attacker, IImGuiEditable* target,
 	// 被弾側プレハブの被弾エフェクト（"hurt" スロット）
 	if (target && playTargetHurt) {
 		const EntityTag targetTag = Gameplay::Of(target).GetTag();
-		if (targetTag == EntityTag::Enemy || targetTag == EntityTag::Boss) {
+		if (targetTag == EntityTag::kEnemy || targetTag == EntityTag::kBoss) {
 			SoundManager::GetInstance()->Play2DSound("se_hit");
 		}
 		const std::string hurt = Gameplay::Of(target).FindEffect("hurt");
@@ -1420,7 +1420,7 @@ void GameScene::SweepDeadEntities() {
 		if (!e) {
 			return;
 		}
-		if (Gameplay::Of(e).GetTag() == EntityTag::Player) {
+		if (Gameplay::Of(e).GetTag() == EntityTag::kPlayer) {
 			return;
 		}
 		if (Gameplay::Of(e).GetHP().IsDead()) {
@@ -1435,7 +1435,7 @@ void GameScene::SweepDeadEntities() {
 	// 安全にクリアしてくれるので、こちらを経由して破棄する。
 	for (IImGuiEditable* e : dead) {
 		const EntityTag deadTag = Gameplay::Of(e).GetTag();
-		if (deadTag == EntityTag::Enemy || deadTag == EntityTag::Boss) {
+		if (deadTag == EntityTag::kEnemy || deadTag == EntityTag::kBoss) {
 			SoundManager::GetInstance()->Play2DSound("se_explode");
 		}
 		// 死亡エフェクト（"death" スロット）を破棄直前の位置で再生
@@ -1469,7 +1469,7 @@ float GameScene::FindFirstEnemyHitOnSegment(const Vector3& from, const Vector3& 
 			return;
 		}
 		const EntityTag tag = Gameplay::Of(e).GetTag();
-		if (tag != EntityTag::Enemy && tag != EntityTag::Boss) {
+		if (tag != EntityTag::kEnemy && tag != EntityTag::kBoss) {
 			return;
 		}
 		const Collider& col = Gameplay::Of(e).GetCollider();
@@ -1478,7 +1478,7 @@ float GameScene::FindFirstEnemyHitOnSegment(const Vector3& from, const Vector3& 
 		}
 
 		// カプセル（谷の障害物の岩・梁）：弾の移動線分と芯の線分が最も近づく点で止める
-		if (col.shape == ColliderShape::Capsule) {
+		if (col.shape == ColliderShape::kCapsule) {
 			CollisionGeometry::WorldData w;
 			if (!CollisionGeometry::TryGetWorldData(e, col, w)) {
 				return;
@@ -1497,7 +1497,7 @@ float GameScene::FindFirstEnemyHitOnSegment(const Vector3& from, const Vector3& 
 			bestStop = s;
 			return;
 		}
-		if (col.shape != ColliderShape::Sphere) {
+		if (col.shape != ColliderShape::kSphere) {
 			return;
 		}
 
@@ -1544,7 +1544,7 @@ void GameScene::CollectEnemiesOnSegment(const Vector3& from, const Vector3& to, 
 			return;
 		}
 		const EntityTag tag = Gameplay::Of(e).GetTag();
-		if (tag != EntityTag::Enemy && tag != EntityTag::Boss) {
+		if (tag != EntityTag::kEnemy && tag != EntityTag::kBoss) {
 			return;
 		}
 		const Collider& col = Gameplay::Of(e).GetCollider();
@@ -1556,7 +1556,7 @@ void GameScene::CollectEnemiesOnSegment(const Vector3& from, const Vector3& to, 
 		}
 
 		float s = 0.0f;
-		if (col.shape == ColliderShape::Capsule) {
+		if (col.shape == ColliderShape::kCapsule) {
 			// カプセル：線分と芯の線分が最も近づく所
 			CollisionGeometry::WorldData w;
 			if (!CollisionGeometry::TryGetWorldData(e, col, w)) {
@@ -1568,7 +1568,7 @@ void GameScene::CollectEnemiesOnSegment(const Vector3& from, const Vector3& to, 
 			if (ClosestSegmentSegment(from, to, a0, a1, s) > r * r) {
 				return;
 			}
-		} else if (col.shape == ColliderShape::Sphere) {
+		} else if (col.shape == ColliderShape::kSphere) {
 			// 球：中心から線分までの距離
 			const Vector3 c = Add(pos, col.offset);
 			s = (std::clamp)(((c.x - from.x) * d.x + (c.y - from.y) * d.y + (c.z - from.z) * d.z) / lenSq, 0.0f, 1.0f);
@@ -1618,7 +1618,7 @@ void GameScene::UpdateBullets(float worldDeltaTime, float playerBulletDeltaTime)
 		if (!b.primitive) {
 			continue;
 		}
-		const float deltaTime = (playerBulletDeltaTime >= 0.0f && Gameplay::Of(b.primitive).GetTag() == EntityTag::PlayerBullet)
+		const float deltaTime = (playerBulletDeltaTime >= 0.0f && Gameplay::Of(b.primitive).GetTag() == EntityTag::kPlayerBullet)
 			? playerBulletDeltaTime : worldDeltaTime;
 
 		// 貫通弾の多段ヒット用クールタイムを減算
@@ -1677,7 +1677,7 @@ void GameScene::UpdateBullets(float worldDeltaTime, float playerBulletDeltaTime)
 			from.y + b.velocity.y * deltaTime,
 			from.z + b.velocity.z * deltaTime,
 		};
-		if (!b.penetrate && Gameplay::Of(b.primitive).GetTag() == EntityTag::PlayerBullet) {
+		if (!b.penetrate && Gameplay::Of(b.primitive).GetTag() == EntityTag::kPlayerBullet) {
 			const float s = FindFirstEnemyHitOnSegment(from, to, Gameplay::Of(b.primitive).GetCollider().radius);
 			if (s >= 0.0f) {
 				to = Lerp(from, to, s);
@@ -1704,7 +1704,7 @@ void GameScene::UpdateBullets(float worldDeltaTime, float playerBulletDeltaTime)
 			}
 #ifdef USE_IMGUI
 			// デバッグ：プレイヤー弾の進行方向に線を表示（黄色）
-			if (Gameplay::Of(b.primitive).GetTag() == EntityTag::PlayerBullet) {
+			if (Gameplay::Of(b.primitive).GetTag() == EntityTag::kPlayerBullet) {
 				DebugDraw::Ray(*t, d, kBulletDebugRayLength, { 1.0f, 1.0f, 0.0f, 1.0f });
 			}
 #endif
@@ -1853,7 +1853,7 @@ void GameScene::CollectSceneData(SceneData& out) const {
 		d.tag = tag;
 		d.streamGroup = Gameplay::Of(e).GetStreamGroup();
 		if (!prefabName.empty()) {
-			d.kind = SceneEntityDesc::Kind::Prefab;
+			d.kind = SceneEntityDesc::Kind::kPrefab;
 			d.prefabName = prefabName;
 		}
 	};
@@ -1867,7 +1867,7 @@ void GameScene::CollectSceneData(SceneData& out) const {
 			continue;
 		}
 		SceneEntityDesc d;
-		d.kind = SceneEntityDesc::Kind::Object3D;
+		d.kind = SceneEntityDesc::Kind::kObject3D;
 		fillCommon(d, o.get(), tag, Gameplay::Of(o).GetPrefabName());
 		d.dir = o->GetDirectoryPath();
 		d.file = o->GetModelFileName();
@@ -1886,7 +1886,7 @@ void GameScene::CollectSceneData(SceneData& out) const {
 			continue;
 		}
 		SceneEntityDesc d;
-		d.kind = SceneEntityDesc::Kind::AnimatedObject3D;
+		d.kind = SceneEntityDesc::Kind::kAnimatedObject3D;
 		fillCommon(d, a.get(), tag, Gameplay::Of(a).GetPrefabName());
 		d.dir = a->GetDirectoryPath();
 		d.file = a->GetModelFileName();
@@ -1905,7 +1905,7 @@ void GameScene::CollectSceneData(SceneData& out) const {
 			continue;
 		}
 		SceneEntityDesc d;
-		d.kind = SceneEntityDesc::Kind::Primitive;
+		d.kind = SceneEntityDesc::Kind::kPrimitive;
 		fillCommon(d, p.get(), tag, Gameplay::Of(p).GetPrefabName());
 		d.primitiveType = static_cast<int>(p->GetPrimitiveType());
 		d.texture = p->GetTextureFilePath();
@@ -1925,7 +1925,7 @@ void GameScene::CollectSceneData(SceneData& out) const {
 			continue;
 		}
 		SceneEntityDesc d;
-		d.kind = SceneEntityDesc::Kind::Sprite;
+		d.kind = SceneEntityDesc::Kind::kSprite;
 		d.name = s->GetName();
 		d.tag = tag;
 		d.streamGroup = Gameplay::Of(s).GetStreamGroup();
@@ -1943,7 +1943,7 @@ void GameScene::CollectSceneData(SceneData& out) const {
 			continue;
 		}
 		SceneEntityDesc d;
-		d.kind = SceneEntityDesc::Kind::Spline;
+		d.kind = SceneEntityDesc::Kind::kSpline;
 		d.name = sp->GetName();
 		d.tag = tag;
 		d.streamGroup = Gameplay::Of(sp).GetStreamGroup();
@@ -1986,15 +1986,15 @@ void GameScene::ApplySceneEntity(const SceneEntityDesc& d) {
 	};
 	IImGuiEditable* created = nullptr;
 	switch (d.kind) {
-	case SceneEntityDesc::Kind::Object3D: {
+	case SceneEntityDesc::Kind::kObject3D: {
 		created = applyModelDesc(AddDynamicObject(d.dir, d.file, d.translate));
 		break;
 	}
-	case SceneEntityDesc::Kind::AnimatedObject3D: {
+	case SceneEntityDesc::Kind::kAnimatedObject3D: {
 		created = applyModelDesc(AddDynamicAnimated(d.dir, d.file, d.translate));
 		break;
 	}
-	case SceneEntityDesc::Kind::Primitive: {
+	case SceneEntityDesc::Kind::kPrimitive: {
 		PrimitiveInstance::PrimitiveType primitiveType{};
 		if (!PrimitiveInstance::PrimitiveTypeFromInt(d.primitiveType, primitiveType)) {
 			break;
@@ -2010,7 +2010,7 @@ void GameScene::ApplySceneEntity(const SceneEntityDesc& d) {
 		}
 		break;
 	}
-	case SceneEntityDesc::Kind::Sprite: {
+	case SceneEntityDesc::Kind::kSprite: {
 		SpriteInstance* back = AddDynamicSprite(d.texture, d.spritePos.x, d.spritePos.y);
 		if (!back) {
 			break;
@@ -2020,7 +2020,7 @@ void GameScene::ApplySceneEntity(const SceneEntityDesc& d) {
 		Gameplay::Of(back).SetTag(d.tag);
 		break;
 	}
-	case SceneEntityDesc::Kind::Spline: {
+	case SceneEntityDesc::Kind::kSpline: {
 		AddDynamicSpline(static_cast<int>(d.tag));
 		if (dynamicSplines_.empty()) {
 			break;
@@ -2032,7 +2032,7 @@ void GameScene::ApplySceneEntity(const SceneEntityDesc& d) {
 		for (const auto& p : d.points) back->AddPoint(p);
 		break;
 	}
-	case SceneEntityDesc::Kind::Prefab: {
+	case SceneEntityDesc::Kind::kPrefab: {
 		// プレハブから作り直すことで HP/弾パラメータ等の属性ごと復元する。
 		// タグはプレハブ定義が持つので JSON 側では上書きしない。
 		if (IImGuiEditable* back = InstantiatePrefab(d.prefabName, d.translate)) {
@@ -2061,7 +2061,7 @@ void GameScene::LogSceneEntityStats() {
 	for (int i = 0; i < kSceneKindCount; ++i) {
 		line += std::format(" {}={}/{:.2f}ms", kKindNames[i], sceneKindCount_[i], sceneKindMs_[i]);
 	}
-	SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info, line);
+	SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo, line);
 }
 
 bool GameScene::BeginSceneLoadFromJson(const std::string& filePath) {
@@ -2071,7 +2071,7 @@ bool GameScene::BeginSceneLoadFromJson(const std::string& filePath) {
 	std::string error;
 	if (!SceneSerializer::ReadFile(filePath, pendingSceneData_, &error)) {
 		LogBuffer::GetInstance()->Add(
-			"Scene load FAILED: " + filePath + " (" + error + ")", LogBuffer::Level::Error);
+			"Scene load FAILED: " + filePath + " (" + error + ")", LogBuffer::Level::kError);
 		return false;
 	}
 	ClearDynamicEntities();
@@ -2121,7 +2121,7 @@ size_t GameScene::LoadStreamGroup(const std::string& group) {
 	});
 	for (const auto& d : targets) ApplySceneEntity(d);
 
-	SessionLogger::GetInstance()->Write(SessionLogger::Category::Profile, SessionLogger::Level::Info,
+	SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 		std::format("LOAD kind=stream group={} count={} wall_ms={:.2f}", group, targets.size(), LoadProfiler::NowMs() - start));
 	return targets.size();
 }
@@ -2156,7 +2156,7 @@ size_t GameScene::UnloadStreamGroup(const std::string& group) {
 
 void GameScene::PreloadPrefabModels(const std::vector<std::string>& prefabs) {
 	auto load = [](const PrefabDef* def) {
-		if (!def || def->kind != PrefabKind::Object3D || def->modelFile.empty()) {
+		if (!def || def->kind != PrefabKind::kObject3D || def->modelFile.empty()) {
 			return;
 		}
 		ModelManager::GetInstance()->LoadModel(def->modelDir, def->modelFile);
@@ -2183,7 +2183,7 @@ bool GameScene::SaveSceneToJson(const std::string& filePath) {
 	const bool ok = SceneSerializer::WriteFile(filePath, data);
 	LogBuffer::GetInstance()->Add(
 		ok ? ("Scene saved: " + filePath) : ("Scene save FAILED: " + filePath),
-		ok ? LogBuffer::Level::Info : LogBuffer::Level::Error);
+		ok ? LogBuffer::Level::kInfo : LogBuffer::Level::kError);
 	return ok;
 }
 
@@ -2204,7 +2204,7 @@ bool GameScene::LoadSceneFromJson(const std::string& filePath) {
 	lp->EndPhase("SceneJson/Read");
 	if (!read) {
 		LogBuffer::GetInstance()->Add(
-			"Scene load FAILED: " + filePath + " (" + error + ")", LogBuffer::Level::Error);
+			"Scene load FAILED: " + filePath + " (" + error + ")", LogBuffer::Level::kError);
 		return false;
 	}
 
@@ -2219,6 +2219,6 @@ bool GameScene::LoadSceneFromJson(const std::string& filePath) {
 	OnAfterSceneLoad();
 	lp->EndPhase("SceneJson/AfterLoad");
 
-	LogBuffer::GetInstance()->Add("Scene loaded: " + filePath, LogBuffer::Level::Info);
+	LogBuffer::GetInstance()->Add("Scene loaded: " + filePath, LogBuffer::Level::kInfo);
 	return true;
 }

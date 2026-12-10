@@ -47,7 +47,7 @@ void LightningRuntime::Regenerate(BoltState& bolt) {
     p.randomSeed = 0;
 
     bolt.renderer = std::make_unique<EffectPrimitiveRenderer>();
-    bolt.renderer->Initialize(EffectMeshType::Lightning, texturePath_, {}, {}, {}, {}, p);
+    bolt.renderer->Initialize(EffectMeshType::kLightning, texturePath_, {}, {}, {}, {}, p);
     bolt.renderer->SetBlendMode(static_cast<PrimitivePipeline::BlendMode>(blendMode_));
     bolt.renderer->SetViewAngleFadePower(viewAngleFadePower_);
     bolt.initialized = true;

@@ -8,8 +8,8 @@ namespace {
 }
 
 RandomGenerator* RandomGenerator::GetInstance() {
-    static RandomGenerator instance;
-    return &instance;
+    static RandomGenerator sInstance;
+    return &sInstance;
 }
 
 void RandomGenerator::Initialize(uint32_t seed) {

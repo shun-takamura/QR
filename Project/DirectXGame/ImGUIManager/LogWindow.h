@@ -35,15 +35,15 @@ protected:
             ImVec4 color;
             const char* prefix;
             switch (log.level) {
-                case LogBuffer::Level::Info:
+                case LogBuffer::Level::kInfo:
                     color = ImVec4(1.0f, 1.0f, 1.0f, 1.0f);  // 白
                     prefix = "[Info]";
                     break;
-                case LogBuffer::Level::Warning:
+                case LogBuffer::Level::kWarning:
                     color = ImVec4(1.0f, 1.0f, 0.0f, 1.0f);  // 黄
                     prefix = "[Warn]";
                     break;
-                case LogBuffer::Level::Error:
+                case LogBuffer::Level::kError:
                     color = kErrorColor;  // 赤
                     prefix = "[Error]";
                     break;

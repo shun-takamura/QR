@@ -160,7 +160,7 @@ void Framework::Initialize() {
 	dxCore_->Initialize(winApp_.get());
 
 	// リプレイ再生中は dt を記録値で供給するため、実時計ベースの FPS 制御を止める
-	if (ReplaySystem::GetInstance()->GetMode() == ReplaySystem::Mode::Replay) {
+	if (ReplaySystem::GetInstance()->GetMode() == ReplaySystem::Mode::kReplay) {
 		dxCore_->SetReplayMode(true);
 	}
 
@@ -620,7 +620,7 @@ void Framework::Update() {
 	ImGuiManager::GetInstance()->BeginFrame();
 
 	// 入力の更新（再生中はハードを読まず、記録した入力を注入して dt も差し替える）
-	if (ReplaySystem::GetInstance()->GetMode() == ReplaySystem::Mode::Replay) {
+	if (ReplaySystem::GetInstance()->GetMode() == ReplaySystem::Mode::kReplay) {
 		float replayDt = 0.0f;
 		if (!ReplaySystem::GetInstance()->AdvanceReplay(input_.get(), replayDt)) {
 			// 記録を再生し終えた → 終了

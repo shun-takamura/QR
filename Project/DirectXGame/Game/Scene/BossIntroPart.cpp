@@ -187,7 +187,7 @@ void BossIntroPart::Update(float uiDt, const InputActionMap* actions) {
 	}
 	// スタート演出と同じ長押しで飛ばす（案内のキーは最後に使った機器で引く）
 	skip_->SetActionMap(actions);
-	const bool skipHeld = actions && actions->IsPressed(static_cast<int>(Action::SkipIntro));
+	const bool skipHeld = actions && actions->IsPressed(static_cast<int>(Action::kSkipIntro));
 	if (skip_->Update(uiDt, skipHeld)) {
 		Finish();
 		return;

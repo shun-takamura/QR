@@ -19,12 +19,12 @@ namespace {
 		const char* name;
 	};
 	constexpr KindName kKindNames[] = {
-		{ SceneEntityDesc::Kind::Object3D,         "Object3D"         },
-		{ SceneEntityDesc::Kind::AnimatedObject3D, "AnimatedObject3D" },
-		{ SceneEntityDesc::Kind::Primitive,        "Primitive"        },
-		{ SceneEntityDesc::Kind::Sprite,           "Sprite"           },
-		{ SceneEntityDesc::Kind::Spline,           "Spline"           },
-		{ SceneEntityDesc::Kind::Prefab,           "Prefab"           },
+		{ SceneEntityDesc::Kind::kObject3D,         "Object3D"         },
+		{ SceneEntityDesc::Kind::kAnimatedObject3D, "AnimatedObject3D" },
+		{ SceneEntityDesc::Kind::kPrimitive,        "Primitive"        },
+		{ SceneEntityDesc::Kind::kSprite,           "Sprite"           },
+		{ SceneEntityDesc::Kind::kSpline,           "Spline"           },
+		{ SceneEntityDesc::Kind::kPrefab,           "Prefab"           },
 	};
 
 	/// <summary>種別を JSON の "type" 文字列にする</summary>
@@ -62,7 +62,7 @@ namespace {
 		e["name"] = d.name;
 
 		// Prefab はタグ・モデルパスをプレハブ定義側が持つので書かない
-		if (d.kind != SceneEntityDesc::Kind::Prefab) {
+		if (d.kind != SceneEntityDesc::Kind::kPrefab) {
 			e["tag"] = std::string(GetTagName(d.tag));
 		}
 		if (!d.streamGroup.empty()) {
@@ -70,21 +70,21 @@ namespace {
 		}
 
 		switch (d.kind) {
-		case SceneEntityDesc::Kind::Object3D:
-		case SceneEntityDesc::Kind::AnimatedObject3D:
+		case SceneEntityDesc::Kind::kObject3D:
+		case SceneEntityDesc::Kind::kAnimatedObject3D:
 			e["dir"] = d.dir;
 			e["file"] = d.file;
 			break;
-		case SceneEntityDesc::Kind::Prefab:
+		case SceneEntityDesc::Kind::kPrefab:
 			e["prefab"] = d.prefabName;
 			break;
-		case SceneEntityDesc::Kind::Primitive:
+		case SceneEntityDesc::Kind::kPrimitive:
 			e["primitiveType"] = static_cast<int64_t>(d.primitiveType);
 			if (!d.texture.empty()) {
 				e["texture"] = d.texture;
 			}
 			break;
-		case SceneEntityDesc::Kind::Sprite: {
+		case SceneEntityDesc::Kind::kSprite: {
 			e["texture"] = d.texture;
 			JsonValue pos = JsonValue::MakeArray();
 			pos.Push(JsonValue(static_cast<double>(d.spritePos.x)));
@@ -92,7 +92,7 @@ namespace {
 			e["pos"] = std::move(pos);
 			break;
 		}
-		case SceneEntityDesc::Kind::Spline: {
+		case SceneEntityDesc::Kind::kSpline: {
 			JsonValue pts = JsonValue::MakeArray();
 			for (const auto& p : d.points) pts.Push(MakeVector3(p));
 			e["points"] = std::move(pts);
@@ -101,7 +101,7 @@ namespace {
 		}
 
 		// Sprite は 2D 座標、Spline は制御点が位置を持つのでトランスフォームは書かない
-		if (d.kind != SceneEntityDesc::Kind::Sprite && d.kind != SceneEntityDesc::Kind::Spline) {
+		if (d.kind != SceneEntityDesc::Kind::kSprite && d.kind != SceneEntityDesc::Kind::kSpline) {
 			JsonValue tf = JsonValue::MakeObject();
 			tf["scale"] = MakeVector3(d.scale);
 			tf["rotate"] = MakeVector3(d.rotate);
@@ -130,26 +130,26 @@ namespace {
 		d.translate = ReadVector3(tf["translate"], {});
 
 		switch (d.kind) {
-		case SceneEntityDesc::Kind::Object3D:
-		case SceneEntityDesc::Kind::AnimatedObject3D:
+		case SceneEntityDesc::Kind::kObject3D:
+		case SceneEntityDesc::Kind::kAnimatedObject3D:
 			d.dir = e["dir"].AsString();
 			d.file = e["file"].AsString();
 			break;
-		case SceneEntityDesc::Kind::Prefab:
+		case SceneEntityDesc::Kind::kPrefab:
 			d.prefabName = e["prefab"].AsString();
 			break;
-		case SceneEntityDesc::Kind::Primitive:
+		case SceneEntityDesc::Kind::kPrimitive:
 			d.primitiveType = static_cast<int>(e["primitiveType"].AsInt());
 			d.texture = e["texture"].AsString();
 			break;
-		case SceneEntityDesc::Kind::Sprite:
+		case SceneEntityDesc::Kind::kSprite:
 			d.texture = e["texture"].AsString();
 			d.spritePos = {
 				static_cast<float>(e["pos"][0].AsDouble(0.0)),
 				static_cast<float>(e["pos"][1].AsDouble(0.0)),
 			};
 			break;
-		case SceneEntityDesc::Kind::Spline: {
+		case SceneEntityDesc::Kind::kSpline: {
 			const JsonValue& pts = e["points"];
 			if (pts.IsArray()) {
 				d.points.reserve(pts.Size());

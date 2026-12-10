@@ -56,7 +56,7 @@ void VerticalMenu::SetSelectedIndex(int index) {
 VerticalMenu::Result VerticalMenu::Update(InputActionMap* actions, const UIPointer* pointer) {
 	const int count = static_cast<int>(items_.size());
 	if (!actions || count == 0) {
-		return Result::None;
+		return Result::kNone;
 	}
 
 	auto* sm = SoundManager::GetInstance();
@@ -75,28 +75,28 @@ VerticalMenu::Result VerticalMenu::Update(InputActionMap* actions, const UIPoint
 		if (hovered >= 0 && pointer->clicked) {
 			selectedIndex_ = hovered;
 			sm->Play2DSound("se_ui_decide");
-			return Result::Confirmed;
+			return Result::kConfirmed;
 		}
 	}
 
-	if (actions->IsTriggered(static_cast<int>(Action::MenuDown))) {
+	if (actions->IsTriggered(static_cast<int>(Action::kMenuDown))) {
 		selectedIndex_ = FindEnabled(selectedIndex_, +1);
 		sm->Play2DSound("se_ui_cursor");
 	}
-	if (actions->IsTriggered(static_cast<int>(Action::MenuUp))) {
+	if (actions->IsTriggered(static_cast<int>(Action::kMenuUp))) {
 		selectedIndex_ = FindEnabled(selectedIndex_, -1);
 		sm->Play2DSound("se_ui_cursor");
 	}
 
-	if (actions->IsTriggered(static_cast<int>(Action::MenuConfirm)) && IsItemEnabled(selectedIndex_)) {
+	if (actions->IsTriggered(static_cast<int>(Action::kMenuConfirm)) && IsItemEnabled(selectedIndex_)) {
 		sm->Play2DSound("se_ui_decide");
-		return Result::Confirmed;
+		return Result::kConfirmed;
 	}
-	if (actions->IsTriggered(static_cast<int>(Action::MenuCancel))) {
+	if (actions->IsTriggered(static_cast<int>(Action::kMenuCancel))) {
 		sm->Play2DSound("se_ui_cancel");
-		return Result::Canceled;
+		return Result::kCanceled;
 	}
-	return Result::None;
+	return Result::kNone;
 }
 
 std::string VerticalMenu::MakeLabel(size_t index, bool selected) const {

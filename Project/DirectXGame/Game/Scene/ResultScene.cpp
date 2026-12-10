@@ -449,23 +449,23 @@ namespace {
 	};
 
 	// 今の配置（Initialize で Result.json から読む）
-	ResultLayout resultLayout;
+	ResultLayout gResultLayout;
 
 	/// <summary>Result.json から配置を読む（無いキーは初期値のまま）</summary>
 	void LoadResultLayout() {
-		resultLayout = ResultLayout{};
+		gResultLayout = ResultLayout{};
 		JsonValue loaded;
 		if (!JsonTuning::LoadFile(kLayoutPath, loaded)) {
 			return;
 		}
 		const JsonValue& root = loaded;
-		JsonTuning::Load(root, resultLayout);
+		JsonTuning::Load(root, gResultLayout);
 	}
 
 	constexpr int kHandDisplayMax = 99999;   // 所持の表示の上限（賭ける画面と同じ）
 	// 数字をカンマで区切る桁の数
 	constexpr size_t kDigitGroupSize = 3;
-	// 「+N」を出していない状態の経過時間（resultLayout.soldPopupTime より十分大きい）[秒]
+	// 「+N」を出していない状態の経過時間（gResultLayout.soldPopupTime より十分大きい）[秒]
 	constexpr float kSoldPopupHiddenTime = 99.0f;
 	// UI の不透明度がこれより大きければ描く
 	constexpr float kUiVisibleAlpha = 0.001f;
@@ -485,12 +485,12 @@ namespace {
 	/// <param name="minRows">少なくとも並べる段の数</param>
 	/// <returns>段の数</returns>
 	int RowsFor(size_t count, int minRows) {
-		return (std::max)(minRows, (static_cast<int>(count) + resultLayout.slotColumns - 1) / resultLayout.slotColumns);
+		return (std::max)(minRows, (static_cast<int>(count) + gResultLayout.slotColumns - 1) / gResultLayout.slotColumns);
 	}
 	/// <summary>マスを rows 段並べた時の高さ</summary>
 	/// <param name="rows">段の数</param>
 	/// <returns>高さ [px]</returns>
-	float GridHeight(int rows) { return rows * resultLayout.slotSize + (rows - 1) * resultLayout.slotGap; }
+	float GridHeight(int rows) { return rows * gResultLayout.slotSize + (rows - 1) * gResultLayout.slotGap; }
 
 	/// <summary>"\n" で行に分ける（TextRenderer は改行を扱わない）</summary>
 	/// <param name="text">文</param>
@@ -543,7 +543,7 @@ void ResultScene::Initialize() {
 	Game::GetPostEffect()->ResetEffects();
 
 	camera_ = std::make_unique<Camera>();
-	camera_->SetTranslate({ 0.0f, 0.0f, -resultLayout.cameraBackZ });
+	camera_->SetTranslate({ 0.0f, 0.0f, -gResultLayout.cameraBackZ });
 	camera_->SetRotate({ 0.0f, 0.0f, 0.0f });
 	GetObject3DManager()->SetDefaultCamera(camera_.get());
 
@@ -587,9 +587,9 @@ void ResultScene::BuildRewards() {
 			partBreakSlots_.push_back({ item, partCount, 0.0f });
 		}
 	}
-	float t = resultLayout.slotStart;
-	for (RewardSlot& s : stageSlots_) { s.startTime = t; t += resultLayout.slotStagger; }
-	for (RewardSlot& s : partBreakSlots_) { s.startTime = t; t += resultLayout.slotStagger; }
+	float t = gResultLayout.slotStart;
+	for (RewardSlot& s : stageSlots_) { s.startTime = t; t += gResultLayout.slotStagger; }
+	for (RewardSlot& s : partBreakSlots_) { s.startTime = t; t += gResultLayout.slotStagger; }
 }
 
 void ResultScene::SetupCaptureSprite() {
@@ -606,9 +606,9 @@ void ResultScene::SetupCaptureSprite() {
 }
 
 float ResultScene::CountUpEndTime() const {
-	float end = resultLayout.etherStart + resultLayout.etherCountTime;
-	for (const RewardSlot& s : stageSlots_) end = (std::max)(end, s.startTime + resultLayout.slotCountTime);
-	for (const RewardSlot& s : partBreakSlots_) end = (std::max)(end, s.startTime + resultLayout.slotCountTime);
+	float end = gResultLayout.etherStart + gResultLayout.etherCountTime;
+	for (const RewardSlot& s : stageSlots_) end = (std::max)(end, s.startTime + gResultLayout.slotCountTime);
+	for (const RewardSlot& s : partBreakSlots_) end = (std::max)(end, s.startTime + gResultLayout.slotCountTime);
 	return end;
 }
 
@@ -663,7 +663,7 @@ void ResultScene::MoveHorizontal(int dir) {
 	}
 	const int next = (selected_ + dir + count) % count;
 	const int local = IsPartBreakIndex(next) ? next - static_cast<int>(stageSlots_.size()) : next;
-	lastColumn_ = local % resultLayout.slotColumns;
+	lastColumn_ = local % gResultLayout.slotColumns;
 	Select(next, true);
 }
 
@@ -672,8 +672,8 @@ void ResultScene::MoveVertical(int dir) {
 	struct Row { int first; int count; };
 	std::vector<Row> rows;
 	auto addRows = [&rows](int offset, size_t size) {
-		for (size_t i = 0; i < size; i += resultLayout.slotColumns) {
-			rows.push_back({ offset + static_cast<int>(i), static_cast<int>((std::min)(size - i, static_cast<size_t>(resultLayout.slotColumns))) });
+		for (size_t i = 0; i < size; i += gResultLayout.slotColumns) {
+			rows.push_back({ offset + static_cast<int>(i), static_cast<int>((std::min)(size - i, static_cast<size_t>(gResultLayout.slotColumns))) });
 		}
 	};
 	addRows(0, stageSlots_.size());
@@ -698,19 +698,19 @@ void ResultScene::MoveVertical(int dir) {
 
 ResultScene::PanelLayout ResultScene::MakeLayout(float slideX) const {
 	PanelLayout l;
-	const float gridW = resultLayout.slotSize * resultLayout.slotColumns + resultLayout.slotGap * (resultLayout.slotColumns - 1);
-	l.panelX = resultLayout.panelX + slideX;
-	l.innerX = l.panelX + (resultLayout.panelW - gridW) * 0.5f;
+	const float gridW = gResultLayout.slotSize * gResultLayout.slotColumns + gResultLayout.slotGap * (gResultLayout.slotColumns - 1);
+	l.panelX = gResultLayout.panelX + slideX;
+	l.innerX = l.panelX + (gResultLayout.panelW - gridW) * 0.5f;
 	l.innerW = gridW;
-	l.stageHeaderY = resultLayout.panelY + resultLayout.stageHeaderTopPad;
-	l.stageGridY = l.stageHeaderY + resultLayout.headerToGridGap;
-	l.stageRows = RowsFor(stageSlots_.size(), resultLayout.stageSlotRows);
-	l.partHeaderY = l.stageGridY + GridHeight(l.stageRows) + resultLayout.sectionGap;
-	l.partGridY = l.partHeaderY + resultLayout.headerToGridGap;
-	l.partRows = RowsFor(partBreakSlots_.size(), resultLayout.partBreakSlotRows);
-	l.descY = l.partGridY + GridHeight(l.partRows) + resultLayout.sectionGap;
-	l.buttonY = resultLayout.panelY + resultLayout.panelH - resultLayout.buttonBottomPad - resultLayout.buttonH;
-	l.descH = l.buttonY - resultLayout.descToButtonGap - l.descY;
+	l.stageHeaderY = gResultLayout.panelY + gResultLayout.stageHeaderTopPad;
+	l.stageGridY = l.stageHeaderY + gResultLayout.headerToGridGap;
+	l.stageRows = RowsFor(stageSlots_.size(), gResultLayout.stageSlotRows);
+	l.partHeaderY = l.stageGridY + GridHeight(l.stageRows) + gResultLayout.sectionGap;
+	l.partGridY = l.partHeaderY + gResultLayout.headerToGridGap;
+	l.partRows = RowsFor(partBreakSlots_.size(), gResultLayout.partBreakSlotRows);
+	l.descY = l.partGridY + GridHeight(l.partRows) + gResultLayout.sectionGap;
+	l.buttonY = gResultLayout.panelY + gResultLayout.panelH - gResultLayout.buttonBottomPad - gResultLayout.buttonH;
+	l.descH = l.buttonY - gResultLayout.descToButtonGap - l.descY;
 	return l;
 }
 
@@ -718,29 +718,29 @@ ResultScene::Rect ResultScene::SlotRect(const PanelLayout& layout, int selectabl
 	const bool part = IsPartBreakIndex(selectableIndex);
 	const int local = part ? selectableIndex - static_cast<int>(stageSlots_.size()) : selectableIndex;
 	const float gridY = part ? layout.partGridY : layout.stageGridY;
-	return { { layout.innerX + (local % resultLayout.slotColumns) * (resultLayout.slotSize + resultLayout.slotGap), gridY + (local / resultLayout.slotColumns) * (resultLayout.slotSize + resultLayout.slotGap) },
-		{ resultLayout.slotSize, resultLayout.slotSize } };
+	return { { layout.innerX + (local % gResultLayout.slotColumns) * (gResultLayout.slotSize + gResultLayout.slotGap), gridY + (local / gResultLayout.slotColumns) * (gResultLayout.slotSize + gResultLayout.slotGap) },
+		{ gResultLayout.slotSize, gResultLayout.slotSize } };
 }
 
 ResultScene::Rect ResultScene::ButtonRect(const PanelLayout& layout) const {
-	return { { layout.innerX, layout.buttonY }, { layout.innerW, resultLayout.buttonH } };
+	return { { layout.innerX, layout.buttonY }, { layout.innerW, gResultLayout.buttonH } };
 }
 
 // ===== 売る =====
 
 ResultScene::Rect ResultScene::SellArrowRect(const PanelLayout& layout, int dir) const {
 	// 売る数の ▲（dir > 0）と ▼（dir < 0）。数の上と下に置く（小窓は説明の欄に重ねて出す）
-	const float centerX = layout.innerX + layout.innerW * 0.5f - resultLayout.sellAmountOffsetX;
-	const float y = (dir > 0) ? layout.descY + resultLayout.sellUpArrowY : layout.descY + resultLayout.sellDownArrowY;
-	return { { centerX - resultLayout.sellArrowHalfW, y }, { resultLayout.sellArrowW, resultLayout.sellArrowH } };
+	const float centerX = layout.innerX + layout.innerW * 0.5f - gResultLayout.sellAmountOffsetX;
+	const float y = (dir > 0) ? layout.descY + gResultLayout.sellUpArrowY : layout.descY + gResultLayout.sellDownArrowY;
+	return { { centerX - gResultLayout.sellArrowHalfW, y }, { gResultLayout.sellArrowW, gResultLayout.sellArrowH } };
 }
 
 ResultScene::Rect ResultScene::SellButtonRect(const PanelLayout& layout, bool confirm) const {
-	const float w = resultLayout.sellButtonW;
-	const float y = layout.descY + layout.descH - resultLayout.sellButtonBottomPad - resultLayout.sellButtonH;
+	const float w = gResultLayout.sellButtonW;
+	const float y = layout.descY + layout.descH - gResultLayout.sellButtonBottomPad - gResultLayout.sellButtonH;
 	const float centerX = layout.innerX + layout.innerW * 0.5f;
-	const float x = confirm ? centerX - w - resultLayout.sellButtonHalfGap : centerX + resultLayout.sellButtonHalfGap;
-	return { { x, y }, { w, resultLayout.sellButtonH } };
+	const float x = confirm ? centerX - w - gResultLayout.sellButtonHalfGap : centerX + gResultLayout.sellButtonHalfGap;
+	return { { x, y }, { w, gResultLayout.sellButtonH } };
 }
 
 void ResultScene::OpenSell() {
@@ -783,23 +783,23 @@ void ResultScene::UpdateSell(InputActionMap* actions, const UIPointer& pointer) 
 	};
 
 	// ↑↓：売る数、←→：［売る］［やめる］
-	if (Triggered(actions, Action::MenuUp)) {
+	if (Triggered(actions, Action::kMenuUp)) {
 		changeAmount(+1);
 	}
-	if (Triggered(actions, Action::MenuDown)) {
+	if (Triggered(actions, Action::kMenuDown)) {
 		changeAmount(-1);
 	}
-	if (Triggered(actions, Action::MenuLeft)) {
+	if (Triggered(actions, Action::kMenuLeft)) {
 		focus(false);
 	}
-	if (Triggered(actions, Action::MenuRight)) {
+	if (Triggered(actions, Action::kMenuRight)) {
 		focus(true);
 	}
 
 	// 決定は選んでいるボタン。キャンセルはいつでもやめる
 	bool sell = false;
-	bool cancel = Triggered(actions, Action::MenuCancel);
-	if (Triggered(actions, Action::MenuConfirm)) {
+	bool cancel = Triggered(actions, Action::kMenuCancel);
+	if (Triggered(actions, Action::kMenuConfirm)) {
 		if (sellFocusCancel_) {
 			cancel = true;
 		} else {
@@ -853,7 +853,7 @@ void ResultScene::ExecuteSell() {
 
 	// 所持へ足す（無限の扱いの間は表示は 99,999 のまま。「+N」で見せる）。素材の数はこの画面の表示だけ減らす（集計は展示用）
 	GetGameSession()->GetEtherState()->AddHand(static_cast<float>(gain));
-	soldEtherPopup_ = (soldPopupTime_ < resultLayout.soldPopupTime) ? soldEtherPopup_ + gain : gain;
+	soldEtherPopup_ = (soldPopupTime_ < gResultLayout.soldPopupTime) ? soldEtherPopup_ + gain : gain;
 	soldPopupTime_ = 0.0f;
 	SoundManager::GetInstance()->Play2DSound("se_ui_decide");
 
@@ -892,7 +892,7 @@ void ResultScene::Update() {
 	backgroundToggleTime_ += dt;
 	soldPopupTime_ += dt;
 	const float targetAlpha = backgroundOnly_ ? 0.0f : 1.0f;
-	uiAlpha_ += (targetAlpha - uiAlpha_) * (std::min)(1.0f, dt * resultLayout.uiAlphaFollowSpeed);
+	uiAlpha_ += (targetAlpha - uiAlpha_) * (std::min)(1.0f, dt * gResultLayout.uiAlphaFollowSpeed);
 
 	camera_->Update();
 
@@ -906,8 +906,8 @@ void ResultScene::Update() {
 	}
 
 	// 背景を見る：キャンセルで UI を隠す ↔ 戻す。隠している間は決定・クリックでも戻る
-	if (Triggered(actions, Action::MenuCancel)
-		|| (backgroundOnly_ && (Triggered(actions, Action::MenuConfirm) || (pointer.valid && pointer.clicked)))) {
+	if (Triggered(actions, Action::kMenuCancel)
+		|| (backgroundOnly_ && (Triggered(actions, Action::kMenuConfirm) || (pointer.valid && pointer.clicked)))) {
 		backgroundOnly_ = !backgroundOnly_;
 		backgroundToggleTime_ = 0.0f;
 		SoundManager::GetInstance()->Play2DSound(backgroundOnly_ ? "se_ui_cursor" : "se_ui_cancel");
@@ -917,8 +917,8 @@ void ResultScene::Update() {
 		return;
 	}
 
-	const bool confirm = Triggered(actions, Action::MenuConfirm);
-	const bool leave = Triggered(actions, Action::Pause);
+	const bool confirm = Triggered(actions, Action::kMenuConfirm);
+	const bool leave = Triggered(actions, Action::kPause);
 	const bool click = pointer.valid && pointer.clicked;
 
 	// 数え上げの途中なら、まず最後まで飛ばす
@@ -930,16 +930,16 @@ void ResultScene::Update() {
 	}
 
 	// 十字キーで選ぶ
-	if (Triggered(actions, Action::MenuLeft)) {
+	if (Triggered(actions, Action::kMenuLeft)) {
 		MoveHorizontal(-1);
 	}
-	if (Triggered(actions, Action::MenuRight)) {
+	if (Triggered(actions, Action::kMenuRight)) {
 		MoveHorizontal(+1);
 	}
-	if (Triggered(actions, Action::MenuUp)) {
+	if (Triggered(actions, Action::kMenuUp)) {
 		MoveVertical(-1);
 	}
-	if (Triggered(actions, Action::MenuDown)) {
+	if (Triggered(actions, Action::kMenuDown)) {
 		MoveVertical(+1);
 	}
 
@@ -952,7 +952,7 @@ void ResultScene::Update() {
 				continue;
 			}
 			const int local = IsPartBreakIndex(i) ? i - static_cast<int>(stageSlots_.size()) : i;
-			lastColumn_ = local % resultLayout.slotColumns;
+			lastColumn_ = local % gResultLayout.slotColumns;
 			Select(i, true);
 			clickedTarget = click;
 			break;
@@ -1003,7 +1003,7 @@ void ResultScene::Draw() {
 
 void ResultScene::DrawBackground(float screenW, float screenH) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float zoom = 1.0f + resultLayout.zoomAmount * Easing::EaseOutCubic01(time_ / resultLayout.zoomTime);
+	const float zoom = 1.0f + gResultLayout.zoomAmount * Easing::EaseOutCubic01(time_ / gResultLayout.zoomTime);
 
 	if (captureSprite_ && captureSize_.x > 0.0f && captureSize_.y > 0.0f) {
 		// 画面の縦横比で切り抜いて（はみ出す側を削る）、寄る分だけ真ん中を小さく切り抜く。
@@ -1031,15 +1031,15 @@ void ResultScene::DrawBackground(float screenW, float screenH) {
 	// 文字を読みやすくする暗がり（背景を見る間は消す）
 	const float ui = Easing::Clamp01(uiAlpha_);
 	if (ui > kUiVisibleAlpha) {
-		tr->DrawRect({ 0.0f, 0.0f }, { screenW, screenH }, { 0.0f, 0.0f, 0.0f, resultLayout.dimAlpha * ui });
+		tr->DrawRect({ 0.0f, 0.0f }, { screenW, screenH }, { 0.0f, 0.0f, 0.0f, gResultLayout.dimAlpha * ui });
 		// 左上と右側を少し濃く（細い帯を重ねてなめらかに）
 		constexpr int kStrips = 16;
 		for (int i = 0; i < kStrips; ++i) {
 			const float t = static_cast<float>(i) / kStrips;
-			const float w = resultLayout.sideShadeWidth / kStrips;
-			tr->DrawRect({ t * resultLayout.sideShadeWidth, 0.0f }, { w + 1.0f, screenH }, { 0.0f, 0.0f, 0.0f, resultLayout.sideShadeAlpha * (1.0f - t) * ui });
-			tr->DrawRect({ screenW - (t + 1.0f / kStrips) * resultLayout.sideShadeWidth, 0.0f }, { w + 1.0f, screenH },
-				{ 0.0f, 0.0f, 0.0f, resultLayout.sideShadeAlpha * (1.0f - t) * ui });
+			const float w = gResultLayout.sideShadeWidth / kStrips;
+			tr->DrawRect({ t * gResultLayout.sideShadeWidth, 0.0f }, { w + 1.0f, screenH }, { 0.0f, 0.0f, 0.0f, gResultLayout.sideShadeAlpha * (1.0f - t) * ui });
+			tr->DrawRect({ screenW - (t + 1.0f / kStrips) * gResultLayout.sideShadeWidth, 0.0f }, { w + 1.0f, screenH },
+				{ 0.0f, 0.0f, 0.0f, gResultLayout.sideShadeAlpha * (1.0f - t) * ui });
 		}
 	}
 }
@@ -1051,7 +1051,7 @@ void ResultScene::DrawFallbackBackground(float screenW, float screenH) {
 	const float rowH = screenH / kRows;
 	for (int i = 0; i < kRows; ++i) {
 		const float t = static_cast<float>(i) / (kRows - 1);
-		const Vector4 c{ resultLayout.fallbackBottomR + resultLayout.fallbackRangeR * (1.0f - t), resultLayout.fallbackBottomG + resultLayout.fallbackRangeG * (1.0f - t), resultLayout.fallbackBottomB + resultLayout.fallbackRangeB * (1.0f - t), 1.0f };
+		const Vector4 c{ gResultLayout.fallbackBottomR + gResultLayout.fallbackRangeR * (1.0f - t), gResultLayout.fallbackBottomG + gResultLayout.fallbackRangeG * (1.0f - t), gResultLayout.fallbackBottomB + gResultLayout.fallbackRangeB * (1.0f - t), 1.0f };
 		tr->DrawRect({ 0.0f, rowH * i }, { screenW, rowH + 1.0f }, c);
 	}
 
@@ -1064,7 +1064,7 @@ void ResultScene::DrawFallbackBackground(float screenW, float screenH) {
 	};
 	constexpr int kLayers = 10;
 	for (const Band& b : bands) {
-		const float cy = screenH * b.y + std::sin(time_ * b.speed + b.phase) * resultLayout.bandSwayPixels;
+		const float cy = screenH * b.y + std::sin(time_ * b.speed + b.phase) * gResultLayout.bandSwayPixels;
 		for (int k = 0; k < kLayers; ++k) {
 			const float s = 1.0f - static_cast<float>(k) / kLayers;   // 外側ほど太く薄く
 			const float h = b.height * s;
@@ -1077,21 +1077,21 @@ void ResultScene::DrawFallbackBackground(float screenW, float screenH) {
 
 void ResultScene::DrawRecordPanel(float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.recordAppear) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - gResultLayout.recordAppear) / gResultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
 	const float a = appear * uiAlpha;
-	const float x = resultLayout.recordX - (1.0f - appear) * resultLayout.slideDistance;
-	const float y = resultLayout.recordY;
+	const float x = gResultLayout.recordX - (1.0f - appear) * gResultLayout.slideDistance;
+	const float y = gResultLayout.recordY;
 	const Vector4 shadow{ 0.0f, 0.0f, 0.0f, a };
 
-	tr->DrawRect({ x, y }, { resultLayout.recordW, resultLayout.recordH }, WithAlpha(resultLayout.panelColor, a));
-	tr->DrawRect({ x, y }, { resultLayout.accentBarWidth, resultLayout.recordH }, WithAlpha(resultLayout.gold, resultLayout.accentBarAlpha * a));
+	tr->DrawRect({ x, y }, { gResultLayout.recordW, gResultLayout.recordH }, WithAlpha(gResultLayout.panelColor, a));
+	tr->DrawRect({ x, y }, { gResultLayout.accentBarWidth, gResultLayout.recordH }, WithAlpha(gResultLayout.gold, gResultLayout.accentBarAlpha * a));
 
-	tr->DrawText("STAGE CLEAR", { x + resultLayout.recordPadX, y + resultLayout.recordTitleY }, resultLayout.recordTitleScale, WithAlpha(resultLayout.gold, a), resultLayout.textOutline, shadow);
-	tr->DrawText(stageName_, { x + resultLayout.recordPadX, y + resultLayout.stageNameY }, resultLayout.stageNameScale, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutlineBold, shadow);
-	tr->DrawRect({ x + resultLayout.recordPadX, y + resultLayout.recordRuleY }, { resultLayout.recordW - resultLayout.recordRuleInsetTotal, resultLayout.recordRuleThickness }, WithAlpha(resultLayout.gold, resultLayout.recordRuleAlpha * a));
+	tr->DrawText("STAGE CLEAR", { x + gResultLayout.recordPadX, y + gResultLayout.recordTitleY }, gResultLayout.recordTitleScale, WithAlpha(gResultLayout.gold, a), gResultLayout.textOutline, shadow);
+	tr->DrawText(stageName_, { x + gResultLayout.recordPadX, y + gResultLayout.stageNameY }, gResultLayout.stageNameScale, { 1.0f, 1.0f, 1.0f, a }, gResultLayout.textOutlineBold, shadow);
+	tr->DrawRect({ x + gResultLayout.recordPadX, y + gResultLayout.recordRuleY }, { gResultLayout.recordW - gResultLayout.recordRuleInsetTotal, gResultLayout.recordRuleThickness }, WithAlpha(gResultLayout.gold, gResultLayout.recordRuleAlpha * a));
 
 	char purityBuf[32];
 	std::snprintf(purityBuf, sizeof(purityBuf), "%.1f", purity_);
@@ -1111,61 +1111,61 @@ void ResultScene::DrawRecordPanel(float uiAlpha) {
 		{ "スコア", scoreText.c_str() },
 		{ "撃破数", killText.c_str() },
 	};
-	float ry = y + resultLayout.recordRowsTop;
+	float ry = y + gResultLayout.recordRowsTop;
 	for (size_t i = 0; i < std::size(rows); ++i) {
 		// 1 行ずつ少し遅れて出す
-		const float rowA = a * Easing::Clamp01((time_ - resultLayout.recordAppear - resultLayout.recordRowStagger * static_cast<float>(i)) / resultLayout.recordRowFadeTime);
-		tr->DrawText(rows[i].label, { x + resultLayout.recordRowPadX, ry + resultLayout.recordLabelOffsetY }, resultLayout.labelScale, { resultLayout.labelTextR, resultLayout.labelTextG, resultLayout.labelTextB, rowA }, resultLayout.textOutline,
+		const float rowA = a * Easing::Clamp01((time_ - gResultLayout.recordAppear - gResultLayout.recordRowStagger * static_cast<float>(i)) / gResultLayout.recordRowFadeTime);
+		tr->DrawText(rows[i].label, { x + gResultLayout.recordRowPadX, ry + gResultLayout.recordLabelOffsetY }, gResultLayout.labelScale, { gResultLayout.labelTextR, gResultLayout.labelTextG, gResultLayout.labelTextB, rowA }, gResultLayout.textOutline,
 			{ 0.0f, 0.0f, 0.0f, rowA });
-		const float vw = tr->MeasureWidth(rows[i].value, resultLayout.valueScale);
-		tr->DrawText(rows[i].value, { x + resultLayout.recordW - resultLayout.recordRowPadX - vw, ry }, resultLayout.valueScale, { 1.0f, 1.0f, 1.0f, rowA }, resultLayout.textOutline,
+		const float vw = tr->MeasureWidth(rows[i].value, gResultLayout.valueScale);
+		tr->DrawText(rows[i].value, { x + gResultLayout.recordW - gResultLayout.recordRowPadX - vw, ry }, gResultLayout.valueScale, { 1.0f, 1.0f, 1.0f, rowA }, gResultLayout.textOutline,
 			{ 0.0f, 0.0f, 0.0f, rowA });
-		ry += resultLayout.rowH;
+		ry += gResultLayout.rowH;
 	}
 }
 
 void ResultScene::DrawEarnedEther(float uiAlpha) {
 	// 記録の下：このステージで手に入れたエーテル（数え上がる）
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.recordAppear - resultLayout.earnedAppearDelay) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - gResultLayout.recordAppear - gResultLayout.earnedAppearDelay) / gResultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
 	const float a = appear * uiAlpha;
-	const float x = resultLayout.recordX - (1.0f - appear) * resultLayout.slideDistance;
+	const float x = gResultLayout.recordX - (1.0f - appear) * gResultLayout.slideDistance;
 	const LootItemDef& ether = LootCatalog::GetInstance()->GetEther();
 	const Vector4 shadow{ 0.0f, 0.0f, 0.0f, a };
 
-	tr->DrawRect({ x, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) }, { resultLayout.recordW, resultLayout.earnedH }, WithAlpha(resultLayout.panelColor, a));
-	tr->DrawRect({ x, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) }, { resultLayout.accentBarWidth, resultLayout.earnedH }, WithAlpha(ether.color, resultLayout.accentBarAlpha * a));
-	DrawItemIcon(ether, { x + resultLayout.recordPadX, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) + resultLayout.earnedIconY }, resultLayout.smallIconSize, a);
-	tr->DrawText("獲得エーテル", { x + resultLayout.earnedLabelX, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) + resultLayout.earnedLabelY }, resultLayout.smallTextScale, { resultLayout.etherLabelR, resultLayout.etherLabelG, resultLayout.etherLabelB, a }, resultLayout.textOutline, shadow);
+	tr->DrawRect({ x, (gResultLayout.recordY + gResultLayout.recordH + gResultLayout.earnedGap) }, { gResultLayout.recordW, gResultLayout.earnedH }, WithAlpha(gResultLayout.panelColor, a));
+	tr->DrawRect({ x, (gResultLayout.recordY + gResultLayout.recordH + gResultLayout.earnedGap) }, { gResultLayout.accentBarWidth, gResultLayout.earnedH }, WithAlpha(ether.color, gResultLayout.accentBarAlpha * a));
+	DrawItemIcon(ether, { x + gResultLayout.recordPadX, (gResultLayout.recordY + gResultLayout.recordH + gResultLayout.earnedGap) + gResultLayout.earnedIconY }, gResultLayout.smallIconSize, a);
+	tr->DrawText("獲得エーテル", { x + gResultLayout.earnedLabelX, (gResultLayout.recordY + gResultLayout.recordH + gResultLayout.earnedGap) + gResultLayout.earnedLabelY }, gResultLayout.smallTextScale, { gResultLayout.etherLabelR, gResultLayout.etherLabelG, gResultLayout.etherLabelB, a }, gResultLayout.textOutline, shadow);
 
-	const float progress = Easing::Clamp01((time_ - resultLayout.etherStart) / resultLayout.etherCountTime);
+	const float progress = Easing::Clamp01((time_ - gResultLayout.etherStart) / gResultLayout.etherCountTime);
 	const int shown = static_cast<int>(static_cast<float>(earnedEther_) * Easing::EaseOutCubic01(progress) + 0.5f);
 	const std::string text = "+" + WithCommas(shown);
-	const float scale = resultLayout.earnedValueScale;
+	const float scale = gResultLayout.earnedValueScale;
 	const float w = tr->MeasureWidth(text, scale);
-	tr->DrawText(text, { x + resultLayout.recordW - resultLayout.recordRowPadX - w, (resultLayout.recordY + resultLayout.recordH + resultLayout.earnedGap) + resultLayout.earnedValueY }, scale, WithAlpha(ether.color, a), resultLayout.textOutlineBold, shadow);
+	tr->DrawText(text, { x + gResultLayout.recordW - gResultLayout.recordRowPadX - w, (gResultLayout.recordY + gResultLayout.recordH + gResultLayout.earnedGap) + gResultLayout.earnedValueY }, scale, WithAlpha(ether.color, a), gResultLayout.textOutlineBold, shadow);
 }
 
 // ----- 右上：所持エーテル -----
 
 void ResultScene::DrawHandEther(float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.panelAppear) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - gResultLayout.panelAppear) / gResultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
 	const float a = appear * uiAlpha;
-	const float x = resultLayout.panelX + (1.0f - appear) * resultLayout.slideDistance;
+	const float x = gResultLayout.panelX + (1.0f - appear) * gResultLayout.slideDistance;
 	const LootItemDef& ether = LootCatalog::GetInstance()->GetEther();
 	const Vector4 shadow{ 0.0f, 0.0f, 0.0f, a };
 
-	tr->DrawRect({ x, resultLayout.handY }, { resultLayout.panelW, resultLayout.handH }, WithAlpha(resultLayout.panelColor, a));
-	tr->DrawRect({ x, resultLayout.handY + resultLayout.handH - resultLayout.handUnderlineH }, { resultLayout.panelW, resultLayout.handUnderlineH }, WithAlpha(ether.color, resultLayout.handUnderlineAlpha * a));
-	DrawItemIcon(ether, { x + resultLayout.handIconX, resultLayout.handY + resultLayout.handIconY }, resultLayout.smallIconSize, a);
-	tr->DrawText("所持エーテル", { x + resultLayout.handLabelX, resultLayout.handY + resultLayout.handLabelY }, resultLayout.smallTextScale, { resultLayout.etherLabelR, resultLayout.etherLabelG, resultLayout.etherLabelB, a }, resultLayout.textOutline, shadow);
+	tr->DrawRect({ x, gResultLayout.handY }, { gResultLayout.panelW, gResultLayout.handH }, WithAlpha(gResultLayout.panelColor, a));
+	tr->DrawRect({ x, gResultLayout.handY + gResultLayout.handH - gResultLayout.handUnderlineH }, { gResultLayout.panelW, gResultLayout.handUnderlineH }, WithAlpha(ether.color, gResultLayout.handUnderlineAlpha * a));
+	DrawItemIcon(ether, { x + gResultLayout.handIconX, gResultLayout.handY + gResultLayout.handIconY }, gResultLayout.smallIconSize, a);
+	tr->DrawText("所持エーテル", { x + gResultLayout.handLabelX, gResultLayout.handY + gResultLayout.handLabelY }, gResultLayout.smallTextScale, { gResultLayout.etherLabelR, gResultLayout.etherLabelG, gResultLayout.etherLabelB, a }, gResultLayout.textOutline, shadow);
 
 	// 所持が無限の扱いの間は 99,999（賭ける画面と同じ）
 	const EtherState* state = GetGameSession()->GetEtherState();
@@ -1174,18 +1174,18 @@ void ResultScene::DrawHandEther(float uiAlpha) {
 	const std::string text = WithCommas(hand);
 	const float scale = 1.0f;
 	const float w = tr->MeasureWidth(text, scale);
-	const float valueX = x + resultLayout.panelW - resultLayout.handPadRight - w;
-	tr->DrawText(text, { valueX, resultLayout.handY + resultLayout.handValueY }, scale, WithAlpha(ether.color, a), resultLayout.textOutlineBold, shadow);
+	const float valueX = x + gResultLayout.panelW - gResultLayout.handPadRight - w;
+	tr->DrawText(text, { valueX, gResultLayout.handY + gResultLayout.handValueY }, scale, WithAlpha(ether.color, a), gResultLayout.textOutlineBold, shadow);
 
 	// 売った分の「+N」：数字の左に出て、少し上がりながら消える
-	if (soldPopupTime_ < resultLayout.soldPopupTime && soldEtherPopup_ > 0) {
-		const float t = soldPopupTime_ / resultLayout.soldPopupTime;
-		const float pa = a * (1.0f - Easing::Clamp01((t - resultLayout.popupFadeStart) / resultLayout.popupFadeSpan)) * Easing::Clamp01(soldPopupTime_ / resultLayout.popupFadeIn);
+	if (soldPopupTime_ < gResultLayout.soldPopupTime && soldEtherPopup_ > 0) {
+		const float t = soldPopupTime_ / gResultLayout.soldPopupTime;
+		const float pa = a * (1.0f - Easing::Clamp01((t - gResultLayout.popupFadeStart) / gResultLayout.popupFadeSpan)) * Easing::Clamp01(soldPopupTime_ / gResultLayout.popupFadeIn);
 		const std::string popup = "+" + WithCommas(soldEtherPopup_);
-		const float ps = resultLayout.soldPopupScale;
+		const float ps = gResultLayout.soldPopupScale;
 		const float pw = tr->MeasureWidth(popup, ps);
-		tr->DrawText(popup, { valueX - resultLayout.popupGap - pw, resultLayout.handY + resultLayout.handLabelY - resultLayout.popupRise * Easing::EaseOutCubic01(t) }, ps,
-			{ 1.0f, resultLayout.popupColorG, resultLayout.popupColorB, pa }, resultLayout.textOutline, { 0.0f, 0.0f, 0.0f, pa });
+		tr->DrawText(popup, { valueX - gResultLayout.popupGap - pw, gResultLayout.handY + gResultLayout.handLabelY - gResultLayout.popupRise * Easing::EaseOutCubic01(t) }, ps,
+			{ 1.0f, gResultLayout.popupColorG, gResultLayout.popupColorB, pa }, gResultLayout.textOutline, { 0.0f, 0.0f, 0.0f, pa });
 	}
 }
 
@@ -1193,27 +1193,27 @@ void ResultScene::DrawHandEther(float uiAlpha) {
 
 void ResultScene::DrawRewardPanel(float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float appear = Easing::EaseOutCubic01((time_ - resultLayout.panelAppear) / resultLayout.appearTime);
+	const float appear = Easing::EaseOutCubic01((time_ - gResultLayout.panelAppear) / gResultLayout.appearTime);
 	if (appear <= 0.0f) {
 		return;
 	}
 	const float a = appear * uiAlpha;
-	const PanelLayout layout = MakeLayout((1.0f - appear) * resultLayout.slideDistance);
+	const PanelLayout layout = MakeLayout((1.0f - appear) * gResultLayout.slideDistance);
 	const Vector4 shadow{ 0.0f, 0.0f, 0.0f, a };
 
-	tr->DrawRect({ layout.panelX, resultLayout.panelY }, { resultLayout.panelW, resultLayout.panelH }, WithAlpha(resultLayout.panelColor, a));
+	tr->DrawRect({ layout.panelX, gResultLayout.panelY }, { gResultLayout.panelW, gResultLayout.panelH }, WithAlpha(gResultLayout.panelColor, a));
 
 	auto header = [&](const char* text, float y) {
-		tr->DrawText(text, { layout.innerX, y }, resultLayout.smallTextScale, WithAlpha(resultLayout.gold, a), resultLayout.textOutline, shadow);
-		tr->DrawRect({ layout.innerX, y + resultLayout.headerRuleY }, { layout.innerW, resultLayout.headerRuleThickness }, WithAlpha(resultLayout.gold, resultLayout.headerRuleAlpha * a));
+		tr->DrawText(text, { layout.innerX, y }, gResultLayout.smallTextScale, WithAlpha(gResultLayout.gold, a), gResultLayout.textOutline, shadow);
+		tr->DrawRect({ layout.innerX, y + gResultLayout.headerRuleY }, { layout.innerW, gResultLayout.headerRuleThickness }, WithAlpha(gResultLayout.gold, gResultLayout.headerRuleAlpha * a));
 	};
 
 	header("ステージ報酬", layout.stageHeaderY);
-	DrawSlotGrid(stageSlots_, { layout.innerX, layout.stageGridY }, resultLayout.stageSlotRows, 0, a);
+	DrawSlotGrid(stageSlots_, { layout.innerX, layout.stageGridY }, gResultLayout.stageSlotRows, 0, a);
 
 	// 部位破壊報酬（壊していなければ空のマス）
 	header("部位破壊報酬", layout.partHeaderY);
-	DrawSlotGrid(partBreakSlots_, { layout.innerX, layout.partGridY }, resultLayout.partBreakSlotRows,
+	DrawSlotGrid(partBreakSlots_, { layout.innerX, layout.partGridY }, gResultLayout.partBreakSlotRows,
 		static_cast<int>(stageSlots_.size()), a);
 
 	if (sellOpen_) {
@@ -1227,47 +1227,47 @@ void ResultScene::DrawRewardPanel(float uiAlpha) {
 void ResultScene::DrawSlotGrid(const std::vector<RewardSlot>& slots, Vector2 origin, int minRows,
 	int selectableOffset, float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const int total = RowsFor(slots.size(), minRows) * resultLayout.slotColumns;
+	const int total = RowsFor(slots.size(), minRows) * gResultLayout.slotColumns;
 
 	for (int i = 0; i < total; ++i) {
-		const Vector2 pos{ origin.x + (i % resultLayout.slotColumns) * (resultLayout.slotSize + resultLayout.slotGap), origin.y + (i / resultLayout.slotColumns) * (resultLayout.slotSize + resultLayout.slotGap) };
+		const Vector2 pos{ origin.x + (i % gResultLayout.slotColumns) * (gResultLayout.slotSize + gResultLayout.slotGap), origin.y + (i / gResultLayout.slotColumns) * (gResultLayout.slotSize + gResultLayout.slotGap) };
 		const bool filled = i < static_cast<int>(slots.size());
 
 		if (!filled) {
 			// 空のマス
-			tr->DrawRect(pos, { resultLayout.slotSize, resultLayout.slotSize }, { 1.0f, 1.0f, 1.0f, resultLayout.emptySlotFillAlpha * uiAlpha });
-			DrawFrame(pos, { resultLayout.slotSize, resultLayout.slotSize }, 1.0f, { 1.0f, 1.0f, 1.0f, resultLayout.emptySlotFrameAlpha * uiAlpha });
+			tr->DrawRect(pos, { gResultLayout.slotSize, gResultLayout.slotSize }, { 1.0f, 1.0f, 1.0f, gResultLayout.emptySlotFillAlpha * uiAlpha });
+			DrawFrame(pos, { gResultLayout.slotSize, gResultLayout.slotSize }, 1.0f, { 1.0f, 1.0f, 1.0f, gResultLayout.emptySlotFrameAlpha * uiAlpha });
 			continue;
 		}
 
 		const RewardSlot& slot = slots[static_cast<size_t>(i)];
-		const float appear = Easing::Clamp01((time_ - slot.startTime + resultLayout.slotAppearLead) / resultLayout.slotAppearTime);
-		tr->DrawRect(pos, { resultLayout.slotSize, resultLayout.slotSize }, { 1.0f, 1.0f, 1.0f, resultLayout.slotFillAlpha * uiAlpha });
-		DrawFrame(pos, { resultLayout.slotSize, resultLayout.slotSize }, 1.0f, { 1.0f, 1.0f, 1.0f, resultLayout.slotFrameAlpha * uiAlpha });
+		const float appear = Easing::Clamp01((time_ - slot.startTime + gResultLayout.slotAppearLead) / gResultLayout.slotAppearTime);
+		tr->DrawRect(pos, { gResultLayout.slotSize, gResultLayout.slotSize }, { 1.0f, 1.0f, 1.0f, gResultLayout.slotFillAlpha * uiAlpha });
+		DrawFrame(pos, { gResultLayout.slotSize, gResultLayout.slotSize }, 1.0f, { 1.0f, 1.0f, 1.0f, gResultLayout.slotFrameAlpha * uiAlpha });
 		if (appear <= 0.0f) {
 			continue;
 		}
 		const float a = appear * uiAlpha;
 
 		// 出たときに少し大きい所から収まる
-		const float pop = 1.0f + resultLayout.slotPopScale * (1.0f - Easing::EaseOutCubic01(appear));
-		const float iconSize = resultLayout.slotSize * 0.5f * pop;
-		DrawItemIcon(*slot.item, { pos.x + (resultLayout.slotSize - iconSize) * 0.5f, pos.y + resultLayout.slotIconOffsetY + (resultLayout.slotSize * 0.5f - iconSize) * 0.5f },
+		const float pop = 1.0f + gResultLayout.slotPopScale * (1.0f - Easing::EaseOutCubic01(appear));
+		const float iconSize = gResultLayout.slotSize * 0.5f * pop;
+		DrawItemIcon(*slot.item, { pos.x + (gResultLayout.slotSize - iconSize) * 0.5f, pos.y + gResultLayout.slotIconOffsetY + (gResultLayout.slotSize * 0.5f - iconSize) * 0.5f },
 			iconSize, a);
 
-		const float progress = Easing::Clamp01((time_ - slot.startTime) / resultLayout.slotCountTime);
+		const float progress = Easing::Clamp01((time_ - slot.startTime) / gResultLayout.slotCountTime);
 		const int shown = static_cast<int>(static_cast<float>(slot.count) * progress + 0.5f);
 		char buf[16];
 		std::snprintf(buf, sizeof(buf), "×%d", shown);
-		const float cs = resultLayout.slotCountScale;
+		const float cs = gResultLayout.slotCountScale;
 		const float cw = tr->MeasureWidth(buf, cs);
-		tr->DrawText(buf, { pos.x + resultLayout.slotSize - resultLayout.slotCountPadRight - cw, pos.y + resultLayout.slotSize - resultLayout.slotCountPadBottom }, cs, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutline,
+		tr->DrawText(buf, { pos.x + gResultLayout.slotSize - gResultLayout.slotCountPadRight - cw, pos.y + gResultLayout.slotSize - gResultLayout.slotCountPadBottom }, cs, { 1.0f, 1.0f, 1.0f, a }, gResultLayout.textOutline,
 			{ 0.0f, 0.0f, 0.0f, a });
 
 		// 選んでいるマスの枠（ゆっくり明滅）
 		if (selectableOffset + i == selected_) {
-			const float pulse = resultLayout.pulseMinAlpha + resultLayout.pulseAlphaRange * std::sin(time_ * resultLayout.pulseSpeed);
-			DrawFrame({ pos.x - resultLayout.selectFrameOffset, pos.y - resultLayout.selectFrameOffset }, { resultLayout.slotSize + resultLayout.selectFrameGrow, resultLayout.slotSize + resultLayout.selectFrameGrow }, resultLayout.selectFrameThickness, WithAlpha(resultLayout.gold, pulse * a));
+			const float pulse = gResultLayout.pulseMinAlpha + gResultLayout.pulseAlphaRange * std::sin(time_ * gResultLayout.pulseSpeed);
+			DrawFrame({ pos.x - gResultLayout.selectFrameOffset, pos.y - gResultLayout.selectFrameOffset }, { gResultLayout.slotSize + gResultLayout.selectFrameGrow, gResultLayout.slotSize + gResultLayout.selectFrameGrow }, gResultLayout.selectFrameThickness, WithAlpha(gResultLayout.gold, pulse * a));
 		}
 	}
 }
@@ -1276,61 +1276,61 @@ void ResultScene::DrawItemIcon(const LootItemDef& item, Vector2 pos, float size,
 	// アイコンの画像はまだ無い（23 番 §2.1）。色付きの図形で代わりにする。画像ができたらここだけ差し替える
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Vector4& c = item.color;
-	tr->DrawRect(pos, { size, size }, { c.x * resultLayout.iconBaseDarken, c.y * resultLayout.iconBaseDarken, c.z * resultLayout.iconBaseDarken, alpha });
-	const float inset = size * resultLayout.iconInsetRatio;
+	tr->DrawRect(pos, { size, size }, { c.x * gResultLayout.iconBaseDarken, c.y * gResultLayout.iconBaseDarken, c.z * gResultLayout.iconBaseDarken, alpha });
+	const float inset = size * gResultLayout.iconInsetRatio;
 	tr->DrawRect({ pos.x + inset, pos.y + inset }, { size - inset * 2.0f, size - inset * 2.0f }, WithAlpha(c, alpha));
 	// 左上のつや
-	tr->DrawRect({ pos.x + inset, pos.y + inset }, { (size - inset * 2.0f) * resultLayout.iconGlossW, (size - inset * 2.0f) * resultLayout.iconGlossH },
-		{ 1.0f, 1.0f, 1.0f, resultLayout.iconGlossAlpha * alpha });
+	tr->DrawRect({ pos.x + inset, pos.y + inset }, { (size - inset * 2.0f) * gResultLayout.iconGlossW, (size - inset * 2.0f) * gResultLayout.iconGlossH },
+		{ 1.0f, 1.0f, 1.0f, gResultLayout.iconGlossAlpha * alpha });
 }
 
 void ResultScene::DrawDescription(const PanelLayout& layout, float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Vector2 origin{ layout.innerX, layout.descY };
 	const float width = layout.innerW;
-	tr->DrawRect(origin, { width, layout.descH }, { 0.0f, 0.0f, 0.0f, resultLayout.descBgAlpha * uiAlpha });
-	DrawFrame(origin, { width, layout.descH }, 1.0f, { 1.0f, 1.0f, 1.0f, resultLayout.descFrameAlpha * uiAlpha });
+	tr->DrawRect(origin, { width, layout.descH }, { 0.0f, 0.0f, 0.0f, gResultLayout.descBgAlpha * uiAlpha });
+	DrawFrame(origin, { width, layout.descH }, 1.0f, { 1.0f, 1.0f, 1.0f, gResultLayout.descFrameAlpha * uiAlpha });
 	const Vector4 shadow{ 0.0f, 0.0f, 0.0f, uiAlpha };
 
 	const RewardSlot* slot = SelectableAt(selected_);
 	if (!slot || !slot->item) {
 		const char* text = (SelectableCount() == 0) ? "素材は手に入らなかった" : "素材を選ぶと説明が出る";
-		tr->DrawText(text, { origin.x + resultLayout.descPad, origin.y + resultLayout.descPad }, resultLayout.descEmptyScale, { resultLayout.descEmptyGray, resultLayout.descEmptyGray, resultLayout.descEmptyGray, resultLayout.descEmptyAlpha * uiAlpha }, resultLayout.textOutline, shadow);
+		tr->DrawText(text, { origin.x + gResultLayout.descPad, origin.y + gResultLayout.descPad }, gResultLayout.descEmptyScale, { gResultLayout.descEmptyGray, gResultLayout.descEmptyGray, gResultLayout.descEmptyGray, gResultLayout.descEmptyAlpha * uiAlpha }, gResultLayout.textOutline, shadow);
 		return;
 	}
 	// まだ出ていないマスの説明は出さない（数え上げの順を崩さない）
-	const float a = uiAlpha * Easing::Clamp01((time_ - slot->startTime + resultLayout.slotAppearLead) / resultLayout.slotAppearTime);
+	const float a = uiAlpha * Easing::Clamp01((time_ - slot->startTime + gResultLayout.slotAppearLead) / gResultLayout.slotAppearTime);
 	if (a <= 0.0f) {
 		return;
 	}
 	const Vector4 textShadow{ 0.0f, 0.0f, 0.0f, a };
 	const LootItemDef& item = *slot->item;
 
-	DrawItemIcon(item, { origin.x + resultLayout.descPad, origin.y + resultLayout.descPad }, resultLayout.descIconSize, a);
-	tr->DrawText(item.displayName, { origin.x + resultLayout.descNameX, origin.y + resultLayout.descTopRowY }, resultLayout.descNameScale, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutline, textShadow);
+	DrawItemIcon(item, { origin.x + gResultLayout.descPad, origin.y + gResultLayout.descPad }, gResultLayout.descIconSize, a);
+	tr->DrawText(item.displayName, { origin.x + gResultLayout.descNameX, origin.y + gResultLayout.descTopRowY }, gResultLayout.descNameScale, { 1.0f, 1.0f, 1.0f, a }, gResultLayout.textOutline, textShadow);
 
 	char rarityBuf[32];
 	std::snprintf(rarityBuf, sizeof(rarityBuf), "レア度 %d", item.rarity);
-	tr->DrawText(rarityBuf, { origin.x + resultLayout.descRarityX, origin.y + resultLayout.descSecondRowY }, resultLayout.descSmallScale, WithAlpha(LootCatalog::GetInstance()->GetRarityColor(item.rarity), a), resultLayout.textOutline,
+	tr->DrawText(rarityBuf, { origin.x + gResultLayout.descRarityX, origin.y + gResultLayout.descSecondRowY }, gResultLayout.descSmallScale, WithAlpha(LootCatalog::GetInstance()->GetRarityColor(item.rarity), a), gResultLayout.textOutline,
 		textShadow);
 
 	char countBuf[48];
 	std::snprintf(countBuf, sizeof(countBuf), "%s ×%d", IsPartBreakIndex(selected_) ? "部位破壊" : "今回", slot->count);
-	const float cw = tr->MeasureWidth(countBuf, resultLayout.descCountScale);
-	tr->DrawText(countBuf, { origin.x + width - resultLayout.descPad - cw, origin.y + resultLayout.descTopRowY }, resultLayout.descCountScale, { resultLayout.descCountGray, resultLayout.descCountGray, resultLayout.descCountGray, a }, resultLayout.textOutline,
+	const float cw = tr->MeasureWidth(countBuf, gResultLayout.descCountScale);
+	tr->DrawText(countBuf, { origin.x + width - gResultLayout.descPad - cw, origin.y + gResultLayout.descTopRowY }, gResultLayout.descCountScale, { gResultLayout.descCountGray, gResultLayout.descCountGray, gResultLayout.descCountGray, a }, gResultLayout.textOutline,
 		textShadow);
 	if (item.sellPrice > 0) {
 		const std::string price = "売値 " + WithCommas(item.sellPrice);
-		const float pw = tr->MeasureWidth(price, resultLayout.descSmallScale);
-		tr->DrawText(price, { origin.x + width - resultLayout.descPad - pw, origin.y + resultLayout.descSecondRowY }, resultLayout.descSmallScale, { resultLayout.priceR, resultLayout.priceG, resultLayout.priceB, a }, resultLayout.textOutline,
+		const float pw = tr->MeasureWidth(price, gResultLayout.descSmallScale);
+		tr->DrawText(price, { origin.x + width - gResultLayout.descPad - pw, origin.y + gResultLayout.descSecondRowY }, gResultLayout.descSmallScale, { gResultLayout.priceR, gResultLayout.priceG, gResultLayout.priceB, a }, gResultLayout.textOutline,
 			textShadow);
 	}
 
-	tr->DrawRect({ origin.x + resultLayout.descPad, origin.y + resultLayout.descRuleY }, { width - resultLayout.descRuleInsetTotal, 1.0f }, { 1.0f, 1.0f, 1.0f, resultLayout.descRuleAlpha * a });
-	float ly = origin.y + resultLayout.descTextTop;
+	tr->DrawRect({ origin.x + gResultLayout.descPad, origin.y + gResultLayout.descRuleY }, { width - gResultLayout.descRuleInsetTotal, 1.0f }, { 1.0f, 1.0f, 1.0f, gResultLayout.descRuleAlpha * a });
+	float ly = origin.y + gResultLayout.descTextTop;
 	for (std::string_view line : SplitLines(item.description)) {
-		tr->DrawText(line, { origin.x + resultLayout.descPad, ly }, resultLayout.descSmallScale, { resultLayout.descTextR, resultLayout.descTextG, resultLayout.descTextB, a }, resultLayout.textOutline, textShadow);
-		ly += resultLayout.descLineHeight;
+		tr->DrawText(line, { origin.x + gResultLayout.descPad, ly }, gResultLayout.descSmallScale, { gResultLayout.descTextR, gResultLayout.descTextG, gResultLayout.descTextB, a }, gResultLayout.textOutline, textShadow);
+		ly += gResultLayout.descLineHeight;
 	}
 }
 
@@ -1347,12 +1347,12 @@ void ResultScene::DrawSellWindow(const PanelLayout& layout, float uiAlpha) {
 	const float a = uiAlpha;
 	const Vector4 shadow{ 0.0f, 0.0f, 0.0f, a };
 
-	tr->DrawRect(origin, { width, layout.descH }, { resultLayout.sellBgR, resultLayout.sellBgG, resultLayout.sellBgB, resultLayout.sellBgAlpha * a });
-	DrawFrame(origin, { width, layout.descH }, resultLayout.sellFrameThickness, WithAlpha(resultLayout.gold, resultLayout.sellFrameAlpha * a));
+	tr->DrawRect(origin, { width, layout.descH }, { gResultLayout.sellBgR, gResultLayout.sellBgG, gResultLayout.sellBgB, gResultLayout.sellBgAlpha * a });
+	DrawFrame(origin, { width, layout.descH }, gResultLayout.sellFrameThickness, WithAlpha(gResultLayout.gold, gResultLayout.sellFrameAlpha * a));
 
-	DrawItemIcon(item, { origin.x + resultLayout.descPad, origin.y + resultLayout.sellIconY }, resultLayout.smallIconSize, a);
+	DrawItemIcon(item, { origin.x + gResultLayout.descPad, origin.y + gResultLayout.sellIconY }, gResultLayout.smallIconSize, a);
 	const std::string title = item.displayName + " を売る";
-	tr->DrawText(title, { origin.x + resultLayout.sellTitleX, origin.y + resultLayout.sellTitleY }, resultLayout.sellTitleScale, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutline, shadow);
+	tr->DrawText(title, { origin.x + gResultLayout.sellTitleX, origin.y + gResultLayout.sellTitleY }, gResultLayout.sellTitleScale, { 1.0f, 1.0f, 1.0f, a }, gResultLayout.textOutline, shadow);
 
 	// 左：▲ 数 / 持っている数 ▼（↑↓・クリックで増減）
 	const Rect up = SellArrowRect(layout, +1);
@@ -1360,39 +1360,39 @@ void ResultScene::DrawSellWindow(const PanelLayout& layout, float uiAlpha) {
 	const bool canUp = sellAmount_ < slot->count;
 	const bool canDown = sellAmount_ > 1;
 	auto arrow = [&](const Rect& r, const char* glyph, bool enabled) {
-		const float gw = tr->MeasureWidth(glyph, resultLayout.sellArrowScale);
-		tr->DrawText(glyph, { r.pos.x + (r.size.x - gw) * 0.5f, r.pos.y + resultLayout.sellArrowGlyphY }, resultLayout.sellArrowScale,
-			WithAlpha(resultLayout.gold, (enabled ? 1.0f : resultLayout.sellArrowDisabledAlpha) * a), resultLayout.textOutline, shadow);
+		const float gw = tr->MeasureWidth(glyph, gResultLayout.sellArrowScale);
+		tr->DrawText(glyph, { r.pos.x + (r.size.x - gw) * 0.5f, r.pos.y + gResultLayout.sellArrowGlyphY }, gResultLayout.sellArrowScale,
+			WithAlpha(gResultLayout.gold, (enabled ? 1.0f : gResultLayout.sellArrowDisabledAlpha) * a), gResultLayout.textOutline, shadow);
 	};
 	arrow(up, "▲", canUp);
 	arrow(down, "▼", canDown);
 	char amountBuf[32];
 	std::snprintf(amountBuf, sizeof(amountBuf), "%d / %d", sellAmount_, slot->count);
 	const float amountCenterX = up.pos.x + up.size.x * 0.5f;
-	const float aw = tr->MeasureWidth(amountBuf, resultLayout.sellAmountScale);
-	tr->DrawText(amountBuf, { amountCenterX - aw * 0.5f, layout.descY + resultLayout.sellAmountY }, resultLayout.sellAmountScale, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutline, shadow);
+	const float aw = tr->MeasureWidth(amountBuf, gResultLayout.sellAmountScale);
+	tr->DrawText(amountBuf, { amountCenterX - aw * 0.5f, layout.descY + gResultLayout.sellAmountY }, gResultLayout.sellAmountScale, { 1.0f, 1.0f, 1.0f, a }, gResultLayout.textOutline, shadow);
 
 	// 右：合計
 	const LootItemDef& ether = LootCatalog::GetInstance()->GetEther();
-	const float totalCenterX = origin.x + width * 0.5f + resultLayout.sellTotalOffsetX;
+	const float totalCenterX = origin.x + width * 0.5f + gResultLayout.sellTotalOffsetX;
 	const char* totalLabel = "合計";
-	const float lw = tr->MeasureWidth(totalLabel, resultLayout.sellTotalLabelScale);
-	tr->DrawText(totalLabel, { totalCenterX - lw * 0.5f, layout.descY + resultLayout.sellTotalLabelY }, resultLayout.sellTotalLabelScale, { resultLayout.labelTextR, resultLayout.labelTextG, resultLayout.labelTextB, a }, resultLayout.textOutline, shadow);
+	const float lw = tr->MeasureWidth(totalLabel, gResultLayout.sellTotalLabelScale);
+	tr->DrawText(totalLabel, { totalCenterX - lw * 0.5f, layout.descY + gResultLayout.sellTotalLabelY }, gResultLayout.sellTotalLabelScale, { gResultLayout.labelTextR, gResultLayout.labelTextG, gResultLayout.labelTextB, a }, gResultLayout.textOutline, shadow);
 	const std::string total = "エーテル +" + WithCommas(item.sellPrice * sellAmount_);
-	const float tw = tr->MeasureWidth(total, resultLayout.sellTotalScale);
-	tr->DrawText(total, { totalCenterX - tw * 0.5f, layout.descY + resultLayout.sellTotalY }, resultLayout.sellTotalScale, WithAlpha(ether.color, a), resultLayout.textOutline, shadow);
+	const float tw = tr->MeasureWidth(total, gResultLayout.sellTotalScale);
+	tr->DrawText(total, { totalCenterX - tw * 0.5f, layout.descY + gResultLayout.sellTotalY }, gResultLayout.sellTotalScale, WithAlpha(ether.color, a), gResultLayout.textOutline, shadow);
 
 	// [売る] [やめる]：←→・マウスで選んだほうに明滅する枠
 	auto button = [&](const Rect& r, const char* label, bool focused) {
-		tr->DrawRect(r.pos, r.size, focused ? WithAlpha(resultLayout.gold, resultLayout.focusedFillAlpha * a) : Vector4{ 1.0f, 1.0f, 1.0f, resultLayout.buttonFillAlpha * a });
+		tr->DrawRect(r.pos, r.size, focused ? WithAlpha(gResultLayout.gold, gResultLayout.focusedFillAlpha * a) : Vector4{ 1.0f, 1.0f, 1.0f, gResultLayout.buttonFillAlpha * a });
 		if (focused) {
-			const float pulse = resultLayout.pulseMinAlpha + resultLayout.pulseAlphaRange * std::sin(time_ * resultLayout.pulseSpeed);
-			DrawFrame({ r.pos.x - resultLayout.selectFrameOffset, r.pos.y - resultLayout.selectFrameOffset }, { r.size.x + resultLayout.selectFrameGrow, r.size.y + resultLayout.selectFrameGrow }, resultLayout.selectFrameThickness, WithAlpha(resultLayout.gold, pulse * a));
+			const float pulse = gResultLayout.pulseMinAlpha + gResultLayout.pulseAlphaRange * std::sin(time_ * gResultLayout.pulseSpeed);
+			DrawFrame({ r.pos.x - gResultLayout.selectFrameOffset, r.pos.y - gResultLayout.selectFrameOffset }, { r.size.x + gResultLayout.selectFrameGrow, r.size.y + gResultLayout.selectFrameGrow }, gResultLayout.selectFrameThickness, WithAlpha(gResultLayout.gold, pulse * a));
 		} else {
-			DrawFrame(r.pos, r.size, 1.0f, { 1.0f, 1.0f, 1.0f, resultLayout.sellButtonFrameAlpha * a });
+			DrawFrame(r.pos, r.size, 1.0f, { 1.0f, 1.0f, 1.0f, gResultLayout.sellButtonFrameAlpha * a });
 		}
-		const float bw = tr->MeasureWidth(label, resultLayout.sellButtonTextScale);
-		tr->DrawText(label, { r.pos.x + (r.size.x - bw) * 0.5f, r.pos.y + resultLayout.sellButtonTextY }, resultLayout.sellButtonTextScale, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutline, shadow);
+		const float bw = tr->MeasureWidth(label, gResultLayout.sellButtonTextScale);
+		tr->DrawText(label, { r.pos.x + (r.size.x - bw) * 0.5f, r.pos.y + gResultLayout.sellButtonTextY }, gResultLayout.sellButtonTextScale, { 1.0f, 1.0f, 1.0f, a }, gResultLayout.textOutline, shadow);
 	};
 	button(SellButtonRect(layout, true), "売る", !sellFocusCancel_);
 	button(SellButtonRect(layout, false), "やめる", sellFocusCancel_);
@@ -1402,17 +1402,17 @@ void ResultScene::DrawStageSelectButton(const PanelLayout& layout, float uiAlpha
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Rect r = ButtonRect(layout);
 	const bool selected = (selected_ == ButtonIndex()) && !sellOpen_;
-	const float a = uiAlpha * (IsCounting() ? resultLayout.countingButtonAlpha : 1.0f);
-	tr->DrawRect(r.pos, r.size, selected ? WithAlpha(resultLayout.gold, resultLayout.focusedFillAlpha * a) : Vector4{ 1.0f, 1.0f, 1.0f, resultLayout.buttonFillAlpha * a });
+	const float a = uiAlpha * (IsCounting() ? gResultLayout.countingButtonAlpha : 1.0f);
+	tr->DrawRect(r.pos, r.size, selected ? WithAlpha(gResultLayout.gold, gResultLayout.focusedFillAlpha * a) : Vector4{ 1.0f, 1.0f, 1.0f, gResultLayout.buttonFillAlpha * a });
 	if (selected) {
-		const float pulse = resultLayout.pulseMinAlpha + resultLayout.pulseAlphaRange * std::sin(time_ * resultLayout.pulseSpeed);
-		DrawFrame({ r.pos.x - resultLayout.selectFrameOffset, r.pos.y - resultLayout.selectFrameOffset }, { r.size.x + resultLayout.selectFrameGrow, r.size.y + resultLayout.selectFrameGrow }, resultLayout.selectFrameThickness, WithAlpha(resultLayout.gold, pulse * a));
+		const float pulse = gResultLayout.pulseMinAlpha + gResultLayout.pulseAlphaRange * std::sin(time_ * gResultLayout.pulseSpeed);
+		DrawFrame({ r.pos.x - gResultLayout.selectFrameOffset, r.pos.y - gResultLayout.selectFrameOffset }, { r.size.x + gResultLayout.selectFrameGrow, r.size.y + gResultLayout.selectFrameGrow }, gResultLayout.selectFrameThickness, WithAlpha(gResultLayout.gold, pulse * a));
 	} else {
-		DrawFrame(r.pos, r.size, 1.0f, { 1.0f, 1.0f, 1.0f, resultLayout.stageButtonFrameAlpha * a });
+		DrawFrame(r.pos, r.size, 1.0f, { 1.0f, 1.0f, 1.0f, gResultLayout.stageButtonFrameAlpha * a });
 	}
 	const char* label = "ステージ選択へ";
-	const float lw = tr->MeasureWidth(label, resultLayout.stageButtonTextScale);
-	tr->DrawText(label, { r.pos.x + (r.size.x - lw) * 0.5f, r.pos.y + resultLayout.stageButtonTextY }, resultLayout.stageButtonTextScale, { 1.0f, 1.0f, 1.0f, a }, resultLayout.textOutline,
+	const float lw = tr->MeasureWidth(label, gResultLayout.stageButtonTextScale);
+	tr->DrawText(label, { r.pos.x + (r.size.x - lw) * 0.5f, r.pos.y + gResultLayout.stageButtonTextY }, gResultLayout.stageButtonTextScale, { 1.0f, 1.0f, 1.0f, a }, gResultLayout.textOutline,
 		{ 0.0f, 0.0f, 0.0f, a });
 }
 
@@ -1452,7 +1452,7 @@ namespace {
 			std::string text;
 			Vector4 color;
 		};
-		const bool gamepad = actions && actions->GetLastDevice() == InputDeviceKind::Gamepad;
+		const bool gamepad = actions && actions->GetLastDevice() == InputDeviceKind::kGamepad;
 		std::vector<Segment> segments;
 		for (size_t i = 0; i < items.size(); ++i) {
 			const HintItem& item = items[i];
@@ -1488,45 +1488,45 @@ namespace {
 
 void ResultScene::DrawHint(float screenW, float screenH, float uiAlpha) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float hs = resultLayout.hintScale;
+	const float hs = gResultLayout.hintScale;
 	// キーは割り当てを最後に使った機器で引く
 	const InputActionMap* actions = GetInput() ? GetInput()->GetActionMap() : nullptr;
 
 	if (backgroundOnly_) {
 		// 背景を見ている間：戻り方だけ少しの間出して消す
-		const float a = 1.0f - Easing::Clamp01((backgroundToggleTime_ - resultLayout.bgHintShowSeconds) / resultLayout.bgHintFadeSeconds);
+		const float a = 1.0f - Easing::Clamp01((backgroundToggleTime_ - gResultLayout.bgHintShowSeconds) / gResultLayout.bgHintFadeSeconds);
 		if (a <= 0.0f) {
 			return;
 		}
-		DrawPromptHint(actions, std::vector<HintItem>{ HintItem{ { Action::MenuCancel }, "：戻る" } }, screenW * 0.5f, screenH - resultLayout.bgHintBottom, hs,
-			{ 1.0f, 1.0f, 1.0f, resultLayout.bgHintAlpha * a }, { 0.0f, 0.0f, 0.0f, a }, resultLayout.textOutline);
+		DrawPromptHint(actions, std::vector<HintItem>{ HintItem{ { Action::kMenuCancel }, "：戻る" } }, screenW * 0.5f, screenH - gResultLayout.bgHintBottom, hs,
+			{ 1.0f, 1.0f, 1.0f, gResultLayout.bgHintAlpha * a }, { 0.0f, 0.0f, 0.0f, a }, gResultLayout.textOutline);
 		return;
 	}
 
-	const float appear = Easing::Clamp01((time_ - resultLayout.panelAppear) / resultLayout.hintAppearTime) * uiAlpha;
+	const float appear = Easing::Clamp01((time_ - gResultLayout.panelAppear) / gResultLayout.hintAppearTime) * uiAlpha;
 	if (appear <= 0.0f) {
 		return;
 	}
-	const HintItem selectMaterial{ { Action::MenuUp, Action::MenuDown, Action::MenuLeft, Action::MenuRight }, "：素材を選ぶ", kPadDpadAll };
+	const HintItem selectMaterial{ { Action::kMenuUp, Action::kMenuDown, Action::kMenuLeft, Action::kMenuRight }, "：素材を選ぶ", kPadDpadAll };
 	std::vector<HintItem> hint;
 	if (IsCounting()) {
-		hint = { { { Action::MenuConfirm }, "：スキップ" }, { { Action::MenuCancel }, "：背景を見る" } };
+		hint = { { { Action::kMenuConfirm }, "：スキップ" }, { { Action::kMenuCancel }, "：背景を見る" } };
 	} else if (sellOpen_) {
 		hint = {
-			{ { Action::MenuUp, Action::MenuDown }, "：売る数", kPadDpadUpDown },
-			{ { Action::MenuLeft, Action::MenuRight }, "：売る／やめる", kPadDpadLeftRight },
-			{ { Action::MenuConfirm }, "：選んだほう" },
-			{ { Action::MenuCancel }, "：やめる" },
+			{ { Action::kMenuUp, Action::kMenuDown }, "：売る数", kPadDpadUpDown },
+			{ { Action::kMenuLeft, Action::kMenuRight }, "：売る／やめる", kPadDpadLeftRight },
+			{ { Action::kMenuConfirm }, "：選んだほう" },
+			{ { Action::kMenuCancel }, "：やめる" },
 		};
 	} else if (selected_ == ButtonIndex()) {
-		hint = { selectMaterial, { { Action::MenuConfirm }, "：ステージ選択へ" }, { { Action::MenuCancel }, "：背景を見る" } };
+		hint = { selectMaterial, { { Action::kMenuConfirm }, "：ステージ選択へ" }, { { Action::kMenuCancel }, "：背景を見る" } };
 	} else {
-		hint = { selectMaterial, { { Action::MenuConfirm }, "：売る" }, { { Action::MenuCancel }, "：背景を見る" },
-			{ { Action::Pause }, "：ステージ選択へ" } };
+		hint = { selectMaterial, { { Action::kMenuConfirm }, "：売る" }, { { Action::kMenuCancel }, "：背景を見る" },
+			{ { Action::kPause }, "：ステージ選択へ" } };
 	}
-	tr->DrawRect({ 0.0f, screenH - resultLayout.hintBarTop }, { screenW, resultLayout.hintBarH }, { 0.0f, 0.0f, 0.0f, resultLayout.hintBarAlpha * appear });
-	DrawPromptHint(actions, hint, screenW * 0.5f, screenH - resultLayout.hintTextBottom, hs, { 1.0f, 1.0f, 1.0f, resultLayout.hintTextAlpha * appear },
-		{ 0.0f, 0.0f, 0.0f, appear }, resultLayout.textOutline);
+	tr->DrawRect({ 0.0f, screenH - gResultLayout.hintBarTop }, { screenW, gResultLayout.hintBarH }, { 0.0f, 0.0f, 0.0f, gResultLayout.hintBarAlpha * appear });
+	DrawPromptHint(actions, hint, screenW * 0.5f, screenH - gResultLayout.hintTextBottom, hs, { 1.0f, 1.0f, 1.0f, gResultLayout.hintTextAlpha * appear },
+		{ 0.0f, 0.0f, 0.0f, appear }, gResultLayout.textOutline);
 }
 
 void ResultScene::DrawFrame(Vector2 pos, Vector2 size, float thickness, const Vector4& color) {

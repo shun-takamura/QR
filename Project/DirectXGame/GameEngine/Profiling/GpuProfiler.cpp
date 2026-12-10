@@ -16,8 +16,8 @@ namespace {
 }
 
 GpuProfiler* GpuProfiler::GetInstance() {
-    static GpuProfiler instance;
-    return &instance;
+    static GpuProfiler sInstance;
+    return &sInstance;
 }
 
 GpuProfiler::~GpuProfiler() = default;

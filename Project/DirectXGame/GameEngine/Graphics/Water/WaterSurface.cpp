@@ -114,8 +114,8 @@ void WaterSurface::Initialize(DirectXCore* dxCore, SRVManager* srvManager, Objec
 	transformResource_ = dxCore_->CreateBufferResource(sizeof(TransformForGPU));
 	transformResource_->Map(0, nullptr, reinterpret_cast<void**>(&transformData_));
 	// 最初の Update までは描かれないよう 0 行列を書き込む（単位行列だと画面の真ん中に大きく出る）
-	transformData_->WVP = MakeZero4x4();
-	transformData_->World = MakeZero4x4();
+	transformData_->wvp = MakeZero4x4();
+	transformData_->world = MakeZero4x4();
 
 	paramsResource_ = dxCore_->CreateBufferResource(sizeof(Params));
 	paramsResource_->Map(0, nullptr, reinterpret_cast<void**>(&paramsData_));
@@ -325,8 +325,8 @@ void WaterSurface::Draw(const Camera& camera, const std::string& skyCubemapPath,
 	world.m[3][0] = center.x;
 	world.m[3][1] = params_.waterHeight;
 	world.m[3][2] = center.z;
-	transformData_->World = world;
-	transformData_->WVP = Multiply(world, camera.GetViewProjectionMatrix());
+	transformData_->world = world;
+	transformData_->wvp = Multiply(world, camera.GetViewProjectionMatrix());
 
 	const bool reflectionReady = reflection && reflection->IsReady();
 	params_.cameraPosition = camPos;

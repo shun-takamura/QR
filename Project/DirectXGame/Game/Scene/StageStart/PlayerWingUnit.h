@@ -24,7 +24,7 @@ class AnimatedObject3DInstance;
 /// </summary>
 class PlayerWingUnit {
 public:
-	enum class State { Hidden, Deploying, Deployed, Stowing, Burning };
+	enum class State { kHidden, kDeploying, kDeployed, kStowing, kBurning };
 
 	PlayerWingUnit();
 	~PlayerWingUnit();
@@ -101,7 +101,7 @@ private:
 	ArcanaEngine::BoneSocket socket_;
 	ArcanaEngine::AnimatedObject3DInstance* body_ = nullptr;   // 最後に付けた体（参照のみ）
 
-	State state_ = State::Hidden;
+	State state_ = State::kHidden;
 	float stateTime_ = 0.0f;
 	float delay_ = 0.0f;          // Deploy の待ち（残り）
 	float burnSeconds_ = 1.6f;    // Burn で受け取った長さ

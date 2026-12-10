@@ -20,8 +20,8 @@ namespace {
 
 QRCodeReader* QRCodeReader::GetInstance()
 {
-    static QRCodeReader instance;
-    return &instance;
+    static QRCodeReader sInstance;
+    return &sInstance;
 }
 
 bool QRCodeReader::Decode(const uint8_t* rgbaData, uint32_t width, uint32_t height)

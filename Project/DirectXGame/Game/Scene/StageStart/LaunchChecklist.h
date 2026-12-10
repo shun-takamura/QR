@@ -10,15 +10,15 @@ class JsonValue;
 /// スタート演出の機体確認（16_StageStart.md §3.1、F4）の判定。操作説明を兼ねるので、実際の操作で項目が CLEAR になる。
 ///   照準（AIM）     … マウス / 右スティックを動かした量の合計が aimDistancePx に届く
 ///   スラスター      … W / A / S / D（左スティックの 4 方向）を 1 回ずつ。どこから噴かすかとエフェクトは F5
-///   武装（WEAPON）  … 射撃（Action::Fire）を weaponShots 回
+///   武装（WEAPON）  … 射撃（Action::kFire）を weaponShots 回
 /// 給電ワイヤー（POWER CABLE）は操作しない行で、表示だけ（LaunchControlBoard）。
 /// 移動と照準はゲーム本体（StagePlayScene・Reticle）と同じく入力アクションを通さずに読む（Action はボタン入力だけのため）。
 /// デモモードでは決まった間隔で 1 つずつ自動で CLEAR にする。調整値は StagePlay.json の "stageStart" → "checklist"。
 /// </summary>
 class LaunchChecklist {
 public:
-	enum class Item { Aim, Thruster, Weapon, Count };
-	static constexpr int kItemCount = static_cast<int>(Item::Count);
+	enum class Item { kAim, kThruster, kWeapon, kCount };
+	static constexpr int kItemCount = static_cast<int>(Item::kCount);
 	// スラスターの 4 方向（表示の順：W A S D）
 	enum ThrusterDir { kThrusterUp, kThrusterLeft, kThrusterDown, kThrusterRight, kThrusterDirCount };
 

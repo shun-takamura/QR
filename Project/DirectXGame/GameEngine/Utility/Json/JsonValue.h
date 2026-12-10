@@ -16,13 +16,13 @@ namespace ArcanaEngine {
 class JsonValue {
 public:
 	enum class Type {
-		Null,
-		Bool,
-		Int,
-		Double,
-		String,
-		Array,
-		Object,
+		kNull,
+		kBool,
+		kInt,
+		kDouble,
+		kString,
+		kArray,
+		kObject,
 	};
 
 	using Array = std::vector<JsonValue>;
@@ -84,28 +84,28 @@ public:
 	Type GetType() const { return type_; }
 	/// <summary>Null か</summary>
 	/// <returns>Null なら true</returns>
-	bool IsNull() const { return type_ == Type::Null; }
+	bool IsNull() const { return type_ == Type::kNull; }
 	/// <summary>Bool か</summary>
 	/// <returns>Bool なら true</returns>
-	bool IsBool() const { return type_ == Type::Bool; }
+	bool IsBool() const { return type_ == Type::kBool; }
 	/// <summary>Int か</summary>
 	/// <returns>Int なら true</returns>
-	bool IsInt() const { return type_ == Type::Int; }
+	bool IsInt() const { return type_ == Type::kInt; }
 	/// <summary>Double か</summary>
 	/// <returns>Double なら true</returns>
-	bool IsDouble() const { return type_ == Type::Double; }
+	bool IsDouble() const { return type_ == Type::kDouble; }
 	/// <summary>数値（Int か Double）か</summary>
 	/// <returns>数値なら true</returns>
-	bool IsNumber() const { return type_ == Type::Int || type_ == Type::Double; }
+	bool IsNumber() const { return type_ == Type::kInt || type_ == Type::kDouble; }
 	/// <summary>String か</summary>
 	/// <returns>String なら true</returns>
-	bool IsString() const { return type_ == Type::String; }
+	bool IsString() const { return type_ == Type::kString; }
 	/// <summary>Array か</summary>
 	/// <returns>Array なら true</returns>
-	bool IsArray() const { return type_ == Type::Array; }
+	bool IsArray() const { return type_ == Type::kArray; }
 	/// <summary>Object か</summary>
 	/// <returns>Object なら true</returns>
-	bool IsObject() const { return type_ == Type::Object; }
+	bool IsObject() const { return type_ == Type::kObject; }
 
 	//====================
 	// 値の取得（要求した型と異なる場合はデフォルト値を返す）
@@ -216,7 +216,7 @@ private:
 	void MoveFrom(JsonValue&& other) noexcept;
 
 private:
-	Type type_ = Type::Null;
+	Type type_ = Type::kNull;
 
 	// 各型の値（typeに応じてどれか1つが有効）
 	union {

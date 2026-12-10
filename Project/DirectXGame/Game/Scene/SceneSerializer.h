@@ -13,17 +13,17 @@
 /// </summary>
 struct SceneEntityDesc {
 	enum class Kind {
-		Object3D,          // 静的モデル（dir + file）
-		AnimatedObject3D,  // スキンモデル（dir + file）
-		Primitive,         // プリミティブ（primitiveType + texture）
-		Sprite,            // 2D スプライト（texture + spritePos）
-		Spline,            // 制御点列（points）
-		Prefab,            // プレハブ由来（prefabName）。HP/弾等はプレハブ定義から復元する
+		kObject3D,          // 静的モデル（dir + file）
+		kAnimatedObject3D,  // スキンモデル（dir + file）
+		kPrimitive,         // プリミティブ（primitiveType + texture）
+		kSprite,            // 2D スプライト（texture + spritePos）
+		kSpline,            // 制御点列（points）
+		kPrefab,            // プレハブ由来（prefabName）。HP/弾等はプレハブ定義から復元する
 	};
 
-	Kind        kind = Kind::Object3D;
+	Kind        kind = Kind::kObject3D;
 	std::string name;
-	EntityTag   tag = EntityTag::None;
+	EntityTag   tag = EntityTag::kNone;
 
 	// 区間ごとに裏で読む物のグループ名（11 番 §3.0。例 "LowAltitude"）。空 = シーン開始時に作る
 	std::string streamGroup;

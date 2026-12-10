@@ -150,16 +150,16 @@ bool InputActionMap::AnyInputTriggered() const {
 	// マウス: 4ボタン
 	if (mouse_) {
 		using B = MouseInput::Button;
-		if (mouse_->IsButtonTriggered(B::Left)) {
+		if (mouse_->IsButtonTriggered(B::kLeft)) {
 			return true;
 		}
-		if (mouse_->IsButtonTriggered(B::Right)) {
+		if (mouse_->IsButtonTriggered(B::kRight)) {
 			return true;
 		}
-		if (mouse_->IsButtonTriggered(B::Middle)) {
+		if (mouse_->IsButtonTriggered(B::kMiddle)) {
 			return true;
 		}
-		if (mouse_->IsButtonTriggered(B::Button4)) {
+		if (mouse_->IsButtonTriggered(B::kButton4)) {
 			return true;
 		}
 	}
@@ -195,22 +195,22 @@ bool InputActionMap::IsBindingPressed(PhysicalBinding b) const {
 		return false;
 	}
 	switch (b.device) {
-	case InputDevice::Keyboard:
+	case InputDevice::kKeyboard:
 		return keyboard_ && keyboard_->PushKey(static_cast<BYTE>(b.code));
-	case InputDevice::Mouse: {
+	case InputDevice::kMouse: {
 		if (!mouse_) {
 			return false;
 		}
 		return mouse_->IsButtonPressed(static_cast<MouseInput::Button>(b.code));
 	}
-	case InputDevice::Gamepad: {
+	case InputDevice::kGamepad: {
 		if (!gamepad_) {
 			return false;
 		}
-		if (b.code == GamepadCode::LT) {
+		if (b.code == GamepadCode::kLT) {
 			return gamepad_->GetLeftTrigger() >= kTriggerThreshold;
 		}
-		if (b.code == GamepadCode::RT) {
+		if (b.code == GamepadCode::kRT) {
 			return gamepad_->GetRightTrigger() >= kTriggerThreshold;
 		}
 		return gamepad_->IsButtonPressed(static_cast<WORD>(b.code));
@@ -225,23 +225,23 @@ bool InputActionMap::IsBindingTriggered(PhysicalBinding b) const {
 		return false;
 	}
 	switch (b.device) {
-	case InputDevice::Keyboard:
+	case InputDevice::kKeyboard:
 		return keyboard_ && keyboard_->TriggerKey(static_cast<BYTE>(b.code));
-	case InputDevice::Mouse: {
+	case InputDevice::kMouse: {
 		if (!mouse_) {
 			return false;
 		}
 		return mouse_->IsButtonTriggered(static_cast<MouseInput::Button>(b.code));
 	}
-	case InputDevice::Gamepad: {
+	case InputDevice::kGamepad: {
 		if (!gamepad_) {
 			return false;
 		}
-		if (b.code == GamepadCode::LT) {
+		if (b.code == GamepadCode::kLT) {
 			bool cur = gamepad_->GetLeftTrigger() >= kTriggerThreshold;
 			return cur && !prevLTPressed_;
 		}
-		if (b.code == GamepadCode::RT) {
+		if (b.code == GamepadCode::kRT) {
 			bool cur = gamepad_->GetRightTrigger() >= kTriggerThreshold;
 			return cur && !prevRTPressed_;
 		}
@@ -257,27 +257,27 @@ bool InputActionMap::IsBindingReleased(PhysicalBinding b) const {
 		return false;
 	}
 	switch (b.device) {
-	case InputDevice::Keyboard:
+	case InputDevice::kKeyboard:
 		// KeyboardInput には Released 用APIが無い。前フレキー状態を直接見る
 		if (!keyboard_) {
 			return false;
 		}
 		return (keyboard_->preKeys_[b.code] & kKeyPressedBit) && !(keyboard_->keys_[b.code] & kKeyPressedBit);
-	case InputDevice::Mouse: {
+	case InputDevice::kMouse: {
 		if (!mouse_) {
 			return false;
 		}
 		return mouse_->IsButtonReleased(static_cast<MouseInput::Button>(b.code));
 	}
-	case InputDevice::Gamepad: {
+	case InputDevice::kGamepad: {
 		if (!gamepad_) {
 			return false;
 		}
-		if (b.code == GamepadCode::LT) {
+		if (b.code == GamepadCode::kLT) {
 			bool cur = gamepad_->GetLeftTrigger() >= kTriggerThreshold;
 			return !cur && prevLTPressed_;
 		}
-		if (b.code == GamepadCode::RT) {
+		if (b.code == GamepadCode::kRT) {
 			bool cur = gamepad_->GetRightTrigger() >= kTriggerThreshold;
 			return !cur && prevRTPressed_;
 		}
@@ -299,9 +299,9 @@ void InputActionMap::UpdateLastDevice() {
 
 	// 同じフレームに両方あったときは今の機器のままにする
 	if (keyboardMouseActive && !gamepadActive) {
-		lastDevice_ = InputDeviceKind::KeyboardMouse;
+		lastDevice_ = InputDeviceKind::kKeyboardMouse;
 	} else if (gamepadActive && !keyboardMouseActive) {
-		lastDevice_ = InputDeviceKind::Gamepad;
+		lastDevice_ = InputDeviceKind::kGamepad;
 	}
 
 	const InputDeviceKind reported = GetLastDevice();
@@ -312,7 +312,7 @@ void InputActionMap::UpdateLastDevice() {
 InputDeviceKind InputActionMap::GetLastDevice() const {
 	// つながっていないパッドのボタンは出さない
 	if (!gamepad_ || !gamepad_->IsConnected()) {
-		return InputDeviceKind::KeyboardMouse;
+		return InputDeviceKind::kKeyboardMouse;
 	}
 	return lastDevice_;
 }
@@ -337,8 +337,8 @@ bool InputActionMap::DetectKeyboardMouseActivity() {
 	if (mouse_) {
 		// ボタンを押した瞬間
 		using B = MouseInput::Button;
-		if (mouse_->IsButtonTriggered(B::Left) || mouse_->IsButtonTriggered(B::Right) ||
-			mouse_->IsButtonTriggered(B::Middle) || mouse_->IsButtonTriggered(B::Button4)) {
+		if (mouse_->IsButtonTriggered(B::kLeft) || mouse_->IsButtonTriggered(B::kRight) ||
+			mouse_->IsButtonTriggered(B::kMiddle) || mouse_->IsButtonTriggered(B::kButton4)) {
 			active = true;
 		}
 		// ホイール

@@ -16,10 +16,10 @@
 namespace ArcanaEngine {
 
 namespace {
-    const char* MeshTypeNames[] = { "Plane", "Box", "Sphere", "Ring", "Cylinder", "Helix", "Beam", "Lightning", "Hemisphere", "Frame" };
-    const char* BlendModeNames[] = { "None", "Normal", "Add", "Subtract", "Multiply", "Screen" };
-    const char* BeamAnchorNames[] = { "Origin", "Beam End" };
-    const char* RibbonModeNames[] = { "Trail (尾)", "Beam (ビーム)" };
+    const char* kMeshTypeNames[] = { "Plane", "Box", "Sphere", "Ring", "Cylinder", "Helix", "Beam", "Lightning", "Hemisphere", "Frame" };
+    const char* kBlendModeNames[] = { "None", "Normal", "Add", "Subtract", "Multiply", "Screen" };
+    const char* kBeamAnchorNames[] = { "Origin", "Beam End" };
+    const char* kRibbonModeNames[] = { "Trail (尾)", "Beam (ビーム)" };
     // Ribbon の色キーの中間キーの最大数
     constexpr size_t kMaxRibbonMidKeys = 6;
 
@@ -53,11 +53,11 @@ std::string EffectComponentEditable::GetName() const {
 
     const std::string* dn = nullptr;
     switch (kind_) {
-    case Kind::Primitive: if (inRange(index_, buf.primitives.size())) dn = &buf.primitives[index_].displayName; break;
-    case Kind::Particle:  if (inRange(index_, buf.particles.size()))  dn = &buf.particles[index_].displayName;  break;
-    case Kind::Light:     if (inRange(index_, buf.lights.size()))     dn = &buf.lights[index_].displayName;     break;
-    case Kind::Sound:     if (inRange(index_, buf.sounds.size()))     dn = &buf.sounds[index_].displayName;     break;
-    case Kind::Ribbon:    if (inRange(index_, buf.ribbons.size()))    dn = &buf.ribbons[index_].displayName;    break;
+    case Kind::kPrimitive: if (inRange(index_, buf.primitives.size())) dn = &buf.primitives[index_].displayName; break;
+    case Kind::kParticle:  if (inRange(index_, buf.particles.size()))  dn = &buf.particles[index_].displayName;  break;
+    case Kind::kLight:     if (inRange(index_, buf.lights.size()))     dn = &buf.lights[index_].displayName;     break;
+    case Kind::kSound:     if (inRange(index_, buf.sounds.size()))     dn = &buf.sounds[index_].displayName;     break;
+    case Kind::kRibbon:    if (inRange(index_, buf.ribbons.size()))    dn = &buf.ribbons[index_].displayName;    break;
     }
     if (dn && !dn->empty()) {
         return *dn;
@@ -65,11 +65,11 @@ std::string EffectComponentEditable::GetName() const {
 
     char def[kDefaultNameBufferSize];
     switch (kind_) {
-    case Kind::Primitive: std::snprintf(def, sizeof(def), "Primitive #%d", index_); break;
-    case Kind::Particle:  std::snprintf(def, sizeof(def), "Particle #%d",  index_); break;
-    case Kind::Light:     std::snprintf(def, sizeof(def), "Light #%d",     index_); break;
-    case Kind::Sound:     std::snprintf(def, sizeof(def), "Sound #%d",     index_); break;
-    case Kind::Ribbon:    std::snprintf(def, sizeof(def), "Ribbon #%d",    index_); break;
+    case Kind::kPrimitive: std::snprintf(def, sizeof(def), "Primitive #%d", index_); break;
+    case Kind::kParticle:  std::snprintf(def, sizeof(def), "Particle #%d",  index_); break;
+    case Kind::kLight:     std::snprintf(def, sizeof(def), "Light #%d",     index_); break;
+    case Kind::kSound:     std::snprintf(def, sizeof(def), "Sound #%d",     index_); break;
+    case Kind::kRibbon:    std::snprintf(def, sizeof(def), "Ribbon #%d",    index_); break;
     }
     return def;
 }
@@ -81,22 +81,22 @@ void EffectComponentEditable::SetName(const std::string& name) {
     EffectDef& buf = owner_->GetEditBuffer();
     auto inRange = [](int i, size_t n) { return i >= 0 && i < static_cast<int>(n); };
     switch (kind_) {
-    case Kind::Primitive: if (inRange(index_, buf.primitives.size())) buf.primitives[index_].displayName = name; break;
-    case Kind::Particle:  if (inRange(index_, buf.particles.size()))  buf.particles[index_].displayName  = name; break;
-    case Kind::Light:     if (inRange(index_, buf.lights.size()))     buf.lights[index_].displayName     = name; break;
-    case Kind::Sound:     if (inRange(index_, buf.sounds.size()))     buf.sounds[index_].displayName     = name; break;
-    case Kind::Ribbon:    if (inRange(index_, buf.ribbons.size()))    buf.ribbons[index_].displayName    = name; break;
+    case Kind::kPrimitive: if (inRange(index_, buf.primitives.size())) buf.primitives[index_].displayName = name; break;
+    case Kind::kParticle:  if (inRange(index_, buf.particles.size()))  buf.particles[index_].displayName  = name; break;
+    case Kind::kLight:     if (inRange(index_, buf.lights.size()))     buf.lights[index_].displayName     = name; break;
+    case Kind::kSound:     if (inRange(index_, buf.sounds.size()))     buf.sounds[index_].displayName     = name; break;
+    case Kind::kRibbon:    if (inRange(index_, buf.ribbons.size()))    buf.ribbons[index_].displayName    = name; break;
     }
     owner_->MarkEditBufferDirty();
 }
 
 std::string EffectComponentEditable::GetTypeName() const {
     switch (kind_) {
-    case Kind::Primitive: return "EffectPrimitive";
-    case Kind::Particle:  return "EffectParticle";
-    case Kind::Light:     return "EffectLight";
-    case Kind::Sound:     return "EffectSound";
-    case Kind::Ribbon:    return "EffectRibbon";
+    case Kind::kPrimitive: return "EffectPrimitive";
+    case Kind::kParticle:  return "EffectParticle";
+    case Kind::kLight:     return "EffectLight";
+    case Kind::kSound:     return "EffectSound";
+    case Kind::kRibbon:    return "EffectRibbon";
     }
     return "EffectComponent";
 }
@@ -110,9 +110,9 @@ namespace {
         bool dirty = false;
         // ===== Effect Timeline（エフェクト固有の時間制御） =====
         if (ImGui::CollapsingHeader("Effect Timeline", ImGuiTreeNodeFlags_DefaultOpen)) {
-            dirty |= ImGui::Combo("Mesh", &c.meshType, MeshTypeNames, IM_ARRAYSIZE(MeshTypeNames));
+            dirty |= ImGui::Combo("Mesh", &c.meshType, kMeshTypeNames, IM_ARRAYSIZE(kMeshTypeNames));
             dirty |= ImGui::DragFloat3("Offset", &c.offset.x, 0.05f);
-            dirty |= ImGui::Combo("Beam Anchor", &c.beamAnchor, BeamAnchorNames, IM_ARRAYSIZE(BeamAnchorNames));
+            dirty |= ImGui::Combo("Beam Anchor", &c.beamAnchor, kBeamAnchorNames, IM_ARRAYSIZE(kBeamAnchorNames));
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("Beam End: Ribbon の Beam の先（ビームの長さだけ前）に付ける。着弾点の光など");
             }
@@ -192,9 +192,9 @@ namespace {
     bool DrawPrimitiveGeometry(EffectPrimitiveComponent& c) {
         bool dirty = false;
         // ===== Geometry（Ring / Cylinder / Helix / Beam / Lightning / Frame のみ。PrimitiveInstance Inspector と同等） =====
-        if (c.meshType == EffectMeshType::Ring || c.meshType == EffectMeshType::Cylinder || c.meshType == EffectMeshType::Helix || c.meshType == EffectMeshType::Beam || c.meshType == EffectMeshType::Lightning || c.meshType == EffectMeshType::Frame) {
+        if (c.meshType == EffectMeshType::kRing || c.meshType == EffectMeshType::kCylinder || c.meshType == EffectMeshType::kHelix || c.meshType == EffectMeshType::kBeam || c.meshType == EffectMeshType::kLightning || c.meshType == EffectMeshType::kFrame) {
             if (ImGui::CollapsingHeader("Geometry", ImGuiTreeNodeFlags_DefaultOpen)) {
-                if (c.meshType == EffectMeshType::Ring) { // Ring
+                if (c.meshType == EffectMeshType::kRing) { // Ring
                     auto& rp = c.ringParams;
                     dirty |= ImGui::DragFloat("Outer Radius", &rp.outerRadius, 0.01f, 0.0f, 100.0f);
                     dirty |= ImGui::DragFloat("Inner Radius", &rp.innerRadius, 0.01f, 0.0f, 100.0f);
@@ -207,7 +207,7 @@ namespace {
                     dirty |= ImGui::ColorEdit4("Outer Color", &rp.outerColor.x);
                     dirty |= ImGui::SliderAngle("Start Angle", &rp.startAngle, 0.0f, 360.0f);
                     dirty |= ImGui::SliderAngle("End Angle",   &rp.endAngle,   0.0f, 360.0f);
-                } else if (c.meshType == EffectMeshType::Cylinder) { // Cylinder
+                } else if (c.meshType == EffectMeshType::kCylinder) { // Cylinder
                     auto& cp = c.cylinderParams;
                     dirty |= ImGui::DragFloat("Top Radius",    &cp.topRadius,    0.01f, 0.0f, 100.0f);
                     dirty |= ImGui::DragFloat("Bottom Radius", &cp.bottomRadius, 0.01f, 0.0f, 100.0f);
@@ -221,7 +221,7 @@ namespace {
                     dirty |= ImGui::ColorEdit4("Bottom Color", &cp.bottomColor.x);
                     dirty |= ImGui::SliderAngle("Start Angle", &cp.startAngle, 0.0f, 360.0f);
                     dirty |= ImGui::SliderAngle("End Angle",   &cp.endAngle,   0.0f, 360.0f);
-                } else if (c.meshType == EffectMeshType::Helix) { // Helix
+                } else if (c.meshType == EffectMeshType::kHelix) { // Helix
                     auto& hp = c.helixParams;
                     dirty |= ImGui::DragFloat("Start Helix Radius", &hp.startHelixRadius, 0.01f, 0.0f, 100.0f);
                     dirty |= ImGui::DragFloat("End Helix Radius",   &hp.endHelixRadius,   0.01f, 0.0f, 100.0f);
@@ -241,7 +241,7 @@ namespace {
                     }
                     dirty |= ImGui::ColorEdit4("Start Color", &hp.startColor.x);
                     dirty |= ImGui::ColorEdit4("End Color",   &hp.endColor.x);
-                } else if (c.meshType == EffectMeshType::Beam) { // Beam
+                } else if (c.meshType == EffectMeshType::kBeam) { // Beam
                     auto& bp = c.beamParams;
                     auto& app = bp.appearance;
                     dirty |= ImGui::DragFloat3("Start Pos", &bp.startPos.x, 0.05f);
@@ -264,7 +264,7 @@ namespace {
                     dirty |= ImGui::ColorEdit4("End Color##Beam",   &app.endColor.x);
                     dirty |= ImGui::Checkbox("UV Wrap By Length", &app.uvWrapByLength);
                     dirty |= ImGui::DragFloat("UV Tiles Per Unit", &app.uvTilesPerUnit, 0.01f, 0.0f, 100.0f);
-                } else if (c.meshType == EffectMeshType::Frame) { // Frame（額縁）
+                } else if (c.meshType == EffectMeshType::kFrame) { // Frame（額縁）
                     auto& fp = c.frameParams;
                     dirty |= ImGui::DragFloat("Outer Width",  &fp.outerWidth,  0.01f, 0.0f, 100.0f);
                     dirty |= ImGui::DragFloat("Outer Height", &fp.outerHeight, 0.01f, 0.0f, 100.0f);
@@ -325,7 +325,7 @@ namespace {
         bool dirty = false;
         // ===== Material（PrimitiveInstance Inspector と同等） =====
         if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
-            dirty |= ImGui::Combo("BlendMode", &c.blendMode, BlendModeNames, IM_ARRAYSIZE(BlendModeNames));
+            dirty |= ImGui::Combo("BlendMode", &c.blendMode, kBlendModeNames, IM_ARRAYSIZE(kBlendModeNames));
             dirty |= ImGui::Combo("Time Group", &c.timeGroup, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames));
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("アニメ進行の時間グループ。World=シーンのスローに従う / Effect=必殺技の全停止中でも動く");
@@ -615,7 +615,7 @@ namespace {
             ImGui::TextDisabled("drop a Sprite from SceneEditor here (live反映)");
         }
         dirty |= ImGui::DragFloat3("Offset", &c.offset.x, 0.05f);
-        dirty |= ImGui::Combo("Beam Anchor", &c.beamAnchor, BeamAnchorNames, IM_ARRAYSIZE(BeamAnchorNames));
+        dirty |= ImGui::Combo("Beam Anchor", &c.beamAnchor, kBeamAnchorNames, IM_ARRAYSIZE(kBeamAnchorNames));
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip("Beam End: Ribbon の Beam の先（ビームの長さだけ前）に付ける。着弾点の光など");
         }
@@ -631,7 +631,7 @@ namespace {
             c.billboardMode = static_cast<BillboardMode>(bb);
             dirty = true;
         }
-        dirty |= ImGui::Combo("BlendMode", &c.blendMode, BlendModeNames, IM_ARRAYSIZE(BlendModeNames));
+        dirty |= ImGui::Combo("BlendMode", &c.blendMode, kBlendModeNames, IM_ARRAYSIZE(kBlendModeNames));
         dirty |= ImGui::Combo("Time Group", &c.timeGroup, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames));
         if (ImGui::IsItemHovered()) {
             ImGui::SetTooltip("粒子シミュの時間グループ。World=シーンのスローに従う / Effect=必殺技の全停止中でも動く");
@@ -658,7 +658,7 @@ namespace {
 
         // ===== Rotation（3D姿勢。ビルボード None で有効） =====
         ImGui::SeparatorText("Rotation (3D)");
-        if (c.billboardMode != BillboardMode::None) {
+        if (c.billboardMode != BillboardMode::kNone) {
             ImGui::TextColored(kWarningTextColor, "Billboard を None にすると3D回転が有効（破片タンブル）");
         }
         dirty |= ImGui::Checkbox("Random Rotate On Spawn", &c.randomRotateOnSpawn);
@@ -951,7 +951,7 @@ namespace {
             dirty = true;
         }
         dirty |= ImGui::DragFloat3("Offset", &c.offset.x, 0.05f);
-        if (c.kind == EffectLightKind::Spot) {
+        if (c.kind == EffectLightKind::kSpot) {
             dirty |= ImGui::DragFloat3("Direction", &c.direction.x, 0.01f);
         }
         dirty |= ImGui::DragFloat("Start Time", &c.startTime, 0.01f, 0.0f, 60.0f);
@@ -960,7 +960,7 @@ namespace {
         dirty |= ImGui::DragFloat("Start Intensity", &c.startIntensity, 0.05f, 0.0f, 100.0f);
         dirty |= ImGui::DragFloat("End Intensity",   &c.endIntensity,   0.05f, 0.0f, 100.0f);
         dirty |= ImGui::DragFloat("Range", &c.range, 0.1f, 0.0f, 100.0f);
-        if (c.kind == EffectLightKind::Spot) {
+        if (c.kind == EffectLightKind::kSpot) {
             dirty |= ImGui::DragFloat("Cos Angle",         &c.spotCosAngle,        0.01f, 0.0f, 1.0f);
             dirty |= ImGui::DragFloat("Cos Falloff Start", &c.spotCosFalloffStart, 0.01f, 0.0f, 1.0f);
         }
@@ -990,7 +990,7 @@ namespace {
         bool dirty = false;
         // ===== 動き方・時間 =====
         if (ImGui::CollapsingHeader("Ribbon", ImGuiTreeNodeFlags_DefaultOpen)) {
-            dirty |= ImGui::Combo("Mode", &c.mode, RibbonModeNames, IM_ARRAYSIZE(RibbonModeNames));
+            dirty |= ImGui::Combo("Mode", &c.mode, kRibbonModeNames, IM_ARRAYSIZE(kRibbonModeNames));
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip("Trail: 中心が通った所をつなぐ（弾の尾）\nBeam: 中心から前(+Z)へまっすぐ伸びる");
             }
@@ -1000,7 +1000,7 @@ namespace {
             dirty |= ImGui::Combo("Time Group##Ribbon", &c.timeGroup, kTimeGroupNames, IM_ARRAYSIZE(kTimeGroupNames));
         }
 
-        if (c.mode == EffectRibbonMode::Trail) {
+        if (c.mode == EffectRibbonMode::kTrail) {
             if (ImGui::CollapsingHeader("Trail", ImGuiTreeNodeFlags_DefaultOpen)) {
                 dirty |= ImGui::DragFloat("Point Lifetime", &c.pointLifetime, 0.005f, 0.001f, 10.0f, "%.3f s");
                 if (ImGui::IsItemHovered()) {
@@ -1063,7 +1063,7 @@ namespace {
         bool dirty = false;
         // ===== 太さ・色 =====
         if (ImGui::CollapsingHeader("Shape / Color", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::TextDisabled(c.mode == EffectRibbonMode::Trail ? "(Start＝今の位置 / End＝いちばん古い点)" : "(Start＝根元 / End＝先)");
+            ImGui::TextDisabled(c.mode == EffectRibbonMode::kTrail ? "(Start＝今の位置 / End＝いちばん古い点)" : "(Start＝根元 / End＝先)");
             dirty |= ImGui::DragFloat("Start Width", &c.startWidth, 0.01f, 0.0f, 100.0f);
             dirty |= ImGui::DragFloat("End Width", &c.endWidth, 0.01f, 0.0f, 100.0f);
             if (ImGui::TreeNode("Width Curve (位置→t)")) {
@@ -1115,7 +1115,7 @@ namespace {
         bool dirty = false;
         // ===== 材質 =====
         if (ImGui::CollapsingHeader("Material##Ribbon", ImGuiTreeNodeFlags_DefaultOpen)) {
-            dirty |= ImGui::Combo("BlendMode##Ribbon", &c.blendMode, BlendModeNames, IM_ARRAYSIZE(BlendModeNames));
+            dirty |= ImGui::Combo("BlendMode##Ribbon", &c.blendMode, kBlendModeNames, IM_ARRAYSIZE(kBlendModeNames));
             ImGui::Text("Texture:");
             ImGui::SameLine();
             const std::string curr = c.texturePath.empty() ? "(default white)" : c.texturePath;
@@ -1162,35 +1162,35 @@ void EffectComponentEditable::OnImGuiInspector() {
     auto inRange = [](int i, size_t n) { return i >= 0 && i < static_cast<int>(n); };
     bool dirty = false;
     switch (kind_) {
-    case Kind::Primitive:
+    case Kind::kPrimitive:
         if (!inRange(index_, buf.primitives.size())) {
             ImGui::Text("(removed)");
             return;
         }
         dirty = DrawPrimitiveInspector(buf.primitives[index_]);
         break;
-    case Kind::Particle:
+    case Kind::kParticle:
         if (!inRange(index_, buf.particles.size())) {
             ImGui::Text("(removed)");
             return;
         }
         dirty = DrawParticleInspector(buf.particles[index_]);
         break;
-    case Kind::Light:
+    case Kind::kLight:
         if (!inRange(index_, buf.lights.size())) {
             ImGui::Text("(removed)");
             return;
         }
         dirty = DrawLightInspector(buf.lights[index_]);
         break;
-    case Kind::Sound:
+    case Kind::kSound:
         if (!inRange(index_, buf.sounds.size())) {
             ImGui::Text("(removed)");
             return;
         }
         dirty = DrawSoundInspector(buf.sounds[index_]);
         break;
-    case Kind::Ribbon:
+    case Kind::kRibbon:
         if (!inRange(index_, buf.ribbons.size())) {
             ImGui::Text("(removed)");
             return;

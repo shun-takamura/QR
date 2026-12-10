@@ -21,7 +21,7 @@ class JsonValue;
 /// </summary>
 class BossClearSequence {
 public:
-	enum class Stage { Idle, HitStop, Slow, Collapse, Banner, Done };
+	enum class Stage { kIdle, kHitStop, kSlow, kCollapse, kBanner, kDone };
 
 	/// <summary>撃破の段取りを① ヒットストップから始める（このフレームを撮る知らせも立てる）</summary>
 	/// <param name="bossCenter">ボスの体の中心</param>
@@ -37,14 +37,14 @@ public:
 
 	/// <summary>段取りの最中か</summary>
 	/// <returns>Idle 以外なら true</returns>
-	bool IsActive() const { return stage_ != Stage::Idle; }
+	bool IsActive() const { return stage_ != Stage::kIdle; }
 	/// <summary>今の段を取得</summary>
 	/// <returns>今の段</returns>
 	Stage GetStage() const { return stage_; }
 	/// <summary>HUD（HP バー・レティクル・スコア・拾った物の表示・自機のゲージ）を描かないか</summary>
 	/// <returns>段取りの最中なら true</returns>
 	bool IsHudHidden() const { return IsActive(); }
-	/// <summary>世界（TimeGroup::World）の時間の倍率</summary>
+	/// <summary>世界（TimeGroup::kWorld）の時間の倍率</summary>
 	/// <returns>ヒットストップ中 0、スロー中は slowScale_、崩壊からは 1.0 へなめらかに戻した値</returns>
 	float GetWorldTimeScale() const;
 
@@ -108,7 +108,7 @@ private:
 	template <class Self, class Visitor>
 	static void VisitTuning(Self& self, const Visitor& visitor);
 
-	Stage stage_ = Stage::Idle;
+	Stage stage_ = Stage::kIdle;
 	float time_ = 0.0f;        // Begin からの実時間
 	float stageTime_ = 0.0f;   // 今の段に入ってから
 	bool  captureRequest_ = false;

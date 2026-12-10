@@ -80,7 +80,7 @@ namespace {
 
 ScreenDropletEffect::Settings ScreenDropletEffect::DefaultSettings(Mode mode) {
     Settings s;
-    if (mode == Mode::Radial) {
+    if (mode == Mode::kRadial) {
         // 雲の縦穴：霧雨のような小さい水滴がたくさん付き、合体しながら外へ流れる
         s.density = kRadialDensity;
         s.dryScale = kRadialDryScale;
@@ -175,7 +175,7 @@ void ScreenDropletEffect::LoadSettings(const std::string& path) {
     }
     // const のまま引く（const でない operator[] は無いキーを足してしまうため）
     const JsonValue& root = loaded;
-    for (int m = 0; m < static_cast<int>(Mode::Count); ++m) {
+    for (int m = 0; m < static_cast<int>(Mode::kCount); ++m) {
         const JsonValue& section = root[kModeKeys[m]];
         if (!section.IsObject()) {
             continue;
@@ -192,7 +192,7 @@ void ScreenDropletEffect::SaveSettings() const {
         return;
     }
     JsonValue root = JsonValue::MakeObject();
-    for (int m = 0; m < static_cast<int>(Mode::Count); ++m) {
+    for (int m = 0; m < static_cast<int>(Mode::kCount); ++m) {
         JsonValue section = JsonValue::MakeObject();
         for (const FieldEntry& f : kFields) {
             section[f.key] = static_cast<double>(settings_[m].*f.member);
@@ -234,8 +234,8 @@ void ScreenDropletEffect::UpdateConstantBuffer() {
     cb.dripGrowTime = s.dripGrowTime;
     cb.trailBeadSpacing = s.trailBeadSpacing;
     cb.sizeWetness = sizeWetness_;
-    cb.radial = (mode_ == Mode::Radial) ? 1.0f : 0.0f;
-    cb.flowSpeed = (mode_ == Mode::Radial) ? s.flowSpeed : 0.0f;
+    cb.radial = (mode_ == Mode::kRadial) ? 1.0f : 0.0f;
+    cb.flowSpeed = (mode_ == Mode::kRadial) ? s.flowSpeed : 0.0f;
     cb.sizeSpeed = std::clamp(s.sizeSpeed, 0.0f, kMaxSizeSpeed);
     memcpy(constantBufferMappedPtr_, &cb, sizeof(cb));
 }
@@ -271,7 +271,7 @@ void ScreenDropletEffect::ShowImGui() {
     ImGui::SliderFloat("Top Size Scale##ScreenDroplet", &s.topSizeScale, 0.0f, 1.0f);
     ImGui::DragFloat("Lifetime [s]##ScreenDroplet", &s.lifetime, 0.05f, 0.1f, 30.0f);
     ImGui::DragFloat("Refraction##ScreenDroplet", &s.refraction, 0.01f, 0.0f, 5.0f);
-    if (editMode_ == static_cast<int>(Mode::Radial)) {
+    if (editMode_ == static_cast<int>(Mode::kRadial)) {
         ImGui::DragFloat("Flow Speed [1/s]##ScreenDroplet", &s.flowSpeed, 0.01f, 0.0f, 5.0f);
     }
     ImGui::SliderFloat("Size Speed [cells]##ScreenDroplet", &s.sizeSpeed, 0.0f, 1.8f);
@@ -297,10 +297,10 @@ void ScreenDropletEffect::ShowImGui() {
 }
 
 void ScreenDropletEffect::ResetParams() {
-    for (int m = 0; m < static_cast<int>(Mode::Count); ++m) {
+    for (int m = 0; m < static_cast<int>(Mode::kCount); ++m) {
         settings_[m] = DefaultSettings(static_cast<Mode>(m));
     }
-    mode_ = Mode::Gravity;
+    mode_ = Mode::kGravity;
     wetness_ = 0.0f;
     sizeWetness_ = 0.0f;
     previewWetness_ = -1.0f;

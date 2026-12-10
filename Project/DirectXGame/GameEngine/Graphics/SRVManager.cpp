@@ -10,9 +10,9 @@ uint32_t SRVManager::Allocate()
 	// Release では assert が消えてヒープの外に書き込み、後から作った物だけが黙って消える。
 	// 解放漏れにすぐ気づけるよう、尽きたら 1 回だけログに出す
 	if (!CanAllocate()) {
-		static bool warned = false;
-		if (!warned) {
-			warned = true;
+		static bool sWarned = false;
+		if (!sWarned) {
+			sWarned = true;
 			Log("SRVManager: SRV の枠（" + std::to_string(kMaxSRVCount) + " 個）が尽きた。どこかで Free し忘れている\n");
 		}
 	}
@@ -35,26 +35,26 @@ void SRVManager::Free(uint32_t index)
 
 D3D12_CPU_DESCRIPTOR_HANDLE SRVManager::GetCPUDescriptorHandle(uint32_t index)
 {
-	D3D12_CPU_DESCRIPTOR_HANDLE CPUHandle = descriptorHeap_->GetCPUDescriptorHandleForHeapStart();
-	CPUHandle.ptr += (descriptorSize_ * index);
-	return CPUHandle;
+	D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = descriptorHeap_->GetCPUDescriptorHandleForHeapStart();
+	cpuHandle.ptr += (descriptorSize_ * index);
+	return cpuHandle;
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE SRVManager::GetGPUDescriptorHandle(uint32_t index)
 {
-	D3D12_GPU_DESCRIPTOR_HANDLE GPUHandle = descriptorHeap_->GetGPUDescriptorHandleForHeapStart();
-	GPUHandle.ptr += (descriptorSize_ * index);
-	return GPUHandle;
+	D3D12_GPU_DESCRIPTOR_HANDLE gpuHandle = descriptorHeap_->GetGPUDescriptorHandleForHeapStart();
+	gpuHandle.ptr += (descriptorSize_ * index);
+	return gpuHandle;
 }
 
-void SRVManager::CreateSRVForTexture2D(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT MipLevels)
+void SRVManager::CreateSRVForTexture2D(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels)
 {
 	// SRVの設定
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 	srvDesc.Format = format;
 	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
-	srvDesc.Texture2D.MipLevels = MipLevels;
+	srvDesc.Texture2D.MipLevels = mipLevels;
 
 	// SRVの生成
 	dxCore_->GetDevice()->CreateShaderResourceView(
@@ -64,7 +64,7 @@ void SRVManager::CreateSRVForTexture2D(uint32_t srvIndex, ID3D12Resource* pResou
 	);
 }
 
-void SRVManager::CreateSRVForCubemap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT MipLevels)
+void SRVManager::CreateSRVForCubemap(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels)
 {
 	// SRVの設定
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
@@ -72,7 +72,7 @@ void SRVManager::CreateSRVForCubemap(uint32_t srvIndex, ID3D12Resource* pResourc
 	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURECUBE;
 	srvDesc.TextureCube.MostDetailedMip = 0;
-	srvDesc.TextureCube.MipLevels = MipLevels;
+	srvDesc.TextureCube.MipLevels = mipLevels;
 	srvDesc.TextureCube.ResourceMinLODClamp = 0.0f;
 	// SRVの生成
 	dxCore_->GetDevice()->CreateShaderResourceView(
@@ -82,14 +82,14 @@ void SRVManager::CreateSRVForCubemap(uint32_t srvIndex, ID3D12Resource* pResourc
 	);
 }
 
-void SRVManager::CreateSRVForTexture2DArray(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT MipLevels, UINT arraySize)
+void SRVManager::CreateSRVForTexture2DArray(uint32_t srvIndex, ID3D12Resource* pResource, DXGI_FORMAT format, UINT mipLevels, UINT arraySize)
 {
 	D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc{};
 	srvDesc.Format = format;
 	srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
 	srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
 	srvDesc.Texture2DArray.MostDetailedMip = 0;
-	srvDesc.Texture2DArray.MipLevels = MipLevels;
+	srvDesc.Texture2DArray.MipLevels = mipLevels;
 	srvDesc.Texture2DArray.FirstArraySlice = 0;
 	srvDesc.Texture2DArray.ArraySize = arraySize;
 	srvDesc.Texture2DArray.ResourceMinLODClamp = 0.0f;
@@ -165,9 +165,9 @@ void SRVManager::PreDraw()
 
 }
 
-void SRVManager::SetGraphicsRootDescriptorTable(UINT RootParameterIndex, uint32_t srvIndex)
+void SRVManager::SetGraphicsRootDescriptorTable(UINT rootParameterIndex, uint32_t srvIndex)
 {
-	dxCore_->GetCommandList()->SetGraphicsRootDescriptorTable(RootParameterIndex, GetGPUDescriptorHandle(srvIndex));
+	dxCore_->GetCommandList()->SetGraphicsRootDescriptorTable(rootParameterIndex, GetGPUDescriptorHandle(srvIndex));
 }
 
 } // namespace ArcanaEngine

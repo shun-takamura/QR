@@ -40,7 +40,7 @@ class SpriteInstance
     float rotation_ = 0.0f;
     Vector2 size_ = { 320.0f, 180.0f };
 
-    Transform transform{
+    Transform transform_{
         {1.0f, 1.0f, 1.0f},
         {0.0f, 0.0f, 0.0f},
         {0.0f, 0.0f, 0.0f}

@@ -51,8 +51,8 @@
 
 using namespace ArcanaEngine;
 
-std::unique_ptr<PostEffect> Game::postEffect_ = nullptr;
-std::unique_ptr<GPUParticleManager> Game::gpuParticleManager_ = nullptr;
+std::unique_ptr<PostEffect> Game::sPostEffect = nullptr;
+std::unique_ptr<GPUParticleManager> Game::sGPUParticleManager = nullptr;
 
 namespace {
 	// --render-res の幅・高さを読むときの基数（10 進数）
@@ -127,16 +127,16 @@ namespace {
 		struct TransitionChoice { const char* name; TransitionType type; };
 		// 覆う側は「シーンが覆い終えた（覆い切った所から始める）」も選べる
 		static const TransitionChoice kCovers[] = {
-			{ "Stripe", TransitionType::Stripe }, { "Fade", TransitionType::Fade }, { "Ink", TransitionType::Ink }, { "FeatherLand", TransitionType::FeatherLand }, { "FeatherRise", TransitionType::FeatherRise },
+			{ "Stripe", TransitionType::kStripe }, { "Fade", TransitionType::kFade }, { "Ink", TransitionType::kInk }, { "FeatherLand", TransitionType::kFeatherLand }, { "FeatherRise", TransitionType::kFeatherRise },
 			{ "None (scene covered)", TransitionManager::kCoverByScene },
 		};
 		// 開く側は「行き先のシーンに任せる（開く演出なし）」も選べる
 		static const TransitionChoice kReveals[] = {
-			{ "Stripe", TransitionType::Stripe }, { "Fade", TransitionType::Fade }, { "Ink", TransitionType::Ink }, { "FeatherLand", TransitionType::FeatherLand }, { "FeatherRise", TransitionType::FeatherRise },
+			{ "Stripe", TransitionType::kStripe }, { "Fade", TransitionType::kFade }, { "Ink", TransitionType::kInk }, { "FeatherLand", TransitionType::kFeatherLand }, { "FeatherRise", TransitionType::kFeatherRise },
 			{ "None (scene reveals)", TransitionManager::kRevealByScene },
 		};
 		const auto nameOf = [](TransitionType type) -> const char* {
-			if (type == TransitionType::None) {
+			if (type == TransitionType::kNone) {
 				return "None (scene)";
 			}
 			for (const TransitionChoice& c : kReveals) {
@@ -147,55 +147,55 @@ namespace {
 			return "?";
 		};
 
-		static int sceneIndex = 1;
-		static int stageOutcome = -1;   // -1 = 選ばない / 0 = クリア / 1 = 失敗
-		static bool overrideTransition = false;
-		static int coverIndex = 0;
-		static int revealIndex = 0;
+		static int sSceneIndex = 1;
+		static int sStageOutcome = -1;   // -1 = 選ばない / 0 = クリア / 1 = 失敗
+		static bool sOverrideTransition = false;
+		static int sCoverIndex = 0;
+		static int sRevealIndex = 0;
 
 		auto* sm = SceneManager::GetInstance();
 		const std::string& current = sm->GetCurrentSceneName();
 
 		// 行き先：STAGEPLAY 中はクリア / 失敗のどちらかに印を付けると、そちらが優先
-		const char* destination = kScenes[sceneIndex];
+		const char* destination = kScenes[sSceneIndex];
 		if (current == "STAGEPLAY") {
-			bool clear = (stageOutcome == 0);
-			bool fail = (stageOutcome == 1);
+			bool clear = (sStageOutcome == 0);
+			bool fail = (sStageOutcome == 1);
 			if (ImGui::Checkbox("Clear", &clear)) {
-				stageOutcome = clear ? 0 : -1;
+				sStageOutcome = clear ? 0 : -1;
 			}
 			ImGui::SameLine();
 			if (ImGui::Checkbox("Fail", &fail)) {
-				stageOutcome = fail ? 1 : -1;
+				sStageOutcome = fail ? 1 : -1;
 			}
-			if (stageOutcome == 0) {
+			if (sStageOutcome == 0) {
 				destination = "RESULT";
 			}
-			if (stageOutcome == 1) {
+			if (sStageOutcome == 1) {
 				destination = "GAMEOVER";
 			}
 		}
-		ImGui::BeginDisabled(current == "STAGEPLAY" && stageOutcome >= 0);
-		ImGui::Combo("Destination", &sceneIndex, kScenes, IM_ARRAYSIZE(kScenes));
+		ImGui::BeginDisabled(current == "STAGEPLAY" && sStageOutcome >= 0);
+		ImGui::Combo("Destination", &sSceneIndex, kScenes, IM_ARRAYSIZE(kScenes));
 		ImGui::EndDisabled();
 
 		// トランジション：既定は表（SceneRoutes）どおり。差し替えるときだけ覆う側・開く側を選ぶ
 		const SceneRoutes::Transitions route = SceneRoutes::Find(current, destination);
 		ImGui::Text("Route: %s -> %s  (cover %s / reveal %s)", current.c_str(), destination,
 			nameOf(route.cover), nameOf(route.reveal));
-		ImGui::Checkbox("Override Transition", &overrideTransition);
-		if (overrideTransition) {
+		ImGui::Checkbox("Override Transition", &sOverrideTransition);
+		if (sOverrideTransition) {
 			const auto getName = [](void* data, int i) -> const char* {
 				return static_cast<const TransitionChoice*>(data)[i].name;
 			};
-			ImGui::Combo("Cover", &coverIndex, getName, const_cast<TransitionChoice*>(kCovers), IM_ARRAYSIZE(kCovers));
-			ImGui::Combo("Reveal", &revealIndex, getName, const_cast<TransitionChoice*>(kReveals), IM_ARRAYSIZE(kReveals));
+			ImGui::Combo("Cover", &sCoverIndex, getName, const_cast<TransitionChoice*>(kCovers), IM_ARRAYSIZE(kCovers));
+			ImGui::Combo("Reveal", &sRevealIndex, getName, const_cast<TransitionChoice*>(kReveals), IM_ARRAYSIZE(kReveals));
 		}
 
 		ImGui::BeginDisabled(sm->IsTransitioning());
 		if (ImGui::Button("Switch")) {
-			if (overrideTransition) {
-				sm->ChangeScene(destination, kCovers[coverIndex].type, kReveals[revealIndex].type);
+			if (sOverrideTransition) {
+				sm->ChangeScene(destination, kCovers[sCoverIndex].type, kReveals[sRevealIndex].type);
 			} else {
 				sm->ChangeScene(destination);
 			}
@@ -362,7 +362,7 @@ void Game::WireEditorHostHooks() {
 
 	// Hierarchy のグルーピング / Inspector のグループ切替に EntityTag を使う。
 	// エンジンはこれを「ただの整数」としてしか見ない。
-	hooks.getEntityGroupCount = []() { return static_cast<int>(EntityTag::Count); };
+	hooks.getEntityGroupCount = []() { return static_cast<int>(EntityTag::kCount); };
 	hooks.getEntityGroup = [](IImGuiEditable* e) {
 		return static_cast<int>(Gameplay::Of(e).GetTag());
 	};
@@ -417,15 +417,15 @@ void Game::ApplyRenderResolutionFromCommandLine() {
 }
 
 void Game::InitializeEffects() {
-	gpuParticleManager_ = std::make_unique<GPUParticleManager>();
-	gpuParticleManager_->Initialize(GetDxCore(), GetSRVManager());
-	gpuParticleManager_->CreateGroup("spark", "Resources/Textures/circle.dds");
+	sGPUParticleManager = std::make_unique<GPUParticleManager>();
+	sGPUParticleManager->Initialize(GetDxCore(), GetSRVManager());
+	sGPUParticleManager->CreateGroup("spark", "Resources/Textures/circle.dds");
 
-	EffectManager::GetInstance()->Initialize(gpuParticleManager_.get());
+	EffectManager::GetInstance()->Initialize(sGPUParticleManager.get());
 	EffectManager::GetInstance()->LoadAllDefsInDirectory("Resources/Json/Effects");
 
 #ifdef _DEBUG
-	ImGuiManager::GetInstance()->SetGPUParticleManager(gpuParticleManager_.get());
+	ImGuiManager::GetInstance()->SetGPUParticleManager(sGPUParticleManager.get());
 #endif
 }
 
@@ -459,12 +459,12 @@ void Game::StartFirstScene() {
 }
 
 void Game::InitializePostEffect() {
-	postEffect_ = std::make_unique<PostEffect>();
-	postEffect_->Initialize(GetDxCore(), GetSRVManager(),
+	sPostEffect = std::make_unique<PostEffect>();
+	sPostEffect->Initialize(GetDxCore(), GetSRVManager(),
 		GetDxCore()->GetRenderWidth(),
 		GetDxCore()->GetRenderHeight());
 	// 白黒の演出（Monochrome）の名前付きの並び。ゲームからは monochrome->Play("名前") で呼ぶ
-	postEffect_->monochrome->LoadSequences("Resources/Json/Tuning/Monochrome.json");
+	sPostEffect->monochrome_->LoadSequences("Resources/Json/Tuning/Monochrome.json");
 }
 
 #ifdef _DEBUG
@@ -491,8 +491,8 @@ void Game::Update() {
 	if (GetDxCore()->ApplyPendingRenderResolution()) {
 		const uint32_t width = static_cast<uint32_t>(GetDxCore()->GetRenderWidth());
 		const uint32_t height = static_cast<uint32_t>(GetDxCore()->GetRenderHeight());
-		if (postEffect_) {
-			postEffect_->Resize(width, height);
+		if (sPostEffect) {
+			sPostEffect->Resize(width, height);
 		}
 #ifdef _DEBUG
 		if (viewportRenderTexture_) {
@@ -510,8 +510,8 @@ void Game::Update() {
 	}
 
 	// 時間で動くポストエフェクト（白黒の演出の再生）。ゲームのスローに左右されないよう実時間で進める
-	if (postEffect_) {
-		postEffect_->Update(GetDxCore()->GetDeltaTime());
+	if (sPostEffect) {
+		sPostEffect->Update(GetDxCore()->GetDeltaTime());
 	}
 
 	// F8：展示ロック（タイトルの操作を止めて放置デモの映像を流し続ける）の開始・解除。どのシーンからでも切り替えられる。
@@ -602,7 +602,7 @@ void Game::RenderScenePass() {
 	auto* cmd = GetDxCore()->GetCommandList();
 	D3D12_CPU_DESCRIPTOR_HANDLE dsvHandle = GetDxCore()->GetDsvHandle();
 
-	postEffect_->BeginSceneRender(cmd, &dsvHandle);
+	sPostEffect->BeginSceneRender(cmd, &dsvHandle);
 	GetSRVManager()->PreDraw();
 	// ステンシルは切断（Shatterline）の切り口の印に使う（0 から始める）
 	cmd->ClearDepthStencilView(dsvHandle, D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, 1.0f, 0, 0, nullptr);
@@ -612,11 +612,11 @@ void Game::RenderScenePass() {
 	// デモモードの表示：どのシーンでも、トランジションの上に出す。
 	// トランジションが RT を切り替えていることがあるので、シーンの RT とビューポートを付け直してから描く
 	if (AttractMode::GetInstance()->IsEnabled()) {
-		BindRenderSizeTarget(postEffect_->GetSceneRenderTarget()->GetRTVHandle(), nullptr);
+		BindRenderSizeTarget(sPostEffect->GetSceneRenderTarget()->GetRTVHandle(), nullptr);
 		AttractMode::GetInstance()->DrawLabel();
 	}
 
-	postEffect_->EndSceneRender(cmd);
+	sPostEffect->EndSceneRender(cmd);
 }
 
 // 強調表示（アウトライン）の対象を idMaskRT に書く。シーンの深度を使って隠れた所は書かない。
@@ -628,23 +628,23 @@ void Game::RenderIdMaskPass() {
 	PEPPER_SCOPE("Game::IdPass");
 
 	auto* cmd = GetDxCore()->GetCommandList();
-	postEffect_->BeginIdPass(cmd);
+	sPostEffect->BeginIdPass(cmd);
 	// 対象が無いフレームも、0 でクリアして SRV 状態に遷移だけはしておく（PostEffect が毎フレーム読むため）
 	if (!scene->GetHighlights().empty() || scene->HasExtraIdPassObjects()) {
 		const auto dsv = GetDxCore()->GetDsvHandle();
-		BindRenderSizeTarget(postEffect_->GetIdMaskRT()->GetRTVHandle(), &dsv);
+		BindRenderSizeTarget(sPostEffect->GetIdMaskRT()->GetRTVHandle(), &dsv);
 		GetSRVManager()->PreDraw();
 		scene->RunIdPass(cmd);
 	}
-	postEffect_->EndIdPass(cmd);
+	sPostEffect->EndIdPass(cmd);
 }
 
 // エフェクトの useDistortion なプリミティブを distortionRT に書く（深度テストのみ・書き込みなし）。
 // 歪み源が無いフレームはパス全体と PostEffect の Distortion 合成を丸ごと飛ばして GPU を節約する。
 void Game::RenderDistortionPass() {
 	const bool distortionActive = EffectManager::GetInstance()->HasActiveDistortionSource();
-	if (postEffect_ && postEffect_->distortion) {
-		postEffect_->distortion->SetEnabled(distortionActive);
+	if (sPostEffect && sPostEffect->distortion_) {
+		sPostEffect->distortion_->SetEnabled(distortionActive);
 	}
 	if (!distortionActive) {
 		return;
@@ -652,12 +652,12 @@ void Game::RenderDistortionPass() {
 	PEPPER_SCOPE("Game::DistortionPass");
 
 	auto* cmd = GetDxCore()->GetCommandList();
-	postEffect_->BeginDistortionPass(cmd);
+	sPostEffect->BeginDistortionPass(cmd);
 	const auto dsv = GetDxCore()->GetDsvHandle();
-	BindRenderSizeTarget(postEffect_->GetDistortionRT()->GetRTVHandle(), &dsv);
+	BindRenderSizeTarget(sPostEffect->GetDistortionRT()->GetRTVHandle(), &dsv);
 	GetSRVManager()->PreDraw();
 	EffectManager::GetInstance()->DrawDistortionPass();
-	postEffect_->EndDistortionPass(cmd);
+	sPostEffect->EndDistortionPass(cmd);
 }
 
 // 光らせる物だけを発光 RT（bloomRT）に書く。対象はエフェクトの useBloom、シーン自身の発光（コクピットなど）、
@@ -675,9 +675,9 @@ void Game::RenderBloomPass() {
 		bloomFade_ = (bloomFade_ < target) ? (std::min)(bloomFade_ + step, target) : (std::max)(bloomFade_ - step, target);
 	}
 	const bool bloomActive = (effectBloom || sceneBloom || textBloom) && bloomFade_ > 0.0f;
-	if (postEffect_ && postEffect_->bloom) {
-		postEffect_->bloom->SetEnabled(bloomActive);
-		postEffect_->bloom->SetFade(bloomFade_);
+	if (sPostEffect && sPostEffect->bloom_) {
+		sPostEffect->bloom_->SetEnabled(bloomActive);
+		sPostEffect->bloom_->SetFade(bloomFade_);
 	}
 	if (!bloomActive) {
 		return;
@@ -687,7 +687,7 @@ void Game::RenderBloomPass() {
 	auto* cmd = GetDxCore()->GetCommandList();
 	// RTV＋ビューポートは BeginBloomPass が設定する。深度テスト用に DSV を渡す
 	auto dsv = GetDxCore()->GetDsvHandle();
-	postEffect_->BeginBloomPass(cmd, &dsv);
+	sPostEffect->BeginBloomPass(cmd, &dsv);
 	GetSRVManager()->PreDraw();
 	if (effectBloom) {
 		EffectManager::GetInstance()->DrawBloomPass();
@@ -698,7 +698,7 @@ void Game::RenderBloomPass() {
 	if (textBloom) {
 		TextRenderer::GetInstance()->FlushGlow();
 	}
-	postEffect_->EndBloomPass(cmd);
+	sPostEffect->EndBloomPass(cmd);
 }
 
 // ここまでの RT をポストエフェクトで合成し、その上に「合成後に重ねる物」を描く。
@@ -710,13 +710,13 @@ void Game::RenderPostEffectAndOverlay() {
 
 	// Outline系エフェクトに最新の射影行列を渡す
 	if (Camera* cam = GetObject3DManager()->GetDefaultCamera()) {
-		postEffect_->SetProjectionMatrix(cam->GetProjectionMatrix());
+		sPostEffect->SetProjectionMatrix(cam->GetProjectionMatrix());
 	}
 
 	auto* cmd = GetDxCore()->GetCommandList();
 	Scene* scene = SceneManager::GetInstance()->GetCurrentScene();
 #ifdef _DEBUG
-	{ PEPPER_SCOPE("Game::PostEffectDraw"); postEffect_->Draw(cmd, viewportRenderTexture_.get()); }
+	{ PEPPER_SCOPE("Game::PostEffectDraw"); sPostEffect->Draw(cmd, viewportRenderTexture_.get()); }
 	if (scene) {
 		DrawOverlayOnViewportTexture(scene);
 	}
@@ -731,7 +731,7 @@ void Game::RenderPostEffectAndOverlay() {
 	GetDxCore()->RestoreSwapchainRenderTarget(cmd);
 	GetSRVManager()->PreDraw();
 #else
-	{ PEPPER_SCOPE("Game::PostEffectDraw"); postEffect_->Draw(cmd); }
+	{ PEPPER_SCOPE("Game::PostEffectDraw"); sPostEffect->Draw(cmd); }
 	// Swapchain の RTV は DSV なしでバインド済み
 	if (scene) {
 		GetSRVManager()->PreDraw();
@@ -803,16 +803,16 @@ void Game::Finalize() {
 	//===================================
 	EffectManager::GetInstance()->Finalize();
 
-	if (gpuParticleManager_) {
-		gpuParticleManager_->Finalize();
-		gpuParticleManager_.reset();
+	if (sGPUParticleManager) {
+		sGPUParticleManager->Finalize();
+		sGPUParticleManager.reset();
 	}
 
 	//===================================
 	// PostEffectの終了処理
 	//===================================
-	if (postEffect_) {
-		postEffect_->Finalize();
+	if (sPostEffect) {
+		sPostEffect->Finalize();
 	}
 
 #ifdef _DEBUG

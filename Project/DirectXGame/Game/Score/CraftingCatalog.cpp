@@ -40,8 +40,8 @@ namespace {
 }
 
 CraftingCatalog* CraftingCatalog::GetInstance() {
-	static CraftingCatalog instance;
-	return &instance;
+	static CraftingCatalog sInstance;
+	return &sInstance;
 }
 
 CraftingCatalog::CraftingCatalog() {

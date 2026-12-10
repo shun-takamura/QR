@@ -12,9 +12,9 @@ typedef struct DirectionalLight {
 }DirectionalLight;
 
 enum class LightingMode {
-	None, // ライティング無し
-	Lambert, // ランバート反射
-	HalfLambert // ハーフランバート
+	kNone, // ライティング無し
+	kLambert, // ランバート反射
+	kHalfLambert // ハーフランバート
 };
 
 } // namespace ArcanaEngine

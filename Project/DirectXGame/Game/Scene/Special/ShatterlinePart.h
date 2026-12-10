@@ -59,13 +59,13 @@ public:
 	void UpdateTrash();
 
 	/// <summary>自機のアニメの段（PlayerAnimPart の shatterlineCharge / Slash / Recover へ渡す）</summary>
-	enum class PoseStage { None, Charge, Slash, Recover };
+	enum class PoseStage { kNone, kCharge, kSlash, kRecover };
 	/// <summary>今の段を返す（崩壊の間も Slash）</summary>
 	/// <returns>段（発動していなければ None）</returns>
 	PoseStage GetPoseStage() const;
 	/// <summary>狙っている間か（チャージ中で、まだ線を決めていない）。ボス戦ではこの間だけ左スティックでカメラを回す</summary>
 	/// <returns>狙っている間なら true</returns>
-	bool IsAiming() const { return phase_ == Phase::Charge && !aimConfirmed_; }
+	bool IsAiming() const { return phase_ == Phase::kCharge && !aimConfirmed_; }
 
 	/// <summary>シーンの描画パスの中で、崩壊の元絵のキャプチャと断裂線を描く</summary>
 	/// <param name="commandList">描画先のコマンドリスト</param>
@@ -111,11 +111,11 @@ private:
 	/// <param name="changed">値を変えたら true にする</param>
 	void DrawSliceTuning(bool& changed);
 	enum class Phase {
-		Idle,
-		Charge,    // チャージ(収束)：World スロー＋無敵＋プレイヤー中央＋カメラ引き
-		Slash,     // 一閃：World 停止
-		Collapse,  // 崩壊：World 停止
-		Recover,   // 復帰＋後隙：World 再開・無敵なし・入力不可
+		kIdle,
+		kCharge,    // チャージ(収束)：World スロー＋無敵＋プレイヤー中央＋カメラ引き
+		kSlash,     // 一閃：World 停止
+		kCollapse,  // 崩壊：World 停止
+		kRecover,   // 復帰＋後隙：World 再開・無敵なし・入力不可
 	};
 
 	// Voronoi のセル（スクリーン UV の凸多角形）
@@ -250,7 +250,7 @@ private:
 	ISpecialMoveHost* host_ = nullptr;
 	ArcanaEngine::Camera* camera_ = nullptr;
 
-	Phase phase_      = Phase::Idle;
+	Phase phase_      = Phase::kIdle;
 	float phaseTimer_ = 0.0f;  // 現フェーズ経過秒（実時間）
 	// フェーズ長（秒、実時間）
 	float chargeDuration_   = 2.5f;  // チャージ（狙う猶予）
@@ -288,7 +288,7 @@ private:
 	ArcanaEngine::Vector3 camLookCur_{ 0.0f, 0.0f, 0.0f }; // 補間中の注視点
 	float   camFovCur_ = 0.0f;    // 補間中の FovY
 	// 決定的なフェーズ間移動（前の移動が完了してから次フェーズへ＝手続き形式）
-	Phase   camMovePhase_ = Phase::Idle; // 現在移動中の対象フェーズ（変化検出用）
+	Phase   camMovePhase_ = Phase::kIdle; // 現在移動中の対象フェーズ（変化検出用）
 	ArcanaEngine::Vector3 camFromEye_{ 0.0f, 0.0f, 0.0f };  // 移動開始時のカメラ位置
 	ArcanaEngine::Vector3 camFromLook_{ 0.0f, 0.0f, 0.0f }; // 移動開始時の注視点
 	float   camFromFov_   = 0.0f; // 移動開始時の FovY
@@ -343,7 +343,7 @@ private:
 	float fragMinScale_ = 0.06f;      // 破片サイズ(1=発生時)がこの比まで縮んだら完全に消す
 	float fragAlpha_    = 1.0f;       // 殻・破片の不透明度（1=反転スクリーンをそのまま貼る）
 	float fragSatBoost_ = 1.6f;       // 反転色の彩度ブースト（1=そのまま, >1で色を強調）
-	static constexpr uint32_t kShardCap_ = 2048; // 破片レンダラの per-cell 描画上限（Cell Count 上限以上に取る）
+	static constexpr uint32_t kShardCap = 2048; // 破片レンダラの per-cell 描画上限（Cell Count 上限以上に取る）
 
 	// 事前分割セル（手続き Voronoi）。種点はスクリーン空間固定＝同じ seed で同じ割れ方が再現される。
 	// 割れ順は「重心の切断線からの垂直距離」で決まり、リビール境界が来た片から順に割れる。

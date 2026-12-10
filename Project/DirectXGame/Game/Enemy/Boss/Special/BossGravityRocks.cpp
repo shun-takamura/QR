@@ -180,7 +180,7 @@ void BossGravityRocks::Place(const Vector3& center, float groundY, float maxRadi
 		rock.riseDelay = unit(rng) * tuning_.riseStagger;
 		rock.bobPhase = unit(rng) * kTwoPi;
 		rock.isShield = (i == shieldIndex);
-		rock.state = RockState::Buried;
+		rock.state = RockState::kBuried;
 		rock.position.y = rock.buriedY;
 	}
 }
@@ -188,10 +188,10 @@ void BossGravityRocks::Place(const Vector3& center, float groundY, float maxRadi
 void BossGravityRocks::BeginRise(float duration) {
 	riseDuration_ = (std::max)(duration, kMinRiseTime);
 	for (Rock& rock : rocks_) {
-		if (rock.state != RockState::Buried) {
+		if (rock.state != RockState::kBuried) {
 			continue;
 		}
-		rock.state = RockState::Rising;
+		rock.state = RockState::kRising;
 		rock.riseTimer = 0.0f;
 	}
 }
@@ -231,8 +231,8 @@ void BossGravityRocks::Drop() {
 		if (rock.broken) {
 			continue;
 		}
-		if (rock.state == RockState::Rising || rock.state == RockState::Hovering || rock.state == RockState::Buried) {
-			rock.state = RockState::Falling;
+		if (rock.state == RockState::kRising || rock.state == RockState::kHovering || rock.state == RockState::kBuried) {
+			rock.state = RockState::kFalling;
 			rock.fallSpeed = 0.0f;
 		}
 	}
@@ -283,10 +283,10 @@ void BossGravityRocks::Clear() {
 
 void BossGravityRocks::UpdateRock(Rock& rock, float dt) {
 	switch (rock.state) {
-	case RockState::Buried:
-	case RockState::Grounded:
+	case RockState::kBuried:
+	case RockState::kGrounded:
 		break;
-	case RockState::Rising: {
+	case RockState::kRising: {
 		rock.riseTimer += dt;
 		const float span = (std::max)(riseDuration_ - tuning_.riseStagger, kMinRiseTime);
 		const float t = std::clamp((rock.riseTimer - rock.riseDelay) / span, 0.0f, 1.0f);
@@ -294,21 +294,21 @@ void BossGravityRocks::UpdateRock(Rock& rock, float dt) {
 		rock.position.y = rock.buriedY + (rock.hoverY - rock.buriedY) * e;
 		rock.yaw += rock.spinSpeed * dt * e;
 		if (t >= 1.0f) {
-			rock.state = RockState::Hovering;
+			rock.state = RockState::kHovering;
 		}
 		break;
 	}
-	case RockState::Hovering:
+	case RockState::kHovering:
 		rock.bobPhase += tuning_.bobSpeed * dt;
 		rock.position.y = rock.hoverY + std::sin(rock.bobPhase) * tuning_.bobAmplitude;
 		rock.yaw += rock.spinSpeed * dt;
 		break;
-	case RockState::Falling:
+	case RockState::kFalling:
 		rock.fallSpeed += tuning_.gravity * dt;
 		rock.position.y -= rock.fallSpeed * dt;
 		if (rock.position.y <= rock.restY) {
 			rock.position.y = rock.restY;
-			rock.state = RockState::Grounded;
+			rock.state = RockState::kGrounded;
 			if (rock.isShield) {
 				shieldLanded_ = true;
 			}
@@ -399,7 +399,7 @@ void BossGravityRocks::Draw(const Camera& camera) {
 	}
 	drawList_.clear();
 	for (const Rock& rock : rocks_) {
-		if (rock.state == RockState::Buried && !rock.broken) {
+		if (rock.state == RockState::kBuried && !rock.broken) {
 			continue;
 		}
 		FracturedMeshRenderer::RockDraw draw;
@@ -472,7 +472,7 @@ bool BossGravityRocks::ResolvePlayerCollision(Vector3& playerPos) const {
 	const float s = tuning_.rockScale;
 	bool pushed = false;
 	for (const Rock& rock : rocks_) {
-		if (rock.broken || rock.state == RockState::Buried) {
+		if (rock.broken || rock.state == RockState::kBuried) {
 			continue;
 		}
 		// 縦に重なっていなければ押さない（浮いている岩の下はくぐれる）

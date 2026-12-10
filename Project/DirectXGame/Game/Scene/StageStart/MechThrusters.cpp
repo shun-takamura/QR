@@ -56,7 +56,7 @@ MechThrusters::MechThrusters(Preset preset) {
 	// ふくらはぎは脚の表面の外へ（後ろ 0.8m では脚のメッシュに埋もれて光が隠れた。2026-10-19 実機）
 	mounts_[kCalfLeft] = { "mixamorig:LeftFoot", kCalfMountOffset, { kCalfMountTiltDegrees, 0.0f, 0.0f } };
 	mounts_[kCalfRight] = { "mixamorig:RightFoot", kCalfMountOffset, { kCalfMountTiltDegrees, 0.0f, 0.0f } };
-	if (preset == Preset::Player) {
+	if (preset == Preset::kPlayer) {
 		// ゲームの自機は大きさ 1（演出の機体の 1/10.625）。ずらしも同じ比で縮め、エフェクトは縮めた版。
 		// ずらしは機体の向き（+Z が前）で持ち、機体の回転で回す
 		constexpr float kScale = 1.0f / 10.625f;
@@ -65,15 +65,15 @@ MechThrusters::MechThrusters(Preset preset) {
 		followBody_ = true;
 	}
 	handles_.fill(kInvalidEffectHandle);
-	playing_.fill(Size::Off);
+	playing_.fill(Size::kOff);
 }
 
 MechThrusters::~MechThrusters() = default;
 
 const std::string& MechThrusters::EffectName(Size size) const {
 	const std::size_t index = static_cast<std::size_t>(size);
-	if (size == Size::Off || index >= effects_.size()) {
-		return effects_[static_cast<std::size_t>(Size::Medium)];
+	if (size == Size::kOff || index >= effects_.size()) {
+		return effects_[static_cast<std::size_t>(Size::kMedium)];
 	}
 	return effects_[index];
 }
@@ -85,7 +85,7 @@ void MechThrusters::StopAll() {
 			em->Stop(handles_[i]);
 		}
 		handles_[i] = kInvalidEffectHandle;
-		playing_[i] = Size::Off;
+		playing_[i] = Size::kOff;
 	}
 }
 
@@ -105,11 +105,11 @@ void MechThrusters::Update(const AnimatedObject3DInstance* mech, const Sizes& si
 		const Vector3 offset = followBody_ ? TransformMatrix(m.offset, body) : m.offset;
 		const Vector3 pos = { w.m[3][0] + offset.x, w.m[3][1] + offset.y, w.m[3][2] + offset.z };
 		// 大きさが変わったら今のを止めて、別の大きさを再生し直す
-		if (sizes[i] != playing_[i] || (sizes[i] != Size::Off && !em->IsAlive(handles_[i]))) {
+		if (sizes[i] != playing_[i] || (sizes[i] != Size::kOff && !em->IsAlive(handles_[i]))) {
 			if (handles_[i] != kInvalidEffectHandle) {
 				em->Stop(handles_[i]);
 			}
-			handles_[i] = sizes[i] == Size::Off ? kInvalidEffectHandle : em->Play(EffectName(sizes[i]), pos);
+			handles_[i] = sizes[i] == Size::kOff ? kInvalidEffectHandle : em->Play(EffectName(sizes[i]), pos);
 			playing_[i] = sizes[i];
 		}
 		if (handles_[i] == kInvalidEffectHandle) {
@@ -138,7 +138,7 @@ MechThrusters::Sizes MechThrusters::FromMove(bool up, bool left, bool down, bool
 	Sizes s{};
 	for (int i = 0; i < kCount; ++i) {
 		const int l = level[i] < 0 ? 0 : (level[i] > kMaxThrustLevel ? kMaxThrustLevel : level[i]);
-		s[i] = l == 0 ? Size::Small : (l == 1 ? Size::Medium : Size::Large);
+		s[i] = l == 0 ? Size::kSmall : (l == 1 ? Size::kMedium : Size::kLarge);
 	}
 	return s;
 }
@@ -149,12 +149,12 @@ MechThrusters::Sizes MechThrusters::FromMoveAxis(float x, float y) const {
 
 MechThrusters::Sizes MechThrusters::FromThrust(float thrust) const {
 	if (thrust < smallBelow_) {
-		return All(Size::Small);
+		return All(Size::kSmall);
 	}
 	if (thrust < mediumBelow_) {
-		return All(Size::Medium);
+		return All(Size::kMedium);
 	}
-	return All(Size::Large);
+	return All(Size::kLarge);
 }
 
 template <class Self, class Visitor>
@@ -200,7 +200,7 @@ void MechThrusters::OnImGui() {
 	ImGui::SliderInt("Neutral Level (0 S / 1 M / 2 L)", &neutralLevel_, 0, 2);
 	ImGui::SliderFloat("Move Threshold (axis)", &moveThreshold_, 0.05f, 0.95f);
 	ImGui::Checkbox("Follow Body Rotation", &followBody_);
-	ImGui::Text("effects: %s / %s / %s", effects_[static_cast<std::size_t>(Size::Small)].c_str(), effects_[static_cast<std::size_t>(Size::Medium)].c_str(), effects_[static_cast<std::size_t>(Size::Large)].c_str());
+	ImGui::Text("effects: %s / %s / %s", effects_[static_cast<std::size_t>(Size::kSmall)].c_str(), effects_[static_cast<std::size_t>(Size::kMedium)].c_str(), effects_[static_cast<std::size_t>(Size::kLarge)].c_str());
 	for (int i = 0; i < kCount; ++i) {
 		ImGui::PushID(i);
 		ImGui::TextDisabled("%s (%s)", kMountNames[i], mounts_[i].bone.c_str());

@@ -41,8 +41,8 @@ namespace EffectUI {
         dirty |= ImGui::Checkbox("Use Curve", &curve.enabled);
         if (!curve.enabled) { ImGui::PopID(); return dirty; }
 
-        static bool snap = true;
-        ImGui::SameLine(); ImGui::Checkbox("Snap", &snap);
+        static bool sSnap = true;
+        ImGui::SameLine(); ImGui::Checkbox("Snap", &sSnap);
         ImGui::SameLine();
         if (ImGui::SmallButton("Add Point")) {
             // 最大ギャップの中点に追加
@@ -81,9 +81,9 @@ namespace EffectUI {
             dl->AddLine(toScreen(curve.points[i - 1]), toScreen(curve.points[i]), kCurveColor, kCurveLineThickness);
         }
 
-        // ドラッグ状態（同時に1点のみ）。dragCurve でどのカーブを掴んでいるか識別。
-        static const void* dragCurve = nullptr;
-        static int dragIdx = -1;
+        // ドラッグ状態（同時に1点のみ）。sDragCurve でどのカーブを掴んでいるか識別。
+        static const void* sDragCurve = nullptr;
+        static int sDragIdx = -1;
         const float grab = kGrabRadius;
         const ImVec2 mouse = ImGui::GetIO().MousePos;
 
@@ -91,32 +91,32 @@ namespace EffectUI {
             for (size_t i = 0; i < curve.points.size(); ++i) {
                 ImVec2 sp = toScreen(curve.points[i]);
                 float dx = sp.x - mouse.x, dy = sp.y - mouse.y;
-                if (dx * dx + dy * dy <= grab * grab) { dragCurve = &curve; dragIdx = static_cast<int>(i); break; }
+                if (dx * dx + dy * dy <= grab * grab) { sDragCurve = &curve; sDragIdx = static_cast<int>(i); break; }
             }
         }
-        if (dragCurve == &curve && dragIdx >= 0 && dragIdx < static_cast<int>(curve.points.size())) {
+        if (sDragCurve == &curve && sDragIdx >= 0 && sDragIdx < static_cast<int>(curve.points.size())) {
             if (ImGui::IsMouseDown(0)) {
                 float nx = std::clamp((mouse.x - p0.x) / size.x, 0.0f, 1.0f);
                 float ny = std::clamp(1.0f - (mouse.y - p0.y) / size.y, 0.0f, 1.0f);
-                if (snap) {
+                if (sSnap) {
                     nx = std::round(nx * kCurveGridDiv) / kCurveGridDiv;
                     ny = std::round(ny * kCurveGridDiv) / kCurveGridDiv;
                 }
-                const bool isFirst = (dragIdx == 0);
-                const bool isLast  = (dragIdx == static_cast<int>(curve.points.size()) - 1);
+                const bool isFirst = (sDragIdx == 0);
+                const bool isLast  = (sDragIdx == static_cast<int>(curve.points.size()) - 1);
                 if (isFirst) {
                     nx = 0.0f;
                 } else if (isLast) {
                     nx = 1.0f;
                 } else {
-                    float lo = curve.points[dragIdx - 1].x + kMinPointGapX;
-                    float hi = curve.points[dragIdx + 1].x - kMinPointGapX;
+                    float lo = curve.points[sDragIdx - 1].x + kMinPointGapX;
+                    float hi = curve.points[sDragIdx + 1].x - kMinPointGapX;
                     nx = std::clamp(nx, lo, hi);
                 }
-                curve.points[dragIdx] = { nx, ny };
+                curve.points[sDragIdx] = { nx, ny };
                 dirty = true;
             } else {
-                dragCurve = nullptr; dragIdx = -1;
+                sDragCurve = nullptr; sDragIdx = -1;
             }
         }
 

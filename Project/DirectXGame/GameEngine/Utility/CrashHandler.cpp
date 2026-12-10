@@ -19,7 +19,7 @@ namespace {
 
     // ダンプ出力先（SetDumpDir でセッションフォルダをキャッシュ）。
     // 起動時に設定し、クラッシュ時に読むだけ＝set-once 運用なので生グローバルで持つ。
-    std::string g_dumpDir;
+    std::string gDumpDir;
 
     /// <summary>今の時刻をファイル名用の文字列にする（フォルダ未確定時のフォールバック名用）</summary>
     /// <returns>YYYYMMDD_HHMMSS</returns>
@@ -109,9 +109,9 @@ namespace {
     /// <returns>EXCEPTION_EXECUTE_HANDLER（ダンプを出したらプロセスを終了させる）</returns>
     LONG WINAPI TopLevelExceptionFilter(EXCEPTION_POINTERS* ep) {
         // 出力先：セッションフォルダが分かっていれば crash.dmp、無ければカレントへ
-        const std::string path = g_dumpDir.empty()
+        const std::string path = gDumpDir.empty()
             ? ("crash_" + TimeStampForFile() + ".dmp")
-            : (g_dumpDir + "/crash.dmp");
+            : (gDumpDir + "/crash.dmp");
 
         HANDLE hFile = CreateFileA(path.c_str(), GENERIC_WRITE, 0, nullptr,
             CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -133,9 +133,9 @@ namespace {
         }
 
         // シンボル付きスタックトレースも出す（SUNDAY のローカルLLM原因究明 / Issue 用）
-        const std::string stackPath = g_dumpDir.empty()
+        const std::string stackPath = gDumpDir.empty()
             ? ("crash_stack_" + TimeStampForFile() + ".txt")
-            : (g_dumpDir + "/crash_stack.txt");
+            : (gDumpDir + "/crash_stack.txt");
         WriteStackTrace(ep, stackPath);
 
         // ダンプを出したらプロセスを終了させる（既定のクラッシュ処理へ）
@@ -149,7 +149,7 @@ namespace CrashHandler {
     }
 
     void SetDumpDir(const std::string& dir) {
-        g_dumpDir = dir;
+        gDumpDir = dir;
     }
 }
 

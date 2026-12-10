@@ -31,7 +31,7 @@ public:
 	void Apply(ArcanaEngine::Camera* camera, const ArcanaEngine::Vector3& playerPos, const ArcanaEngine::Vector3* targetPos, bool horizontal);
 	/// <summary>カメラを上書きしているか</summary>
 	/// <returns>入る・保つ・出るのどれかなら true</returns>
-	bool IsActive() const { return state_ != State::Idle; }
+	bool IsActive() const { return state_ != State::kIdle; }
 
 	/// <summary>StagePlay.json の justDodge.camera を読む</summary>
 	/// <param name="json">camera のオブジェクト</param>
@@ -44,13 +44,13 @@ public:
 	bool OnImGui();
 
 private:
-	enum class State { Idle, In, Hold, Out };
+	enum class State { kIdle, kIn, kHold, kOut };
 
 	/// <summary>今の構図の重み（0＝元のカメラ, 1＝構図）</summary>
 	/// <returns>重み</returns>
 	float Weight() const;
 
-	State state_    = State::Idle;
+	State state_    = State::kIdle;
 	float timer_    = 0.0f;   // 今の状態に入ってからの時間 [秒]
 	float outFrom_  = 1.0f;   // 出始めた時の重み（入る途中で出た時に跳ばないように）
 	bool  hasLast_  = false;  // 最後の構図を覚えているか

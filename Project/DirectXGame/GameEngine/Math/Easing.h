@@ -7,8 +7,8 @@ namespace Easing {
 
     // イージングの種類
     enum class Type {
-        Linear,
-        EaseOutCubic,
+        kLinear,
+        kEaseOutCubic,
     };
 
     /// <summary>そのまま返す（等速）</summary>

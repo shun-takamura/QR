@@ -19,8 +19,8 @@ namespace {
 }
 
 MemoryProbe* MemoryProbe::GetInstance() {
-    static MemoryProbe instance;
-    return &instance;
+    static MemoryProbe sInstance;
+    return &sInstance;
 }
 
 MemoryProbe::~MemoryProbe() = default;

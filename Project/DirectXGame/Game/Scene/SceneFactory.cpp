@@ -28,7 +28,7 @@ namespace {
         // ここではまだ切り替える前なので、今のシーン名＝前のシーン
         const std::string& from = SceneManager::GetInstance()->GetCurrentSceneName();
         const bool revealByScene = SceneRoutes::Find(from, "HUB").reveal == TransitionManager::kRevealByScene;
-        return std::make_unique<HubScene>(revealByScene ? HubScene::Entry::Disembark : HubScene::Entry::Temple);
+        return std::make_unique<HubScene>(revealByScene ? HubScene::Entry::kDisembark : HubScene::Entry::kTemple);
     }
 
     // シーン名ごとの作り方。シーンを足す時はここへ 1 行足す
@@ -36,7 +36,7 @@ namespace {
         { "TITLE", [] () -> std::unique_ptr<Scene> { return std::make_unique<TitleScene>(); } },
         { "HUB", &CreateHubScene },
         // ステージ選択は HUB のコクピットの中（18_HubTransitions.md ①「C で決まったこと」）。起動から始める
-        { "STAGESELECT", [] () -> std::unique_ptr<Scene> { return std::make_unique<HubScene>(HubScene::Entry::Cockpit); } },
+        { "STAGESELECT", [] () -> std::unique_ptr<Scene> { return std::make_unique<HubScene>(HubScene::Entry::kCockpit); } },
         { "STAGEPLAY", [] () -> std::unique_ptr<Scene> { return std::make_unique<StagePlayScene>(); } },
         { "RESULT", [] () -> std::unique_ptr<Scene> { return std::make_unique<ResultScene>(); } },
         { "GAMEOVER", [] () -> std::unique_ptr<Scene> { return std::make_unique<GameOverScene>(); } },

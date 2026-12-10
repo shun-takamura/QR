@@ -79,10 +79,10 @@ class StagePlayScene : public GameScene, private IRailStageHost, private IBossSt
 	private IPlayerBeamHost, private IBossGravityOrbHost, private IMeleeComboHost, private IEnemyRigHost {
 public:
 	enum class Phase {
-		Rail,       // レールシューティング道中
-		Landing,    // 着地遷移（カメラ補間）
-		Boss,       // ボス戦3Dアクション
-		StageStart, // スタート演出（16_StageStart.md。Rail の前。名前の表の都合で最後に置く）
+		kRail,       // レールシューティング道中
+		kLanding,    // 着地遷移（カメラ補間）
+		kBoss,       // ボス戦3Dアクション
+		kStageStart, // スタート演出（16_StageStart.md。Rail の前。名前の表の都合で最後に置く）
 	};
 
 	StagePlayScene();
@@ -515,7 +515,7 @@ private:
 	std::unique_ptr<PlayerWingUnit> playerWings_;
 	// 自機のスラスター 4 基（カタパルトと同じ部品・同じポイント制。16_StageStart.md §2.7）。
 	// 値で持つのは Initialize の前に LoadTuningFromJson が読むため。playerMoveInput_ はそのフレームの移動の入力（-1..1）
-	MechThrusters playerThrusters_{ MechThrusters::Preset::Player };
+	MechThrusters playerThrusters_{ MechThrusters::Preset::kPlayer };
 	ArcanaEngine::Vector2 playerMoveInput_{ 0.0f, 0.0f };
 	/// <summary>雲の上の回り込み（CloudTopIntro）の途中か（この間は操作を止める）</summary>
 	/// <returns>途中なら true</returns>
@@ -542,7 +542,7 @@ private:
 	bool IsPlayerDying() const { return playerDeath_ && playerDeath_->IsActive(); }
 	/// <summary>Shatterline の発動中か（ボス戦ではカメラ入力を止め、レティクルで線を選べるようにする）</summary>
 	/// <returns>発動中なら true</returns>
-	bool IsShatterlineActive() const { return specialActive_ && equippedSpecial_ == SpecialKind::Shatterline; }
+	bool IsShatterlineActive() const { return specialActive_ && equippedSpecial_ == SpecialKind::kShatterline; }
 	/// <summary>死亡演出を始める（被弾・回避の点滅を止め、レールなら羽根も焼く種類で）</summary>
 	/// <param name="preview">true＝調整用。終わってもゲームオーバーへ行かない</param>
 	void BeginPlayerDeath(bool preview);
@@ -739,7 +739,7 @@ private:
 	std::unique_ptr<BossStagePart> bossStage_;
 	// ボス撃破からリザルトまでの段取り（ヒットストップ→スロー→寄るカメラ→崩壊→STAGE CLEAR。23_StageClear.md §4 B）
 	BossClearSequence clearSeq_;
-	BossIntroPart bossIntro_;   // ボス戦の始まりの登場ムービー（普段の流れもリトライも Phase::Boss に入った時に始める）
+	BossIntroPart bossIntro_;   // ボス戦の始まりの登場ムービー（普段の流れもリトライも Phase::kBoss に入った時に始める）
 	/// <summary>撃破の瞬間の 1 枚が撮れたら、名前を付けて登録し直してリザルトへ渡す（StageClearRecord::SetCapture）</summary>
 	void UpdateStageClearCapture();
 	// ボス戦の床（石畳＋薄い水）。Boss フェーズ中だけ更新・描画する
@@ -1047,8 +1047,8 @@ private:
 
 	// 必殺技の種別（装備制：Storm Lock or Shatterline の2択、片方のみ持込）。
 	// 本来は発動ボタン共通（L3/F=Ultimate）だが、デバッグでは別キーで両方試せるよう分離する。
-	enum class SpecialKind { StormLock, Shatterline };
-	SpecialKind equippedSpecial_ = SpecialKind::StormLock; // 現在装備中の必殺技
+	enum class SpecialKind { kStormLock, kShatterline };
+	SpecialKind equippedSpecial_ = SpecialKind::kStormLock; // 現在装備中の必殺技
 
 	// 必殺技ゲージ（UI 未実装。ゲージ本体だけ先に持つ）
 	float specialGauge_         = 0.0f;   // 現在値（0..specialGaugeMax_）
@@ -1093,9 +1093,9 @@ private:
 
 	// ----- 分身カウンター（ジャスト回避派生）-----
 	// 方向→アクション割当: 上=近接強 / 右=近接弱 / 下=追加回避 / 左=回復（Phase2 で各アクション実装）。
-	enum class CounterDir { None, Up, Right, Down, Left };
+	enum class CounterDir { kNone, kUp, kRight, kDown, kLeft };
 	bool       jdSelecting_ = false;               // 分身プレビュー表示中（方向入力待ち）
-	CounterDir jdChosen_    = CounterDir::None;     // 確定した派生方向（Phase2 で参照）
+	CounterDir jdChosen_    = CounterDir::kNone;     // 確定した派生方向（Phase2 で参照）
 	ArcanaEngine::IImGuiEditable* jdCounterTarget_ = nullptr;    // カウンター対象敵（ジャストした攻撃の発生元）
 	std::vector<ArcanaEngine::IImGuiEditable*> jdClones_;        // 分身ビジュアル（AnimatedObject3D。index=CounterDir-1）
 	// 各方向の分身モデルパス（スキニングのモデル。方向ごとに持つ）。2026-10-19 自機と同じ新モデルに
@@ -1121,9 +1121,9 @@ private:
 
 	// ----- ジャスト回避の見せ方（24 番 §16）-----
 	// 案 A＝分身（clones）／案 B＝分身なし・カメラで自機左／UI 中央／敵右（camera）。StagePlay.json の justDodge.presentation
-	enum class JdPresentation { Clones, Camera };
+	enum class JdPresentation { kClones, kCamera };
 	// 既定は案 B（2026-12-06 ユーザー決定：月次提出は B。どちらにするかは他の人に遊んでもらって決める）
-	JdPresentation jdPresentation_ = JdPresentation::Camera;
+	JdPresentation jdPresentation_ = JdPresentation::kCamera;
 	// 近接派生中の世界の速さ。0＝止める（前からの動き）／0 より大きい＝止めずに進める（自機はジャスト回避中の無敵のまま）。
 	// 止めない時は詰め寄り・ワープの行き先を毎フレームの敵の位置で取り直す
 	float   jdMeleeWorldScale_ = 0.0f;
@@ -1135,7 +1135,7 @@ private:
 
 	/// <summary>案 B（カメラ）の見せ方か</summary>
 	/// <returns>camera なら true</returns>
-	bool IsJdCameraPresentation() const { return jdPresentation_ == JdPresentation::Camera; }
+	bool IsJdCameraPresentation() const { return jdPresentation_ == JdPresentation::kCamera; }
 	/// <summary>案 B：自機に上の分身と同じ構え（Y4 の後の溜めの構え）をスローで流し始める</summary>
 	void StartJdStance();
 	/// <summary>案 B：構えを止めるコマまで来たら止める</summary>
@@ -1164,8 +1164,8 @@ private:
 
 	// ----- 分身カウンター派生（Phase2）アクション中の状態 -----
 	// 派生確定後 justDodgeCounterActive_=true の間は受付期限が延長され、世界スローも継続する。
-	enum class JdActionPhase { None, Approach, Active, Return };
-	JdActionPhase jdActionPhase_ = JdActionPhase::None;
+	enum class JdActionPhase { kNone, kApproach, kActive, kReturn };
+	JdActionPhase jdActionPhase_ = JdActionPhase::kNone;
 	ArcanaEngine::Vector2 jdReturnOffset_{ 0.0f, 0.0f }; // テレポート前の playerInputOffset_。復帰時に補間で戻す。
 	float   jdActionPhaseTimer_ = 0.0f;    // 現フェーズ経過秒（実時間=UI dt）
 	float   jdChargeStartTime_  = 0.0f;    // 近接派生：選んだ分身がもう溜めていた時間 [秒]（詰め寄り・ワープの後の溜めをここから続ける）
@@ -1338,8 +1338,8 @@ public:
 	void PlayJustDodgeEffect(ArcanaEngine::IImGuiEditable* targetEnemy, float duration = 1.5f);
 private:
 
-	Phase phase_ = Phase::Rail;
-	Phase prevPhase_ = Phase::Rail; // フェーズ遷移エッジ検出用（Boss 突入で Enter、離脱で Reset）
+	Phase phase_ = Phase::kRail;
+	Phase prevPhase_ = Phase::kRail; // フェーズ遷移エッジ検出用（Boss 突入で Enter、離脱で Reset）
 
 	// ボス戦カメラ操作ボタン（L1/マウス中ボタン）の短押し/長押し判定用ホールドタイマー。
 	float bossCamBtnHold_ = -1.0f;      // >=0 で押下中の経過秒（-1=非押下）
@@ -1400,7 +1400,7 @@ private:
 	// ----- ポーズメニュー -----
 	// ポーズ中は Update を早期 return してゲーム全体（エフェクト含む）を凍結し、メニューだけ動かす
 	// 確認の画面（ConfirmStageSelect / ConfirmTitle）は「いいえ / はい」
-	enum class PauseView { Main, ConfirmStageSelect, ConfirmTitle };
+	enum class PauseView { kMain, kConfirmStageSelect, kConfirmTitle };
 	bool paused_ = false;
 	// トランジション中も最初の1回だけ Update を通したか（カメラ・空・物体の行列を一度書くため）
 	bool firstUpdateDone_ = false;
@@ -1453,7 +1453,7 @@ private:
 	void RebindRailAfterSceneLoad();
 	/// <summary>シーンの動的スプライトが全削除されたので UI スプライト（HP バー・必殺ゲージ）を建て直す</summary>
 	void RebuildUiAfterSceneLoad();
-	PauseView pauseView_ = PauseView::Main;
+	PauseView pauseView_ = PauseView::kMain;
 	VerticalMenu pauseMenu_;
 	ControlGuide controlGuide_;   // ポーズの「操作ガイド」（開いている間はメニューの代わりに描く）
 	std::unique_ptr<ArcanaEngine::SpriteInstance> pauseDimSprite_; // 背景を暗くする全画面スプライト（エディタ一覧に出さないため シーンの動的スプライトの外で所有）
@@ -1757,7 +1757,7 @@ private:
 	/// <param name="k">必殺技の種別</param>
 	/// <returns>ゲージ上限</returns>
 	float SpecialGaugeMaxFor(SpecialKind k) const {
-		return (k == SpecialKind::Shatterline) ? specialGaugeMaxShatterline_ : specialGaugeMaxStormLock_;
+		return (k == SpecialKind::kShatterline) ? specialGaugeMaxShatterline_ : specialGaugeMaxStormLock_;
 	}
 	/// <summary>装備切替＋specialGaugeMax_ ミラー更新＋ゲージクランプ</summary>
 	/// <param name="k">装備する種別</param>

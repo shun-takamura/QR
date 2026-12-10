@@ -40,10 +40,10 @@ public:
 	void SetGameSession(GameSession* gameSession) { gameSession_ = gameSession; }
 
 	enum class Result {
-		None,
-		Equipped,       // 付け替えた（モデルが変わる）
-		LevelChanged,   // 飛行ユニットの段階を変えた（モデルは変わらない）
-		Back,           // 戻る
+		kNone,
+		kEquipped,       // 付け替えた（モデルが変わる）
+		kLevelChanged,   // 飛行ユニットの段階を変えた（モデルは変わらない）
+		kBack,           // 戻る
 	};
 
 	/// <summary>調整値を既定にする</summary>

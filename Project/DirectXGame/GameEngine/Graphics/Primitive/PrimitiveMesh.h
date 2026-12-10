@@ -283,8 +283,8 @@ private:
 
     // GPU送信用の変換行列構造体
     struct TransformationMatrix {
-        Matrix4x4 WVP;
-        Matrix4x4 World;
+        Matrix4x4 wvp;
+        Matrix4x4 world;
     };
 
     // 頂点バッファ
@@ -364,7 +364,7 @@ private:
     bool cullBackface_ = false; // true で背面カリング、false で両面描画
 
     // ビルボードモード
-    BillboardMode billboardMode_ = BillboardMode::None;
+    BillboardMode billboardMode_ = BillboardMode::kNone;
 
     // テクスチャ（SRVインデックスで管理）
     uint32_t textureSrvIndex_ = 0;

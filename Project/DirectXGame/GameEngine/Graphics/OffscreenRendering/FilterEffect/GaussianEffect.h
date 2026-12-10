@@ -64,7 +64,7 @@ private:
 	{
 		int kernelSize = 3;     // offset: 0
 		float sigma = 1.0f;     // offset: 4
-		float _padding[2];      // offset: 8-15（16バイトアライメント）
+		float padding[2];      // offset: 8-15（16バイトアライメント）
 	};
 
 	int kernelSize_ = 3;

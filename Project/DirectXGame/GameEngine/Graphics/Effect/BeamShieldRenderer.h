@@ -69,7 +69,7 @@ private:
 		float padding0[2];
 	};
 	struct TransformForGPU {
-		Matrix4x4 WVP;
+		Matrix4x4 wvp;
 		float quadRect[4];   // 板の範囲（ローカル。minX, minY, maxX, maxY）。縁のゆらぎの分だけ形より広げる
 	};
 

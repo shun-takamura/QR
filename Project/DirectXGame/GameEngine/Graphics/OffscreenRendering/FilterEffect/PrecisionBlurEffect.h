@@ -82,7 +82,7 @@ private:
         float falloff;     // offset: 8
         float maxBlurPx;   // offset: 12
         float vignette;    // offset: 16
-        float _padding[3]; // offset: 20-31
+        float padding[3]; // offset: 20-31
     };
 
     float intensity_ = 1.0f;

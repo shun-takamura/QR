@@ -61,7 +61,7 @@ private:
         float intensity; // offset: 0
         float power; // offset: 4
         float scale; // offset: 8
-        float _padding;
+        float padding;
     };
 
     float intensity_ = 0.5f;

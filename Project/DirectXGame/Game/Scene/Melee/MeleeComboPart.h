@@ -12,18 +12,18 @@ class InputActionMap;
 
 /// <summary>近接のボタン（B=近接弱 MeleeWeak / Y=近接強 MeleeStrong）</summary>
 enum class MeleeButton {
-	None,
-	B,
-	Y,
+	kNone,
+	kB,
+	kY,
 };
 
 /// <summary>当てた時のヒットストップの段階（長さは MeleeCombo.json の hitStopSeconds）</summary>
 enum class MeleeHitStopTier {
-	None,    // 止めない
-	Short,   // 短：B の近接
-	Medium,  // 中：Y の近接、多段の 2 回目以降
-	Long,    // 長：溜め攻撃、多段の 1 回目、ジャスト回避の反撃
-	Count,
+	kNone,    // 止めない
+	kShort,   // 短：B の近接
+	kMedium,  // 中：Y の近接、多段の 2 回目以降
+	kLong,    // 長：溜め攻撃、多段の 1 回目、ジャスト回避の反撃
+	kCount,
 };
 
 /// <summary>技の中で 2 回目以降に出す判定（1 回目は技のプレハブの startup で出る）</summary>
@@ -35,17 +35,17 @@ struct MeleeExtraHit {
 
 /// <summary>攻撃中の移動の種類</summary>
 enum class MeleeMotionMode {
-	None,     // 動かない（攻撃中の移動の倍率で、スティックで少し動ける今までどおり）
-	Forward,  // 自機の向いている方へ自動で進む（ボス戦だけ。STG は奥へ進めないので振りだけ）
-	Back,     // 自機の向きの反対へ自動で下がる（ボス戦だけ）
-	Free,     // スティックで自由に動ける（攻撃中でも遅くしない）
+	kNone,     // 動かない（攻撃中の移動の倍率で、スティックで少し動ける今までどおり）
+	kForward,  // 自機の向いている方へ自動で進む（ボス戦だけ。STG は奥へ進めないので振りだけ）
+	kBack,     // 自機の向きの反対へ自動で下がる（ボス戦だけ）
+	kFree,     // スティックで自由に動ける（攻撃中でも遅くしない）
 };
 
 /// <summary>攻撃中の移動 1 区間</summary>
 struct MeleeMotion {
 	float start = 0.0f;          // 技の始まりからの時間 [秒]
 	float end   = 0.0f;
-	MeleeMotionMode mode = MeleeMotionMode::None;
+	MeleeMotionMode mode = MeleeMotionMode::kNone;
 	float speed = 1.0f;          // Forward / Back は速さ [m/秒]、Free はいつもの移動の速さに掛ける倍率
 };
 
@@ -60,10 +60,10 @@ struct MeleeGuard {
 
 /// <summary>技から出す飛び道具の種類</summary>
 enum class MeleeLaunchType {
-	None,  // 出さない
-	Wave,  // 飛ぶ斬撃（弾。三日月の傾きは刃の向き）
-	Beam,  // ビーム（PlayerBeamPart の MeleeB4）
-	Count,
+	kNone,  // 出さない
+	kWave,  // 飛ぶ斬撃（弾。三日月の傾きは刃の向き）
+	kBeam,  // ビーム（PlayerBeamPart の MeleeB4）
+	kCount,
 };
 
 /// <summary>
@@ -71,7 +71,7 @@ enum class MeleeLaunchType {
 /// delay があれば、その間は前に溜めのエフェクトを出してから放つ
 /// </summary>
 struct MeleeLaunch {
-	MeleeLaunchType type = MeleeLaunchType::None;
+	MeleeLaunchType type = MeleeLaunchType::kNone;
 	std::string prefab;          // Wave：飛ぶ斬撃のプレハブ
 	float damageScale = 1.0f;    // 技の威力（攻撃力 × 技の damageScale）に掛ける倍率
 	float sizeScale   = 1.0f;    // 大きさ（Wave：斬撃の大きさ、Beam：太さ）。溜めの段階で大きくする
@@ -95,7 +95,7 @@ struct MeleeMove {
 	// 技の速さ。1.5 なら技の時間（判定の出るまで・当たっている間・スキ・2 回目以降の判定・移動・ガード）を全部 1/1.5 にし、
 	// クリップも 1.5 倍速で鳴らす（アニメと判定は一緒に速くなる。自動移動は速さも上げて進む距離は同じ）。表全体の tempo も掛かる
 	float tempo       = 1.0f;
-	MeleeHitStopTier hitStop = MeleeHitStopTier::Short;  // 当てた時のヒットストップの段階
+	MeleeHitStopTier hitStop = MeleeHitStopTier::kShort;  // 当てた時のヒットストップの段階
 	// 2 回目以降の判定（時間の順）。技全体の長さはプレハブの startup + 当たっている間 + スキなので、最後の判定まで収める
 	std::vector<MeleeExtraHit> hits;
 	std::vector<MeleeMotion> motions;  // 攻撃中の移動（重なる時は先に書いた方）
@@ -140,11 +140,11 @@ public:
 
 	/// <summary>溜め攻撃の種類</summary>
 	enum class ChargeKind {
-		Solo,     // コンボ外・1〜3 段目の途中から
-		AfterB4,  // 4 段目が B の後
-		AfterY4,  // 4 段目が Y の後
-		Burst,    // RT+Y+B の大技（押している長さで威力、銃のチャージで回転斬りの多段の間隔）
-		Count,
+		kSolo,     // コンボ外・1〜3 段目の途中から
+		kAfterB4,  // 4 段目が B の後
+		kAfterY4,  // 4 段目が Y の後
+		kBurst,    // RT+Y+B の大技（押している長さで威力、銃のチャージで回転斬りの多段の間隔）
+		kCount,
 	};
 	// 銃のチャージの段階の数（無し / 1 段階 / 2 段階）
 	static constexpr int kGunChargeLevels = 3;
@@ -189,7 +189,7 @@ public:
 	/// <summary>スーパーアーマー中か（RT+Y+B の大技の溜め〜振り切り。被弾してもひるまず吹き飛ばない。ダメージはそのまま）</summary>
 	/// <returns>スーパーアーマー中なら true</returns>
 	bool HasSuperArmor() const {
-		return (charging_ && chargeKind_ == ChargeKind::Burst) || (moveActive_ && moveSuperArmor_);
+		return (charging_ && chargeKind_ == ChargeKind::kBurst) || (moveActive_ && moveSuperArmor_);
 	}
 	/// <summary>いま出ている判定の、当てた時に増える必殺技ゲージ</summary>
 	/// <returns>ゲージの量</returns>
@@ -327,7 +327,7 @@ private:
 	std::array<MeleeMove, kMaxStage> baseB_{};
 	std::array<MeleeMove, kMaxStage> baseY_{};
 	std::vector<std::pair<std::string, MeleeMove>> routes_; // 押した順番 → 技
-	std::array<MeleeChargeSet, static_cast<size_t>(ChargeKind::Count)> charges_{};
+	std::array<MeleeChargeSet, static_cast<size_t>(ChargeKind::kCount)> charges_{};
 
 	// ----- コンボの状態 -----
 	int   stage_        = 0;     // 0=コンボ無し, 1..kMaxStage=いま出した段
@@ -342,7 +342,7 @@ private:
 	float pendingDamageScale_ = 1.0f;
 	float pendingGaugeGain_   = 0.0f;
 	float currentGaugeGain_   = 0.0f;
-	MeleeHitStopTier currentHitStop_ = MeleeHitStopTier::None;  // いま出ている判定のヒットストップの段階
+	MeleeHitStopTier currentHitStop_ = MeleeHitStopTier::kNone;  // いま出ている判定のヒットストップの段階
 	float currentTempo_       = 1.0f;  // いま出している技の速さ（表全体 × 技）
 	bool  clipPlayed_   = false; // 技のクリップを再生したか（終わったら姿勢を戻す）
 	// ----- いま出している技（2 回目以降の判定・移動・ガード） -----
@@ -354,7 +354,7 @@ private:
 
 	// ----- 同時押しで溜めへ取り消すための、出す前の状態 -----
 	bool  cancelable_       = false;
-	MeleeButton stepButton_ = MeleeButton::None;
+	MeleeButton stepButton_ = MeleeButton::kNone;
 	float sinceStepStart_   = 0.0f;
 	int   prevStage_        = 0;
 	std::string prevRoute_;
@@ -365,14 +365,14 @@ private:
 	bool  bufferedY_ = false;
 	float bufferedBAge_ = 0.0f;  // 押してからの時間 [秒]
 	float bufferedYAge_ = 0.0f;
-	MeleeButton lastBuffered_ = MeleeButton::None;
+	MeleeButton lastBuffered_ = MeleeButton::kNone;
 	// 段を出した後、動けるようになった最初のフレームに Y と B を両方押していたら溜めにする（押しっぱなしで受付を待てる）。
 	// 溜めを放った後は立てない（最大まで溜めて自動で放った後に押し続けていても、もう一度溜めない）
 	bool  holdChordOnUnlock_ = false;
 
 	// ----- 溜め -----
 	bool  charging_    = false;
-	ChargeKind chargeKind_ = ChargeKind::Solo;
+	ChargeKind chargeKind_ = ChargeKind::kSolo;
 	float chargeTimer_ = 0.0f;
 	int   chargeLevel_ = 0;      // 1..kLevelCount
 	bool  autoCharge_  = false;  // 入力を通さない溜め中か（autoChargeTime_ 経ったら autoLevel_ で放つ）
@@ -383,7 +383,7 @@ private:
 	std::array<float, kGunChargeLevels> burstRehitIntervals_{};
 	int burstMaxHits_ = 5;       // 大技の回転斬り（多段）が同じ相手に当たる回数の上限（0 で上限なし）
 	// ヒットストップの段階ごとの長さ [秒]（Short / Medium / Long。None は 0）
-	std::array<float, static_cast<size_t>(MeleeHitStopTier::Count)> hitStopSeconds_{ 0.0f, 0.06f, 0.1f, 0.16f };
+	std::array<float, static_cast<size_t>(MeleeHitStopTier::kCount)> hitStopSeconds_{ 0.0f, 0.06f, 0.1f, 0.16f };
 	float burstRehitInterval_ = 0.0f; // 今の大技の回転斬りの間隔（溜めに入った時に決める）
 	float moveRehitInterval_  = 0.0f; // いま出している技の 2 回目以降の判定に付ける間隔（0＝1 回だけ。大技の回転斬りだけ使う）
 	bool  moveSuperArmor_     = false; // いま出している技がスーパーアーマー付きか（大技だけ）

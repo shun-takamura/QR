@@ -134,8 +134,8 @@ namespace {
 	/// <returns>半径 [m]</returns>
 	float ColliderWorldRadius(const Collider& c) {
 		switch (c.shape) {
-		case ColliderShape::Sphere:  return c.radius;
-		case ColliderShape::Capsule: return c.capsuleRadius;
+		case ColliderShape::kSphere:  return c.radius;
+		case ColliderShape::kCapsule: return c.capsuleRadius;
 		default:                     return (std::max)({ c.halfExtents.x, c.halfExtents.y, c.halfExtents.z });
 		}
 	}
@@ -182,7 +182,7 @@ void ShatterlinePart::Initialize(ISpecialMoveHost* host, Camera* camera) {
 
 void ShatterlinePart::InitializeRenderer(DirectXCore* dxCore, SRVManager* srvManager) {
 	shards_ = std::make_unique<ScreenShardRenderer>();
-	shards_->Initialize(dxCore, srvManager, kShardCap_);
+	shards_->Initialize(dxCore, srvManager, kShardCap);
 }
 
 void ShatterlinePart::Finalize() {
@@ -202,7 +202,7 @@ void ShatterlinePart::Finalize() {
 }
 
 void ShatterlinePart::Reset() {
-	phase_         = Phase::Idle;
+	phase_         = Phase::kIdle;
 	phaseTimer_    = 0.0f;
 	aimConfirmed_  = false;
 	aimAngle_      = 0.0f;
@@ -210,8 +210,8 @@ void ShatterlinePart::Reset() {
 	camActive_     = false;  // カメラ演出を解除（以後はレール/通常追従に戻る）
 	camInit_       = false;
 	// 色反転（PostEffect）を確実に OFF（後隙で世界が反転したまま残らないように）
-	if (auto* pe = Game::GetPostEffect(); pe && pe->colorInvert) {
-		pe->colorInvert->SetEnabled(false);
+	if (auto* pe = Game::GetPostEffect(); pe && pe->colorInvert_) {
+		pe->colorInvert_->SetEnabled(false);
 	}
 	// 発射ビーム／チャージ演出を止め、断裂線は遅延削除へ
 	if (auto* em = EffectManager::GetInstance()) {
@@ -229,11 +229,11 @@ void ShatterlinePart::Reset() {
 
 ShatterlinePart::PoseStage ShatterlinePart::GetPoseStage() const {
 	switch (phase_) {
-	case Phase::Charge:   return PoseStage::Charge;
-	case Phase::Slash:
-	case Phase::Collapse: return PoseStage::Slash;
-	case Phase::Recover:  return PoseStage::Recover;
-	default:              return PoseStage::None;
+	case Phase::kCharge:   return PoseStage::kCharge;
+	case Phase::kSlash:
+	case Phase::kCollapse: return PoseStage::kSlash;
+	case Phase::kRecover:  return PoseStage::kRecover;
+	default:              return PoseStage::kNone;
 	}
 }
 
@@ -251,7 +251,7 @@ void ShatterlinePart::DrawScene(ID3D12GraphicsCommandList* commandList) {
 	// 崩壊の破片用：シーンを1回だけキャプチャ（反転世界の元絵）。
 	// カメラが戻り切り、かつ「断裂線が画面に走り切ってから」撮る＝走る様子を見せてから殻化して割る。
 	// 早く撮ると断裂線が走る前に殻が覆って線が見えなくなる。
-	if (phase_ == Phase::Collapse && camArrived_ && riftTimer_ >= riftRevealTime_ && IsSliceMotionDone() && !captureDone_) {
+	if (phase_ == Phase::kCollapse && camArrived_ && riftTimer_ >= riftRevealTime_ && IsSliceMotionDone() && !captureDone_) {
 		if (auto* pe = Game::GetPostEffect()) {
 			pe->CaptureScene(commandList);
 		}
@@ -683,10 +683,10 @@ void ShatterlinePart::DrawSliceTuning(bool& changed) {
 	{
 		const char* dPhase = "Idle";
 		switch (phase_) {
-		case Phase::Charge:   dPhase = "Charge";   break;
-		case Phase::Slash:    dPhase = "Slash";    break;
-		case Phase::Collapse: dPhase = "Collapse"; break;
-		case Phase::Recover:  dPhase = "Recover";  break;
+		case Phase::kCharge:   dPhase = "Charge";   break;
+		case Phase::kSlash:    dPhase = "Slash";    break;
+		case Phase::kCollapse: dPhase = "Collapse"; break;
+		case Phase::kRecover:  dPhase = "Recover";  break;
 		default: break;
 		}
 		ImGui::Text("Shatterline Phase: %s  phaseTimer=%.2f  invincible=%d",
@@ -729,7 +729,7 @@ void ShatterlinePart::Begin() {
 	fireElapsed_ = 0.0f;
 	collapseRevealTimer_ = 0.0f;
 
-	EnterPhase(Phase::Charge);
+	EnterPhase(Phase::kCharge);
 }
 
 void ShatterlinePart::EnterPhase(Phase p) {
@@ -737,9 +737,9 @@ void ShatterlinePart::EnterPhase(Phase p) {
 	phaseTimer_ = 0.0f;
 
 	switch (p) {
-	case Phase::Charge:
+	case Phase::kCharge:
 		// 収束：World 停止/スロー（chargeTimeScale_、既定0=停止で敵が固定）＋無敵
-		host_->SetTimeScale(TimeGroup::World, chargeTimeScale_);
+		host_->SetTimeScale(TimeGroup::kWorld, chargeTimeScale_);
 		host_->SetSpecialInvincible(true);
 		// チャージ演出（受付時間中）をプレイヤー中央で再生。中身はエフェクトエディターで作る（loop=true）。
 		// World 停止中でも進めたいので、Update は Charge の間だけ実時間で回す（UpdateGlobalEffects 側で分岐）。
@@ -753,18 +753,18 @@ void ShatterlinePart::EnterPhase(Phase p) {
 			}
 		}
 		break;
-	case Phase::Slash:
+	case Phase::kSlash:
 		// 一閃：World 停止＋無敵。チャージ演出は受付終了なので停止。
-		host_->SetTimeScale(TimeGroup::World, 0.0f);
+		host_->SetTimeScale(TimeGroup::kWorld, 0.0f);
 		host_->SetSpecialInvincible(true);
 		if (auto* em = EffectManager::GetInstance(); em && chargeHandle_ != kInvalidEffectHandle) {
 			em->Stop(chargeHandle_);
 			chargeHandle_ = kInvalidEffectHandle;
 		}
 		break;
-	case Phase::Collapse:
+	case Phase::kCollapse:
 		// 崩壊：World 停止のまま＋無敵。発射ビーム/衝撃波を片付け、断裂線を生成（右→左に走り込む）。
-		host_->SetTimeScale(TimeGroup::World, 0.0f);
+		host_->SetTimeScale(TimeGroup::kWorld, 0.0f);
 		host_->SetSpecialInvincible(true);
 		// ApplySpecialCamera は UpdateSpecialMove より前に走るため、この遷移フレームでは
 		// camArrived が Slash 到達のまま true で残っている。明示的に false に落として、
@@ -785,11 +785,11 @@ void ShatterlinePart::EnterPhase(Phase p) {
 		captureDone_ = false;   // この崩壊のシーンキャプチャは Draw で1回だけ
 		collapseRevealTimer_ = 0.0f; // カメラが狙うアングルへ戻り切ってから進める
 		break;
-	case Phase::Recover:
+	case Phase::kRecover:
 		// 復帰＋後隙：World 再開・無敵なし（入力は specialActive_ で継続ロック）。
 		// 念のため：断裂線が引き切る前に Collapse が終わってもキルは保証（取りこぼし防止）。
 		ExecuteKills();
-		host_->SetTimeScale(TimeGroup::World, 1.0f);
+		host_->SetTimeScale(TimeGroup::kWorld, 1.0f);
 		host_->SetSpecialInvincible(false);
 		TrashVisual(rift_);
 		break;
@@ -803,7 +803,7 @@ bool ShatterlinePart::Update(bool firePressed, float realDt) {
 	bool finished = false;
 
 	switch (phase_) {
-	case Phase::Charge:
+	case Phase::kCharge:
 		// 照準：未確定ならレティクル方向へライブ追従（予測線）。Fire で確定（角度凍結）。
 		// 早置きでもチャージは短縮しない（タイマーはそのまま進む）。
 		if (!aimConfirmed_) {
@@ -820,13 +820,13 @@ bool ShatterlinePart::Update(bool firePressed, float realDt) {
 				aimAngle_     = 0.0f;
 				aimConfirmed_ = true;
 			}
-			EnterPhase(Phase::Slash);
+			EnterPhase(Phase::kSlash);
 			// 線決定時（＝今まだ「狙う」カメラ）の視点でワールド切断線を焼き付け＆対象収集する。
 			// こうすると Collapse で狙うアングルに戻したとき、崩壊が描いた線どおりの向きになる。
 			ExecuteSlash();
 		}
 		break;
-	case Phase::Slash:
+	case Phase::kSlash:
 		if (!fired_) {
 			// カメラが発射ショット位置へ回り込み切った瞬間にビーム発射（回り込み→発射の順）
 			if (camArrived_) {
@@ -838,11 +838,11 @@ bool ShatterlinePart::Update(bool firePressed, float realDt) {
 			// 発射の表示尺ぶん見せてから崩壊（後方復帰＋断裂線走り込み）へ
 			fireElapsed_ += realDt;
 			if (fireElapsed_ >= slashDuration_ && camArrived_) {
-				EnterPhase(Phase::Collapse);
+				EnterPhase(Phase::kCollapse);
 			}
 		}
 		break;
-	case Phase::Collapse:
+	case Phase::kCollapse:
 		// カメラが「狙うアングル」へ戻り切り、元絵を撮ってから崩壊タイマーを進める
 		// （断裂線・割れたずれを待つ間に崩壊が先に進まないように。撮った瞬間に revealStartDelay_ から始まる）。
 		if (camArrived_ && captureDone_) {
@@ -851,10 +851,10 @@ bool ShatterlinePart::Update(bool firePressed, float realDt) {
 		// 画面が collapseEndAt_ の割合まで通常色に戻ったら後隙(World再開)へ。
 		// 破片はそのまま生かして後隙中にフェードさせる（World再開後も少し飛び続ける）。
 		if (CollapseRevealT() >= collapseEndAt_) {
-			EnterPhase(Phase::Recover);
+			EnterPhase(Phase::kRecover);
 		}
 		break;
-	case Phase::Recover:
+	case Phase::kRecover:
 		// 後隙明け → 終了（シーンが EndSpecialMove でクールタイムを始める）
 		if (phaseTimer_ >= recoverDuration_ && camArrived_) {
 			finished = true;
@@ -870,7 +870,7 @@ bool ShatterlinePart::Update(bool firePressed, float realDt) {
 	UpdateVisuals(realDt);
 
 	// 予測線（チャージ中の狙い）のみ LineRenderer で表示。一閃以降はビーム/断裂線ビジュアルが担当。
-	if (phase_ == Phase::Charge) {
+	if (phase_ == Phase::kCharge) {
 		DrawAimLine();
 	}
 	return finished;
@@ -896,7 +896,7 @@ void ShatterlinePart::DrawAimLine() {
 
 	// 一閃以降（Slash/Collapse）は、焼き付けたワールド線を描く。カメラを引いても
 	// 敵と同じ世界座標に残るので「描いた通り」に貫いて見える。
-	if (phase_ != Phase::Charge) {
+	if (phase_ != Phase::kCharge) {
 		if (cutWorldValid_) {
 			lr->AddLine(cutWorldP1_, cutWorldP2_, aimConfirmColor_);
 		}
@@ -1046,7 +1046,7 @@ float ShatterlinePart::CollectSlashTargets() {
 			return;
 		}
 		const EntityTag tag = Gameplay::Of(e).GetTag();
-		if (tag != EntityTag::Enemy && tag != EntityTag::Boss) {
+		if (tag != EntityTag::kEnemy && tag != EntityTag::kBoss) {
 			return;
 		}
 		const Vector3* p = e->GetEditableTranslate();
@@ -1196,7 +1196,7 @@ void ShatterlinePart::BuildRift() {
 	bp.appearance.fadeEndLength   = 0.0f;
 	bp.lengthSegments = kRiftLengthSegments;
 	rift_ = std::make_unique<EffectPrimitiveRenderer>();
-	rift_->Initialize(EffectMeshType::Beam, DefaultTextures::kWhite, {}, {}, {}, bp);
+	rift_->Initialize(EffectMeshType::kBeam, DefaultTextures::kWhite, {}, {}, {}, bp);
 	rift_->SetBlendMode(PrimitivePipeline::kBlendModeAdd);
 	rift_->SetDepthWrite(false);
 	rift_->SetCullBackface(false);
@@ -1225,7 +1225,7 @@ void ShatterlinePart::ExecuteKills() {
 			continue;
 		}
 		const EntityTag tag = Gameplay::Of(e).GetTag();
-		if (tag == EntityTag::Boss) {
+		if (tag == EntityTag::kBoss) {
 			Gameplay::Of(e).GetHP().TakeDamage(bossDamage_);
 		} else {
 			HP& hp = Gameplay::Of(e).GetHP();
@@ -1250,7 +1250,7 @@ void ShatterlinePart::UpdateVisuals(float realDt) {
 	if (rift_) {
 		bool riftDone = false;
 		// カメラが狙うアングルへ戻り切ってから断裂線を走り込ませる（復帰中は止める）。
-		if (phase_ == Phase::Collapse && camArrived_) {
+		if (phase_ == Phase::kCollapse && camArrived_) {
 			riftTimer_ += realDt;
 			const float raw = (riftRevealTime_ > kMinSeconds) ? (riftTimer_ / riftRevealTime_) : 1.0f;
 			rift_->SetScale({ 1.0f, 1.0f, Easing::SmoothStep01(raw) });
@@ -1274,18 +1274,18 @@ void ShatterlinePart::UpdateVisuals(float realDt) {
 
 void ShatterlinePart::UpdateReveal() {
 	auto* pe = Game::GetPostEffect();
-	if (!pe || !pe->colorInvert) {
+	if (!pe || !pe->colorInvert_) {
 		return;
 	}
-	auto* rev = pe->colorInvert; // 全画面色反転は汎用 ColorInvert を流用
+	auto* rev = pe->colorInvert_; // 全画面色反転は汎用 ColorInvert を流用
 
 	// 反転シェーダを使うのは (a) Slash 後半の全画面反転、(b) Collapse でセル殻が描けるまでの全反転ブリッジ、のみ。
 	// セルが準備でき次第（メッシュ＋キャプチャ完了）反転を切る＝背景は通常色に戻り、
 	// 以後は「未割れセルの静止反転シャード＝殻」が反転を担い、割れた所から下の通常色が覗く（段階戻しはセルが担当）。
 	const bool cellsReady = cellMeshUploaded_ && captureDone_;
-	const bool slashInvert = (phase_ == Phase::Slash) &&
+	const bool slashInvert = (phase_ == Phase::kSlash) &&
 	                         fired_ && (fireElapsed_ >= invertDelay_);
-	const bool collapseBridge = (phase_ == Phase::Collapse) && !cellsReady;
+	const bool collapseBridge = (phase_ == Phase::kCollapse) && !cellsReady;
 	const bool active = slashInvert || collapseBridge;
 	if (!active || !camera_) {
 		rev->SetEnabled(false);
@@ -1415,7 +1415,7 @@ void ShatterlinePart::BuildCellMeshesAndUpload() {
 // 割れた直後は freeze 秒だけ静止（バリン）→ 視点方向 pop ＋ ランダム拡散で飛び、重力で落ち、重心中心に回転、寿命でフェード。
 // World 停止中でも realDt で進む（リビール進捗と同じ実時間駆動）。
 void ShatterlinePart::UpdateCells(float realDt) {
-	if (phase_ != Phase::Collapse) {
+	if (phase_ != Phase::kCollapse) {
 		return;
 	}
 	if (!camArrived_) {
@@ -1489,14 +1489,14 @@ void ShatterlinePart::UpdateCells(float realDt) {
 			rt.offset.z += rt.vel.z * realDt;
 			// 現在位置から最も近い断裂線上の点へ引く（線分 P1..P2 への最近点）
 			const Vector3 cWcur = cellCentroidWorld_[ci];
-			const Vector3 Q = Add(cWcur, rt.offset);
+			const Vector3 samplePoint = Add(cWcur, rt.offset);
 			float tt = (lineWW > kMinNormalizeLength)
-				? ((Q.x - lineP1.x) * lineW.x + (Q.y - lineP1.y) * lineW.y + (Q.z - lineP1.z) * lineW.z) / lineWW
+				? ((samplePoint.x - lineP1.x) * lineW.x + (samplePoint.y - lineP1.y) * lineW.y + (samplePoint.z - lineP1.z) * lineW.z) / lineWW
 				: 0.0f;
 			tt = std::clamp(tt, 0.0f, 1.0f);
-			Vector3 gdir{ (lineP1.x + lineW.x * tt) - Q.x,
-			              (lineP1.y + lineW.y * tt) - Q.y,
-			              (lineP1.z + lineW.z * tt) - Q.z };
+			Vector3 gdir{ (lineP1.x + lineW.x * tt) - samplePoint.x,
+			              (lineP1.y + lineW.y * tt) - samplePoint.y,
+			              (lineP1.z + lineW.z * tt) - samplePoint.z };
 			const float gl = Length(gdir);
 			if (gl > kMinVectorLength) { gdir.x /= gl; gdir.y /= gl; gdir.z /= gl; }
 			rt.vel.x += gdir.x * breakGravity_ * realDt;
@@ -1518,7 +1518,7 @@ void ShatterlinePart::DrawShards() {
 		return;
 	}
 	// 崩壊中、シーンキャプチャ完了後のみ描く（capture が反転元絵。camera 到達後でもある）。
-	if (phase_ != Phase::Collapse || !captureDone_) {
+	if (phase_ != Phase::kCollapse || !captureDone_) {
 		return;
 	}
 	if (cells_.empty()) {
@@ -1740,7 +1740,7 @@ void ShatterlinePart::ApplyCamera(float realDt) {
 	Vector3 tgtLook = player;
 	float   tgtFov  = baseFov;
 	switch (phase_) {
-	case Phase::Charge:
+	case Phase::kCharge:
 		// 狙う：後方やや引き＋持ち上げ（発動直後にスッと引く）。WYSIWYG。
 		tgtEye  = { baseEye.x - fwd.x * camPullback_ + up.x * camUpAdd_,
 		            baseEye.y - fwd.y * camPullback_ + up.y * camUpAdd_,
@@ -1748,7 +1748,7 @@ void ShatterlinePart::ApplyCamera(float realDt) {
 		tgtLook = player;
 		tgtFov  = baseFov + camFovAdd_;
 		break;
-	case Phase::Slash:
+	case Phase::kSlash:
 		// 発射ショット：プレイヤーの左横やや前・少し下げ（あおり）から本体を撮る。
 		tgtEye = { player.x - right.x * camFireSide_ + fwd.x * camFireFront_ - up.x * camFireDown_,
 		           player.y - right.y * camFireSide_ + fwd.y * camFireFront_ - up.y * camFireDown_,
@@ -1758,7 +1758,7 @@ void ShatterlinePart::ApplyCamera(float realDt) {
 		            player.z + up.z * camFireLookUp_ };
 		tgtFov  = baseFov + camFireFovAdd_;
 		break;
-	case Phase::Collapse:
+	case Phase::kCollapse:
 		// 崩壊：線を決めたとき（Charge）の「狙うアングル」へ戻す。
 		// ここへ戻り切ってから断裂線が走り込み崩壊する＝描いた線どおりの向きで崩れる。
 		tgtEye  = { baseEye.x - fwd.x * camPullback_ + up.x * camUpAdd_,
@@ -1767,7 +1767,7 @@ void ShatterlinePart::ApplyCamera(float realDt) {
 		tgtLook = player;
 		tgtFov  = baseFov + camFovAdd_;
 		break;
-	case Phase::Recover:
+	case Phase::kRecover:
 	default:
 		// 後隙：通常（レール基準）へ戻す。
 		tgtEye  = baseEye;
@@ -1917,7 +1917,7 @@ void ShatterlinePart::ApplyWeldTest() {
 	host_->CollectEnemies(enemies);
 	for (IImGuiEditable* e : enemies) {
 		const EntityTag tag = Gameplay::Of(e).GetTag();
-		if (tag == EntityTag::Enemy || tag == EntityTag::Boss) {
+		if (tag == EntityTag::kEnemy || tag == EntityTag::kBoss) {
 			weldTestTargets_.push_back(e);
 		}
 	}
@@ -1967,7 +1967,7 @@ void ShatterlinePart::PrepareSliceTargets() {
 		if (!EntityColliderSphere(e, target.center, target.radius)) {
 			continue;
 		}
-		if (Gameplay::Of(e).GetTag() == EntityTag::Boss) {
+		if (Gameplay::Of(e).GetTag() == EntityTag::kBoss) {
 			// ボスは胴・手足で決まりが違う（部位から胴へ回る分もある）ので BossRig に聞く
 			target.willDie = host_->PredictBossShatterlineBreak(e, bossDamage_, pendingEnemies_);
 		} else {
@@ -2002,7 +2002,7 @@ void ShatterlinePart::UpdateSlices(float realDt) {
 	const float progress = sliceTimer_ / (std::max)(sliceMoveTime_, kMinSeconds);
 	// Recover に入ったら冷ます（死んだ敵は Recover のキルで割れた姿ごと消えるので、残るのは生き残った敵の溶接線）
 	float heat = 1.0f;
-	if (phase_ == Phase::Recover) {
+	if (phase_ == Phase::kRecover) {
 		coolTimer_ += realDt;
 		heat = 1.0f - coolTimer_ / (std::max)(weldCoolTime_, kMinSeconds);
 		if (heat <= 0.0f) {

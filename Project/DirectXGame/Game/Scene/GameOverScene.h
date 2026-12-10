@@ -30,9 +30,9 @@ class EtherVesselRoom;
 class GameOverScene : public GameScene {
 public:
 	enum class Option {
-		BossRetry,   // ボス戦から
-		Restart,     // はじめから／もう一度
-		Withdraw,    // 引き上げる
+		kBossRetry,   // ボス戦から
+		kRestart,     // はじめから／もう一度
+		kWithdraw,    // 引き上げる
 	};
 
 	GameOverScene();
@@ -59,13 +59,13 @@ public:
 
 private:
 	enum class Step {
-		Emerge,   // 1 浮かび上がる
-		Drain,    // 2 少し減る（針・液面・糸が同時）
-		Tick,     // 3 揺れが収まるのを待つ
-		Choose,   // 4 選択肢
-		Rise,     // 5a 再挑戦
-		Return,   // 5b 引き上げる
-		Leaving,  // シーンを切り替え中
+		kEmerge,   // 1 浮かび上がる
+		kDrain,    // 2 少し減る（針・液面・糸が同時）
+		kTick,     // 3 揺れが収まるのを待つ
+		kChoose,   // 4 選択肢
+		kRise,     // 5a 再挑戦
+		kReturn,   // 5b 引き上げる
+		kLeaving,  // シーンを切り替え中
 	};
 
 	/// <summary>流れを 1 浮かび上がるから始め直す（器を死ぬ前の液面・針に戻す）</summary>
@@ -137,7 +137,7 @@ private:
 	bool attractWithdraw_ = false;
 
 	// 流れ
-	Step step_ = Step::Emerge;
+	Step step_ = Step::kEmerge;
 	float stepTime_ = 0.0f;
 	bool tickFired_ = false;
 	float optionsAlpha_ = 0.0f;
@@ -147,7 +147,7 @@ private:
 	float difficultyBefore01_ = 0.5f;
 	float difficultyAfter01_ = 0.5f;
 	float returnFillFrom_ = 0.0f;
-	Option chosen_ = Option::Restart;
+	Option chosen_ = Option::kRestart;
 
 	// ----- 調整値（GameOver.json。背景・水面・器は EtherVesselRoom） -----
 	// カメラ：トランジション（着水の波紋）の間は液面のすぐ上（近い）に置き、明けたら引いて器を見せる（2026-10-24 ユーザー）。

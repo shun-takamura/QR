@@ -79,12 +79,12 @@ public:
 	void OnImGui();
 
 private:
-	enum class Phase { Aim, Lock, Fire };
+	enum class Phase { kAim, kLock, kFire };
 
 	struct Beam {
 		BeamId id = kInvalidBeam;
 		ArcanaEngine::IImGuiEditable* owner = nullptr;
-		Phase phase = Phase::Aim;
+		Phase phase = Phase::kAim;
 		float timer = 0.0f;
 		ArcanaEngine::Vector3 from{ 0.0f, 0.0f, 0.0f };
 		ArcanaEngine::Vector3 dir{ 0.0f, 0.0f, 1.0f };

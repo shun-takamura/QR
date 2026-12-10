@@ -51,7 +51,7 @@ EnemyBeamPart::BeamId EnemyBeamPart::Start(IImGuiEditable* owner) {
 		nextId_ = 1;
 	}
 	b.owner = owner;
-	b.phase = Phase::Aim;
+	b.phase = Phase::kAim;
 	// 最初の向きは自機へ（ビルボードで向いていたのと同じ）
 	const Vector3 pos = *owner->GetEditableTranslate();
 	const Vector3 target = host_ ? host_->GetRigPlayerAimPoint() : Add(pos, { 0.0f, 0.0f, 1.0f });
@@ -115,25 +115,25 @@ void EnemyBeamPart::Update(float dt) {
 		}
 		b.timer += dt;
 		switch (b.phase) {
-		case Phase::Aim: {
+		case Phase::kAim: {
 			// 自機を遅れて追う（瞬間で合わせないので、動いていれば少しずれる）
 			const Vector3* p = b.owner->GetEditableTranslate();
 			const Vector3 want = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), *p), b.dir, kNearZeroLength);
 			b.dir = TurnToward(b.dir, want, aimTurnRate_ * dt);
 			if (b.timer >= aimTime_) {
-				b.phase = Phase::Lock;
+				b.phase = Phase::kLock;
 				b.timer = 0.0f;
 			}
 			break;
 		}
-		case Phase::Lock: {
+		case Phase::kLock: {
 			// 向きは固定。予兆を点滅させる（見せない間は長さ 0）
 			const float cycle = lockBlinkRate_ > 0.0f ? std::fmod(b.timer * lockBlinkRate_, 1.0f) : 0.0f;
 			if (b.telegraphHandle != 0) {
 				EffectManager::GetInstance()->SetBeamLength(b.telegraphHandle, cycle < kBlinkOnRatio ? length_ : 0.0f);
 			}
 			if (b.timer >= lockTime_) {
-				b.phase = Phase::Fire;
+				b.phase = Phase::kFire;
 				b.timer = 0.0f;
 				if (b.telegraphHandle != 0) {
 					EffectManager::GetInstance()->Release(b.telegraphHandle);
@@ -146,7 +146,7 @@ void EnemyBeamPart::Update(float dt) {
 			}
 			break;
 		}
-		case Phase::Fire:
+		case Phase::kFire:
 			if (b.timer >= fireTime_) {
 				b.done = true;
 			}
@@ -158,12 +158,12 @@ void EnemyBeamPart::Update(float dt) {
 		// コアをビームの向きへ向け（撃っている間はビルボードを止めている）、撃つ所とエフェクトを付け直す
 		b.owner->SetRotate(DirectionToEuler(b.dir));
 		UpdateMuzzle(b);
-		if (b.phase == Phase::Aim) {
+		if (b.phase == Phase::kAim) {
 			ApplyEffectPose(b.telegraphHandle, b);
-		} else if (b.phase == Phase::Lock && b.telegraphHandle != 0) {
+		} else if (b.phase == Phase::kLock && b.telegraphHandle != 0) {
 			EffectManager::GetInstance()->SetPosition(b.telegraphHandle, b.from);
 			EffectManager::GetInstance()->SetRotation(b.telegraphHandle, DirectionToEuler(b.dir));
-		} else if (b.phase == Phase::Fire) {
+		} else if (b.phase == Phase::kFire) {
 			ApplyEffectPose(b.beamHandle, b);
 		}
 	}
@@ -195,7 +195,7 @@ bool EnemyBeamPart::FindPlayerHit(const Vector3& capsuleCenter, const Vector3* c
 		return false;
 	}
 	for (const Beam& b : beams_) {
-		if (b.done || b.consumed || b.phase != Phase::Fire) {
+		if (b.done || b.consumed || b.phase != Phase::kFire) {
 			continue;
 		}
 		// ビームを長さ length_・半径 radius_ のカプセルとして判定する（軸 [1] がビームの向き）

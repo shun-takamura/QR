@@ -22,13 +22,13 @@ protected:
         ImGui::Text("Frame Time: %.3f ms", kMsPerSecond / fps);
 
         // FPS履歴のグラフ表示
-        static float fpsHistory[kHistorySize] = {};
-        static int fpsHistoryIndex = 0;
+        static float sFpsHistory[kHistorySize] = {};
+        static int sFpsHistoryIndex = 0;
 
-        fpsHistory[fpsHistoryIndex] = fps;
-        fpsHistoryIndex = (fpsHistoryIndex + 1) % kHistorySize;
+        sFpsHistory[sFpsHistoryIndex] = fps;
+        sFpsHistoryIndex = (sFpsHistoryIndex + 1) % kHistorySize;
 
-        ImGui::PlotLines("##FPSGraph", fpsHistory, kHistorySize, fpsHistoryIndex, 
+        ImGui::PlotLines("##FPSGraph", sFpsHistory, kHistorySize, sFpsHistoryIndex, 
                          nullptr, 0.0f, kGraphMaxFps, ImVec2(0, kGraphHeight));
 
 #endif // DEBUG

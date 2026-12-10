@@ -286,7 +286,7 @@ namespace {
 	};
 
 	// 今の細かい配置（LoadTuning で Hub.json の loadoutScreen.layout から読む）
-	LoadoutLayout loadoutLayout;
+	LoadoutLayout gLoadoutLayout;
 
 	using LoadoutUi::Format;
 	using LoadoutUi::kPercentScale;
@@ -421,13 +421,13 @@ void LoadoutScreen::ResetToDefaults() {
 	itemGap_ = kDefaultItemGap;
 	panelStagger_ = kDefaultPanelStagger;
 	headerLineRightInset_ = kDefaultHeaderLineRightInset;
-	unitTexts_[static_cast<size_t>(FlightUnitKind::Wings)] = { "初期の羽根", "",
+	unitTexts_[static_cast<size_t>(FlightUnitKind::kWings)] = { "初期の羽根", "",
 		"最初から付いている羽根。機動力を上げるだけで、RB の技は無い。" };
-	unitTexts_[static_cast<size_t>(FlightUnitKind::Assault)] = { "攻撃ユニット", "ファンネル展開",
+	unitTexts_[static_cast<size_t>(FlightUnitKind::kAssault)] = { "攻撃ユニット", "ファンネル展開",
 		"背中のファンネルがレティクルの先へ自動で支援射撃する。RB でファンネル 4 基を放ち、狙った敵を優先して撃つ。" };
-	unitTexts_[static_cast<size_t>(FlightUnitKind::Guard)] = { "防御ユニット", "耐久バリア",
+	unitTexts_[static_cast<size_t>(FlightUnitKind::kGuard)] = { "防御ユニット", "耐久バリア",
 		"一定の間隔で被ダメージを軽減する。RB で耐久力付きのバリアを張り、敵弾を消す。バリアの間はジャスト回避が起きない。" };
-	unitTexts_[static_cast<size_t>(FlightUnitKind::Mobility)] = { "機動ユニット", "時間減速",
+	unitTexts_[static_cast<size_t>(FlightUnitKind::kMobility)] = { "機動ユニット", "時間減速",
 		"移動が速くなり、ジャスト回避の受付が延びる。RB で数秒だけ世界を遅くし、自分は普通の速さで動ける。" };
 }
 
@@ -509,23 +509,23 @@ LoadoutScreen::FrameStats LoadoutScreen::ComputeFrame(int index, const FlightUni
 
 LoadoutScreen::Rect LoadoutScreen::TabRect(int tab) const {
 	const float w = leftWidth_ / static_cast<float>(kTabCount);
-	return { marginX_ + w * static_cast<float>(tab), topY_, w - loadoutLayout.tabGap, tabHeight_ };
+	return { marginX_ + w * static_cast<float>(tab), topY_, w - gLoadoutLayout.tabGap, tabHeight_ };
 }
 
 LoadoutScreen::Rect LoadoutScreen::ItemRect(int index) const {
-	const float y0 = topY_ + tabHeight_ + loadoutLayout.listOffsetY;
+	const float y0 = topY_ + tabHeight_ + gLoadoutLayout.listOffsetY;
 	return { marginX_, y0 + (itemHeight_ + itemGap_) * static_cast<float>(index), leftWidth_, itemHeight_ };
 }
 
 LoadoutScreen::Rect LoadoutScreen::LevelArrowRect(int index, int direction) const {
 	const Rect item = ItemRect(index);
 	const float cy = item.y + item.height * 0.5f;
-	const float cx = direction < 0 ? item.x + item.width - loadoutLayout.levelDownArrowOffset : item.x + item.width - loadoutLayout.levelUpArrowOffset;
-	return { cx - loadoutLayout.size * 0.5f, cy - loadoutLayout.size * 0.5f, loadoutLayout.size, loadoutLayout.size };
+	const float cx = direction < 0 ? item.x + item.width - gLoadoutLayout.levelDownArrowOffset : item.x + item.width - gLoadoutLayout.levelUpArrowOffset;
+	return { cx - gLoadoutLayout.size * 0.5f, cy - gLoadoutLayout.size * 0.5f, gLoadoutLayout.size, gLoadoutLayout.size };
 }
 
 LoadoutScreen::Rect LoadoutScreen::BackButtonRect(Vector2 screen) const {
-	return { marginX_, screen.y - loadoutLayout.backButtonBottomOffset, loadoutLayout.backButtonWidth, loadoutLayout.backButtonHeight };
+	return { marginX_, screen.y - gLoadoutLayout.backButtonBottomOffset, gLoadoutLayout.backButtonWidth, gLoadoutLayout.backButtonHeight };
 }
 
 LoadoutScreen::Rect LoadoutScreen::LeftPanelRect() const {
@@ -535,7 +535,7 @@ LoadoutScreen::Rect LoadoutScreen::LeftPanelRect() const {
 }
 
 LoadoutScreen::Rect LoadoutScreen::RightPanelRect(Vector2 screen) const {
-	return { screen.x - marginX_ - rightWidth_, topY_, rightWidth_, screen.y - topY_ - loadoutLayout.rightPanelBottomMargin };
+	return { screen.x - marginX_ - rightWidth_, topY_, rightWidth_, screen.y - topY_ - gLoadoutLayout.rightPanelBottomMargin };
 }
 
 bool LoadoutScreen::IsOverPanel(Vector2 position, Vector2 screen) const {
@@ -552,7 +552,7 @@ LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer
 	// 操作の案内と技のキーの名前は、最後に使った機器に合わせて Draw で引く
 	actions_ = input ? input->GetActionMap() : nullptr;
 	if (!inputEnabled || !input) {
-		return Result::None;
+		return Result::kNone;
 	}
 	InputActionMap* actions = input->GetActionMap();
 	KeyboardInput* keyboard = input->GetKeyboard();
@@ -572,7 +572,7 @@ LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer
 			if (pointer.clicked && t != tab_ && TabRect(t).Contains(pointer.position)) {
 				tab_ = t;
 				sm->Play2DSound("se_ui_cursor");
-				return Result::None;
+				return Result::kNone;
 			}
 		}
 		for (int i = 0; i < count; ++i) {
@@ -596,19 +596,19 @@ LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer
 				if (hoverArrow_ != 0) {
 					if (ChangeLevel(i, hoverArrow_)) {
 						sm->Play2DSound("se_ui_cursor");
-						return Result::LevelChanged;
+						return Result::kLevelChanged;
 					}
-					return Result::None;
+					return Result::kNone;
 				}
 				sm->Play2DSound("se_ui_decide");
-				return Equip(i) ? Result::Equipped : Result::None;
+				return Equip(i) ? Result::kEquipped : Result::kNone;
 			}
 		}
 		if (BackButtonRect(screen).Contains(pointer.position)) {
 			hoverBack_ = true;
 			if (pointer.clicked) {
 				sm->Play2DSound("se_ui_cancel");
-				return Result::Back;
+				return Result::kBack;
 			}
 		}
 	}
@@ -617,47 +617,47 @@ LoadoutScreen::Result LoadoutScreen::Update(InputManager* input, const UIPointer
 	if (button(XINPUT_GAMEPAD_LEFT_SHOULDER) || key(DIK_Q)) {
 		tab_ = (tab_ + kTabCount - 1) % kTabCount;
 		sm->Play2DSound("se_ui_cursor");
-		return Result::None;
+		return Result::kNone;
 	}
 	if (button(XINPUT_GAMEPAD_RIGHT_SHOULDER) || key(DIK_E)) {
 		tab_ = (tab_ + 1) % kTabCount;
 		sm->Play2DSound("se_ui_cursor");
-		return Result::None;
+		return Result::kNone;
 	}
 	// 一覧：上下・W / S（端で回り込む）
-	if (count > 0 && (triggered(Action::MenuDown) || key(DIK_S))) {
+	if (count > 0 && (triggered(Action::kMenuDown) || key(DIK_S))) {
 		cursor = (cursor + 1) % count;
 		sm->Play2DSound("se_ui_cursor");
 	}
-	if (count > 0 && (triggered(Action::MenuUp) || key(DIK_W))) {
+	if (count > 0 && (triggered(Action::kMenuUp) || key(DIK_W))) {
 		cursor = (cursor + count - 1) % count;
 		sm->Play2DSound("se_ui_cursor");
 	}
 	// 段階：左右・A / D（段階のある物だけ）
 	if (CurrentTab().HasLevel(cursor)) {
 		int delta = 0;
-		if (triggered(Action::MenuLeft) || key(DIK_A)) {
+		if (triggered(Action::kMenuLeft) || key(DIK_A)) {
 			delta = -1;
 		}
-		if (triggered(Action::MenuRight) || key(DIK_D)) {
+		if (triggered(Action::kMenuRight) || key(DIK_D)) {
 			delta = +1;
 		}
 		if (delta != 0 && ChangeLevel(cursor, delta)) {
 			sm->Play2DSound("se_ui_cursor");
-			return Result::LevelChanged;
+			return Result::kLevelChanged;
 		}
 	}
 	// 付ける：A・Enter・Space
-	if (count > 0 && (triggered(Action::MenuConfirm) || key(DIK_SPACE))) {
+	if (count > 0 && (triggered(Action::kMenuConfirm) || key(DIK_SPACE))) {
 		sm->Play2DSound("se_ui_decide");
-		return Equip(cursor) ? Result::Equipped : Result::None;
+		return Equip(cursor) ? Result::kEquipped : Result::kNone;
 	}
 	// 戻る：B・BackSpace・Esc
-	if (triggered(Action::MenuCancel) || key(DIK_ESCAPE)) {
+	if (triggered(Action::kMenuCancel) || key(DIK_ESCAPE)) {
 		sm->Play2DSound("se_ui_cancel");
-		return Result::Back;
+		return Result::kBack;
 	}
-	return Result::None;
+	return Result::kNone;
 }
 
 //==================== 描く ====================
@@ -687,13 +687,13 @@ void LoadoutScreen::Frame(const Rect& r, const Vector4& color, float thickness) 
 }
 
 void LoadoutScreen::Arrow(Vector2 center, float size, bool right, const Vector4& color, float glowStrength) {
-	const int steps = (std::max)(static_cast<int>(size * 0.5f / loadoutLayout.strip), 1);
+	const int steps = (std::max)(static_cast<int>(size * 0.5f / gLoadoutLayout.strip), 1);
 	for (int s = 0; s < steps; ++s) {
 		const float k = static_cast<float>(s) / static_cast<float>(steps);
 		const float h = size * (1.0f - k);
-		const float x = right ? center.x - size * loadoutLayout.arrowTipOffsetRatio + loadoutLayout.strip * static_cast<float>(s)
-			: center.x + size * loadoutLayout.arrowTipOffsetRatio - loadoutLayout.strip * static_cast<float>(s + 1);
-		Rect4({ x, center.y - h * 0.5f, loadoutLayout.strip, h }, color, glowStrength);
+		const float x = right ? center.x - size * gLoadoutLayout.arrowTipOffsetRatio + gLoadoutLayout.strip * static_cast<float>(s)
+			: center.x + size * gLoadoutLayout.arrowTipOffsetRatio - gLoadoutLayout.strip * static_cast<float>(s + 1);
+		Rect4({ x, center.y - h * 0.5f, gLoadoutLayout.strip, h }, color, glowStrength);
 	}
 }
 
@@ -735,27 +735,27 @@ void LoadoutScreen::DrawBackdrop(Vector2 screen, const Camera& camera, const Vec
 	tr->DrawRect({ 0.0f, 0.0f }, { screen.x, screen.y }, backdropColor_);
 
 	// 走査線のような横の細い線
-	const Vector4 scan = WithAlpha(color_, loadoutLayout.scanlineAlpha);
-	for (float y = 0.0f; y < screen.y; y += loadoutLayout.scanlineSpacing) tr->DrawRect({ 0.0f, y }, { screen.x, 1.0f }, scan);
+	const Vector4 scan = WithAlpha(color_, gLoadoutLayout.scanlineAlpha);
+	for (float y = 0.0f; y < screen.y; y += gLoadoutLayout.scanlineSpacing) tr->DrawRect({ 0.0f, y }, { screen.x, 1.0f }, scan);
 
 	// 中央の点の輪（ゆっくり回る。コクピットの計器と同じ形）
-	const Vector2 c = { screen.x * 0.5f, screen.y * loadoutLayout.ringCenterY };
-	const Vector4 faint = WithAlpha(color_, loadoutLayout.ringAlpha);
-	const float ring = screen.y * loadoutLayout.ringRadiusRatio;
+	const Vector2 c = { screen.x * 0.5f, screen.y * gLoadoutLayout.ringCenterY };
+	const Vector4 faint = WithAlpha(color_, gLoadoutLayout.ringAlpha);
+	const float ring = screen.y * gLoadoutLayout.ringRadiusRatio;
 	constexpr int kDots = 144;
 	for (int i = 0; i < kDots; ++i) {
-		if (i % loadoutLayout.ringDotsPerSegment >= loadoutLayout.ringDotsShownPerSegment) {
+		if (i % gLoadoutLayout.ringDotsPerSegment >= gLoadoutLayout.ringDotsShownPerSegment) {
 			continue;
 		}
-		const float a = static_cast<float>(i) / kDots * 2.0f * kPi + time * loadoutLayout.ringSpinSpeed;
-		const float size = (i % loadoutLayout.ringMajorDotInterval == 0) ? loadoutLayout.ringMajorDotSize : loadoutLayout.ringMinorDotSize;
+		const float a = static_cast<float>(i) / kDots * 2.0f * kPi + time * gLoadoutLayout.ringSpinSpeed;
+		const float size = (i % gLoadoutLayout.ringMajorDotInterval == 0) ? gLoadoutLayout.ringMajorDotSize : gLoadoutLayout.ringMinorDotSize;
 		tr->DrawRect({ c.x + std::cos(a) * ring - size * 0.5f, c.y + std::sin(a) * ring - size * 0.5f }, { size, size }, faint);
 	}
 
 	// 足元の輪（ワールドの円を画面へ。機体の後ろに描くので、体で隠れた所は見えない）
 	auto drawFloorRing = [&](float r, int dots, const Vector4& color, float size) {
 		for (int i = 0; i < dots; ++i) {
-			const float a = static_cast<float>(i) / static_cast<float>(dots) * 2.0f * kPi - time * loadoutLayout.floorRingSpinSpeed;
+			const float a = static_cast<float>(i) / static_cast<float>(dots) * 2.0f * kPi - time * gLoadoutLayout.floorRingSpinSpeed;
 			const Vector3 p = { floorCenter.x + std::cos(a) * r, floorCenter.y, floorCenter.z + std::sin(a) * r };
 			Vector2 s;
 			if (!ProjectToScreen(camera, p, screen, s)) {
@@ -764,9 +764,9 @@ void LoadoutScreen::DrawBackdrop(Vector2 screen, const Camera& camera, const Vec
 			tr->DrawRect({ s.x - size * 0.5f, s.y - size * 0.5f }, { size, size }, color);
 		}
 	};
-	drawFloorRing(radius, loadoutLayout.floorRingDots, WithAlpha(color_, loadoutLayout.floorRingAlpha), loadoutLayout.floorRingDotSize);
-	drawFloorRing(radius * loadoutLayout.floorInnerRingRadiusRatio, loadoutLayout.floorInnerRingDots, WithAlpha(color_, loadoutLayout.floorInnerRingAlpha), loadoutLayout.floorSubRingDotSize);
-	drawFloorRing(radius * loadoutLayout.floorOuterRingRadiusRatio, loadoutLayout.floorOuterRingDots, WithAlpha(color_, loadoutLayout.floorOuterRingAlpha), loadoutLayout.floorSubRingDotSize);
+	drawFloorRing(radius, gLoadoutLayout.floorRingDots, WithAlpha(color_, gLoadoutLayout.floorRingAlpha), gLoadoutLayout.floorRingDotSize);
+	drawFloorRing(radius * gLoadoutLayout.floorInnerRingRadiusRatio, gLoadoutLayout.floorInnerRingDots, WithAlpha(color_, gLoadoutLayout.floorInnerRingAlpha), gLoadoutLayout.floorSubRingDotSize);
+	drawFloorRing(radius * gLoadoutLayout.floorOuterRingRadiusRatio, gLoadoutLayout.floorOuterRingDots, WithAlpha(color_, gLoadoutLayout.floorOuterRingAlpha), gLoadoutLayout.floorSubRingDotSize);
 }
 
 void LoadoutScreen::Draw(Vector2 screen, float uiTime, float collapse, const FlightUnitPart* unit, bool glow) {
@@ -779,23 +779,23 @@ void LoadoutScreen::Draw(Vector2 screen, float uiTime, float collapse, const Fli
 	// 戻るときはコクピットの UI と同じく、ブラウン管が切れるように縦に潰れて点になる
 	const Vector2 center = { screen.x * 0.5f, screen.y * 0.5f };
 	if (collapse > 0.0f) {
-		const float squash = Easing::Clamp01(collapse / loadoutLayout.collapseSquashEnd);
-		const float shrink = Easing::Clamp01((collapse - loadoutLayout.collapseSquashEnd) / loadoutLayout.collapseShrinkSpan);
-		tr->SetTransform(center, { (std::max)(1.0f - shrink * shrink, loadoutLayout.minCollapseScaleX), 1.0f + (loadoutLayout.collapsedScaleY - 1.0f) * squash * squash });
+		const float squash = Easing::Clamp01(collapse / gLoadoutLayout.collapseSquashEnd);
+		const float shrink = Easing::Clamp01((collapse - gLoadoutLayout.collapseSquashEnd) / gLoadoutLayout.collapseShrinkSpan);
+		tr->SetTransform(center, { (std::max)(1.0f - shrink * shrink, gLoadoutLayout.minCollapseScaleX), 1.0f + (gLoadoutLayout.collapsedScaleY - 1.0f) * squash * squash });
 	}
 
-	const float leftAppear = CockpitReveal::Flicker(uiTime, loadoutLayout.panelFlickerSeconds);
-	const float rightAppear = CockpitReveal::Flicker(uiTime - panelStagger_, loadoutLayout.panelFlickerSeconds);
-	const float footerAppear = CockpitReveal::Flicker(uiTime - panelStagger_ * 2.0f, loadoutLayout.panelFlickerSeconds);
+	const float leftAppear = CockpitReveal::Flicker(uiTime, gLoadoutLayout.panelFlickerSeconds);
+	const float rightAppear = CockpitReveal::Flicker(uiTime - panelStagger_, gLoadoutLayout.panelFlickerSeconds);
+	const float footerAppear = CockpitReveal::Flicker(uiTime - panelStagger_ * 2.0f, gLoadoutLayout.panelFlickerSeconds);
 
 	// 見出し：左上に「機体設定」、上の中央に案内、下に横の線
 	if (leftAppear > 0.0f) {
-		Text("機体設定", { marginX_, loadoutLayout.titleY }, loadoutLayout.titleScale, WithAlpha(color_, leftAppear), textGlow_);
+		Text("機体設定", { marginX_, gLoadoutLayout.titleY }, gLoadoutLayout.titleScale, WithAlpha(color_, leftAppear), textGlow_);
 		const char* message = CurrentTab().GetGuide();
-		const float mw = tr->MeasureWidth(message, loadoutLayout.smallScale + loadoutLayout.messageScaleBoost);
-		Text(message, { (screen.x - mw) * 0.5f, loadoutLayout.messageY }, loadoutLayout.smallScale + loadoutLayout.messageScaleBoost, WithAlpha(color_, loadoutLayout.messageAlpha * leftAppear), 0.0f);
+		const float mw = tr->MeasureWidth(message, gLoadoutLayout.smallScale + gLoadoutLayout.messageScaleBoost);
+		Text(message, { (screen.x - mw) * 0.5f, gLoadoutLayout.messageY }, gLoadoutLayout.smallScale + gLoadoutLayout.messageScaleBoost, WithAlpha(color_, gLoadoutLayout.messageAlpha * leftAppear), 0.0f);
 		// 右上の所持エーテルの枠（HubEtherBet::DrawHandPanel）に掛からないよう、その手前で止める
-		Rect4({ marginX_, loadoutLayout.headerLineY, screen.x - marginX_ - headerLineRightInset_, loadoutLayout.headerLineThickness }, WithAlpha(color_, loadoutLayout.headerLineAlpha * leftAppear), lineGlow_);
+		Rect4({ marginX_, gLoadoutLayout.headerLineY, screen.x - marginX_ - headerLineRightInset_, gLoadoutLayout.headerLineThickness }, WithAlpha(color_, gLoadoutLayout.headerLineAlpha * leftAppear), lineGlow_);
 	}
 	if (leftAppear > 0.0f) {
 		DrawLeft(leftAppear, unit);
@@ -812,24 +812,24 @@ void LoadoutScreen::Draw(Vector2 screen, float uiTime, float collapse, const Fli
 
 void LoadoutScreen::DrawLeft(float appear, const FlightUnitPart* unit) {
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const Vector4 panelFill = { loadoutLayout.panelFillRed, loadoutLayout.panelFillGreen, loadoutLayout.panelFillBlue, loadoutLayout.panelFillAlpha * appear };
+	const Vector4 panelFill = { gLoadoutLayout.panelFillRed, gLoadoutLayout.panelFillGreen, gLoadoutLayout.panelFillBlue, gLoadoutLayout.panelFillAlpha * appear };
 
 	// タブ
 	for (int t = 0; t < kTabCount; ++t) {
 		const Rect r = TabRect(t);
 		const bool selected = (t == tab_);
-		Rect4(r, selected ? WithAlpha(color_, loadoutLayout.selectedTabAlpha * appear) : panelFill, selected ? loadoutLayout.selectedTabGlow : 0.0f);
-		Frame(r, WithAlpha(selected ? color_ : dimColor_, appear), loadoutLayout.frameThickness);
+		Rect4(r, selected ? WithAlpha(color_, gLoadoutLayout.selectedTabAlpha * appear) : panelFill, selected ? gLoadoutLayout.selectedTabGlow : 0.0f);
+		Frame(r, WithAlpha(selected ? color_ : dimColor_, appear), gLoadoutLayout.frameThickness);
 		const char* label = tabs_[static_cast<size_t>(t)]->GetLabel();
-		const float lw = tr->MeasureWidth(label, loadoutLayout.labelScale);
-		const Vector4 textColor = selected ? Vector4{ 0.0f, loadoutLayout.darkTextGreen, loadoutLayout.darkTextBlue, appear } : WithAlpha(color_, loadoutLayout.tabTextAlpha * appear);
-		Text(label, { r.x + (r.width - lw) * 0.5f, r.y + (r.height - loadoutLayout.fontPixelHeight * loadoutLayout.labelScale) * 0.5f }, loadoutLayout.labelScale,
+		const float lw = tr->MeasureWidth(label, gLoadoutLayout.labelScale);
+		const Vector4 textColor = selected ? Vector4{ 0.0f, gLoadoutLayout.darkTextGreen, gLoadoutLayout.darkTextBlue, appear } : WithAlpha(color_, gLoadoutLayout.tabTextAlpha * appear);
+		Text(label, { r.x + (r.width - lw) * 0.5f, r.y + (r.height - gLoadoutLayout.fontPixelHeight * gLoadoutLayout.labelScale) * 0.5f }, gLoadoutLayout.labelScale,
 			textColor, 0.0f);
 	}
 	// 見出し（英字）と並びの線
-	const float captionY = topY_ + tabHeight_ + loadoutLayout.captionOffsetY;
-	Text(CurrentTab().GetCaption(), { marginX_ + loadoutLayout.captionInsetX, captionY }, loadoutLayout.smallScale, WithAlpha(color_, loadoutLayout.captionAlpha * appear), 0.0f);
-	Rect4({ marginX_, captionY + loadoutLayout.captionLineOffsetY, leftWidth_, 1.0f }, WithAlpha(dimColor_, appear), 0.0f);
+	const float captionY = topY_ + tabHeight_ + gLoadoutLayout.captionOffsetY;
+	Text(CurrentTab().GetCaption(), { marginX_ + gLoadoutLayout.captionInsetX, captionY }, gLoadoutLayout.smallScale, WithAlpha(color_, gLoadoutLayout.captionAlpha * appear), 0.0f);
+	Rect4({ marginX_, captionY + gLoadoutLayout.captionLineOffsetY, leftWidth_, 1.0f }, WithAlpha(dimColor_, appear), 0.0f);
 
 	// 一覧
 	const LoadoutTab& tab = CurrentTab();
@@ -839,17 +839,17 @@ void LoadoutScreen::DrawLeft(float appear, const FlightUnitPart* unit) {
 	for (int i = 0; i < count; ++i) {
 		const Rect r = ItemRect(i);
 		const bool selected = (i == cursor_[tab_]);
-		Rect4(r, selected ? WithAlpha(color_, loadoutLayout.selectedItemAlpha * appear) : panelFill, selected ? loadoutLayout.selectedItemGlow : 0.0f);
-		Frame(r, WithAlpha(selected ? color_ : dimColor_, appear), selected ? loadoutLayout.selectedItemFrameThickness : 1.0f);
+		Rect4(r, selected ? WithAlpha(color_, gLoadoutLayout.selectedItemAlpha * appear) : panelFill, selected ? gLoadoutLayout.selectedItemGlow : 0.0f);
+		Frame(r, WithAlpha(selected ? color_ : dimColor_, appear), selected ? gLoadoutLayout.selectedItemFrameThickness : 1.0f);
 		// 付けている物に E の札
 		if (i == equipped) {
-			Rect4({ r.x, r.y, loadoutLayout.equippedBadgeWidth, r.height }, WithAlpha(color_, loadoutLayout.equippedBadgeAlpha * appear), loadoutLayout.equippedBadgeGlow);
-			Text("E", { r.x + loadoutLayout.equippedLetterOffsetX, r.y + loadoutLayout.equippedLetterOffsetY }, loadoutLayout.equippedLetterScale, { 0.0f, loadoutLayout.darkTextGreen, loadoutLayout.darkTextBlue, appear }, 0.0f);
+			Rect4({ r.x, r.y, gLoadoutLayout.equippedBadgeWidth, r.height }, WithAlpha(color_, gLoadoutLayout.equippedBadgeAlpha * appear), gLoadoutLayout.equippedBadgeGlow);
+			Text("E", { r.x + gLoadoutLayout.equippedLetterOffsetX, r.y + gLoadoutLayout.equippedLetterOffsetY }, gLoadoutLayout.equippedLetterScale, { 0.0f, gLoadoutLayout.darkTextGreen, gLoadoutLayout.darkTextBlue, appear }, 0.0f);
 		}
-		const float textX = r.x + loadoutLayout.itemTextOffsetX;
-		Text(tab.GetName(i, view), { textX, r.y + loadoutLayout.itemNameOffsetY }, loadoutLayout.nameScale, WithAlpha(color_, (selected ? 1.0f : loadoutLayout.unselectedTextAlpha) * appear),
-			selected ? textGlow_ : textGlow_ * loadoutLayout.unselectedGlowRatio);
-		Text(tab.GetSummary(i, view), { textX, r.y + loadoutLayout.itemSummaryOffsetY }, loadoutLayout.smallScale, WithAlpha(color_, loadoutLayout.itemSummaryAlpha * appear), 0.0f);
+		const float textX = r.x + gLoadoutLayout.itemTextOffsetX;
+		Text(tab.GetName(i, view), { textX, r.y + gLoadoutLayout.itemNameOffsetY }, gLoadoutLayout.nameScale, WithAlpha(color_, (selected ? 1.0f : gLoadoutLayout.unselectedTextAlpha) * appear),
+			selected ? textGlow_ : textGlow_ * gLoadoutLayout.unselectedGlowRatio);
+		Text(tab.GetSummary(i, view), { textX, r.y + gLoadoutLayout.itemSummaryOffsetY }, gLoadoutLayout.smallScale, WithAlpha(color_, gLoadoutLayout.itemSummaryAlpha * appear), 0.0f);
 		// 段階 ◀ Lv n ▶（飛行ユニット）
 		if (tab.HasLevel(i)) {
 			const int level = tab.GetLevel(i, *view.loadout);
@@ -859,14 +859,14 @@ void LoadoutScreen::DrawLeft(float appear, const FlightUnitPart* unit) {
 			const bool hr = selected && hoverArrow_ > 0;
 			const bool canDown = level > 1;
 			const bool canUp = level < LoadoutState::kMaxFlightUnitLevel;
-			Arrow({ left.x + left.width * 0.5f, left.y + left.height * 0.5f }, loadoutLayout.levelArrowSize, false,
-				WithAlpha(canDown ? color_ : dimColor_, (hl ? 1.0f : loadoutLayout.levelArrowIdleAlpha) * appear), hl ? loadoutLayout.levelArrowHoverGlow : 0.0f);
-			Arrow({ right.x + right.width * 0.5f, right.y + right.height * 0.5f }, loadoutLayout.levelArrowSize, true,
-				WithAlpha(canUp ? color_ : dimColor_, (hr ? 1.0f : loadoutLayout.levelArrowIdleAlpha) * appear), hr ? loadoutLayout.levelArrowHoverGlow : 0.0f);
+			Arrow({ left.x + left.width * 0.5f, left.y + left.height * 0.5f }, gLoadoutLayout.levelArrowSize, false,
+				WithAlpha(canDown ? color_ : dimColor_, (hl ? 1.0f : gLoadoutLayout.levelArrowIdleAlpha) * appear), hl ? gLoadoutLayout.levelArrowHoverGlow : 0.0f);
+			Arrow({ right.x + right.width * 0.5f, right.y + right.height * 0.5f }, gLoadoutLayout.levelArrowSize, true,
+				WithAlpha(canUp ? color_ : dimColor_, (hr ? 1.0f : gLoadoutLayout.levelArrowIdleAlpha) * appear), hr ? gLoadoutLayout.levelArrowHoverGlow : 0.0f);
 			const std::string lv = Format("Lv %d", level);
-			const float lvW = tr->MeasureWidth(lv, loadoutLayout.labelScale);
+			const float lvW = tr->MeasureWidth(lv, gLoadoutLayout.labelScale);
 			const float midX = (left.x + left.width + right.x) * 0.5f;
-			Text(lv, { midX - lvW * 0.5f, left.y + (left.height - loadoutLayout.fontPixelHeight * loadoutLayout.labelScale) * 0.5f }, loadoutLayout.labelScale,
+			Text(lv, { midX - lvW * 0.5f, left.y + (left.height - gLoadoutLayout.fontPixelHeight * gLoadoutLayout.labelScale) * 0.5f }, gLoadoutLayout.labelScale,
 				WithAlpha(color_, appear), selected ? textGlow_ * 0.5f : 0.0f);
 		}
 	}
@@ -875,17 +875,17 @@ void LoadoutScreen::DrawLeft(float appear, const FlightUnitPart* unit) {
 void LoadoutScreen::DrawRight(Vector2 screen, float appear, const FlightUnitPart* unit) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	const Rect panel = RightPanelRect(screen);
-	Rect4(panel, { loadoutLayout.panelFillRed, loadoutLayout.panelFillGreen, loadoutLayout.panelFillBlue, loadoutLayout.panelFillAlpha * appear }, 0.0f);
-	Frame(panel, WithAlpha(dimColor_, appear), loadoutLayout.frameThickness);
-	const Vector4 dark = { 0.0f, loadoutLayout.darkTextGreen, loadoutLayout.darkTextBlue, appear };
-	const float x0 = panel.x + loadoutLayout.panelPaddingX;
-	const float x1 = panel.x + panel.width - loadoutLayout.panelPaddingX;
+	Rect4(panel, { gLoadoutLayout.panelFillRed, gLoadoutLayout.panelFillGreen, gLoadoutLayout.panelFillBlue, gLoadoutLayout.panelFillAlpha * appear }, 0.0f);
+	Frame(panel, WithAlpha(dimColor_, appear), gLoadoutLayout.frameThickness);
+	const Vector4 dark = { 0.0f, gLoadoutLayout.darkTextGreen, gLoadoutLayout.darkTextBlue, appear };
+	const float x0 = panel.x + gLoadoutLayout.panelPaddingX;
+	const float x1 = panel.x + panel.width - gLoadoutLayout.panelPaddingX;
 	float y = panel.y;
 
 	auto section = [&](const char* title) {
-		Rect4({ panel.x, y, panel.width, loadoutLayout.sectionHeight }, WithAlpha(color_, loadoutLayout.sectionBarAlpha * appear), loadoutLayout.sectionBarGlow);
-		Text(title, { x0, y + loadoutLayout.sectionTitleOffsetY }, loadoutLayout.smallScale, dark, 0.0f);
-		y += loadoutLayout.sectionHeight + loadoutLayout.sectionGap;
+		Rect4({ panel.x, y, panel.width, gLoadoutLayout.sectionHeight }, WithAlpha(color_, gLoadoutLayout.sectionBarAlpha * appear), gLoadoutLayout.sectionBarGlow);
+		Text(title, { x0, y + gLoadoutLayout.sectionTitleOffsetY }, gLoadoutLayout.smallScale, dark, 0.0f);
+		y += gLoadoutLayout.sectionHeight + gLoadoutLayout.sectionGap;
 	};
 	auto rightAligned = [&](const std::string& text, float right, float yy, float scale, const Vector4& color, float glow) {
 		const float w = tr->MeasureWidth(text, scale);
@@ -899,16 +899,16 @@ void LoadoutScreen::DrawRight(Vector2 screen, float appear, const FlightUnitPart
 	const FrameStats now = ComputeFrame(-1, unit);
 	const FrameStats next = ComputeFrame(cursor, unit);
 	auto frameRow = [&](const char* label, const std::string& nowText, const std::string& nextText, int compare) {
-		Text(label, { x0, y }, loadoutLayout.labelScale, WithAlpha(color_, loadoutLayout.frameLabelAlpha * appear), 0.0f);
+		Text(label, { x0, y }, gLoadoutLayout.labelScale, WithAlpha(color_, gLoadoutLayout.frameLabelAlpha * appear), 0.0f);
 		if (compare == 0) {
-			rightAligned(nowText, x1, y, loadoutLayout.labelScale, WithAlpha(color_, appear), textGlow_ * loadoutLayout.frameValueGlowRatio);
+			rightAligned(nowText, x1, y, gLoadoutLayout.labelScale, WithAlpha(color_, appear), textGlow_ * gLoadoutLayout.frameValueGlowRatio);
 		} else {
 			const Vector4 c = WithAlpha(compare > 0 ? upColor_ : downColor_, appear);
-			const float w = rightAligned(nextText, x1, y, loadoutLayout.labelScale, c, textGlow_ * 0.5f);
-			const float arrowW = rightAligned("→", x1 - w - loadoutLayout.changeArrowGap, y, loadoutLayout.labelScale, WithAlpha(color_, loadoutLayout.oldValueAlpha * appear), 0.0f);
-			rightAligned(nowText, x1 - w - arrowW - loadoutLayout.oldValueGap, y, loadoutLayout.labelScale, WithAlpha(color_, loadoutLayout.oldValueAlpha * appear), 0.0f);
+			const float w = rightAligned(nextText, x1, y, gLoadoutLayout.labelScale, c, textGlow_ * 0.5f);
+			const float arrowW = rightAligned("→", x1 - w - gLoadoutLayout.changeArrowGap, y, gLoadoutLayout.labelScale, WithAlpha(color_, gLoadoutLayout.oldValueAlpha * appear), 0.0f);
+			rightAligned(nowText, x1 - w - arrowW - gLoadoutLayout.oldValueGap, y, gLoadoutLayout.labelScale, WithAlpha(color_, gLoadoutLayout.oldValueAlpha * appear), 0.0f);
 		}
-		y += loadoutLayout.statRowHeight;
+		y += gLoadoutLayout.statRowHeight;
 	};
 	auto compareInt = [](int a, int b) { return b > a ? 1 : (b < a ? -1 : 0); };
 	frameRow("攻撃力", Format("%d", now.attack), Format("%d", next.attack), compareInt(now.attack, next.attack));
@@ -916,29 +916,29 @@ void LoadoutScreen::DrawRight(Vector2 screen, float appear, const FlightUnitPart
 	const int nowMove = static_cast<int>(std::lround(now.moveScale * kPercentScale));
 	const int nextMove = static_cast<int>(std::lround(next.moveScale * kPercentScale));
 	frameRow("移動速度", Format("%d%%", nowMove), Format("%d%%", nextMove), compareInt(nowMove, nextMove));
-	y += loadoutLayout.sectionExtraGap;
+	y += gLoadoutLayout.sectionExtraGap;
 
 	// カーソルの物：名前・性能・説明文
 	const LoadoutTab& tab = CurrentTab();
 	const LoadoutTabView view = MakeTabView(unit);
 	section(tab.GetLabel());
-	Text(tab.GetName(cursor, view), { x0, y }, loadoutLayout.nameScale + loadoutLayout.nameScaleBoost, WithAlpha(color_, appear), textGlow_);
-	y += loadoutLayout.nameRowHeight;
+	Text(tab.GetName(cursor, view), { x0, y }, gLoadoutLayout.nameScale + gLoadoutLayout.nameScaleBoost, WithAlpha(color_, appear), textGlow_);
+	y += gLoadoutLayout.nameRowHeight;
 	for (const LoadoutStatLine& line : tab.GetStats(cursor, view)) {
-		Text(line.label, { x0 + loadoutLayout.statIndentX, y }, loadoutLayout.smallScale + loadoutLayout.statScaleBoost, WithAlpha(color_, loadoutLayout.statLabelAlpha * appear), 0.0f);
-		rightAligned(line.value, x1, y, loadoutLayout.smallScale + loadoutLayout.statScaleBoost, WithAlpha(color_, appear), textGlow_ * loadoutLayout.statValueGlowRatio);
-		Rect4({ x0, y + loadoutLayout.rowUnderlineOffsetY, x1 - x0, 1.0f }, WithAlpha(dimColor_, loadoutLayout.rowUnderlineAlpha * appear), 0.0f);
-		y += loadoutLayout.statRowHeight;
+		Text(line.label, { x0 + gLoadoutLayout.statIndentX, y }, gLoadoutLayout.smallScale + gLoadoutLayout.statScaleBoost, WithAlpha(color_, gLoadoutLayout.statLabelAlpha * appear), 0.0f);
+		rightAligned(line.value, x1, y, gLoadoutLayout.smallScale + gLoadoutLayout.statScaleBoost, WithAlpha(color_, appear), textGlow_ * gLoadoutLayout.statValueGlowRatio);
+		Rect4({ x0, y + gLoadoutLayout.rowUnderlineOffsetY, x1 - x0, 1.0f }, WithAlpha(dimColor_, gLoadoutLayout.rowUnderlineAlpha * appear), 0.0f);
+		y += gLoadoutLayout.statRowHeight;
 	}
-	y += loadoutLayout.sectionExtraGap;
+	y += gLoadoutLayout.sectionExtraGap;
 	// 説明文は下の端の「作成／強化に必要」の欄にかからない所まで
 	const float costHeight = DrawCost(panel, appear, true);
-	for (const std::string& line : Wrap(tab.GetDescription(cursor, view), loadoutLayout.smallScale, x1 - x0)) {
-		if (y > panel.y + panel.height - loadoutLayout.descriptionBottomMargin - costHeight) {
+	for (const std::string& line : Wrap(tab.GetDescription(cursor, view), gLoadoutLayout.smallScale, x1 - x0)) {
+		if (y > panel.y + panel.height - gLoadoutLayout.descriptionBottomMargin - costHeight) {
 			break;
 		}
-		Text(line, { x0, y }, loadoutLayout.smallScale, WithAlpha(color_, loadoutLayout.descriptionAlpha * appear), 0.0f);
-		y += loadoutLayout.descriptionLineHeight;
+		Text(line, { x0, y }, gLoadoutLayout.smallScale, WithAlpha(color_, gLoadoutLayout.descriptionAlpha * appear), 0.0f);
+		y += gLoadoutLayout.descriptionLineHeight;
 	}
 	DrawCost(panel, appear, false);
 }
@@ -951,19 +951,19 @@ float LoadoutScreen::DrawCost(const Rect& panel, float appear, bool measureOnly)
 	}
 
 	const int rows = cost->initial ? 1 : static_cast<int>(cost->materials.size()) + 1;
-	const float height = loadoutLayout.sectionHeight + loadoutLayout.sectionGap + loadoutLayout.row * static_cast<float>(rows) + loadoutLayout.costBottomPadding;
+	const float height = gLoadoutLayout.sectionHeight + gLoadoutLayout.sectionGap + gLoadoutLayout.row * static_cast<float>(rows) + gLoadoutLayout.costBottomPadding;
 	if (measureOnly) {
 		return height;
 	}
 
 	TextRenderer* tr = TextRenderer::GetInstance();
-	const float x0 = panel.x + loadoutLayout.panelPaddingX;
-	const float x1 = panel.x + panel.width - loadoutLayout.panelPaddingX;
+	const float x0 = panel.x + gLoadoutLayout.panelPaddingX;
+	const float x1 = panel.x + panel.width - gLoadoutLayout.panelPaddingX;
 	float y = panel.y + panel.height - height;
-	const Vector4 dark = { 0.0f, loadoutLayout.darkTextGreen, loadoutLayout.darkTextBlue, appear };
+	const Vector4 dark = { 0.0f, gLoadoutLayout.darkTextGreen, gLoadoutLayout.darkTextBlue, appear };
 	auto rightAligned = [&](const std::string& text, float yy, const Vector4& color) {
-		const float w = tr->MeasureWidth(text, loadoutLayout.smallScale + loadoutLayout.statScaleBoost);
-		Text(text, { x1 - w, yy }, loadoutLayout.smallScale + loadoutLayout.statScaleBoost, color, textGlow_ * loadoutLayout.statValueGlowRatio);
+		const float w = tr->MeasureWidth(text, gLoadoutLayout.smallScale + gLoadoutLayout.statScaleBoost);
+		Text(text, { x1 - w, yy }, gLoadoutLayout.smallScale + gLoadoutLayout.statScaleBoost, color, textGlow_ * gLoadoutLayout.statValueGlowRatio);
 	};
 
 	// 見出し：初期装備／作成に必要／Lv○ への強化に必要
@@ -975,22 +975,22 @@ float LoadoutScreen::DrawCost(const Rect& panel, float appear, bool measureOnly)
 	} else {
 		title = "作成に必要";
 	}
-	Rect4({ panel.x, y, panel.width, loadoutLayout.sectionHeight }, WithAlpha(color_, loadoutLayout.sectionBarAlpha * appear), loadoutLayout.sectionBarGlow);
-	Text(title, { x0, y + loadoutLayout.sectionTitleOffsetY }, loadoutLayout.smallScale, dark, 0.0f);
-	y += loadoutLayout.sectionHeight + loadoutLayout.sectionGap;
+	Rect4({ panel.x, y, panel.width, gLoadoutLayout.sectionHeight }, WithAlpha(color_, gLoadoutLayout.sectionBarAlpha * appear), gLoadoutLayout.sectionBarGlow);
+	Text(title, { x0, y + gLoadoutLayout.sectionTitleOffsetY }, gLoadoutLayout.smallScale, dark, 0.0f);
+	y += gLoadoutLayout.sectionHeight + gLoadoutLayout.sectionGap;
 
 	if (cost->initial) {
-		Text("初期装備（最初から持っている）", { x0 + loadoutLayout.statIndentX, y }, loadoutLayout.smallScale + loadoutLayout.statScaleBoost, WithAlpha(color_, loadoutLayout.statLabelAlpha * appear), 0.0f);
+		Text("初期装備（最初から持っている）", { x0 + gLoadoutLayout.statIndentX, y }, gLoadoutLayout.smallScale + gLoadoutLayout.statScaleBoost, WithAlpha(color_, gLoadoutLayout.statLabelAlpha * appear), 0.0f);
 		return height;
 	}
 	// 素材の行：アイテムの色の印＋名前、右に個数
 	const LootCatalog* loot = LootCatalog::GetInstance();
 	auto row = [&](const std::string& label, const Vector4& mark, const std::string& value) {
-		Rect4({ x0 + loadoutLayout.statIndentX, y + loadoutLayout.costMarkOffsetY, loadoutLayout.costMarkSize, loadoutLayout.costMarkSize }, WithAlpha(mark, appear), loadoutLayout.costMarkGlow);
-		Text(label, { x0 + loadoutLayout.costLabelOffsetX, y }, loadoutLayout.smallScale + loadoutLayout.statScaleBoost, WithAlpha(color_, loadoutLayout.frameLabelAlpha * appear), 0.0f);
+		Rect4({ x0 + gLoadoutLayout.statIndentX, y + gLoadoutLayout.costMarkOffsetY, gLoadoutLayout.costMarkSize, gLoadoutLayout.costMarkSize }, WithAlpha(mark, appear), gLoadoutLayout.costMarkGlow);
+		Text(label, { x0 + gLoadoutLayout.costLabelOffsetX, y }, gLoadoutLayout.smallScale + gLoadoutLayout.statScaleBoost, WithAlpha(color_, gLoadoutLayout.frameLabelAlpha * appear), 0.0f);
 		rightAligned(value, y, WithAlpha(color_, appear));
-		Rect4({ x0, y + loadoutLayout.rowUnderlineOffsetY, x1 - x0, 1.0f }, WithAlpha(dimColor_, loadoutLayout.rowUnderlineAlpha * appear), 0.0f);
-		y += loadoutLayout.row;
+		Rect4({ x0, y + gLoadoutLayout.rowUnderlineOffsetY, x1 - x0, 1.0f }, WithAlpha(dimColor_, gLoadoutLayout.rowUnderlineAlpha * appear), 0.0f);
+		y += gLoadoutLayout.row;
 	};
 	for (const CraftCost::Material& m : cost->materials) {
 		const LootItemDef* item = loot->FindItem(m.itemId);
@@ -1004,16 +1004,16 @@ void LoadoutScreen::DrawFooter(Vector2 screen, float appear) {
 	TextRenderer* tr = TextRenderer::GetInstance();
 	// 戻るボタン
 	const Rect back = BackButtonRect(screen);
-	Rect4(back, hoverBack_ ? WithAlpha(color_, loadoutLayout.backHoverAlpha * appear) : Vector4{ loadoutLayout.panelFillRed, loadoutLayout.panelFillGreen, loadoutLayout.panelFillBlue, loadoutLayout.panelFillAlpha * appear },
-		hoverBack_ ? loadoutLayout.backHoverGlow : 0.0f);
-	Frame(back, WithAlpha(hoverBack_ ? color_ : dimColor_, appear), loadoutLayout.frameThickness);
-	Arrow({ back.x + loadoutLayout.backArrowOffsetX, back.y + back.height * 0.5f }, loadoutLayout.backArrowSize, false, WithAlpha(color_, appear), 0.0f);
-	Text("戻る", { back.x + loadoutLayout.backLabelOffsetX, back.y + (back.height - loadoutLayout.fontPixelHeight * loadoutLayout.labelScale) * 0.5f }, loadoutLayout.labelScale,
-		WithAlpha(color_, appear), hoverBack_ ? textGlow_ * loadoutLayout.backLabelGlowRatio : 0.0f);
+	Rect4(back, hoverBack_ ? WithAlpha(color_, gLoadoutLayout.backHoverAlpha * appear) : Vector4{ gLoadoutLayout.panelFillRed, gLoadoutLayout.panelFillGreen, gLoadoutLayout.panelFillBlue, gLoadoutLayout.panelFillAlpha * appear },
+		hoverBack_ ? gLoadoutLayout.backHoverGlow : 0.0f);
+	Frame(back, WithAlpha(hoverBack_ ? color_ : dimColor_, appear), gLoadoutLayout.frameThickness);
+	Arrow({ back.x + gLoadoutLayout.backArrowOffsetX, back.y + back.height * 0.5f }, gLoadoutLayout.backArrowSize, false, WithAlpha(color_, appear), 0.0f);
+	Text("戻る", { back.x + gLoadoutLayout.backLabelOffsetX, back.y + (back.height - gLoadoutLayout.fontPixelHeight * gLoadoutLayout.labelScale) * 0.5f }, gLoadoutLayout.labelScale,
+		WithAlpha(color_, appear), hoverBack_ ? textGlow_ * gLoadoutLayout.backLabelGlowRatio : 0.0f);
 
 	// 操作の案内（右下）。キーは割り当てを最後に使った機器で引く（パッドの A/B/X/Y はボタンの色、それ以外は UI の色）
-	const bool gamepad = actions_ && actions_->GetLastDevice() == InputDeviceKind::Gamepad;
-	const Vector4 textColor = WithAlpha(color_, loadoutLayout.hintAlpha * appear);
+	const bool gamepad = actions_ && actions_->GetLastDevice() == InputDeviceKind::kGamepad;
+	const Vector4 textColor = WithAlpha(color_, gLoadoutLayout.hintAlpha * appear);
 	std::vector<HintSegment> hint;
 	auto addLabel = [&](const InputPromptLabel& label) {
 		hint.push_back({ label.text, label.hasColor ? WithAlpha(label.color, appear) : textColor });
@@ -1029,27 +1029,27 @@ void LoadoutScreen::DrawFooter(Vector2 screen, float appear) {
 	addText(kHintSeparator);
 	addLabel(PhysicalBinding::GetPromptLabel(gamepad ? PhysicalBinding::Gamepad(XINPUT_GAMEPAD_RIGHT_SHOULDER) : PhysicalBinding::Keyboard(DIK_E)));
 	addText(kHintTab);
-	addKey(Action::MenuUp);
+	addKey(Action::kMenuUp);
 	addText(kHintSeparator);
-	addKey(Action::MenuDown);
+	addKey(Action::kMenuDown);
 	addText(kHintSelect);
-	addKey(Action::MenuConfirm);
+	addKey(Action::kMenuConfirm);
 	addText(kHintEquip);
-	addKey(Action::MenuLeft);
+	addKey(Action::kMenuLeft);
 	addText(kHintSeparator);
-	addKey(Action::MenuRight);
+	addKey(Action::kMenuRight);
 	addText(kHintLevel);
-	addKey(Action::MenuCancel);
+	addKey(Action::kMenuCancel);
 	addText(kHintBack);
 	addText(gamepad ? kHintRotateGamepad : kHintRotateKeyboard);
-	const float scale = loadoutLayout.hintScale;
+	const float scale = gLoadoutLayout.hintScale;
 	float w = 0.0f;
 	for (const HintSegment& segment : hint) {
 		w += tr->MeasureWidth(segment.text, scale);
 	}
 	float x = screen.x - marginX_ - w;
 	for (const HintSegment& segment : hint) {
-		Text(segment.text, { x, screen.y - loadoutLayout.hintBottomOffset }, scale, segment.color, 0.0f);
+		Text(segment.text, { x, screen.y - gLoadoutLayout.hintBottomOffset }, scale, segment.color, 0.0f);
 		x += tr->MeasureWidth(segment.text, scale);
 	}
 }
@@ -1058,7 +1058,7 @@ std::string LoadoutScreen::FlightSkillKeyName() const {
 	if (!actions_) {
 		return kFlightSkillFallbackKey;
 	}
-	return actions_->GetActionDisplayName(static_cast<int>(Action::FlightSkill));
+	return actions_->GetActionDisplayName(static_cast<int>(Action::kFlightSkill));
 }
 
 //==================== 調整値 ====================
@@ -1087,7 +1087,7 @@ void LoadoutScreen::LoadTuning(const JsonValue& node) {
 	read("panelStagger", panelStagger_);
 	read("headerLineRightInset", headerLineRightInset_);
 	// 細かい配置（無いキーは初期値のまま）
-	JsonTuning::Load(node["layout"], loadoutLayout);
+	JsonTuning::Load(node["layout"], gLoadoutLayout);
 	const JsonValue& units = node["flightUnits"];
 	if (units.IsArray()) {
 		for (size_t i = 0; i < units.Size() && i < unitTexts_.size(); ++i) {
@@ -1123,7 +1123,7 @@ void LoadoutScreen::SaveTuning(JsonValue& node) const {
 	write("itemGap", itemGap_);
 	write("panelStagger", panelStagger_);
 	write("headerLineRightInset", headerLineRightInset_);
-	node["layout"] = JsonTuning::Save(loadoutLayout);
+	node["layout"] = JsonTuning::Save(gLoadoutLayout);
 	JsonValue units = JsonValue::MakeArray();
 	for (const LoadoutUnitText& t : unitTexts_) {
 		JsonValue u = JsonValue::MakeObject();

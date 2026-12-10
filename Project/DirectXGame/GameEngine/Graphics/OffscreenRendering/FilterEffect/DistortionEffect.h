@@ -78,7 +78,7 @@ private:
     struct DistortionParamsCB
     {
         float strength;     // 歪みの強さ倍率
-        float _padding[3];  // 16byteアライメント
+        float padding[3];  // 16byteアライメント
     };
 
     float strength_ = 0.1f;

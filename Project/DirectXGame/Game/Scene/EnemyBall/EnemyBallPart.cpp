@@ -83,7 +83,7 @@ bool EnemyBallPart::Throw(IImGuiEditable* owner) {
 	{
 		Collider& col = Gameplay::Of(e).GetCollider();
 		col.enabled = true;
-		col.shape = ColliderShape::Sphere;
+		col.shape = ColliderShape::kSphere;
 		col.radius = radius_ * scale;
 	}
 	// 抱えていた球は小さくなり、EnemyRigPart が時間で抱え直す
@@ -98,7 +98,7 @@ bool EnemyBallPart::TouchesPlayerMelee(const Ball& b) const {
 	bool touched = false;
 	Collider ballCol;
 	ballCol.enabled = true;
-	ballCol.shape = ColliderShape::Sphere;
+	ballCol.shape = ColliderShape::kSphere;
 	ballCol.radius = radius_ * b.scale;
 	CollisionGeometry::WorldData bw;
 	bw.center = b.pos;
@@ -169,7 +169,7 @@ void EnemyBallPart::Update(float dt) {
 		b.guardSparkTimer -= dt;
 		const Vector3 prev = b.pos;
 
-		if (b.state == State::Thrown) {
+		if (b.state == State::kThrown) {
 			b.pos = Add(b.pos, camStep);
 			// ゆっくり自機へ曲がる（重力なし・速さは一定）
 			const Vector3 cur = SafeNormalize(b.velocity, { 0.0f, 0.0f, -1.0f }, kNearZeroLength);
@@ -177,7 +177,7 @@ void EnemyBallPart::Update(float dt) {
 			b.velocity = Scale(TurnToward(cur, want, turnRate_ * dt), speed_);
 			// 近接が当たったら打ち返す
 			if (TouchesPlayerMelee(b)) {
-				b.state = State::Reflected;
+				b.state = State::kReflected;
 				b.life = life_;
 				// 打ち返した球は自機の弾を弾かない（自機の攻撃になった）
 				Gameplay::Of(b.entity).GetCollider().enabled = false;
@@ -211,7 +211,7 @@ void EnemyBallPart::Update(float dt) {
 		b.pos = Add(b.pos, Scale(b.velocity, dt));
 
 		// 打ち返した球：通った線分に重なった最初の敵へ当てる
-		if (b.state == State::Reflected) {
+		if (b.state == State::kReflected) {
 			hits.clear();
 			host_->CollectRigEnemiesOnSegment(prev, b.pos, radius_ * b.scale, hits);
 			if (!hits.empty()) {
@@ -228,7 +228,7 @@ void EnemyBallPart::Update(float dt) {
 			continue;
 		}
 		// 投げた球がカメラの後ろへ抜けた：画面の外なので砕けるエフェクトは出さずに消す
-		if (b.state == State::Thrown && Dot(fromCam, camForward) < -behindCameraMargin_) {
+		if (b.state == State::kThrown && Dot(fromCam, camForward) < -behindCameraMargin_) {
 			Break(b, std::string());
 			continue;
 		}
@@ -294,7 +294,7 @@ bool EnemyBallPart::FindPlayerHit(const Vector3& capsuleCenter, const Vector3* c
 		return false;
 	}
 	for (const Ball& b : balls_) {
-		if (b.dead || b.state != State::Thrown) {
+		if (b.dead || b.state != State::kThrown) {
 			continue;
 		}
 		if (!CollisionGeometry::TestSphereCapsule(b.pos, radius_ * b.scale, capsuleCenter, capsuleAxes, capsuleHeight, capsuleRadius)) {
@@ -324,7 +324,7 @@ void EnemyBallPart::SparkOnSegment(const Vector3& from, const Vector3& to, float
 		return;
 	}
 	for (Ball& b : balls_) {
-		if (b.dead || b.state != State::Thrown || b.guardSparkTimer > 0.0f) {
+		if (b.dead || b.state != State::kThrown || b.guardSparkTimer > 0.0f) {
 			continue;
 		}
 		// 球の中心から線分までの最も近い点
@@ -346,7 +346,7 @@ bool EnemyBallPart::FindThrownBallInReach(const Vector3& center, float reach, Ve
 	const Ball* best = nullptr;
 	float bestDistSq = 0.0f;
 	for (const Ball& b : balls_) {
-		if (b.dead || b.state != State::Thrown) {
+		if (b.dead || b.state != State::kThrown) {
 			continue;
 		}
 		const Vector3 off = Subtract(b.pos, center);

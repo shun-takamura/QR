@@ -80,13 +80,13 @@ public:
 	void AdvanceReadySequence(float deltaTime);
 	/// <summary>射出口まで点き切ったかを返す（ブーストの許可を出してよい）</summary>
 	/// <returns>点き切ったら true</returns>
-	bool IsLaunchReady() const { return readyPhase_ == ReadyPhase::Ready; }
+	bool IsLaunchReady() const { return readyPhase_ == ReadyPhase::kReady; }
 	/// <summary>点け直しの先頭の z を返す。電磁カタパルトの雷をネオンと一緒に伸ばすのに使う（F5）</summary>
 	/// <returns>カタパルトの原点からの z [m]。消えている間は始まりの z、点き切ったら射出口、発進不可の間は負の大きな値</returns>
 	float GetSweepFrontZ() const;
 	/// <summary>点け直しの最中か済んだか（液晶はもう READY）を返す</summary>
 	/// <returns>発進不可でなければ true</returns>
-	bool IsReadySequenceStarted() const { return readyPhase_ != ReadyPhase::Unable; }
+	bool IsReadySequenceStarted() const { return readyPhase_ != ReadyPhase::kUnable; }
 
 	/// <summary>部品を置き、縦穴の単位を並べ直し、灯りと発光を反映する</summary>
 	/// <param name="lampLevel">灯りの強さ 0〜1（ポイントライト）</param>
@@ -123,7 +123,7 @@ private:
 	};
 	static constexpr uint32_t kLampCount = 4;
 
-	enum class ReadyPhase { Unable, Sweeping, Ready };
+	enum class ReadyPhase { kUnable, kSweeping, kReady };
 
 	/// <summary>縦穴の単位を、決まった枠のうちリフトの裏から上の近くだけに置き直す</summary>
 	void PlaceShaftUnits();
@@ -146,7 +146,7 @@ private:
 	float liftY_ = 0.0f;
 	float clampTravel_ = 0.0f;
 	float exitLightLevel_ = 1.0f;
-	ReadyPhase readyPhase_ = ReadyPhase::Unable;
+	ReadyPhase readyPhase_ = ReadyPhase::kUnable;
 	float readyTime_ = 0.0f;
 	std::string lcdTexture_;   // 今の液晶のテクスチャ（毎フレーム貼り直さないように）
 

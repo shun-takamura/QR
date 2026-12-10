@@ -19,8 +19,8 @@ namespace {
 
 CameraCapture* CameraCapture::GetInstance()
 {
-    static CameraCapture instance;
-    return &instance;
+    static CameraCapture sInstance;
+    return &sInstance;
 }
 
 void CameraCapture::Initialize()
@@ -160,7 +160,7 @@ void CameraCapture::UpdateTexture()
     if (!textureCreated_)
     {
         TextureManager::GetInstance()->CreateDynamicTexture(
-            kCameraTextureName_,
+            kCameraTextureName,
             frameWidth_,
             frameHeight_,
             DXGI_FORMAT_B8G8R8A8_UNORM  // BGRAフォーマット
@@ -172,7 +172,7 @@ void CameraCapture::UpdateTexture()
     if (textureCreated_)
     {
         TextureManager::GetInstance()->UpdateDynamicTexture(
-            kCameraTextureName_,
+            kCameraTextureName,
             frameBufferMain_.data(),
             frameBufferMain_.size()
         );

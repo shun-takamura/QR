@@ -278,18 +278,18 @@ void LaunchTachometer::DrawContents() {
 	const float boxH = kPromptBoxHeight;
 	const float boxY = kSize - kPad - boxH;
 	switch (mode_) {
-	case Mode::Standby: {
+	case Mode::kStandby: {
 		Frame(kPad, boxY, boxW, boxH, kThickFrameThickness, WithAlpha(dimGreen_, kStandbyFrameAlpha));
 		TextCentered("STANDBY", kCenterX, boxY + (boxH - kGlyphHeight * 1.0f) * 0.5f, 1.0f, dimGreen_);
 		break;
 	}
-	case Mode::Ready: {
+	case Mode::kReady: {
 		// 充電が済んだらチラついて出る。押している間は点滅を止める
 		const float on = CockpitReveal::Flicker(modeTime_, kReadyFlickerSeconds);
 		const float blink = thrust_ > 0.0f ? 1.0f : CosineWave(time_, kReadyBlinkHz, kBlinkMid, kBlinkAmplitude);
 		Rect(kPad, boxY, boxW, boxH, WithAlpha(yellow_, on * blink));
 		// Launch に割り当てたキー（最後に使った機器）。パッドの A/B/X/Y はボタンの色、それ以外は黄
-		const InputPromptLabel key = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::Launch)) : InputPromptLabel{};
+		const InputPromptLabel key = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::kLaunch)) : InputPromptLabel{};
 		const Vector4 keyColor = key.hasColor ? key.color : yellow_;
 		// HOLD と、キーを入れた暗い札を中央にそろえて並べる（黄地の上でもボタンの色が読めるように）
 		TextRenderer* tr = TextRenderer::GetInstance();
@@ -308,7 +308,7 @@ void LaunchTachometer::DrawContents() {
 		Text(kHoldHintSuffix, kPad + tr->MeasureWidth(key.text, kHintScale), hintY, kHintScale, WithAlpha(green_, on * kHintAlpha));
 		break;
 	}
-	case Mode::Launch: {
+	case Mode::kLaunch: {
 		Rect(kPad, boxY, boxW, boxH, red_);
 		TextCentered("LAUNCH", kCenterX, boxY + (boxH - kGlyphHeight * kPromptTextScale) * 0.5f, kPromptTextScale, kInk);
 		break;

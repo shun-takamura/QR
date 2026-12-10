@@ -209,7 +209,7 @@ namespace {
 	};
 
 	// 今の細かい配置（LoadTuning で StagePlay.json の stageStart.board.layout から読む）
-	LaunchBoardLayout launchBoardLayout;
+	LaunchBoardLayout gLaunchBoardLayout;
 	// 下の段より上にある行の数（照準・スラスター・武装・ケーブル）
 	constexpr float kFooterRowCount = 4.0f;
 
@@ -283,15 +283,15 @@ void LaunchControlBoard::SetState(const LaunchChecklist* checklist, Status statu
 
 void LaunchControlBoard::DrawStatusBox(float x, float y, float w, float h, bool cleared, float sinceCleared) {
 	// CLEAR になった瞬間は蛍光灯のようにチラついて白地に変わる
-	const float on = cleared ? CockpitReveal::Flicker(sinceCleared, launchBoardLayout.clearFlickerSeconds) : 0.0f;
+	const float on = cleared ? CockpitReveal::Flicker(sinceCleared, gLaunchBoardLayout.clearFlickerSeconds) : 0.0f;
 	if (on > 0.0f) {
 		Rect(x, y, w, h, WithAlpha({ 1.0f, 1.0f, 1.0f, 1.0f }, on));
-		TextCentered("CLEAR", x + w * 0.5f, y + (h - kGlyphHeight * launchBoardLayout.statusSize) * 0.5f, launchBoardLayout.statusSize, WithAlpha(launchBoardLayout.ink, on));
+		TextCentered("CLEAR", x + w * 0.5f, y + (h - kGlyphHeight * gLaunchBoardLayout.statusSize) * 0.5f, gLaunchBoardLayout.statusSize, WithAlpha(gLaunchBoardLayout.ink, on));
 	}
 	if (on < 1.0f) {
-		const float blink = CosineWave(time_, launchBoardLayout.checkBlinkHz, launchBoardLayout.blinkMid, launchBoardLayout.blinkAmplitude) * (1.0f - on);
-		Frame(x, y, w, h, launchBoardLayout.thickFrameThickness, WithAlpha(red_, blink));
-		TextCentered("CHECK", x + w * 0.5f, y + (h - kGlyphHeight * launchBoardLayout.statusSize) * 0.5f, launchBoardLayout.statusSize, WithAlpha(red_, blink));
+		const float blink = CosineWave(time_, gLaunchBoardLayout.checkBlinkHz, gLaunchBoardLayout.blinkMid, gLaunchBoardLayout.blinkAmplitude) * (1.0f - on);
+		Frame(x, y, w, h, gLaunchBoardLayout.thickFrameThickness, WithAlpha(red_, blink));
+		TextCentered("CHECK", x + w * 0.5f, y + (h - kGlyphHeight * gLaunchBoardLayout.statusSize) * 0.5f, gLaunchBoardLayout.statusSize, WithAlpha(red_, blink));
 	}
 }
 
@@ -299,30 +299,30 @@ namespace {
 	/// <summary>右の余白の内側の端 [px]</summary>
 	/// <returns>x [px]</returns>
 	float RightEdge() {
-		return LaunchControlBoard::kWidth - launchBoardLayout.pad;
+		return LaunchControlBoard::kWidth - gLaunchBoardLayout.pad;
 	}
 	/// <summary>行の上端 [px]</summary>
 	/// <param name="row">行の番号（0 から）</param>
 	/// <returns>y [px]</returns>
 	// 表示板の行の番号（0 行目＝給電ワイヤー、その下にチェックの項目を Item の順に並べる）
 	constexpr int kCableRow = 0;
-	constexpr int kAimRow = static_cast<int>(LaunchChecklist::Item::Aim) + 1;
-	constexpr int kThrusterRow = static_cast<int>(LaunchChecklist::Item::Thruster) + 1;
-	constexpr int kWeaponRow = static_cast<int>(LaunchChecklist::Item::Weapon) + 1;
+	constexpr int kAimRow = static_cast<int>(LaunchChecklist::Item::kAim) + 1;
+	constexpr int kThrusterRow = static_cast<int>(LaunchChecklist::Item::kThruster) + 1;
+	constexpr int kWeaponRow = static_cast<int>(LaunchChecklist::Item::kWeapon) + 1;
 
 	float RowY(int row) {
-		return launchBoardLayout.rowTop + launchBoardLayout.rowHeight * static_cast<float>(row);
+		return gLaunchBoardLayout.rowTop + gLaunchBoardLayout.rowHeight * static_cast<float>(row);
 	}
 	/// <summary>行の右の状態の枠の左端 [px]</summary>
 	/// <returns>x [px]</returns>
 	float StatusX() {
-		return RightEdge() - launchBoardLayout.statusW;
+		return RightEdge() - gLaunchBoardLayout.statusW;
 	}
 	/// <summary>行の右の状態の枠の上端 [px]（行の中で上下の真ん中）</summary>
 	/// <param name="row">行の番号（0 から）</param>
 	/// <returns>y [px]</returns>
 	float StatusY(int row) {
-		return RowY(row) + (launchBoardLayout.rowHeight - launchBoardLayout.rowSeparatorInset - launchBoardLayout.statusH) * 0.5f;
+		return RowY(row) + (gLaunchBoardLayout.rowHeight - gLaunchBoardLayout.rowSeparatorInset - gLaunchBoardLayout.statusH) * 0.5f;
 	}
 }
 
@@ -338,7 +338,7 @@ void LaunchControlBoard::DrawContents() {
 	DrawFrameAndHeader();
 
 	// 案内は最後に使った機器に合わせる（照準とスラスターは軸の入力で割り当ての表示名が無いので、機器で文を選ぶ）
-	const bool gamepad = actions_ && actions_->GetLastDevice() == InputDeviceKind::Gamepad;
+	const bool gamepad = actions_ && actions_->GetLastDevice() == InputDeviceKind::kGamepad;
 	DrawCableRow();
 	DrawAimRow(gamepad);
 	DrawThrusterRow(gamepad);
@@ -349,39 +349,39 @@ void LaunchControlBoard::DrawContents() {
 void LaunchControlBoard::DrawFrameAndHeader() {
 	const float right = RightEdge();
 	// 地・枠・四隅の鉤
-	Rect(0.0f, 0.0f, kWidth, kHeight, { launchBoardLayout.backgroundRed, launchBoardLayout.backgroundGreen, launchBoardLayout.backgroundBlue, backgroundAlpha_ });
-	Frame(0.0f, 0.0f, kWidth, kHeight, launchBoardLayout.thinFrameThickness, dimGreen_);
-	for (const float cx : { 0.0f, kWidth - launchBoardLayout.corner }) {
-		for (const float cy : { 0.0f, kHeight - launchBoardLayout.cornerThick }) Rect(cx, cy, launchBoardLayout.corner, launchBoardLayout.cornerThick, green_);
+	Rect(0.0f, 0.0f, kWidth, kHeight, { gLaunchBoardLayout.backgroundRed, gLaunchBoardLayout.backgroundGreen, gLaunchBoardLayout.backgroundBlue, backgroundAlpha_ });
+	Frame(0.0f, 0.0f, kWidth, kHeight, gLaunchBoardLayout.thinFrameThickness, dimGreen_);
+	for (const float cx : { 0.0f, kWidth - gLaunchBoardLayout.corner }) {
+		for (const float cy : { 0.0f, kHeight - gLaunchBoardLayout.cornerThick }) Rect(cx, cy, gLaunchBoardLayout.corner, gLaunchBoardLayout.cornerThick, green_);
 	}
-	for (const float cx : { 0.0f, kWidth - launchBoardLayout.cornerThick }) {
-		for (const float cy : { 0.0f, kHeight - launchBoardLayout.corner }) Rect(cx, cy, launchBoardLayout.cornerThick, launchBoardLayout.corner, green_);
+	for (const float cx : { 0.0f, kWidth - gLaunchBoardLayout.cornerThick }) {
+		for (const float cy : { 0.0f, kHeight - gLaunchBoardLayout.corner }) Rect(cx, cy, gLaunchBoardLayout.cornerThick, gLaunchBoardLayout.corner, green_);
 	}
 
 	// 見出し
-	Text("LAUNCH CONTROL", launchBoardLayout.pad, launchBoardLayout.titleY, launchBoardLayout.titleSize, green_);
+	Text("LAUNCH CONTROL", gLaunchBoardLayout.pad, gLaunchBoardLayout.titleY, gLaunchBoardLayout.titleSize, green_);
 	const char* tag = "CATAPULT-01 // SORTIE";
-	const float tagW = TextRenderer::GetInstance()->MeasureWidth(tag, launchBoardLayout.tagScale);
-	Text(tag, right - tagW, launchBoardLayout.tagY, launchBoardLayout.tagScale, dimGreen_);
-	Rect(launchBoardLayout.pad, launchBoardLayout.headerBarY, launchBoardLayout.headerBarWidth, launchBoardLayout.headerBarHeight, yellow_);
-	Rect(launchBoardLayout.pad + launchBoardLayout.headerLineOffsetX, launchBoardLayout.headerLineY, right - launchBoardLayout.pad - launchBoardLayout.headerLineOffsetX, launchBoardLayout.headerLineThickness, green_);
+	const float tagW = TextRenderer::GetInstance()->MeasureWidth(tag, gLaunchBoardLayout.tagScale);
+	Text(tag, right - tagW, gLaunchBoardLayout.tagY, gLaunchBoardLayout.tagScale, dimGreen_);
+	Rect(gLaunchBoardLayout.pad, gLaunchBoardLayout.headerBarY, gLaunchBoardLayout.headerBarWidth, gLaunchBoardLayout.headerBarHeight, yellow_);
+	Rect(gLaunchBoardLayout.pad + gLaunchBoardLayout.headerLineOffsetX, gLaunchBoardLayout.headerLineY, right - gLaunchBoardLayout.pad - gLaunchBoardLayout.headerLineOffsetX, gLaunchBoardLayout.headerLineThickness, green_);
 }
 
 void LaunchControlBoard::DrawRowFrame(int row, const char* index, const char* label, const char* help) {
 	const float right = RightEdge();
 	const float y = RowY(row);
-	Text(index, launchBoardLayout.pad, y + launchBoardLayout.rowIndexOffsetY, launchBoardLayout.rowIndexScale, dimGreen_);
-	Text(label, launchBoardLayout.pad + launchBoardLayout.rowLabelOffsetX, y + launchBoardLayout.rowLabelOffsetY, launchBoardLayout.labelSize, green_);
-	Text(help, launchBoardLayout.pad + launchBoardLayout.rowLabelOffsetX, y + launchBoardLayout.rowLabelOffsetY + kGlyphHeight * launchBoardLayout.labelSize + launchBoardLayout.rowHelpGap, launchBoardLayout.rowHelpScale, Lerp(dimGreen_, green_, launchBoardLayout.rowHelpMix));
+	Text(index, gLaunchBoardLayout.pad, y + gLaunchBoardLayout.rowIndexOffsetY, gLaunchBoardLayout.rowIndexScale, dimGreen_);
+	Text(label, gLaunchBoardLayout.pad + gLaunchBoardLayout.rowLabelOffsetX, y + gLaunchBoardLayout.rowLabelOffsetY, gLaunchBoardLayout.labelSize, green_);
+	Text(help, gLaunchBoardLayout.pad + gLaunchBoardLayout.rowLabelOffsetX, y + gLaunchBoardLayout.rowLabelOffsetY + kGlyphHeight * gLaunchBoardLayout.labelSize + gLaunchBoardLayout.rowHelpGap, gLaunchBoardLayout.rowHelpScale, Lerp(dimGreen_, green_, gLaunchBoardLayout.rowHelpMix));
 	// 行の区切り（点線）
-	for (float x = launchBoardLayout.pad; x < right; x += launchBoardLayout.dashPitch) Rect(x, y + launchBoardLayout.rowHeight - launchBoardLayout.rowSeparatorInset, launchBoardLayout.dashLength, launchBoardLayout.thinFrameThickness, dimGreen_);
+	for (float x = gLaunchBoardLayout.pad; x < right; x += gLaunchBoardLayout.dashPitch) Rect(x, y + gLaunchBoardLayout.rowHeight - gLaunchBoardLayout.rowSeparatorInset, gLaunchBoardLayout.dashLength, gLaunchBoardLayout.thinFrameThickness, dimGreen_);
 }
 
 float LaunchControlBoard::DrawKeyHint(std::string_view key, float x, float y, float size, const Vector4* textColor) {
-	const float w = TextRenderer::GetInstance()->MeasureWidth(key, size) + launchBoardLayout.keyHintPaddingX;
-	const float h = kGlyphHeight * size + launchBoardLayout.keyHintPaddingY;
-	Frame(x, y, w, h, launchBoardLayout.thinFrameThickness, yellow_);
-	Text(key, x + launchBoardLayout.keyHintTextOffsetX, y + launchBoardLayout.keyHintTextOffsetY, size, textColor ? *textColor : yellow_);
+	const float w = TextRenderer::GetInstance()->MeasureWidth(key, size) + gLaunchBoardLayout.keyHintPaddingX;
+	const float h = kGlyphHeight * size + gLaunchBoardLayout.keyHintPaddingY;
+	Frame(x, y, w, h, gLaunchBoardLayout.thinFrameThickness, yellow_);
+	Text(key, x + gLaunchBoardLayout.keyHintTextOffsetX, y + gLaunchBoardLayout.keyHintTextOffsetY, size, textColor ? *textColor : yellow_);
 	return w;
 }
 
@@ -391,15 +391,15 @@ void LaunchControlBoard::DrawCableRow() {
 	const float y = RowY(kCableRow);
 	DrawRowFrame(kCableRow, "00", "POWER CABLE", "給電ワイヤー 接続中");
 	for (int i = 0; i < kCableLampCount; ++i) {
-		const float phase = std::fmod(time_ * launchBoardLayout.cableFlowSpeed + static_cast<float>(i) * launchBoardLayout.cableLampPhaseStep, launchBoardLayout.cableFlowPeriod);
-		Rect(launchBoardLayout.widgetX + static_cast<float>(i) * launchBoardLayout.cableLampPitch, y + launchBoardLayout.cableLampOffsetY, launchBoardLayout.cableLampWidth, launchBoardLayout.cableLampHeight,
-			WithAlpha(cablePurged_ ? red_ : yellow_, phase < launchBoardLayout.cableLampOnPhase && !cablePurged_ ? 1.0f : launchBoardLayout.cableLampOffAlpha));
+		const float phase = std::fmod(time_ * gLaunchBoardLayout.cableFlowSpeed + static_cast<float>(i) * gLaunchBoardLayout.cableLampPhaseStep, gLaunchBoardLayout.cableFlowPeriod);
+		Rect(gLaunchBoardLayout.widgetX + static_cast<float>(i) * gLaunchBoardLayout.cableLampPitch, y + gLaunchBoardLayout.cableLampOffsetY, gLaunchBoardLayout.cableLampWidth, gLaunchBoardLayout.cableLampHeight,
+			WithAlpha(cablePurged_ ? red_ : yellow_, phase < gLaunchBoardLayout.cableLampOnPhase && !cablePurged_ ? 1.0f : gLaunchBoardLayout.cableLampOffAlpha));
 	}
 	const Vector4& col = cablePurged_ ? red_ : yellow_;
 	const float sy = StatusY(kCableRow);
-	Frame(statusX, sy, launchBoardLayout.statusW, launchBoardLayout.statusH, launchBoardLayout.thickFrameThickness, col);
-	TextCentered(cablePurged_ ? "PURGE" : "ON-LINE", statusX + launchBoardLayout.statusW * 0.5f, sy + (launchBoardLayout.statusH - kGlyphHeight * launchBoardLayout.statusSize) * 0.5f,
-		launchBoardLayout.statusSize, col);
+	Frame(statusX, sy, gLaunchBoardLayout.statusW, gLaunchBoardLayout.statusH, gLaunchBoardLayout.thickFrameThickness, col);
+	TextCentered(cablePurged_ ? "PURGE" : "ON-LINE", statusX + gLaunchBoardLayout.statusW * 0.5f, sy + (gLaunchBoardLayout.statusH - kGlyphHeight * gLaunchBoardLayout.statusSize) * 0.5f,
+		gLaunchBoardLayout.statusSize, col);
 }
 
 void LaunchControlBoard::DrawAimRow(bool gamepad) {
@@ -408,12 +408,12 @@ void LaunchControlBoard::DrawAimRow(bool gamepad) {
 	// 1. 照準
 	const float y = RowY(kAimRow);
 	DrawRowFrame(kAimRow, "01", "AIM CONTROL", gamepad ? kAimHelpGamepad : kAimHelpKeyboard);
-	DrawKeyHint(gamepad ? kAimKeyGamepad : kAimKeyKeyboard, launchBoardLayout.widgetX, y + launchBoardLayout.aimHintOffsetY, launchBoardLayout.keyHintScale);
-	const float barW = launchBoardLayout.aimBarWidth;
-	Frame(launchBoardLayout.widgetX, y + launchBoardLayout.aimBarOffsetY, barW, launchBoardLayout.aimBarHeight, launchBoardLayout.thinFrameThickness, dimGreen_);
-	Rect(launchBoardLayout.widgetX + launchBoardLayout.aimFillInset, y + launchBoardLayout.aimFillOffsetY, (barW - launchBoardLayout.aimFillWidthTrim) * c.GetAimProgress(), launchBoardLayout.aimFillHeight, green_);
-	DrawStatusBox(statusX, StatusY(kAimRow), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Aim),
-		c.TimeSinceCleared(LaunchChecklist::Item::Aim));
+	DrawKeyHint(gamepad ? kAimKeyGamepad : kAimKeyKeyboard, gLaunchBoardLayout.widgetX, y + gLaunchBoardLayout.aimHintOffsetY, gLaunchBoardLayout.keyHintScale);
+	const float barW = gLaunchBoardLayout.aimBarWidth;
+	Frame(gLaunchBoardLayout.widgetX, y + gLaunchBoardLayout.aimBarOffsetY, barW, gLaunchBoardLayout.aimBarHeight, gLaunchBoardLayout.thinFrameThickness, dimGreen_);
+	Rect(gLaunchBoardLayout.widgetX + gLaunchBoardLayout.aimFillInset, y + gLaunchBoardLayout.aimFillOffsetY, (barW - gLaunchBoardLayout.aimFillWidthTrim) * c.GetAimProgress(), gLaunchBoardLayout.aimFillHeight, green_);
+	DrawStatusBox(statusX, StatusY(kAimRow), gLaunchBoardLayout.statusW, gLaunchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::kAim),
+		c.TimeSinceCleared(LaunchChecklist::Item::kAim));
 }
 
 void LaunchControlBoard::DrawThrusterRow(bool gamepad) {
@@ -424,22 +424,22 @@ void LaunchControlBoard::DrawThrusterRow(bool gamepad) {
 	DrawRowFrame(kThrusterRow, "02", "THRUSTER", gamepad ? kThrusterHelpGamepad : kThrusterHelpKeyboard);
 	const char* const* kKeys = gamepad ? kThrusterLampsGamepad : kThrusterLampsKeyboard;
 	for (int i = 0; i < LaunchChecklist::kThrusterDirCount; ++i) {
-		const float x = launchBoardLayout.widgetX + static_cast<float>(i) * launchBoardLayout.thrusterLampPitch;
-		const float by = y + launchBoardLayout.lampOffsetY;
+		const float x = gLaunchBoardLayout.widgetX + static_cast<float>(i) * gLaunchBoardLayout.thrusterLampPitch;
+		const float by = y + gLaunchBoardLayout.lampOffsetY;
 		if (c.IsThrusterHeld(i)) {
-			Rect(x, by, launchBoardLayout.thrusterLampSize, launchBoardLayout.thrusterLampSize, { 1.0f, 1.0f, 1.0f, 1.0f });
-			TextCentered(kKeys[i], x + launchBoardLayout.thrusterLampTextX, by + launchBoardLayout.thrusterLampTextY, 1.0f, launchBoardLayout.ink);
+			Rect(x, by, gLaunchBoardLayout.thrusterLampSize, gLaunchBoardLayout.thrusterLampSize, { 1.0f, 1.0f, 1.0f, 1.0f });
+			TextCentered(kKeys[i], x + gLaunchBoardLayout.thrusterLampTextX, by + gLaunchBoardLayout.thrusterLampTextY, 1.0f, gLaunchBoardLayout.ink);
 		} else if (c.IsThrusterDone(i)) {
-			Rect(x, by, launchBoardLayout.thrusterLampSize, launchBoardLayout.thrusterLampSize, WithAlpha(green_, launchBoardLayout.thrusterDoneAlpha));
-			Frame(x, by, launchBoardLayout.thrusterLampSize, launchBoardLayout.thrusterLampSize, launchBoardLayout.thickFrameThickness, green_);
-			TextCentered(kKeys[i], x + launchBoardLayout.thrusterLampTextX, by + launchBoardLayout.thrusterLampTextY, 1.0f, green_);
+			Rect(x, by, gLaunchBoardLayout.thrusterLampSize, gLaunchBoardLayout.thrusterLampSize, WithAlpha(green_, gLaunchBoardLayout.thrusterDoneAlpha));
+			Frame(x, by, gLaunchBoardLayout.thrusterLampSize, gLaunchBoardLayout.thrusterLampSize, gLaunchBoardLayout.thickFrameThickness, green_);
+			TextCentered(kKeys[i], x + gLaunchBoardLayout.thrusterLampTextX, by + gLaunchBoardLayout.thrusterLampTextY, 1.0f, green_);
 		} else {
-			Frame(x, by, launchBoardLayout.thrusterLampSize, launchBoardLayout.thrusterLampSize, launchBoardLayout.thinFrameThickness, yellow_);
-			TextCentered(kKeys[i], x + launchBoardLayout.thrusterLampTextX, by + launchBoardLayout.thrusterLampTextY, 1.0f, yellow_);
+			Frame(x, by, gLaunchBoardLayout.thrusterLampSize, gLaunchBoardLayout.thrusterLampSize, gLaunchBoardLayout.thinFrameThickness, yellow_);
+			TextCentered(kKeys[i], x + gLaunchBoardLayout.thrusterLampTextX, by + gLaunchBoardLayout.thrusterLampTextY, 1.0f, yellow_);
 		}
 	}
-	DrawStatusBox(statusX, StatusY(kThrusterRow), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Thruster),
-		c.TimeSinceCleared(LaunchChecklist::Item::Thruster));
+	DrawStatusBox(statusX, StatusY(kThrusterRow), gLaunchBoardLayout.statusW, gLaunchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::kThruster),
+		c.TimeSinceCleared(LaunchChecklist::Item::kThruster));
 }
 
 void LaunchControlBoard::DrawWeaponRow() {
@@ -448,78 +448,78 @@ void LaunchControlBoard::DrawWeaponRow() {
 	// 3. 武装（射撃の回数）
 	const float y = RowY(kWeaponRow);
 	// Fire に割り当てたキー（最後に使った機器）
-	const InputPromptLabel fire = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::Fire)) : InputPromptLabel{};
+	const InputPromptLabel fire = actions_ ? actions_->GetActionPrompt(static_cast<int>(Action::kFire)) : InputPromptLabel{};
 	const std::string fireHelp = fire.text + kWeaponHelpSuffix;
 	DrawRowFrame(kWeaponRow, "03", "WEAPON", fireHelp.c_str());
-	const float hintY = y + launchBoardLayout.lampOffsetY;
-	const float hintW = DrawKeyHint(fire.text, launchBoardLayout.widgetX, hintY, launchBoardLayout.hintSize, fire.hasColor ? &fire.color : nullptr);
-	const float lampSize = kGlyphHeight * launchBoardLayout.hintSize + launchBoardLayout.keyHintPaddingY;
+	const float hintY = y + gLaunchBoardLayout.lampOffsetY;
+	const float hintW = DrawKeyHint(fire.text, gLaunchBoardLayout.widgetX, hintY, gLaunchBoardLayout.hintSize, fire.hasColor ? &fire.color : nullptr);
+	const float lampSize = kGlyphHeight * gLaunchBoardLayout.hintSize + gLaunchBoardLayout.keyHintPaddingY;
 	for (int i = 0; i < c.GetWeaponShots(); ++i) {
-		const float x = launchBoardLayout.widgetX + hintW + launchBoardLayout.shotLampGap + static_cast<float>(i) * (lampSize + launchBoardLayout.shotLampSpacing);
+		const float x = gLaunchBoardLayout.widgetX + hintW + gLaunchBoardLayout.shotLampGap + static_cast<float>(i) * (lampSize + gLaunchBoardLayout.shotLampSpacing);
 		if (i < c.GetWeaponCount()) {
 			Rect(x, hintY, lampSize, lampSize, green_);
 		} else {
-			Frame(x, hintY, lampSize, lampSize, launchBoardLayout.thickFrameThickness, dimGreen_);
+			Frame(x, hintY, lampSize, lampSize, gLaunchBoardLayout.thickFrameThickness, dimGreen_);
 		}
 	}
-	DrawStatusBox(statusX, StatusY(kWeaponRow), launchBoardLayout.statusW, launchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::Weapon),
-		c.TimeSinceCleared(LaunchChecklist::Item::Weapon));
+	DrawStatusBox(statusX, StatusY(kWeaponRow), gLaunchBoardLayout.statusW, gLaunchBoardLayout.statusH, c.IsCleared(LaunchChecklist::Item::kWeapon),
+		c.TimeSinceCleared(LaunchChecklist::Item::kWeapon));
 }
 
 void LaunchControlBoard::DrawFooter() {
 	const LaunchChecklist& c = *checklist_;
 	const float right = RightEdge();
 	// 下の段：状態
-	const float fy = (launchBoardLayout.rowTop + launchBoardLayout.rowHeight * kFooterRowCount + launchBoardLayout.footerGap);
-	const float footerH = kHeight - launchBoardLayout.pad * 0.5f - fy;
+	const float fy = (gLaunchBoardLayout.rowTop + gLaunchBoardLayout.rowHeight * kFooterRowCount + gLaunchBoardLayout.footerGap);
+	const float footerH = kHeight - gLaunchBoardLayout.pad * 0.5f - fy;
 	switch (status_) {
-	case Status::Checking: {
-		Text("SYSTEM CHECK", launchBoardLayout.pad, fy + launchBoardLayout.footerTextOffsetY, launchBoardLayout.footerSize, yellow_);
+	case Status::kChecking: {
+		Text("SYSTEM CHECK", gLaunchBoardLayout.pad, fy + gLaunchBoardLayout.footerTextOffsetY, gLaunchBoardLayout.footerSize, yellow_);
 		char count[32];
 		std::snprintf(count, sizeof(count), "%d / %d", c.ClearedCount(), LaunchChecklist::kItemCount);
-		const float w = TextRenderer::GetInstance()->MeasureWidth(count, launchBoardLayout.footerSize);
-		Text(count, right - w, fy + launchBoardLayout.footerTextOffsetY, launchBoardLayout.footerSize, yellow_);
-		Text("LAUNCH UNABLE", launchBoardLayout.pad, fy + launchBoardLayout.footerTextOffsetY + kGlyphHeight * launchBoardLayout.footerSize + launchBoardLayout.footerSubLineGap, launchBoardLayout.footerSubScale, red_);
+		const float w = TextRenderer::GetInstance()->MeasureWidth(count, gLaunchBoardLayout.footerSize);
+		Text(count, right - w, fy + gLaunchBoardLayout.footerTextOffsetY, gLaunchBoardLayout.footerSize, yellow_);
+		Text("LAUNCH UNABLE", gLaunchBoardLayout.pad, fy + gLaunchBoardLayout.footerTextOffsetY + kGlyphHeight * gLaunchBoardLayout.footerSize + gLaunchBoardLayout.footerSubLineGap, gLaunchBoardLayout.footerSubScale, red_);
 		break;
 	}
-	case Status::PowerUp: {
-		const float on = CockpitReveal::Flicker(statusTime_, launchBoardLayout.footerFlickerSeconds);
-		TextCentered("COURSE CLEAR", kWidth * 0.5f, fy + launchBoardLayout.courseClearOffsetY, launchBoardLayout.footerSize * launchBoardLayout.courseClearScale, WithAlpha(green_, on));
+	case Status::kPowerUp: {
+		const float on = CockpitReveal::Flicker(statusTime_, gLaunchBoardLayout.footerFlickerSeconds);
+		TextCentered("COURSE CLEAR", kWidth * 0.5f, fy + gLaunchBoardLayout.courseClearOffsetY, gLaunchBoardLayout.footerSize * gLaunchBoardLayout.courseClearScale, WithAlpha(green_, on));
 		// 点け直しの進み（流れる点）
-		const int dots = static_cast<int>(std::fmod(statusTime_ * launchBoardLayout.dotsPerSecond, launchBoardLayout.dotCycle));
+		const int dots = static_cast<int>(std::fmod(statusTime_ * gLaunchBoardLayout.dotsPerSecond, gLaunchBoardLayout.dotCycle));
 		std::string power = "CATAPULT POWER-UP";
 		power.append(static_cast<size_t>(dots), '.');
-		Text(power, kWidth * 0.5f - launchBoardLayout.powerUpOffsetX, fy + launchBoardLayout.courseClearOffsetY + kGlyphHeight * launchBoardLayout.footerSize * launchBoardLayout.courseClearScale + launchBoardLayout.powerUpGap, launchBoardLayout.footerSubScale, WithAlpha(dimGreen_, on));
+		Text(power, kWidth * 0.5f - gLaunchBoardLayout.powerUpOffsetX, fy + gLaunchBoardLayout.courseClearOffsetY + kGlyphHeight * gLaunchBoardLayout.footerSize * gLaunchBoardLayout.courseClearScale + gLaunchBoardLayout.powerUpGap, gLaunchBoardLayout.footerSubScale, WithAlpha(dimGreen_, on));
 		break;
 	}
-	case Status::Charging:
-	case Status::Ready:
-	case Status::Launch: {
+	case Status::kCharging:
+	case Status::kReady:
+	case Status::kLaunch: {
 		// LAUNCH READY と、カタパルトの充電（2026-10-19 ユーザー：ゲージは出さず、済んだら CHARGED と出すだけ）。
 		// SPACE の長押しはタコメーターの方に出す
-		const float on = status_ == Status::Charging ? CockpitReveal::Flicker(statusTime_, launchBoardLayout.footerFlickerSeconds) : 1.0f;
-		Rect(launchBoardLayout.pad, fy + launchBoardLayout.footerBoxInsetY, kWidth * 0.5f - launchBoardLayout.pad, footerH - launchBoardLayout.footerBoxHeightTrim, WithAlpha(green_, launchBoardLayout.readyBoxAlpha * on));
-		TextCentered("LAUNCH READY", launchBoardLayout.pad + (kWidth * 0.5f - launchBoardLayout.pad) * 0.5f, fy + (footerH - kGlyphHeight * launchBoardLayout.footerSize) * 0.5f, launchBoardLayout.footerSize,
-			WithAlpha(launchBoardLayout.ink, on));
-		const float boxX = kWidth * 0.5f + launchBoardLayout.chargeBoxGap;
+		const float on = status_ == Status::kCharging ? CockpitReveal::Flicker(statusTime_, gLaunchBoardLayout.footerFlickerSeconds) : 1.0f;
+		Rect(gLaunchBoardLayout.pad, fy + gLaunchBoardLayout.footerBoxInsetY, kWidth * 0.5f - gLaunchBoardLayout.pad, footerH - gLaunchBoardLayout.footerBoxHeightTrim, WithAlpha(green_, gLaunchBoardLayout.readyBoxAlpha * on));
+		TextCentered("LAUNCH READY", gLaunchBoardLayout.pad + (kWidth * 0.5f - gLaunchBoardLayout.pad) * 0.5f, fy + (footerH - kGlyphHeight * gLaunchBoardLayout.footerSize) * 0.5f, gLaunchBoardLayout.footerSize,
+			WithAlpha(gLaunchBoardLayout.ink, on));
+		const float boxX = kWidth * 0.5f + gLaunchBoardLayout.chargeBoxGap;
 		const float boxW = right - boxX;
-		const float boxH = footerH - launchBoardLayout.footerBoxHeightTrim;
-		const float textSize = launchBoardLayout.footerSize * launchBoardLayout.chargeTextScale;
+		const float boxH = footerH - gLaunchBoardLayout.footerBoxHeightTrim;
+		const float textSize = gLaunchBoardLayout.footerSize * gLaunchBoardLayout.chargeTextScale;
 		const float textY = fy + (footerH - kGlyphHeight * textSize) * 0.5f;
-		if (status_ == Status::Charging) {
+		if (status_ == Status::kCharging) {
 			// 充電中：黄の枠と文字が点滅し、点が流れる
-			const float blink = CosineWave(time_, launchBoardLayout.chargeBlinkHz, launchBoardLayout.blinkMid, launchBoardLayout.blinkAmplitude) * on;
-			Frame(boxX, fy + launchBoardLayout.footerBoxInsetY, boxW, boxH, launchBoardLayout.thickFrameThickness, WithAlpha(yellow_, blink));
-			const int dots = static_cast<int>(std::fmod(statusTime_ * launchBoardLayout.dotsPerSecond, launchBoardLayout.dotCycle));
+			const float blink = CosineWave(time_, gLaunchBoardLayout.chargeBlinkHz, gLaunchBoardLayout.blinkMid, gLaunchBoardLayout.blinkAmplitude) * on;
+			Frame(boxX, fy + gLaunchBoardLayout.footerBoxInsetY, boxW, boxH, gLaunchBoardLayout.thickFrameThickness, WithAlpha(yellow_, blink));
+			const int dots = static_cast<int>(std::fmod(statusTime_ * gLaunchBoardLayout.dotsPerSecond, gLaunchBoardLayout.dotCycle));
 			std::string charging = "CHARGING";
 			charging.append(static_cast<size_t>(dots), '.');
 			Text(charging, boxX + boxW * 0.5f - TextRenderer::GetInstance()->MeasureWidth("CHARGING", textSize) * 0.5f, textY,
 				textSize, WithAlpha(yellow_, blink));
 		} else {
 			// 充電済み：チラついて黄地の CHARGED に変わる
-			const float lit = status_ == Status::Ready ? CockpitReveal::Flicker(statusTime_, launchBoardLayout.footerFlickerSeconds) : 1.0f;
-			Rect(boxX, fy + launchBoardLayout.footerBoxInsetY, boxW, boxH, WithAlpha(yellow_, lit));
-			TextCentered("CHARGED", boxX + boxW * 0.5f, textY, textSize, WithAlpha(launchBoardLayout.ink, lit));
+			const float lit = status_ == Status::kReady ? CockpitReveal::Flicker(statusTime_, gLaunchBoardLayout.footerFlickerSeconds) : 1.0f;
+			Rect(boxX, fy + gLaunchBoardLayout.footerBoxInsetY, boxW, boxH, WithAlpha(yellow_, lit));
+			TextCentered("CHARGED", boxX + boxW * 0.5f, textY, textSize, WithAlpha(gLaunchBoardLayout.ink, lit));
 		}
 		break;
 	}
@@ -531,7 +531,7 @@ void LaunchControlBoard::DrawFooter() {
 template <class Self, class Visitor>
 void LaunchControlBoard::VisitTuning(Self& self, const Visitor& v) {
 	// 細かい配置（無いキーは初期値のまま）
-	v.Section("layout", [](const auto& layout) { launchBoardLayout.Visit(layout); });
+	v.Section("layout", [](const auto& layout) { gLaunchBoardLayout.Visit(layout); });
 	VisitPlacementTuning(self, v);
 	VisitColorTuning(self, v);
 }

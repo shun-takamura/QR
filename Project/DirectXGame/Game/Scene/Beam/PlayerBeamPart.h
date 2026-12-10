@@ -33,11 +33,11 @@ public:
 
 	/// <summary>ビームの種類</summary>
 	enum class Kind {
-		Charge1,     // チャージ 1 段目
-		Charge2,     // チャージ 2 段目
-		FunnelLarge, // 攻撃系のファンネル大
-		MeleeB4,     // B4 からの溜め攻撃のビーム（24 番 §15）
-		Count,
+		kCharge1,     // チャージ 1 段目
+		kCharge2,     // チャージ 2 段目
+		kFunnelLarge, // 攻撃系のファンネル大
+		kMeleeB4,     // B4 からの溜め攻撃のビーム（24 番 §15）
+		kCount,
 	};
 
 	/// <summary>シーンへの窓口を受け取り、調整値を読む</summary>
@@ -85,7 +85,7 @@ public:
 private:
 	struct Beam {
 		BeamId id = kInvalidBeam;
-		Kind kind = Kind::Charge1;
+		Kind kind = Kind::kCharge1;
 		ArcanaEngine::Vector3 from{ 0.0f, 0.0f, 0.0f };
 		ArcanaEngine::Vector3 dir{ 0.0f, 0.0f, 1.0f };
 		float timer = 0.0f;
@@ -107,7 +107,7 @@ private:
 	void ApplyEffectPose(const Beam& b, float length) const;
 
 	IPlayerBeamHost* host_ = nullptr;
-	std::array<PlayerBeamProfile, static_cast<size_t>(Kind::Count)> profiles_{};
+	std::array<PlayerBeamProfile, static_cast<size_t>(Kind::kCount)> profiles_{};
 	std::vector<Beam> beams_;
 	std::vector<PlayerBeamHit> hitsScratch_;
 	BeamId nextId_ = 1;

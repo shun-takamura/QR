@@ -540,7 +540,7 @@ void Object3DManager::CreateGraphicsPipelineState(ShaderType shaderType, BlendMo
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID; // 三角形の中を塗りつぶす
 
     // BlendStateの設定
-    static_assert(Object3DManager::kBlendModeScreen == BlendModeDesc::kScreen && Object3DManager::kBlendModeMultily == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    static_assert(Object3DManager::kBlendModeScreen == BlendModeDesc::kScreen && Object3DManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode_);
 
     // DepthStencilStateの設定
@@ -883,9 +883,9 @@ void ObjectSliceState::WriteHalfTransforms(const Matrix4x4& world, const Camera*
         }
         // 半分の動きは本体のワールド行列の後ろに掛ける（ワールドで動かす）
         const Matrix4x4 halfWorld = Multiply(world, motion_[half]);
-        transformData_[half]->World = halfWorld;
-        transformData_[half]->WVP = camera ? Multiply(halfWorld, camera->GetViewProjectionMatrix()) : MakeZero4x4();
-        transformData_[half]->WorldInverseTranspose = Transpose(Inverse(halfWorld));
+        transformData_[half]->world = halfWorld;
+        transformData_[half]->wvp = camera ? Multiply(halfWorld, camera->GetViewProjectionMatrix()) : MakeZero4x4();
+        transformData_[half]->worldInverseTranspose = Transpose(Inverse(halfWorld));
     }
 }
 

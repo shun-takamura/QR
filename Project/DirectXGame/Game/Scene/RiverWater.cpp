@@ -96,7 +96,7 @@ namespace {
 
 	// 映すタグの初期値（13 番 §4.4）。L6 の岩・L10 の木はタグを付けてここ（JSON）に足す
 	constexpr EntityTag kDefaultReflectTags[] = {
-		EntityTag::Terrain, EntityTag::Player, EntityTag::Enemy, EntityTag::Boss,
+		EntityTag::kTerrain, EntityTag::kPlayer, EntityTag::kEnemy, EntityTag::kBoss,
 	};
 	// 反射 RT を波で傾いた反射の向きで引くときの、映る物までの想定距離 [m]（低空から山まで 300〜500m）
 	constexpr float kDefaultReflectionDistance = 300.0f;
@@ -168,17 +168,17 @@ void RiverWater::Update(float stageSec, float deltaTime, const Vector3* playerPo
 	if (!water_) {
 		return;
 	}
-	if (state_ == LoadState::NotStarted && stageSec >= loadStartSec_) {
+	if (state_ == LoadState::kNotStarted && stageSec >= loadStartSec_) {
 		StartLoad();
 	}
-	if (state_ == LoadState::LoadingCPU && cpuDone_.load(std::memory_order_acquire)) {
+	if (state_ == LoadState::kLoadingCPU && cpuDone_.load(std::memory_order_acquire)) {
 		BeginUpload();
 	}
-	if (state_ == LoadState::UploadingGPU && DStorageManager::GetInstance()->IsFenceComplete(uploadFence_)) {
+	if (state_ == LoadState::kUploadingGPU && DStorageManager::GetInstance()->IsFenceComplete(uploadFence_)) {
 		TextureManager::GetInstance()->FinishTextureGPU(loaded_.riverMapPath);
 		ApplyRiverMap();
 	}
-	if (state_ == LoadState::Ready) {
+	if (state_ == LoadState::kReady) {
 		// 範囲の中心を決めてから水面を進める（WaterSurface::Update がシミュレーションの中心を合わせる）
 		UpdateWake(playerPosition, deltaTime);
 		water_->Update(deltaTime);
@@ -186,7 +186,7 @@ void RiverWater::Update(float stageSec, float deltaTime, const Vector3* playerPo
 
 #ifdef _DEBUG
 	// 反射の確認用：一定間隔でエフェクトを出し続ける
-	if (testEffectAuto_ && state_ == LoadState::Ready) {
+	if (testEffectAuto_ && state_ == LoadState::kReady) {
 		testEffectTimer_ -= deltaTime;
 		if (testEffectTimer_ <= 0.0f) {
 			PlayTestEffect();
@@ -280,7 +280,7 @@ void RiverWater::ResetWake() {
 }
 
 void RiverWater::DispatchSimulation() {
-	if (!water_ || state_ != LoadState::Ready) {
+	if (!water_ || state_ != LoadState::kReady) {
 		return;
 	}
 	water_->DispatchSimulation();
@@ -302,14 +302,14 @@ void RiverWater::Seek(float stageSec) {
 		return;
 	}
 	// 窓より後へ飛んだら、その場で読み終える（雲の中で読むのを待てないため）
-	if (state_ == LoadState::NotStarted) {
+	if (state_ == LoadState::kNotStarted) {
 		StartLoad();
 	}
 	FinishLoadNow();
 }
 
 void RiverWater::StartLoad() {
-	state_ = LoadState::LoadingCPU;
+	state_ = LoadState::kLoadingCPU;
 	cpuDone_.store(false, std::memory_order_relaxed);
 	loadThread_ = std::thread([this]() {
 		LoadedInfo info;
@@ -341,30 +341,30 @@ void RiverWater::BeginUpload() {
 
 	if (!loaded_.ok) {
 		Log(std::string("[RiverWater] 川のマップの情報を読めない: ") + kRiverInfoPath + "\n");
-		state_ = LoadState::Failed;
+		state_ = LoadState::kFailed;
 		return;
 	}
 	TextureManager* tm = TextureManager::GetInstance();
 	if (!tm->IsCPUReady(loaded_.riverMapPath)) {
 		Log("[RiverWater] 川のマップを読めない: " + loaded_.riverMapPath + "\n");
-		state_ = LoadState::Failed;
+		state_ = LoadState::kFailed;
 		return;
 	}
 	// GPU フェーズ（リソース・SRV の作成）。DirectStorage 経路は積んで待たずに送り、fence が終わったら Update で仕上げる。
 	// それ以外の経路はその場で GPU まで済む（13 番 §2.2、11 番 L9 S4）
 	if (tm->BeginTextureGPUAsync(loaded_.riverMapPath)) {
 		uploadFence_ = DStorageManager::GetInstance()->SubmitWithFence();
-		state_ = LoadState::UploadingGPU;
+		state_ = LoadState::kUploadingGPU;
 		return;
 	}
 	ApplyRiverMap();
 }
 
 void RiverWater::FinishLoadNow() {
-	if (state_ == LoadState::LoadingCPU) {
+	if (state_ == LoadState::kLoadingCPU) {
 		BeginUpload();
 	}
-	if (state_ == LoadState::UploadingGPU) {
+	if (state_ == LoadState::kUploadingGPU) {
 		// 送った途中の物は DirectStorage を待ってから仕上げる
 		TextureManager::GetInstance()->LoadTextureGPU(loaded_.riverMapPath);
 		ApplyRiverMap();
@@ -388,7 +388,7 @@ void RiverWater::ApplyRiverMap() {
 	water_->SetCenter({ (loaded_.xMin + loaded_.xMax) * 0.5f, 0.0f, (loaded_.zMin + loaded_.zMax) * 0.5f });
 	water_->SetSize((std::max)(loaded_.xMax - loaded_.xMin, loaded_.zMax - loaded_.zMin));
 
-	state_ = water_->IsRiverMode() ? LoadState::Ready : LoadState::Failed;
+	state_ = water_->IsRiverMode() ? LoadState::kReady : LoadState::kFailed;
 }
 
 void RiverWater::RenderReflection(const Camera& camera,
@@ -396,7 +396,7 @@ void RiverWater::RenderReflection(const Camera& camera,
 	const std::vector<std::unique_ptr<AnimatedObject3DInstance>>& animated) {
 	reflectionActive_ = false;
 	lastCameraPosition_ = camera.GetTranslate();
-	if (!water_ || !reflection_ || state_ != LoadState::Ready) {
+	if (!water_ || !reflection_ || state_ != LoadState::kReady) {
 		return;
 	}
 
@@ -414,7 +414,7 @@ void RiverWater::RenderReflection(const Camera& camera,
 	// 敵・弾は出たり消えたりするので、毎フレーム登録し直す
 	auto isReflected = [this](const auto& entity) {
 		const int tag = static_cast<int>(Gameplay::Of(entity).GetTag());
-		return tag >= 0 && tag < static_cast<int>(EntityTag::Count) && reflectTags_[tag];
+		return tag >= 0 && tag < static_cast<int>(EntityTag::kCount) && reflectTags_[tag];
 	};
 	reflection_->ClearTargets();
 	for (const auto& o : objects) {
@@ -437,7 +437,7 @@ void RiverWater::RenderReflection(const Camera& camera,
 }
 
 void RiverWater::Draw(const Camera& camera, const std::string& skyCubemapPath) {
-	if (!water_ || state_ != LoadState::Ready) {
+	if (!water_ || state_ != LoadState::kReady) {
 		return;
 	}
 	// 谷の中など、カメラが水面より下にいる時は描かない（板は両面描画なので天井に見える）
@@ -496,14 +496,14 @@ void RiverWater::VisitTuning(Self& self, Params& p, const Visitor& v) {
 				}
 				for (size_t i = 0; i < tags.Size(); ++i) {
 					const EntityTag t = TagFromName(tags[i].AsString(""));
-					if (t != EntityTag::None) {
+					if (t != EntityTag::kNone) {
 						self.reflectTags_[static_cast<int>(t)] = true;
 					}
 				}
 			}
 		} else {
 			JsonValue tags = JsonValue::MakeArray();
-			for (int i = 0; i < static_cast<int>(EntityTag::Count); ++i) {
+			for (int i = 0; i < static_cast<int>(EntityTag::kCount); ++i) {
 				if (self.reflectTags_[i]) {
 					tags.Push(JsonValue(std::string(GetTagName(static_cast<EntityTag>(i)))));
 				}
@@ -586,7 +586,7 @@ void RiverWater::OnImGui() {
 		ImGui::DragFloat("Cutoff Height [m]", &reflectionCutoffHeight_, 1.0f, 0.0f, 2000.0f);
 		ImGui::DragFloat("Fade Width [m]", &reflectionFadeWidth_, 1.0f, 0.0f, 500.0f);
 		ImGui::TextUnformatted("Tags");
-		for (int i = 1; i < static_cast<int>(EntityTag::Count); ++i) {
+		for (int i = 1; i < static_cast<int>(EntityTag::kCount); ++i) {
 			const std::string name(GetTagName(static_cast<EntityTag>(i)));
 			ImGui::Checkbox(name.c_str(), &reflectTags_[i]);
 		}
@@ -615,8 +615,8 @@ void RiverWater::OnImGui() {
 		// PostEffect の窓は有効な時しか値を出さないので、ここからも触れるようにする
 		// 値は Tuning/ScreenDroplet.json（川＝Gravity・雲の縦穴＝Radial の 2 組）。ここは触りやすい置き場所
 		ImGui::Text("River target %.2f (= Wake Factor. heights: Wake > Max/Full Height)", GetDropletTarget());
-		if (auto* pe = Game::GetPostEffect(); pe && pe->screenDroplet) {
-			pe->screenDroplet->ShowImGui();
+		if (auto* pe = Game::GetPostEffect(); pe && pe->screenDroplet_) {
+			pe->screenDroplet_->ShowImGui();
 		}
 		ImGui::TreePop();
 	}

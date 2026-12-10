@@ -9,8 +9,8 @@
 namespace ArcanaEngine {
 
 LineRenderer* LineRenderer::GetInstance() {
-    static LineRenderer instance;
-    return &instance;
+    static LineRenderer sInstance;
+    return &sInstance;
 }
 
 void LineRenderer::Initialize(DirectXCore* dxCore) {

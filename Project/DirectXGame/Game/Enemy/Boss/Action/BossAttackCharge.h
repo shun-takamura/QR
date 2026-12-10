@@ -10,7 +10,7 @@
 /// 目標は予兆の終わりに一度だけ確定するので、溜めを見てから横に避ければかわせる。
 /// </summary>
 class BossAttackCharge : public BossActionState {
-	enum class Phase { Telegraph, Dash, Recover, Done };
+	enum class Phase { kTelegraph, kDash, kRecover, kDone };
 
 public:
 	/// <summary>突進を作る</summary>
@@ -22,7 +22,7 @@ public:
 	/// <summary>予兆から始める（タイマーを 0 に、自機の方を向く）</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnEnter(BossStateContext& ctx) override {
-		phase_ = Phase::Telegraph;
+		phase_ = Phase::kTelegraph;
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
 	}
@@ -33,16 +33,16 @@ public:
 	void Tick(float dt, BossStateContext& ctx) override {
 		timer_ += dt;
 
-		if (phase_ == Phase::Telegraph) {
+		if (phase_ == Phase::kTelegraph) {
 			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, telegraphTime_);
 			ctx.billboardToPlayer = true;
 			SetArms(ctx, kWindRaise, kWindSwing, kWindSmoothTime); // 両腕を後ろへ引いて溜める
 			if (timer_ >= telegraphTime_) {
-				if (!BeginDash(ctx)) { phase_ = Phase::Done; return; }
-				phase_ = Phase::Dash;
+				if (!BeginDash(ctx)) { phase_ = Phase::kDone; return; }
+				phase_ = Phase::kDash;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Dash) {
+		} else if (phase_ == Phase::kDash) {
 			// 突進中は向きを固定（振り向かない）。両腕を前へ突き出す
 			ctx.billboardToPlayer = false;
 			SetArms(ctx, kDashRaise, kDashSwing, kDashSmoothTime);
@@ -62,13 +62,13 @@ public:
 			}
 			if (t >= 1.0f) {
 				DestroyHitVolume(ctx);
-				phase_ = Phase::Recover;
+				phase_ = Phase::kRecover;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Recover) {
+		} else if (phase_ == Phase::kRecover) {
 			ctx.billboardToPlayer = true;
 			if (timer_ >= params_.recoverTime) {
-				phase_ = Phase::Done;
+				phase_ = Phase::kDone;
 			}
 		}
 	}
@@ -81,7 +81,7 @@ public:
 
 	/// <summary>突進が終わったか</summary>
 	/// <returns>硬直まで終わったら true（ダッシュを始められなかった時も true）</returns>
-	bool IsFinished() const override { return phase_ == Phase::Done; }
+	bool IsFinished() const override { return phase_ == Phase::kDone; }
 
 private:
 	/// <summary>ダッシュの始点・終点（自機を突き抜けた先、アリーナ内）を確定し、接触判定を出す</summary>
@@ -117,8 +117,8 @@ private:
 		if (!ctx.rig) {
 			return;
 		}
-		ctx.rig->SetArmTarget(BossRig::Side::Left, raise, swing, smoothTime);
-		ctx.rig->SetArmTarget(BossRig::Side::Right, raise, swing, smoothTime);
+		ctx.rig->SetArmTarget(BossRig::Side::kLeft, raise, swing, smoothTime);
+		ctx.rig->SetArmTarget(BossRig::Side::kRight, raise, swing, smoothTime);
 	}
 
 	/// <summary>接触判定の実体を消す。無ければ何もしない</summary>
@@ -148,7 +148,7 @@ private:
 	// これより短い突進の時間は最初から終わりとみなす [秒]
 	static constexpr float kMinDuration = 1e-4f;
 
-	Phase phase_ = Phase::Telegraph;
+	Phase phase_ = Phase::kTelegraph;
 	float timer_ = 0.0f;
 
 	float telegraphTime_ = 0.9f;

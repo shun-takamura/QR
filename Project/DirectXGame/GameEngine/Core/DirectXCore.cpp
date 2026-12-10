@@ -539,9 +539,9 @@ namespace {
         // error.log と session.log の両方に Error で残す（Release でも出る）
         const std::string utf8 = ConvertString(detail);
         SessionLogger::GetInstance()->Write(
-            SessionLogger::Category::Error, SessionLogger::Level::Error, utf8);
+            SessionLogger::Category::kError, SessionLogger::Level::kError, utf8);
         SessionLogger::GetInstance()->Write(
-            SessionLogger::Category::Session, SessionLogger::Level::Error, utf8);
+            SessionLogger::Category::kSession, SessionLogger::Level::kError, utf8);
         // Write は毎回 flush するので、この時点でディスクに載っている
 
         OutputDebugStringW(detail.c_str());
@@ -681,7 +681,7 @@ Microsoft::WRL::ComPtr<IDxcBlob> DirectXCore::LoadShaderBlobUncached(const std::
             L"[Shader] .cso が見つからないため実行時コンパイルにフォールバックします: hlsl={}",
             hlslPath));
         SessionLogger::GetInstance()->Write(
-            SessionLogger::Category::Error, SessionLogger::Level::Error, msg);
+            SessionLogger::Category::kError, SessionLogger::Level::kError, msg);
         return CompileShader(hlslPath, profile);
     }
 #endif

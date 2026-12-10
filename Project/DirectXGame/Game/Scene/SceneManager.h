@@ -210,7 +210,7 @@ private:
 
 	// シーン切り替え1回分の計測（決定 → 最初のフレームが画面に出るまで）
 	struct SceneChangeTiming {
-		enum Mark { Request, ChangeBegin, Finalized, Created, Initialized, FirstUpdated, Presented, kMarkCount };
+		enum Mark { kRequest, kChangeBegin, kFinalized, kCreated, kInitialized, kFirstUpdated, kPresented, kMarkCount };
 		bool active = false;
 		bool waitingFirstUpdate = false;
 		std::string from;

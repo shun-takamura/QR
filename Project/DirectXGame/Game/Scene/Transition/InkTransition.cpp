@@ -73,13 +73,13 @@ void InkTransition::UpdateVisual() {
 	}
 
 	// 着水の瞬間に一度だけへこませる
-	if (GetState() == TransitionState::FadeIn && !impulseFired_ && GetPhaseTime() >= settings_.dropTime) {
+	if (GetState() == TransitionState::kFadeIn && !impulseFired_ && GetPhaseTime() >= settings_.dropTime) {
 		water_.AddImpulse(settings_.dropCenter, settings_.impulseRadius, settings_.impulseStrength);
 		impulseFired_ = true;
 	}
 
 	// 全面黒の間は見えないので止めておく
-	if (GetState() != TransitionState::Hold) {
+	if (GetState() != TransitionState::kHold) {
 		water_.Update(GetStepDeltaTime());
 	}
 }
@@ -102,7 +102,7 @@ void InkTransition::SetFullyCovered() {
 }
 
 float InkTransition::CalcInkRadius() const {
-	if (GetState() == TransitionState::FadeIn && GetPhaseTime() < settings_.dropTime) {
+	if (GetState() == TransitionState::kFadeIn && GetPhaseTime() < settings_.dropTime) {
 		return -1.0f;  // 着水前
 	}
 	// 雫の点から一番遠い角まで（画面の幅を 1 とした長さ）。縁のぼかしの分だけ先まで広げて端を残さない
@@ -128,17 +128,17 @@ InkTransition::ParamsForGPU InkTransition::WriteParams() {
 	p.inkRadius = CalcInkRadius();
 	p.edgeSoftness = (std::max)(s.edgeSoftness, kMinEdgeSoftness);
 	// Hold は全面黒（取り込んだ画面を読まない）。開く側は全面の墨を fade で薄める
-	if (GetState() == TransitionState::Hold) {
+	if (GetState() == TransitionState::kHold) {
 		p.coverage = 1.0f;
-	} else if (GetState() == TransitionState::FadeOut) {
+	} else if (GetState() == TransitionState::kFadeOut) {
 		p.coverage = 0.0f;
 		p.inkRadius = kFullCoverInkRadius;  // 全面が墨の芯（筋の隙間を出さない）。濃さは fade で薄める
 	} else {
 		p.coverage = coverage_;
 	}
 	p.fade = fade_;
-	p.time = (GetState() == TransitionState::FadeIn) ? GetPhaseTime() : s.dropTime + s.spreadTime;
-	p.dropPhase = (GetState() == TransitionState::FadeIn && GetPhaseTime() < s.dropTime)
+	p.time = (GetState() == TransitionState::kFadeIn) ? GetPhaseTime() : s.dropTime + s.spreadTime;
+	p.dropPhase = (GetState() == TransitionState::kFadeIn && GetPhaseTime() < s.dropTime)
 		? GetPhaseTime() / (std::max)(s.dropTime, kMinDropSeconds) : -1.0f;
 	p.dropStartRadius = s.dropStartRadius;
 	p.dropEndRadius = s.dropEndRadius;
@@ -223,7 +223,7 @@ void InkTransition::OnImGui() {
 	ImGui::DragFloat("Shadow Strength", &s.shadowStrength, 0.01f, 0.0f, 1.0f);
 	// シーンを切り替えずに覆う→隠したまま→開く（黒が薄れる簡易版）を流す
 	if (ImGui::Button("Preview (no scene change)")) {
-		TransitionManager::GetInstance()->StartTransition(TransitionType::Ink, "", "", nullptr);
+		TransitionManager::GetInstance()->StartTransition(TransitionType::kInk, "", "", nullptr);
 	}
 #endif
 }

@@ -56,7 +56,7 @@ void ModelInstance::Initialize(ModelCore* modelCore, const std::string& director
 void ModelInstance::LoadCPU(const std::string& directoryPath, const std::string& filename)
 {
 	// 多重ロード防止
-	if (loadState_ != LoadState::Unloaded) {
+	if (loadState_ != LoadState::kUnloaded) {
 		return;
 	}
 
@@ -95,23 +95,23 @@ void ModelInstance::LoadCPU(const std::string& directoryPath, const std::string&
 		submeshes_.push_back(std::move(sm));
 	}
 
-	loadState_ = LoadState::CPUReady;
+	loadState_ = LoadState::kCPUReady;
 }
 
 void ModelInstance::InitializeGPU(ModelCore* modelCore, DirectXCore* dxCore)
 {
 	// 既に GPU まで完了済みなら何もしない
-	if (loadState_ == LoadState::GPUReady) {
+	if (loadState_ == LoadState::kGPUReady) {
 		return;
 	}
 
 	// CPU パースが終わっていることを保証
-	assert(loadState_ != LoadState::Unloaded && "InitializeGPU called before LoadCPU");
+	assert(loadState_ != LoadState::kUnloaded && "InitializeGPU called before LoadCPU");
 
-	if (loadState_ == LoadState::CPUReady) {
+	if (loadState_ == LoadState::kCPUReady) {
 		BeginGPUAsync(modelCore, dxCore);
 	}
-	if (loadState_ == LoadState::GPUPending) {
+	if (loadState_ == LoadState::kGPUPending) {
 		// 積んだ（または ScenePreloader などが待たずに送った）読み込みを待ってから仕上げる。
 		// シーンの読み込みのバッチ中は待ちが EndBatchAndWait に回るが、バリアを積んだコマンドリストは
 		// その後で実行されるので順番は保たれる（分ける前の同期ロードと同じ）
@@ -124,7 +124,7 @@ void ModelInstance::InitializeGPU(ModelCore* modelCore, DirectXCore* dxCore)
 
 bool ModelInstance::BeginGPUAsync(ModelCore* modelCore, DirectXCore* dxCore)
 {
-	if (loadState_ != LoadState::CPUReady) {
+	if (loadState_ != LoadState::kCPUReady) {
 		return false;
 	}
 
@@ -136,20 +136,20 @@ bool ModelInstance::BeginGPUAsync(ModelCore* modelCore, DirectXCore* dxCore)
 	// 「読み込みに失敗したモデル＝画面に何も出ない」という安全側の挙動になる。
 	if (vertexCount_ == 0 || indexCount_ == 0) {
 		Log("[ModelInstance] 空のモデル（ファイル無し/破損の可能性）。描画をスキップします。\n");
-		loadState_ = LoadState::GPUReady;
+		loadState_ = LoadState::kGPUReady;
 		return false;
 	}
 
 	// 頂点 / インデックスの GPU リソースの作成（DirectStorage 経路は積むだけ）
 	CreateVertexData(dxCore);
 	CreateIndexData(dxCore);
-	loadState_ = LoadState::GPUPending;
+	loadState_ = LoadState::kGPUPending;
 	return useDirectStorage_;
 }
 
 void ModelInstance::FinishGPU(DirectXCore* dxCore)
 {
-	if (loadState_ != LoadState::GPUPending) {
+	if (loadState_ != LoadState::kGPUPending) {
 		return;
 	}
 
@@ -205,13 +205,13 @@ void ModelInstance::FinishGPU(DirectXCore* dxCore)
 		normalMapFilePath_ = submeshes_[0].normalMapFilePath;
 	}
 
-	loadState_ = LoadState::GPUReady;
+	loadState_ = LoadState::kGPUReady;
 }
 
 void ModelInstance::Draw(DirectXCore* dxCore, const std::vector<D3D12_GPU_VIRTUAL_ADDRESS>* materialOverrides)
 {
 	// 読み込みに失敗した/空のモデルは何も描かない（以前は assert でクラッシュしていた）。
-	if (loadState_ != LoadState::GPUReady || !indexResource_ || indexBufferView_.BufferLocation == 0 || indexCount_ == 0) {
+	if (loadState_ != LoadState::kGPUReady || !indexResource_ || indexBufferView_.BufferLocation == 0 || indexCount_ == 0) {
 		return;
 	}
 
@@ -277,7 +277,7 @@ void ModelInstance::DrawShadowPass(DirectXCore* dxCore)
 
 void ModelInstance::DrawAllIndices(DirectXCore* dxCore)
 {
-	if (loadState_ != LoadState::GPUReady || !indexResource_ || indexCount_ == 0) {
+	if (loadState_ != LoadState::kGPUReady || !indexResource_ || indexCount_ == 0) {
 		return;
 	}
 	dxCore->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferView_);
@@ -288,7 +288,7 @@ void ModelInstance::DrawAllIndices(DirectXCore* dxCore)
 
 void ModelInstance::DrawBloomPass(DirectXCore* dxCore, bool includeAll, const std::vector<D3D12_GPU_VIRTUAL_ADDRESS>* materialOverrides)
 {
-	if (loadState_ != LoadState::GPUReady || !indexResource_ || indexBufferView_.BufferLocation == 0 || indexCount_ == 0) {
+	if (loadState_ != LoadState::kGPUReady || !indexResource_ || indexBufferView_.BufferLocation == 0 || indexCount_ == 0) {
 		return;
 	}
 	auto* cmd = dxCore->GetCommandList();
@@ -330,7 +330,7 @@ int ModelInstance::SetEmissiveByMaterialName(const std::string& materialName, co
 int ModelInstance::SetTextureByMaterialName(const std::string& materialName, const std::string& texturePath)
 {
 	// GPU の準備で .mat のパスに上書きされるので、準備の後だけ受け付ける
-	if (loadState_ != LoadState::GPUReady) {
+	if (loadState_ != LoadState::kGPUReady) {
 		return 0;
 	}
 	auto* tm = TextureManager::GetInstance();

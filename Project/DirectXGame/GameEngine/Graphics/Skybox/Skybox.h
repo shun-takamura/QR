@@ -35,7 +35,7 @@ private:
     static constexpr int kVertexCount = 8;
     static constexpr int kIndexCount = 36;
     // 頂点データ（CPU側）- 8頂点、36インデックス
-    VertexData_Skybox vertices_[kVertexCount] = {};
+    SkyboxVertexData vertices_[kVertexCount] = {};
     uint32_t indices_[kIndexCount] = {};
 
     // バッファリソース

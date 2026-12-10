@@ -64,19 +64,19 @@ namespace {
 }
 
 ReplaySystem* ReplaySystem::GetInstance() {
-    static ReplaySystem instance;
-    return &instance;
+    static ReplaySystem sInstance;
+    return &sInstance;
 }
 
 void ReplaySystem::InitializeRecord(uint32_t seed) {
-    mode_ = Mode::Record;
+    mode_ = Mode::kRecord;
     seed_ = seed;
     frame_ = 0;
     active_ = true;
 }
 
 void ReplaySystem::InitializeReplay(const std::string& dir) {
-    mode_ = Mode::Replay;
+    mode_ = Mode::kReplay;
     records_.clear();
     replayIndex_ = 0;
     active_ = true;
@@ -139,7 +139,7 @@ void ReplaySystem::InitializeReplay(const std::string& dir) {
 }
 
 void ReplaySystem::RecordFrame(float dt, InputManager* input) {
-    if (!active_ || mode_ != Mode::Record || !input) {
+    if (!active_ || mode_ != Mode::kRecord || !input) {
         return;
     }
 
@@ -165,8 +165,8 @@ void ReplaySystem::RecordFrame(float dt, InputManager* input) {
     if (MouseInput* ms = input->GetMouse()) {
         int btn = 0;
         // ボタン i（Button の値）の押下を i ビット目に立てる
-        for (MouseInput::Button button : { MouseInput::Button::Left, MouseInput::Button::Right,
-                                           MouseInput::Button::Middle, MouseInput::Button::Button4 }) {
+        for (MouseInput::Button button : { MouseInput::Button::kLeft, MouseInput::Button::kRight,
+                                           MouseInput::Button::kMiddle, MouseInput::Button::kButton4 }) {
             if (ms->IsButtonPressed(button)) {
                 btn |= 1 << static_cast<int>(button);
             }
@@ -191,13 +191,13 @@ void ReplaySystem::RecordFrame(float dt, InputManager* input) {
     }
 
     SessionLogger::GetInstance()->Write(
-        SessionLogger::Category::Input, SessionLogger::Level::Trace, line);
+        SessionLogger::Category::kInput, SessionLogger::Level::kTrace, line);
 
     ++frame_;
 }
 
 bool ReplaySystem::AdvanceReplay(InputManager* input, float& outDt) {
-    if (mode_ != Mode::Replay || !input) {
+    if (mode_ != Mode::kReplay || !input) {
         return false;
     }
     if (replayIndex_ >= records_.size()) {

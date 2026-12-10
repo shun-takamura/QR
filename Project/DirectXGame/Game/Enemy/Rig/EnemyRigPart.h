@@ -59,13 +59,13 @@ public:
 	void OnImGui();
 
 private:
-	enum class Kind { Turret, Rusher, CreateBall, Count };
+	enum class Kind { kTurret, kRusher, kCreateBall, kCount };
 
 	/// <summary>敵 1 体分の部品</summary>
 	struct Rig {
 		ArcanaEngine::IImGuiEditable* owner = nullptr;
 		std::string prefab;                          // 付けた時のコアのプレハブ名（同じ番地に別の敵が出た時の見分け）
-		Kind kind = Kind::Turret;
+		Kind kind = Kind::kTurret;
 		ArcanaEngine::IImGuiEditable* pieceA = nullptr;            // Turret = 三脚 / Rusher = 頭骨 / CreateBall = 抱えた球
 		ArcanaEngine::IImGuiEditable* pieceB = nullptr;            // Rusher = 顎
 		// Turret の吸着先

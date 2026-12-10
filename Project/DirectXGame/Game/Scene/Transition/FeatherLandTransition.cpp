@@ -167,18 +167,18 @@ void FeatherLandTransition::SetFullyCovered() {
 // ===== 進み =====
 
 float FeatherLandTransition::RevealSeconds() const {
-	return (GetState() == TransitionState::FadeOut) ? GetPhaseTime() : 0.0f;
+	return (GetState() == TransitionState::kFadeOut) ? GetPhaseTime() : 0.0f;
 }
 
 float FeatherLandTransition::EyelidClosure() const {
-	if (GetState() != TransitionState::FadeIn) {
+	if (GetState() != TransitionState::kFadeIn) {
 		return 1.0f;
 	}
 	return Easing::SmoothStep01((GetPhaseTime() - settings_.eyelidStart) / (std::max)(settings_.eyelidDuration, kMinPhaseSeconds));
 }
 
 float FeatherLandTransition::RainAlpha() const {
-	if (GetState() != TransitionState::FadeIn) {
+	if (GetState() != TransitionState::kFadeIn) {
 		return 0.0f;
 	}
 	return 1.0f - Easing::SmoothStep01((GetPhaseTime() - settings_.rainFadeStart) / (std::max)(settings_.rainFadeTime, kMinPhaseSeconds));
@@ -287,7 +287,7 @@ void FeatherLandTransition::UpdateFeathers(float dt) {
 	}), falling_.end());
 
 	// 降らせ終わった後、画面に映っている雨が無くなるか、薄れて消え切ったら（大きい一枚だけになったら）残りも捨てる
-	const bool rainDone = GetPhaseTime() >= s.rainTime || GetState() != TransitionState::FadeIn;
+	const bool rainDone = GetPhaseTime() >= s.rainTime || GetState() != TransitionState::kFadeIn;
 	if ((rainDone && !anyOnScreen) || rainAlpha <= 0.0f) {
 		falling_.clear();
 	}
@@ -347,7 +347,7 @@ void FeatherLandTransition::UpdateHero(float dt) {
 
 		// 水面が近づいたら水平に寝ていく（開く側だけ）
 		float settle = 0.0f;
-		if (GetState() == TransitionState::FadeOut) {
+		if (GetState() == TransitionState::kFadeOut) {
 			settle = Easing::SmoothStep01(1.0f - (hero_.position.y - waterY_) / (std::max)(s.settleHeight, kMinSettleHeight));
 		}
 		hero_.look.rotation = {
@@ -358,7 +358,7 @@ void FeatherLandTransition::UpdateHero(float dt) {
 		hero_.look.bend = s.heroBend + s.flutter * std::sin(hero_.flutterPhase) * (1.0f - settle);
 
 		// 着地：波紋を入れ、波の範囲の中心をここに置く
-		if (GetState() == TransitionState::FadeOut && hero_.position.y <= waterY_ + kFloatHeight) {
+		if (GetState() == TransitionState::kFadeOut && hero_.position.y <= waterY_ + kFloatHeight) {
 			hero_.landed = true;
 			hero_.landedTime = RevealSeconds();
 			hero_.position.y = waterY_ + kFloatHeight;
@@ -417,7 +417,7 @@ void FeatherLandTransition::UpdateCamera(float dt) {
 
 	// 追う位置：大きい一枚の高さ（と左右の振れの一部）へなめらかに追いつく。奥行きは原点のまま
 	if (hero_.active && !hero_.landed) {
-		const float follow = (GetState() == TransitionState::FadeIn)
+		const float follow = (GetState() == TransitionState::kFadeIn)
 			? Easing::SmoothStep01((GetPhaseTime() - s.followStartTime) / kFollowBlendSeconds) : 1.0f;
 		const Vector3 target = { hero_.position.x * s.followSide * follow, hero_.position.y * follow, 0.0f };
 		const float k = 1.0f - std::exp(-s.followStiffness * dt);
@@ -426,7 +426,7 @@ void FeatherLandTransition::UpdateCamera(float dt) {
 
 	Vector3 eye = followEye_;
 	float pitch = 0.0f;
-	if (GetState() == TransitionState::FadeOut) {
+	if (GetState() == TransitionState::kFadeOut) {
 		// 開く側：着地点（まだ落ちている間は、大きい一枚の真下の水面）を斜めに見下ろす位置へ寄せる
 		const Vector3 lookAt = hero_.landed ? landingPoint_ : Vector3{ hero_.position.x, waterY_, hero_.position.z };
 		const Vector3 viewEye = {
@@ -451,7 +451,7 @@ void FeatherLandTransition::UpdateVisual() {
 	const float dt = GetStepDeltaTime();
 	time_ += dt;
 
-	if (GetState() == TransitionState::FadeIn) {
+	if (GetState() == TransitionState::kFadeIn) {
 		if (GetPhaseTime() < settings_.rainTime) {
 			spawnAccumulator_ += settings_.spawnRate * dt;
 			while (spawnAccumulator_ >= 1.0f) {
@@ -464,7 +464,7 @@ void FeatherLandTransition::UpdateVisual() {
 		}
 	}
 	// 開く側の始まりで水面の高さを決める（大きい一枚の waterDrop 下）
-	if (GetState() == TransitionState::FadeOut && !waterPlaced_) {
+	if (GetState() == TransitionState::kFadeOut && !waterPlaced_) {
 		waterY_ = hero_.position.y - settings_.waterDrop;
 		waterPlaced_ = true;
 	}
@@ -624,7 +624,7 @@ void FeatherLandTransition::OnImGui() {
 	renderer_.OnImGui();
 	// シーンを切り替えずに流す（浮かび上がるのは今のシーン）
 	if (ImGui::Button("Preview (no scene change)")) {
-		TransitionManager::GetInstance()->StartTransition(TransitionType::FeatherLand, "", "", nullptr);
+		TransitionManager::GetInstance()->StartTransition(TransitionType::kFeatherLand, "", "", nullptr);
 	}
 #endif
 }

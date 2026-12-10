@@ -18,7 +18,7 @@
 /// このクラス自体（タイミング・生成/追従/破棄のロジック）は変更不要。
 /// </summary>
 class BossAttackMelee : public BossActionState {
-	enum class Phase { Telegraph, Active, Recover, Done };
+	enum class Phase { kTelegraph, kActive, kRecover, kDone };
 
 public:
 	/// <summary>近接攻撃を作る</summary>
@@ -30,20 +30,20 @@ public:
 	/// <summary>予兆から始め、薙ぐ腕を選ぶ（両方あれば交互）。手足があるのに腕が両方無ければ何もせず終わる</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void OnEnter(BossStateContext& ctx) override {
-		phase_ = Phase::Telegraph;
+		phase_ = Phase::kTelegraph;
 		timer_ = 0.0f;
 		ctx.billboardToPlayer = true;
 		if (ctx.rig) {
 			// 残っている腕で薙ぐ（両方あれば交互）。腕が無ければ何もしない
 			static bool sUseRight = true;
 			sUseRight = !sUseRight;
-			const BossRig::Side first = sUseRight ? BossRig::Side::Right : BossRig::Side::Left;
-			const BossRig::Side second = sUseRight ? BossRig::Side::Left : BossRig::Side::Right;
+			const BossRig::Side first = sUseRight ? BossRig::Side::kRight : BossRig::Side::kLeft;
+			const BossRig::Side second = sUseRight ? BossRig::Side::kLeft : BossRig::Side::kRight;
 			if (ctx.rig->IsArmAlive(first)) {
 				side_ = first;
 			} else if (ctx.rig->IsArmAlive(second)) {
 				side_ = second;
-			} else { phase_ = Phase::Done; return; }
+			} else { phase_ = Phase::kDone; return; }
 			useArm_ = true;
 			params_.activeDuration = (std::max)(params_.activeDuration, kArmSweepTime);
 		}
@@ -56,7 +56,7 @@ public:
 		ctx.billboardToPlayer = true;
 		timer_ += dt;
 
-		if (phase_ == Phase::Telegraph) {
+		if (phase_ == Phase::kTelegraph) {
 			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, telegraphTime_);
 			// 予兆（判定なし）：腕を外へ振りかぶる
 			if (useArm_ && ctx.rig) {
@@ -68,10 +68,10 @@ public:
 				const float pick = ArcanaEngine::RandomGenerator::GetInstance()->NextVisualFloat(0.0f, static_cast<float>(kSwingSounds.size()));
 				const size_t index = (std::min)(static_cast<size_t>(pick), kSwingSounds.size() - 1);
 				ArcanaEngine::SoundManager::GetInstance()->Play2DSound(kSwingSounds[index]);
-				phase_ = Phase::Active;
+				phase_ = Phase::kActive;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Active) {
+		} else if (phase_ == Phase::kActive) {
 			// 外から内へ低く薙ぐ。判定は拳に付いていく
 			if (useArm_ && ctx.rig) {
 				const float t = (params_.activeDuration > kMinDuration) ? (std::min)(timer_ / params_.activeDuration, 1.0f) : 1.0f;
@@ -80,15 +80,15 @@ public:
 			UpdateHitVolume(ctx);
 			if (timer_ >= params_.activeDuration) {
 				DestroyHitVolume(ctx);
-				phase_ = Phase::Recover;
+				phase_ = Phase::kRecover;
 				timer_ = 0.0f;
 			}
-		} else if (phase_ == Phase::Recover) {
+		} else if (phase_ == Phase::kRecover) {
 			if (useArm_ && ctx.rig && timer_ < params_.recoverTime * kRecoverHoldRate) {
 				ctx.rig->SetArmTarget(side_, kSweepRaise, kSweepEndSwing, kRecoverSmoothTime);
 			}
 			if (timer_ >= params_.recoverTime) {
-				phase_ = Phase::Done;
+				phase_ = Phase::kDone;
 			}
 		}
 	}
@@ -101,7 +101,7 @@ public:
 
 	/// <summary>近接攻撃が終わったか</summary>
 	/// <returns>硬直まで終わったら true</returns>
-	bool IsFinished() const override { return phase_ == Phase::Done; }
+	bool IsFinished() const override { return phase_ == Phase::kDone; }
 
 private:
 	/// <summary>"BossMeleeHit" の判定を拳（無ければ胴の前）に出し、自機の方へ向ける</summary>
@@ -169,7 +169,7 @@ private:
 		return { 0.0f, std::atan2(fwd.x, fwd.z), 0.0f };
 	}
 
-	Phase phase_          = Phase::Telegraph;
+	Phase phase_          = Phase::kTelegraph;
 	float timer_          = 0.0f;
 	float telegraphTime_  = 0.6f;
 	BossMeleeParams params_; // 調整値（BossAttack.json の actions.Melee）
@@ -196,6 +196,6 @@ private:
 	static constexpr float kMinDuration = 1e-4f;
 	// これより短い水平距離では向きを決めない（+Z のまま）[m]
 	static constexpr float kNearZeroLength = 1e-4f;
-	BossRig::Side side_ = BossRig::Side::Right;
+	BossRig::Side side_ = BossRig::Side::kRight;
 	bool useArm_ = false;
 };

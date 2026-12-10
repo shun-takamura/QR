@@ -37,9 +37,9 @@ public:
 	void SetGameSession(GameSession* gameSession) { gameSession_ = gameSession; }
 
 	enum class Result {
-		None,
-		Confirmed,   // 賭けた（EtherState::PlaceBet 済み）。演出が終わってから返す
-		Canceled,    // 戻る（賭けない）
+		kNone,
+		kConfirmed,   // 賭けた（EtherState::PlaceBet 済み）。演出が終わってから返す
+		kCanceled,    // 戻る（賭けない）
 	};
 
 	HubEtherBet();
@@ -93,9 +93,9 @@ private:
 	static constexpr float kValuePerTenth = 0.1f;
 
 	enum class Step {
-		Adjust,
-		Confirming,
-		Finished,
+		kAdjust,
+		kConfirming,
+		kFinished,
 	};
 
 	/// <summary>値を 0.1 単位で動かし（払える範囲に収める）、上げるなら支柱の光を昇らせ・下げるなら下ろす</summary>
@@ -149,7 +149,7 @@ private:
 	ArcanaEngine::DirectXCore* dxCore_ = nullptr;
 	std::unique_ptr<EtherVesselRoom> room_;
 
-	Step step_ = Step::Adjust;
+	Step step_ = Step::kAdjust;
 	int valueTenths_ = 50;          // 純度 ×10（10〜90）
 	float shownValue_ = 5.0f;       // 針・光・液面が追う値（なめらかに寄せる）
 	float uiAlpha_ = 0.0f;

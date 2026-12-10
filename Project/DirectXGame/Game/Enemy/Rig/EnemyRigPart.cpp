@@ -154,15 +154,15 @@ bool EnemyRigPart::KindOf(const std::string& prefab, Kind& out) const {
 		return false;
 	}
 	if (prefab == turretPrefab_) {
-		out = Kind::Turret;
+		out = Kind::kTurret;
 		return true;
 	}
 	if (prefab == rusherPrefab_) {
-		out = Kind::Rusher;
+		out = Kind::kRusher;
 		return true;
 	}
 	if (prefab == createBallPrefab_) {
-		out = Kind::CreateBall;
+		out = Kind::kCreateBall;
 		return true;
 	}
 	return false;
@@ -224,7 +224,7 @@ void EnemyRigPart::Attach(IImGuiEditable* owner, Kind kind, const std::string& p
 	};
 
 	switch (kind) {
-	case Kind::Turret: {
+	case Kind::kTurret: {
 		rig.pieceA = spawn(turret_.bodyPrefab);
 		// 近くの地形・置物の面へ吸着する。見つからなければコアの真下に地面があるものとして置く
 		Vector3 point{}, normal{};
@@ -244,11 +244,11 @@ void EnemyRigPart::Attach(IImGuiEditable* owner, Kind kind, const std::string& p
 		*t = Add(rig.mountPoint, Scale(rig.mountNormal, turret_.coreHeight));
 		break;
 	}
-	case Kind::Rusher:
+	case Kind::kRusher:
 		rig.pieceA = spawn(rusher_.skullPrefab);
 		rig.pieceB = spawn(rusher_.jawPrefab);
 		break;
-	case Kind::CreateBall:
+	case Kind::kCreateBall:
 		rig.pieceA = spawn(createBall_.ballPrefab);
 		Gameplay::Of(owner).GetRigState().heldBall = kHeldFull;
 		break;
@@ -281,7 +281,7 @@ void EnemyRigPart::Pose(Rig& rig, float dt) {
 	EnemyRigState& state = Gameplay::Of(owner).GetRigState();
 
 	switch (rig.kind) {
-	case Kind::Turret: {
+	case Kind::kTurret: {
 		// 三脚は面に付いたまま（モデルの原点は底面の中心、+Y が面の外）
 		const Basis mount = MakeBasis(rig.mountForward, rig.mountNormal);
 		Basis body;
@@ -291,7 +291,7 @@ void EnemyRigPart::Pose(Rig& rig, float dt) {
 		ApplyPose(rig.pieceA, rig.mountPoint, body, turret_.bodyScale);
 		break;
 	}
-	case Kind::Rusher: {
+	case Kind::kRusher: {
 		state.open += (state.openTarget - state.open) * ExpBlend(dt, rusher_.openSmoothTime);
 		state.armored = state.open < rusher_.armoredBelow;
 		const Basis core = BasisOf(owner);
@@ -309,7 +309,7 @@ void EnemyRigPart::Pose(Rig& rig, float dt) {
 		}
 		break;
 	}
-	case Kind::CreateBall: {
+	case Kind::kCreateBall: {
 		// 投げた球が残っている間は抱え直さない（球が消えてから作り始める）
 		if (!state.ballOut) {
 			const float regrow = createBall_.regrowTime > kMinSmoothTime ? dt / createBall_.regrowTime : kHeldFull;
@@ -342,7 +342,7 @@ bool EnemyRigPart::IsRigEntity(const IImGuiEditable* e) const {
 
 bool EnemyRigPart::GetHeldBallPose(IImGuiEditable* owner, Vector3& outPos, float& outScale) const {
 	for (const Rig& rig : rigs_) {
-		if (rig.owner != owner || rig.kind != Kind::CreateBall) {
+		if (rig.owner != owner || rig.kind != Kind::kCreateBall) {
 			continue;
 		}
 		const Vector3* op = owner->GetEditableTranslate();
@@ -480,7 +480,7 @@ void EnemyRigPart::OnImGui() {
 		// 口の開き方を止まった敵で見るためのボタン
 		if (ImGui::Button("Open All")) {
 			for (Rig& r : rigs_) {
-				if (r.kind == Kind::Rusher) {
+				if (r.kind == Kind::kRusher) {
 					// ポーズ中でもすぐ見えるよう、開き具合もそのまま合わせる
 					EnemyRigState& st = Gameplay::Of(r.owner).GetRigState();
 					st.openTarget = 1.0f;
@@ -491,7 +491,7 @@ void EnemyRigPart::OnImGui() {
 		ImGui::SameLine();
 		if (ImGui::Button("Close All")) {
 			for (Rig& r : rigs_) {
-				if (r.kind == Kind::Rusher) {
+				if (r.kind == Kind::kRusher) {
 					EnemyRigState& st = Gameplay::Of(r.owner).GetRigState();
 					st.openTarget = 0.0f;
 					st.open = 0.0f;

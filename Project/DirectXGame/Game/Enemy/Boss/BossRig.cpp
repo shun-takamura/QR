@@ -90,7 +90,7 @@ namespace {
 	/// <summary>左右の符号</summary>
 	/// <param name="side">左右</param>
 	/// <returns>右なら +1、左なら −1</returns>
-	float SideSign(BossRig::Side side) { return side == BossRig::Side::Right ? 1.0f : -1.0f; }
+	float SideSign(BossRig::Side side) { return side == BossRig::Side::kRight ? 1.0f : -1.0f; }
 
 }
 
@@ -761,7 +761,7 @@ void BossRig::SpawnDebris(const std::string& prefab, const PiecePose& pose, cons
 	}
 	// 部位と同じプレハブを見た目だけにする（弾・近接に当たらない、体力で消えない）
 	GameplayComponents& g = Gameplay::Of(e);
-	g.SetTag(EntityTag::None);
+	g.SetTag(EntityTag::kNone);
 	g.GetCollider().enabled = false;
 	g.ClearColliderPose();
 	g.GetHP().enabled = false;

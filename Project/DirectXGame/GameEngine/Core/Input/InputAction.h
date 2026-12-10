@@ -209,8 +209,8 @@ private:
 	bool prevRTPressed_ = false;
 
 	// 最後に使った機器
-	InputDeviceKind lastDevice_ = InputDeviceKind::Gamepad; // 初期値はパッド（コンシューマー向けの方針）
-	InputDeviceKind prevReportedDevice_ = InputDeviceKind::Gamepad; // 前フレームに GetLastDevice が返した値
+	InputDeviceKind lastDevice_ = InputDeviceKind::kGamepad; // 初期値はパッド（コンシューマー向けの方針）
+	InputDeviceKind prevReportedDevice_ = InputDeviceKind::kGamepad; // 前フレームに GetLastDevice が返した値
 	bool lastDeviceChanged_ = false;
 	long mouseMoveAccum_ = 0;          // 動き続けている間のマウスの移動量の合計（止まったら 0 に戻す）
 	float prevLeftStickX_ = 0.0f;      // 前フレームの左スティック（デッドゾーン補正済み）

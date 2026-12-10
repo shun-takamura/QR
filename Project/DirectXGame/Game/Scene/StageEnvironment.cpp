@@ -538,14 +538,14 @@ void StageEnvironment::DrawSectionList(bool& changed, const std::function<void(f
 
 void StageEnvironment::DrawSectionTiming(StageSection& s, bool& changed) {
 	// 入力中に毎フレーム詰め直すと編集が打ち消されるので、選択が変わった時だけ同期する。
-	static char nameBuf[64] = {};
-	static int  nameBufFor = -2;
-	if (nameBufFor != selected_) {
-		std::snprintf(nameBuf, sizeof(nameBuf), "%s", s.name.c_str());
-		nameBufFor = selected_;
+	static char sNameBuf[64] = {};
+	static int  sNameBufFor = -2;
+	if (sNameBufFor != selected_) {
+		std::snprintf(sNameBuf, sizeof(sNameBuf), "%s", s.name.c_str());
+		sNameBufFor = selected_;
 	}
-	if (ImGui::InputText("Name", nameBuf, sizeof(nameBuf))) {
-		s.name = nameBuf;
+	if (ImGui::InputText("Name", sNameBuf, sizeof(sNameBuf))) {
+		s.name = sNameBuf;
 	}
 	if (ImGui::IsItemDeactivatedAfterEdit()) {
 		changed = true;

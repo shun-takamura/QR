@@ -8,8 +8,8 @@ namespace ArcanaEngine {
 
 // 色の決定モード
 enum class ColorMode {
-    Fixed,   // baseColorを使う
-    Random   // RGB各チャンネルをランダムに決定
+    kFixed,   // baseColorを使う
+    kRandom   // RGB各チャンネルをランダムに決定
 };
 
 // パーティクル発生パラメータ
@@ -34,7 +34,7 @@ struct EmitParam {
     Vector3 velocityRandomMax = { 0.0f, 0.0f, 0.0f };
 
     // --- 色 ---
-    ColorMode colorMode = ColorMode::Fixed;
+    ColorMode colorMode = ColorMode::kFixed;
     Vector4 baseColor = { 1.0f, 1.0f, 1.0f, 1.0f };
 
     // --- 寿命 ---
@@ -42,7 +42,7 @@ struct EmitParam {
     float lifeTimeRandomRange = 0.0f; // ±のゆらぎ
 
     // --- ビルボード設定 ---
-    BillboardMode billboardMode = BillboardMode::Full;
+    BillboardMode billboardMode = BillboardMode::kFull;
 };
 
 } // namespace ArcanaEngine
