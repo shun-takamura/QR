@@ -138,7 +138,7 @@ void MonochromeEffect::InitializeDepth(
 	psoDesc.pRootSignature = outlineRootSignature;
 	psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
 
-	HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
+	[[maybe_unused]] HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
 		&psoDesc, IID_PPV_ARGS(&pipelineState_));
 	assert(SUCCEEDED(hr));
 

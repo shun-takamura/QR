@@ -179,7 +179,7 @@ void ImGuiManager::AddCallbackWindow(const std::string& name, std::function<void
 }
 
 
-void ImGuiManager::Initialize(HWND hwnd, DirectXCore* dxCore, SRVManager* srvManager) {
+void ImGuiManager::Initialize([[maybe_unused]] HWND hwnd, [[maybe_unused]] DirectXCore* dxCore, [[maybe_unused]] SRVManager* srvManager) {
 #ifdef _DEBUG
 
     dxCore_ = dxCore;
@@ -618,7 +618,7 @@ void ImGuiManager::EndFrame() {
 #endif // _DEBUG
 }
 
-void ImGuiManager::Register(IImGuiEditable* editable) {
+void ImGuiManager::Register([[maybe_unused]] IImGuiEditable* editable) {
 #ifdef _DEBUG
 
     if (!editable) {
@@ -633,7 +633,7 @@ void ImGuiManager::Register(IImGuiEditable* editable) {
 #endif // !_DEBUG
 }
 
-void ImGuiManager::Unregister(IImGuiEditable* editable) {
+void ImGuiManager::Unregister([[maybe_unused]] IImGuiEditable* editable) {
 #ifdef _DEBUG
 
     if (!editable) {
@@ -697,7 +697,7 @@ void ImGuiManager::DrawMenuBar() {
 #endif // DEBUG
 }
 
-void ImGuiManager::SetViewportRenderTexture(RenderTexture* renderTexture) {
+void ImGuiManager::SetViewportRenderTexture([[maybe_unused]] RenderTexture* renderTexture) {
 #ifdef _DEBUG
     if (viewportWindow_) {
         viewportWindow_->SetRenderTexture(renderTexture);

@@ -79,7 +79,7 @@ void ScreenWaterSurface::CreateCopyTexture(uint32_t width, uint32_t height) {
 	D3D12_HEAP_PROPERTIES heap{};
 	heap.Type = D3D12_HEAP_TYPE_DEFAULT;
 
-	HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+	[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
 		D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, nullptr, IID_PPV_ARGS(&sceneCopy_));
 	assert(SUCCEEDED(hr));
 	sceneCopy_->SetName(L"ScreenWaterSurface_SceneCopy");
@@ -257,7 +257,7 @@ Microsoft::WRL::ComPtr<ID3D12PipelineState> ScreenWaterSurface::CreatePipelineSt
 	desc.SampleDesc.Count = 1;
 
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState;
-	HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState));
+	[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState));
 	assert(SUCCEEDED(hr));
 	return pipelineState;
 }

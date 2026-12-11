@@ -6,13 +6,15 @@
     インクルードパスは $(SolutionDir) 基準（= Project\）なので vcxproj の置き場所に依存しない。
     静的lib + exe を同じ RuntimeLibrary で揃えるためにも、ここで一元管理する。
 
+    警告レベル（WarningLevel）と「警告をエラーとして扱う」（TreatWarningAsError）はここに書かず、
+    各 vcxproj の構成ごとの ItemDefinitionGroup に書く（プロジェクトの設定から見えるように）。
+
     ここに列挙してよいのは「エンジンと外部ライブラリ」のパスだけ。
     DirectXGame\Game\** はゲーム専用なので CG2_0_1.vcxproj 側に置く。
     ArcanaEngine がゲームのヘッダを引けない状態を保つことが、エンジン単体切り出しの前提。
   -->
   <ItemDefinitionGroup>
     <ClCompile>
-      <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
@@ -37,7 +39,6 @@
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <TreatWarningAsError>true</TreatWarningAsError>
     </ClCompile>
   </ItemDefinitionGroup>
 
@@ -47,7 +48,6 @@
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
-      <TreatWarningAsError>true</TreatWarningAsError>
       <Optimization>Disabled</Optimization>
       <WholeProgramOptimization>false</WholeProgramOptimization>
     </ClCompile>

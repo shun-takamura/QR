@@ -229,9 +229,9 @@ void TextureManager::CreateDynamicTexture(const std::string& name, uint32_t widt
 
     if (FAILED(hr))
     {
-        char buf[kLogBufferSize];
-        sprintf_s(buf, "TextureManager: CreateCommittedResource failed (0x%08X)\n", hr);
-        OutputDebugStringA(buf);
+        char errorLog[kLogBufferSize];
+        sprintf_s(errorLog, "TextureManager: CreateCommittedResource failed (0x%08X)\n", hr);
+        OutputDebugStringA(errorLog);
         textureDatas.erase(name);
         return;
     }
@@ -266,9 +266,9 @@ void TextureManager::CreateDynamicTexture(const std::string& name, uint32_t widt
 
     if (FAILED(hr))
     {
-        char buf[kLogBufferSize];
-        sprintf_s(buf, "TextureManager: CreateCommittedResource for upload failed (0x%08X)\n", hr);
-        OutputDebugStringA(buf);
+        char errorLog[kLogBufferSize];
+        sprintf_s(errorLog, "TextureManager: CreateCommittedResource for upload failed (0x%08X)\n", hr);
+        OutputDebugStringA(errorLog);
         textureDatas.erase(name);
         return;
     }
@@ -663,7 +663,7 @@ void TextureManager::CreateDirectStorageTexture(TextureData& data, const std::st
     D3D12_HEAP_PROPERTIES heap{};
     heap.Type = D3D12_HEAP_TYPE_DEFAULT;
 
-    HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(
+    [[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(
         &heap, D3D12_HEAP_FLAG_NONE, &desc,
         D3D12_RESOURCE_STATE_COMMON,
         nullptr, IID_PPV_ARGS(&data.resource));

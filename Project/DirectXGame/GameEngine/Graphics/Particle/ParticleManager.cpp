@@ -582,7 +582,7 @@ void ParticleManager::CreateGraphicsPipelineState(BlendMode blendMode)
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID;
 
     // BlendState
-    static_assert(ParticleManager::kBlendModeScreen == BlendModeDesc::kScreen && ParticleManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    static_assert(static_cast<int>(ParticleManager::kBlendModeScreen) == static_cast<int>(BlendModeDesc::kScreen) && static_cast<int>(ParticleManager::kBlendModeMultiply) == static_cast<int>(BlendModeDesc::kMultiply), "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode);
 
     // DepthStencil（パーティクルは深度書き込みしない）
@@ -607,7 +607,7 @@ void ParticleManager::CreateGraphicsPipelineState(BlendMode blendMode)
     desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     desc.SampleDesc.Count = 1;
 
-    HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(
+    [[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(
         &desc, IID_PPV_ARGS(&pipelineStates_[blendMode]));
     assert(SUCCEEDED(hr));
 }

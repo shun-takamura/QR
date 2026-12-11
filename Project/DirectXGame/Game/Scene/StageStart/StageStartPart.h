@@ -118,8 +118,7 @@ public:
 	/// <summary>進行とカメラの構え（位置・向き）を決める。この後にシーンがカメラの行列を作り（揺れも足す）、LateUpdate を呼ぶ</summary>
 	/// <param name="input">入力</param>
 	/// <param name="deltaTime">経過 [秒]</param>
-	/// <param name="screenSize">画面の大きさ [px]</param>
-	void Update(ArcanaEngine::InputManager* input, float deltaTime, ArcanaEngine::Vector2 screenSize);
+	void Update(ArcanaEngine::InputManager* input, float deltaTime);
 	/// <summary>
 	/// カメラの行列ができた後に、施設・コクピット・機体・ケーブル・表示板の行列を作る。
 	/// Object3DInstance::Update はその時のカメラで WVP を作るので、先に作ると 1 フレーム前のカメラになり、

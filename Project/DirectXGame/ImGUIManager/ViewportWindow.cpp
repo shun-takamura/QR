@@ -144,18 +144,18 @@ void ViewportWindow::OnDraw() {
         }
 
         // 静的モデル（.obj） → Y=0 にスナップ配置
-        if (const ImGuiPayload* payload =
+        if (const ImGuiPayload* modelPayload =
             ImGui::AcceptDragDropPayload(MODEL_DROP_PAYLOAD_TYPE)) {
-            const ModelDropPayload* p = static_cast<const ModelDropPayload*>(payload->Data);
+            const ModelDropPayload* p = static_cast<const ModelDropPayload*>(modelPayload->Data);
             if (scene) {
                 scene->AddDynamicObject(p->dirPath, p->filename,
                     hasWorldPos ? worldPos : Vector3{});
             }
         }
         // スプライト（.png） — 2D なのでスクリーン座標（クライアント座標）で配置
-        else if (const ImGuiPayload* payload =
+        else if (const ImGuiPayload* spritePayload =
             ImGui::AcceptDragDropPayload(SPRITE_DROP_PAYLOAD_TYPE)) {
-            const SpriteDropPayload* p = static_cast<const SpriteDropPayload*>(payload->Data);
+            const SpriteDropPayload* p = static_cast<const SpriteDropPayload*>(spritePayload->Data);
             if (scene && imageScreenSize_.x > 0 && imageScreenSize_.y > 0) {
                 ImVec2 mouse = ImGui::GetMousePos();
                 float relX = (mouse.x - imageScreenPos_.x) / imageScreenSize_.x;
@@ -166,18 +166,18 @@ void ViewportWindow::OnDraw() {
             }
         }
         // アニメーションモデル → Y=0 にスナップ配置
-        else if (const ImGuiPayload* payload =
+        else if (const ImGuiPayload* animatedPayload =
             ImGui::AcceptDragDropPayload(ANIMATED_DROP_PAYLOAD_TYPE)) {
-            const AnimatedDropPayload* p = static_cast<const AnimatedDropPayload*>(payload->Data);
+            const AnimatedDropPayload* p = static_cast<const AnimatedDropPayload*>(animatedPayload->Data);
             if (scene) {
                 scene->AddDynamicAnimated(p->dirPath, p->filename,
                     hasWorldPos ? worldPos : Vector3{});
             }
         }
         // プリミティブ → Y=0 にスナップ配置
-        else if (const ImGuiPayload* payload =
+        else if (const ImGuiPayload* primitivePayload =
             ImGui::AcceptDragDropPayload(PRIMITIVE_DROP_PAYLOAD_TYPE)) {
-            const PrimitiveDropPayload* p = static_cast<const PrimitiveDropPayload*>(payload->Data);
+            const PrimitiveDropPayload* p = static_cast<const PrimitiveDropPayload*>(primitivePayload->Data);
             PrimitiveInstance::PrimitiveType primitiveType{};
             if (scene && PrimitiveInstance::PrimitiveTypeFromInt(p->primitiveType, primitiveType)) {
                 scene->AddDynamicPrimitive(primitiveType, hasWorldPos ? worldPos : Vector3{});
@@ -185,9 +185,9 @@ void ViewportWindow::OnDraw() {
         }
         // プリファブ → まずシーンのフック（Wave Editor 等）に委譲。
         // 消費されなければ従来通り Y=0 にスナップ配置。
-        else if (const ImGuiPayload* payload =
+        else if (const ImGuiPayload* prefabPayload =
             ImGui::AcceptDragDropPayload(PREFAB_DROP_PAYLOAD_TYPE)) {
-            const PrefabDropPayload* p = static_cast<const PrefabDropPayload*>(payload->Data);
+            const PrefabDropPayload* p = static_cast<const PrefabDropPayload*>(prefabPayload->Data);
             if (scene) {
                 float relX = 0.5f, relY = 0.5f;
                 if (imageScreenSize_.x > 0 && imageScreenSize_.y > 0) {

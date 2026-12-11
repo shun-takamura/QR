@@ -723,7 +723,7 @@ bool StageStartPart::ArePanelsHidden() const {
 	return (state_ == State::kLaunch && stateTime_ >= launchPanelHideDelay_) || state_ == State::kWhiteOut || state_ == State::kCloudTop;
 }
 
-void StageStartPart::Update(InputManager* input, float deltaTime, Vector2 screenSize) {
+void StageStartPart::Update(InputManager* input, float deltaTime) {
 	if (!active_) {
 		return;
 	}

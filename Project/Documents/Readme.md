@@ -1,6 +1,8 @@
-[![DebugBuild](https://github.com/shun-takamura/CG2/actions/workflows/DebugBuild.yml/badge.svg)](https://github.com/shun-takamura/CG2/actions/workflows/DebugBuild.yml)
-[![DevelopmentBuild](https://github.com/shun-takamura/CG2/actions/workflows/DevelopmentBuild.yml/badge.svg)](https://github.com/shun-takamura/CG2/actions/workflows/DevelopmentBuild.yml)
-[![ReleaseBuild](https://github.com/shun-takamura/CG2/actions/workflows/ReleaseBuild.yml/badge.svg)](https://github.com/shun-takamura/CG2/actions/workflows/ReleaseBuild.yml)
+[![DebugBuild](https://github.com/shun-takamura/QR/actions/workflows/DebugBuild.yml/badge.svg)](https://github.com/shun-takamura/QR/actions/workflows/DebugBuild.yml)
+[![DevelopmentBuild](https://github.com/shun-takamura/QR/actions/workflows/DevelopmentBuild.yml/badge.svg)](https://github.com/shun-takamura/QR/actions/workflows/DevelopmentBuild.yml)
+[![ReleaseBuild](https://github.com/shun-takamura/QR/actions/workflows/ReleaseBuild.yml/badge.svg)](https://github.com/shun-takamura/QR/actions/workflows/ReleaseBuild.yml)
+
+警告ゼロ（/W4・警告をエラー扱い）で成功した Run：https://github.com/shun-takamura/QR/actions/runs/48779749510
 
 ## クレジット
 

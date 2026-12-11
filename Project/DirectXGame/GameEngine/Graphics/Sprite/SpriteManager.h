@@ -147,10 +147,9 @@ private:
    void CreateRootSignature();  
    /// <summary>
    /// Sprite.VS/PS の PSO を作って pipelineState_ に入れる（入力は POSITION・TEXCOORD、カリングなし、深度書き込みあり LESS_EQUAL、
-   /// RTV は sRGB、DSV は D24S8）。ブレンドは引数ではなく今の blendMode_ で決まる
+   /// RTV は sRGB、DSV は D24S8）。ブレンドは今の blendMode_ で決まる
    /// </summary>
-   /// <param name="mode">未使用（ブレンドは blendMode_ を見る）</param>
-   void CreateGraphicsPipelineState(BlendMode mode);
+   void CreateGraphicsPipelineState();
    
    /// <summary>
    /// テクスチャを WIC で sRGB として読み込み、ミップマップを作る関数

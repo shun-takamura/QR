@@ -36,7 +36,7 @@ void DissolveEffect::InitializeMasked(
 	psoDesc.pRootSignature = maskedRootSignature;
 	psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
 
-	HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
+	[[maybe_unused]] HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
 		&psoDesc, IID_PPV_ARGS(&pipelineState_));
 	assert(SUCCEEDED(hr));
 

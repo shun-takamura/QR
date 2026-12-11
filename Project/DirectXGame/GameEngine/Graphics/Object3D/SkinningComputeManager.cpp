@@ -116,7 +116,7 @@ void SkinningComputeManager::CreateComputePipelineState()
     desc.CS = { cs->GetBufferPointer(), cs->GetBufferSize() };
     desc.pRootSignature = rootSignature_.Get();
 
-    HRESULT hr = dxCore_->GetDevice()->CreateComputePipelineState(
+    [[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateComputePipelineState(
         &desc,
         IID_PPV_ARGS(&pipelineState_)
     );

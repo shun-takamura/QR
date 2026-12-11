@@ -582,10 +582,6 @@ void DemoScene::Update() {
 			// Aボタンを押した瞬間
 		}
 
-		const auto& leftStick = controller->GetLeftStick();
-		float moveX = leftStick.x * leftStick.magnitude;
-		float moveY = leftStick.y * leftStick.magnitude;
-
 		if (controller->IsButtonTriggered(XINPUT_GAMEPAD_Y)) {
 			controller->SetVibration(kVibrationStrength, kVibrationStrength);
 		}
@@ -840,12 +836,12 @@ void DemoScene::Draw() {
 #ifdef USE_IMGUI
 	// Skeletonのデバッグ描画（全モデル描画完了後にまとめて行う）
 	if (sneakWalkInstance_) {
-		sneakWalkInstance_->DrawSkeletonDebug(GetDxCore());
+		sneakWalkInstance_->DrawSkeletonDebug();
 	}
 
 	// SceneEditorWindow からドロップで追加された動的アニメーションモデルも対象
 	for (auto& a : GetDynamicAnimated()) {
-		a->DrawSkeletonDebug(GetDxCore());
+		a->DrawSkeletonDebug();
 	}
 #endif
 

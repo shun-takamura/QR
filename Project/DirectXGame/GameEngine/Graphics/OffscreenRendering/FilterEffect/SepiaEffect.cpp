@@ -16,7 +16,7 @@ namespace {
     constexpr float kDefaultSepiaColorB = 0.402f;
 }
 
-void SepiaEffect::Initialize(DirectXCore* dxCore, ID3D12RootSignature* copyRootSignature, ID3D12RootSignature* effectRootSignature, const D3D12_GRAPHICS_PIPELINE_STATE_DESC& basePsoDesc)
+void SepiaEffect::Initialize(DirectXCore* dxCore, [[maybe_unused]] ID3D12RootSignature* copyRootSignature, ID3D12RootSignature* effectRootSignature, const D3D12_GRAPHICS_PIPELINE_STATE_DESC& basePsoDesc)
 {
     // シェーダーコンパイル
     IDxcBlob* psBlob = dxCore->LoadShaderBlob(
@@ -31,7 +31,7 @@ void SepiaEffect::Initialize(DirectXCore* dxCore, ID3D12RootSignature* copyRootS
     psoDesc.pRootSignature = effectRootSignature;
     psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
 
-    HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
+    [[maybe_unused]] HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
         &psoDesc, IID_PPV_ARGS(&pipelineState_));
     assert(SUCCEEDED(hr));
 

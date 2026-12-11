@@ -1371,7 +1371,7 @@ void GPUParticleManager::CreateDrawPipeline()
     psoDesc.SampleDesc.Count = 1;
 
     // ブレンドモード別に PSO を生成（グループ単位で切替）。アルファ系の式は CPU 版 ParticleManager と揃える。
-    static_assert(GPUParticleManager::kBlendModeScreen == BlendModeDesc::kScreen && GPUParticleManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    static_assert(static_cast<int>(GPUParticleManager::kBlendModeScreen) == static_cast<int>(BlendModeDesc::kScreen) && static_cast<int>(GPUParticleManager::kBlendModeMultiply) == static_cast<int>(BlendModeDesc::kMultiply), "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     for (int mode = 0; mode < kCountOfBlendMode; ++mode) {
         D3D12_BLEND_DESC blend = BlendModeDesc::Make(mode);
 

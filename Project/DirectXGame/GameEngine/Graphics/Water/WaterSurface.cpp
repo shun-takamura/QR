@@ -262,7 +262,7 @@ Microsoft::WRL::ComPtr<ID3D12PipelineState> WaterSurface::CreatePipelineState(bo
 	desc.SampleDesc.Count = 1;
 
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState;
-	HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState));
+	[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState));
 	assert(SUCCEEDED(hr));
 	return pipelineState;
 }

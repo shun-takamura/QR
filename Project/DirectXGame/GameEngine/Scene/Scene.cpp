@@ -674,7 +674,7 @@ void Scene::DrawDynamicAnimated() {
 void Scene::DrawDynamicAnimatedSkeletonDebug() {
 #ifdef USE_IMGUI
 	for (auto& a : dynamicAnimated_) {
-		a->DrawSkeletonDebug(dxCore_);
+		a->DrawSkeletonDebug();
 	}
 #endif
 }

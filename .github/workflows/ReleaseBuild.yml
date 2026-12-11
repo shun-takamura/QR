@@ -3,7 +3,7 @@ name: ReleaseBuild
 on:
   push:
     branches:
-      - main
+      - master
   workflow_dispatch:
 
 env:
@@ -11,17 +11,20 @@ env:
   SOLUTION_FILE_PATH: Project/CG2_0_1.sln
   # Visual Studio の構成(Debug / Release / Development)
   CONFIGURATION: Release
+  # ランナーの Python は標準出力が cp1252 になり、ビルド中のスクリプトが日本語を表示すると止まる。UTF-8 にそろえる
+  PYTHONUTF8: 1
 
 jobs:
   build:
-    runs-on: windows-2022
+    # VS 2026（v145 ツールセット）が入ったイメージ。windows-2022 には v145 が無い
+    runs-on: windows-2025
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Add MSBuild to PATH
-        uses: microsoft/setup-msbuild@v2
+        uses: microsoft/setup-msbuild@v3
         with:
           msbuild-architecture: x64
 

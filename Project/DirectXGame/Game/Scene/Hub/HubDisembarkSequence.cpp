@@ -233,7 +233,7 @@ void HubDisembarkSequence::SaveTuning(JsonValue& node) const {
 	track_.SaveTuning(node);
 }
 
-void HubDisembarkSequence::OnImGui(const HubCameraTrack::Key& home, float minLightScale) {
+void HubDisembarkSequence::OnImGui([[maybe_unused]] const HubCameraTrack::Key& home, [[maybe_unused]] float minLightScale) {
 #ifdef _DEBUG
 	ImGui::Text("Time: %.2f / %.2f s  %s", time_, endTime_, playing_ ? "(playing)" : "");
 	if (ImGui::Checkbox("Preview (scrub)", &previewing_) && previewing_) {

@@ -18,6 +18,7 @@
 6. [マジックナンバー撲滅](#6-マジックナンバー撲滅)
 7. [エンジンnamespace](#7-エンジンnamespace)
 8. [命名規則](#8-命名規則)
+9. [警告ゼロ](#9-警告ゼロ)
 
 ---
 
@@ -614,3 +615,66 @@
 - **マクロ**（上のとおり UPPER_SNAKE_CASE）と、`[[maybe_unused]]` のような属性。
 - **文字列**：JSON のキー・名前の表・ImGui のラベル（`"t"`・`"rotate"`・`"idleSeconds"` などは、メンバの名前を変えてもそのまま）。
 - **資料の後半「軽めのコーディングガイドライン」**（class に public なメンバ変数を作らない・構造体にメンバ関数を作らない・`int` ではなく `int32_t`）。命名ではないので、この章では扱わない。
+
+---
+
+## 9. 警告ゼロ
+
+### 決まり
+
+学校の資料「警告ゼロ」（警告レベル 3 以上・警告をエラーとして扱う・リビルドで 0 warning）に合わせ、このプロジェクトはもう一段きびしくする。
+
+- **警告レベルは /W4。** Debug・Development・Release の全構成で、「警告をエラーとして扱う」（`TreatWarningAsError`）とリンカ警告のエラー化（`TreatLinkerWarningAsErrors`、lib は `TreatLibWarningAsErrors`）を有効にする。
+- **設定は各 vcxproj の構成ごとの `ItemDefinitionGroup` に書く。** `CG2_0_1.vcxproj`・`ArcanaEngine.vcxproj`・`gdeflate_compress.vcxproj`。`Common.props` には書かない（プロジェクトの設定画面と vcxproj を開いた人から見えるように）。
+- **警告は抑えずにコードで直す。** 自作コードに `#pragma warning(disable)` や `DisableSpecificWarnings` は使わない。抑えてよいのは下の「抑えてよい場合」だけ。
+- **確かめるのは必ず「ソリューションのリビルド」で、Debug と Release の両方。** 差分ビルドは一度通ったファイルをコンパイルしないので、警告が残っていても出てこない。Release でしか出ない警告（`assert` が消えて使われなくなる変数、`#ifdef _DEBUG` の中でしか使わない引数）もある。
+
+### なぜ
+
+- 警告は「たぶんバグ」の知らせ。符号の違う比較・名前の隠蔽・届かないコードは、そのまま不具合のもとになる。
+- 警告が 1 件でも残っていると、新しく増えた警告が埋もれて気付けない。0 件を保てば、出た瞬間に分かる。
+- エラーとして扱えば、警告を残したままではビルドが通らないので、0 件が自然に保たれる。
+
+### やり方
+
+1. 警告を集める：Visual Studio でソリューションをリビルドし、出力ウィンドウを「名前を付けて出力を保存」する（中間フォルダの `.log` は書き換わらないことがある）。`warning C` / `warning LNK` / `warning MSB` を数える。
+2. 種類ごとに直す。
+
+| 警告 | 内容 | 直し方 |
+|---|---|---|
+| C4100 | 使っていない引数 | 仮想関数の既定の実装・`override`・インターフェースに合わせた引数は `[[maybe_unused]]` を付ける。それ以外は引数を消して呼び出し側も直す |
+| C4100（Release だけ） | `#ifdef _DEBUG` の中でしか使わない引数 | `[[maybe_unused]]` を付ける |
+| C4189 | 値を入れたのに使っていないローカル変数 | 変数を消す（読んでいる関数に副作用が無いことを確かめる） |
+| C4189（Release だけ） | `assert(SUCCEEDED(hr))` でしか見ない `hr` | `[[maybe_unused]] HRESULT hr = ...;` にする |
+| C4245・C4244 など | 型・符号の違う変換 | `static_cast` で明示する（C 形式の `(DWORD)` は使わない） |
+| C5054 | 種類の違う enum どうしの比較 | 両方を `static_cast<int>` にそろえる |
+| C4456・C4457・C4458 | 外側と同じ名前の変数（名前の隠蔽） | 内側を意味の分かる名前に変える |
+| C4702 | 届かないコード | 消す |
+
+3. Debug と Release をもう一度リビルドし、0 warning・0 error を確かめる。GitHub Actions（`DebugBuild`・`DevelopmentBuild`・`ReleaseBuild`）でも 0 warning で通ることを確かめる。
+
+### 抑えてよい場合
+
+自分で直せないコードから出る警告だけ。抑える時は、なぜ抑えるかをコメントに書く。
+
+- **外部のソースをプロジェクトの中でコンパイルする物**（ImGui・quirc・`stb_truetype_impl.cpp`）：ファイルごとに `WarningLevel` を Level3 のままにする。それでも出る警告は、そのファイルだけ `DisableSpecificWarnings` で消す（quirc の `identify.c` の 4018）。外部のソースは書き換えない（更新した時に差分が出ないように）。
+- **外部のプロジェクト**（DirectXTex）：元の設定（`/Wall`）のまま、Windows SDK のヘッダーが出す 4865 だけを無効にする。
+- **lib しか無く直せないリンカ警告**：`/ignore:` で抑える（assimp の lib に PDB が無いために出る LNK4099。全構成）。
+- 自作コードから外部のヘッダーを読み込んで、そのヘッダーの中で警告が出る時だけ、`#pragma warning(push)` / `disable` / `pop` で `#include` を囲んでよい（今は該当なし）。
+
+### このプロジェクトでの例
+
+- **設定**：`CG2_0_1.vcxproj` と `ArcanaEngine.vcxproj` の構成ごとの `ClCompile` に `WarningLevel` Level4・`TreatWarningAsError` true。`CG2_0_1.vcxproj` の全構成の `Link` に `/ignore:4099`。
+- **`[[maybe_unused]]`**：`Scene.h` の `DrawAfterPostEffect`・`InstantiatePrefab` など、`IEnemyCommand.h` の `OnEnter`・`OnExit`、FilterEffect の `copyRootSignature`、`ImGuiManager::Initialize` の引数、PSO を作る所の `HRESULT hr`（57 か所）。
+- **引数を消した**：`SpriteManager::CreateGraphicsPipelineState`・`AnimatedObject3DInstance::DrawSkeletonDebug`・`StageStartPart::Update`。
+- **型の明示**：`CameraCapture.cpp`・`SoundManager.cpp` の `static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM)`、`BlendModeDesc` と比べる `static_assert`（`Object3DManager` など 5 本）。
+- **改名**：`TextureManager.cpp` の `errorLog`、`ViewportWindow.cpp` の `modelPayload`・`spritePayload` など。
+- **消した**：`ConvertStringClass.cpp` の届かない `return`、`GameScene.cpp` の `selfPos`。
+- **GitHub Actions**：ランナーは VS 2026（v145）の入った `windows-2025`。
+
+### 対象外
+
+- **IntelliSense だけが出す警告**（資料のとおり。ビルドで出なければよい）。
+- **ビルド中のスクリプトの表示**：cook の `[WARN]`・`[ERROR]`（対応していない拡張子・メッシュの無い glTF）はコンパイラ・リンカの警告ではない。
+- **HLSL のシェーダー**（`Resources/Shaders/`）。シェーダーのコンパイル警告は別に扱う。
+- **提出用に書き出した写し**（`tools/PortfolioPipeline/Generated/`）。

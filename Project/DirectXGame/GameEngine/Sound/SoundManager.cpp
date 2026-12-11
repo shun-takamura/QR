@@ -113,11 +113,11 @@ void SoundManager::LoadFile(const std::string& name, const std::string& filename
     pPCMType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
     pPCMType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
     result = pReader->SetCurrentMediaType(
-        (DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, nullptr, pPCMType.Get());
+        static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), nullptr, pPCMType.Get());
     assert(SUCCEEDED(result));
 
     Microsoft::WRL::ComPtr<IMFMediaType> pOutType;
-    pReader->GetCurrentMediaType((DWORD)MF_SOURCE_READER_FIRST_AUDIO_STREAM, &pOutType);
+    pReader->GetCurrentMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), &pOutType);
 
     WAVEFORMATEX* waveFormat = nullptr;
     MFCreateWaveFormatExFromMFMediaType(pOutType.Get(), &waveFormat, nullptr);
@@ -133,7 +133,7 @@ void SoundManager::LoadFile(const std::string& name, const std::string& filename
         LONGLONG llTimeStamp = 0;
 
         result = pReader->ReadSample(
-            MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0,
+            static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), 0,
             &streamIndex, &flags, &llTimeStamp, &pSample);
 
         if (flags & MF_SOURCE_READERF_ENDOFSTREAM) { break; }
@@ -189,7 +189,7 @@ void SoundManager::Start2DSound(const std::string& name, float volume, bool loop
 IXAudio2SourceVoice* SoundManager::CreateVoiceWithBuffer(const SoundData& soundData, UINT32 voiceFlags, bool loop)
 {
     IXAudio2SourceVoice* pSourceVoice = nullptr;
-    HRESULT result = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex, voiceFlags);
+    [[maybe_unused]] HRESULT result = xAudio2_->CreateSourceVoice(&pSourceVoice, &soundData.wfex, voiceFlags);
     assert(SUCCEEDED(result));
 
     XAUDIO2_BUFFER buf{};

@@ -1,3 +1,4 @@
-# setup_mergiraf.bat が zip から展開する実行ファイル（75MB）。
-# リポジトリには zip（約6.9MB）のみをコミットする。
+# setup_mergiraf.bat が公式の配布元からダウンロードする zip と、そこから展開する実行ファイル（75MB）。
+# どちらもリポジトリには入れない（zip は GitHub Actions の不要ファイル検査に引っかかるため）。
+mergiraf_x86_64-pc-windows-gnu.zip
 mergiraf.exe

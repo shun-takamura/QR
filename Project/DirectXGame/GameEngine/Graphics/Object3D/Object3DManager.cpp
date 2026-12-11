@@ -540,7 +540,7 @@ void Object3DManager::CreateGraphicsPipelineState(ShaderType shaderType, BlendMo
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID; // 三角形の中を塗りつぶす
 
     // BlendStateの設定
-    static_assert(Object3DManager::kBlendModeScreen == BlendModeDesc::kScreen && Object3DManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    static_assert(static_cast<int>(Object3DManager::kBlendModeScreen) == static_cast<int>(BlendModeDesc::kScreen) && static_cast<int>(Object3DManager::kBlendModeMultiply) == static_cast<int>(BlendModeDesc::kMultiply), "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode_);
 
     // DepthStencilStateの設定
@@ -577,7 +577,7 @@ void Object3DManager::CreateGraphicsPipelineState(ShaderType shaderType, BlendMo
 
     auto& target = forReflection ? reflectionPipelineStates_[shaderType]
                                  : pipelineStates2D_[shaderType][blendMode];
-    HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(
+    [[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(
         &desc,
         IID_PPV_ARGS(&target)
     ); assert(SUCCEEDED(hr));
