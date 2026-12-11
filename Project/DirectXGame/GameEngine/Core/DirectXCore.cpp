@@ -324,7 +324,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCore::CreateBufferResource(size_t 
     // 実際に頂点リソースを作る
     Microsoft::WRL::ComPtr<ID3D12Resource> vertexResource = nullptr;
 
-    HRESULT hr = device_->CreateCommittedResource(&uploadHeapProperties, D3D12_HEAP_FLAG_NONE,
+    [[maybe_unused]] HRESULT hr = device_->CreateCommittedResource(&uploadHeapProperties, D3D12_HEAP_FLAG_NONE,
         &vertexResourceDesc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,
         IID_PPV_ARGS(&vertexResource));
 
@@ -353,7 +353,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> DirectXCore::CreateUavBufferResource(size
     Microsoft::WRL::ComPtr<ID3D12Resource> uavResource = nullptr;
 
     // 初期StateはCOMMONにしておく
-    HRESULT hr = device_->CreateCommittedResource(&defaultHeapProperties, D3D12_HEAP_FLAG_NONE,
+    [[maybe_unused]] HRESULT hr = device_->CreateCommittedResource(&defaultHeapProperties, D3D12_HEAP_FLAG_NONE,
         &resourceDesc, D3D12_RESOURCE_STATE_COMMON, nullptr,
         IID_PPV_ARGS(&uavResource));
 
@@ -783,14 +783,14 @@ Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> DirectXCore::CreateDescriptorHeap(
     descriptorHeapDesc.Type = heapType;
     descriptorHeapDesc.NumDescriptors = numDescriptor;
     descriptorHeapDesc.Flags = shaderVicible ? D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE : D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
-    HRESULT hr = device->CreateDescriptorHeap(&descriptorHeapDesc, IID_PPV_ARGS(&descriptorHeap));
+    [[maybe_unused]] HRESULT hr = device->CreateDescriptorHeap(&descriptorHeapDesc, IID_PPV_ARGS(&descriptorHeap));
     assert(SUCCEEDED(hr));
 
     return descriptorHeap;
 }
 
 void DirectXCore::CreateFactory() {
-    HRESULT hr = CreateDXGIFactory(IID_PPV_ARGS(&factory_));
+    [[maybe_unused]] HRESULT hr = CreateDXGIFactory(IID_PPV_ARGS(&factory_));
     assert(SUCCEEDED(hr));
 }
 
@@ -827,7 +827,7 @@ void DirectXCore::CreateDevice() {
 
         // アダプタの情報を取得
         DXGI_ADAPTER_DESC3 adapterDesc{};
-        HRESULT hr = useAdapter->GetDesc3(&adapterDesc);
+        [[maybe_unused]] HRESULT hr = useAdapter->GetDesc3(&adapterDesc);
         assert(SUCCEEDED(hr));// 取得できないのは一大事
 
         // ソフトウェアアダプタ出なければ採用!
@@ -842,7 +842,7 @@ void DirectXCore::CreateDevice() {
     assert(useAdapter != nullptr);
 
     // デバイス生成
-    HRESULT hr = D3D12CreateDevice(useAdapter.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&device_));
+    [[maybe_unused]] HRESULT hr = D3D12CreateDevice(useAdapter.Get(), D3D_FEATURE_LEVEL_12_1, IID_PPV_ARGS(&device_));
     assert(SUCCEEDED(hr));
 }
 
@@ -1058,7 +1058,7 @@ void DirectXCore::TransitionDepthState(ID3D12GraphicsCommandList* commandList, D
 }
 
 void DirectXCore::CreateFenceObjects() {
-    HRESULT hr = device_->CreateFence(fenceValue_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
+    [[maybe_unused]] HRESULT hr = device_->CreateFence(fenceValue_, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence_));
     assert(SUCCEEDED(hr));
 
     fenceEvent_ = CreateEvent(nullptr, FALSE, FALSE, nullptr);

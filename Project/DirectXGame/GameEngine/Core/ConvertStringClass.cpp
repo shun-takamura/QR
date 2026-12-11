@@ -16,8 +16,6 @@ std::wstring ConvertStringClass::ConvertString(const std::string& str){
     std::wstring result(sizeNeeded, 0);
     MultiByteToWideChar(CP_UTF8, 0, reinterpret_cast<const char*>(&str[0]), static_cast<int>(str.size()), &result[0], sizeNeeded);
     return result;
-
-    return std::wstring();
 }
 
 std::string ConvertStringClass::ConvertString(const std::wstring& str){
@@ -32,7 +30,6 @@ std::string ConvertStringClass::ConvertString(const std::wstring& str){
     std::string result(sizeNeeded, 0);
     WideCharToMultiByte(CP_UTF8, 0, str.data(), static_cast<int>(str.size()), result.data(), sizeNeeded, NULL, NULL);
     return result;
-    return std::string();
 }
 
 } // namespace ArcanaEngine

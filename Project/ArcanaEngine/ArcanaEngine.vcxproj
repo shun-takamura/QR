@@ -63,6 +63,33 @@
     <IntDir>$(SolutionDir)..\Generated\Obj\$(ProjectName)\$(Configuration)\</IntDir>
     <OutDir>$(SolutionDir)..\Generated\Output\$(Configuration)\</OutDir>
   </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+    <Lib>
+      <TreatLibWarningAsErrors>true</TreatLibWarningAsErrors>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Development|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+    <Lib>
+      <TreatLibWarningAsErrors>true</TreatLibWarningAsErrors>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+    </ClCompile>
+    <Lib>
+      <TreatLibWarningAsErrors>true</TreatLibWarningAsErrors>
+    </Lib>
+  </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\AnimatedObject3DInstance.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\BoneSocket.cpp" />
@@ -125,36 +152,43 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\externals\ImGui_Docking\imgui_demo.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\externals\ImGui_Docking\imgui_draw.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\externals\ImGui_Docking\backends\imgui_impl_dx12.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\externals\ImGui_Docking\backends\imgui_impl_win32.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\externals\ImGui_Docking\imgui_tables.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\externals\ImGui_Docking\imgui_widgets.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
     <ClCompile Include="..\DirectXGame\GameEngine\Core\PathManager.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Core\Input\KeyboardInput.cpp" />
@@ -206,13 +240,19 @@
     <ClCompile Include="..\DirectXGame\GameEngine\Profiling\TextureLoadBenchmark.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Profiling\GpuProfiler.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Profiling\MemoryProbe.cpp" />
-    <ClCompile Include="..\externals\quirc\decode.c" />
-    <ClCompile Include="..\externals\quirc\identify.c">
-      <TreatWarningAsError Condition="'$(Configuration)|$(Platform)'=='Development|x64'">false</TreatWarningAsError>
-      <TreatWarningAsError Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</TreatWarningAsError>
+    <ClCompile Include="..\externals\quirc\decode.c">
+      <WarningLevel>Level3</WarningLevel>
     </ClCompile>
-    <ClCompile Include="..\externals\quirc\quirc.c" />
-    <ClCompile Include="..\externals\quirc\version_db.c" />
+    <ClCompile Include="..\externals\quirc\identify.c">
+      <WarningLevel>Level3</WarningLevel>
+      <DisableSpecificWarnings>4018;%(DisableSpecificWarnings)</DisableSpecificWarnings>
+    </ClCompile>
+    <ClCompile Include="..\externals\quirc\quirc.c">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="..\externals\quirc\version_db.c">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
     <ClCompile Include="..\DirectXGame\GameEngine\QRCodeReader.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\OffscreenRendering\FilterEffect\SepiaEffect.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\OffscreenRendering\FilterEffect\VignetteEffect.cpp" />
@@ -241,7 +281,9 @@
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Object3D\SkinningComputeManager.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Text\FontAtlas.cpp" />
     <ClCompile Include="..\DirectXGame\GameEngine\Graphics\Text\TextRenderer.cpp" />
-    <ClCompile Include="..\DirectXGame\GameEngine\External\stb_truetype_impl.cpp" />
+    <ClCompile Include="..\DirectXGame\GameEngine\External\stb_truetype_impl.cpp">
+      <WarningLevel>Level3</WarningLevel>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Object3D\AnimatedObject3DInstance.h" />

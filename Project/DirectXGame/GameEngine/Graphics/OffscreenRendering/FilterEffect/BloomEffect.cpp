@@ -126,7 +126,7 @@ void BloomEffect::CreatePipelines(DirectXCore* dxCore, const D3D12_GRAPHICS_PIPE
 		psoDesc.pRootSignature = rootSignature_.Get();
 		psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
 		psoDesc.RTVFormats[0] = rtvFormat;
-		HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&out));
+		[[maybe_unused]] HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(&psoDesc, IID_PPV_ARGS(&out));
 		assert(SUCCEEDED(hr));
 	};
 

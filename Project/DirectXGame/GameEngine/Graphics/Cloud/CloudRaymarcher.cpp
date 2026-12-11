@@ -198,7 +198,7 @@ void CloudRaymarcher::LoadVolumeTexture(const char* path, Microsoft::WRL::ComPtr
 	D3D12_HEAP_PROPERTIES heap{};
 	heap.Type = D3D12_HEAP_TYPE_DEFAULT;
 	ID3D12Device* device = dxCore_->GetDevice();
-	HRESULT hr = device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+	[[maybe_unused]] HRESULT hr = device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
 		D3D12_RESOURCE_STATE_COPY_DEST, nullptr, IID_PPV_ARGS(&resource));
 	assert(SUCCEEDED(hr));
 	resource->SetName(L"CloudRaymarcher 3D noise");
@@ -327,7 +327,7 @@ Microsoft::WRL::ComPtr<ID3D12PipelineState> CloudRaymarcher::CreatePipelineState
 	desc.SampleDesc.Count = 1;
 
 	Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState;
-	HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState));
+	[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&pipelineState));
 	assert(SUCCEEDED(hr));
 	return pipelineState;
 }

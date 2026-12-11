@@ -24,7 +24,7 @@ namespace {
 
 void VignetteEffect::Initialize(
     DirectXCore* dxCore,
-    ID3D12RootSignature* copyRootSignature,
+    [[maybe_unused]] ID3D12RootSignature* copyRootSignature,
     ID3D12RootSignature* effectRootSignature,
     const D3D12_GRAPHICS_PIPELINE_STATE_DESC& basePsoDesc
 ) {
@@ -41,7 +41,7 @@ void VignetteEffect::Initialize(
     psoDesc.pRootSignature = effectRootSignature;
     psoDesc.PS = { psBlob->GetBufferPointer(), psBlob->GetBufferSize() };
 
-    HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
+    [[maybe_unused]] HRESULT hr = dxCore->GetDevice()->CreateGraphicsPipelineState(
         &psoDesc, IID_PPV_ARGS(&pipelineState_));
     assert(SUCCEEDED(hr));
 

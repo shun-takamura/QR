@@ -21,10 +21,17 @@ if errorlevel 1 (
     exit /b 1
 )
 
-REM --- 2) mergiraf.exe を展開（初回のみ / 展開後 約75MB） ---
+REM --- 2) mergiraf.exe を用意（初回のみ / zip 約6.9MB → 展開後 約75MB） ---
+REM     zip はリポジトリに入れず、公式の配布元（Codeberg）から取ってくる
+set "MG_ZIP=mergiraf_x86_64-pc-windows-gnu.zip"
+set "MG_URL=https://codeberg.org/mergiraf/mergiraf/releases/download/v0.17.0/%MG_ZIP%"
 if exist "mergiraf.exe" (
     echo [1/2] mergiraf.exe は展開済みです。
 ) else (
+    if not exist "%MG_ZIP%" (
+        echo [1/2] %MG_ZIP% をダウンロードしています...
+        "%SystemRoot%\System32\curl.exe" -L -f -o "%MG_ZIP%" "%MG_URL%"
+    )
     echo [1/2] mergiraf.exe を展開しています... 少し時間がかかります
     "%SystemRoot%\System32\tar.exe" -xf "mergiraf_x86_64-pc-windows-gnu.zip"
 )
@@ -32,7 +39,9 @@ if exist "mergiraf.exe" (
 if not exist "mergiraf.exe" (
     echo.
     echo [エラー] mergiraf.exe の展開に失敗しました。
-    echo          mergiraf_x86_64-pc-windows-gnu.zip が同じフォルダにあるか確認してください。
+    echo          ネットにつながっているか確認するか、次の URL から zip を取ってきて
+    echo          このフォルダに置いてから再実行してください。
+    echo          %MG_URL%
     echo.
     pause
     exit /b 1

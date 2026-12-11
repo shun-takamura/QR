@@ -449,12 +449,8 @@ void GameScene::UpdateMovingEnemies(float deltaTime) {
 			*t = pos;
 		}
 
-		// ビルボード：プレイヤー方向を向く（カメラ方向ではない）
-		if (m.billboardToPlayer) {
-			const Vector3* selfPos = m.entity->GetEditableTranslate();
-			// player_ は派生クラスが持つため、ここでは回さない。
-			// ビルボード回転は UpdateEnemyControllers 内で行う（EnemyController::IsBillboardToPlayer を見る）。
-		}
+		// ビルボード（カメラではなくプレイヤーの方を向く）は、player_ を持つ派生クラスの
+		// UpdateEnemyControllers で回す（EnemyController::IsBillboardToPlayer を見る）。ここでは回さない。
 	}
 
 	// 終端到達した敵を削除

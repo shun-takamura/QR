@@ -61,7 +61,7 @@ public:
 	/// PostEffect 適用後に最終 RT へ直接重ねるオーバーレイ描画。デフォルトは no-op。
 	/// </summary>
 	/// <param name="commandList">最終 RT が設定済みのコマンドリスト</param>
-	virtual void DrawAfterPostEffect(ID3D12GraphicsCommandList* commandList) {}
+	virtual void DrawAfterPostEffect([[maybe_unused]] ID3D12GraphicsCommandList* commandList) {}
 
 	/// <summary>
 	/// UI パス：PostEffect と DrawAfterPostEffect の後に、最終 RT へ UI（スプライト・文字）を描く。デフォルトは no-op。
@@ -168,10 +168,10 @@ public:
 	/// </summary>
 	/// <param name="tagInt">EntityTag を int にした物</param>
 	/// <param name="worldPos">置く位置</param>
-	virtual void AddDynamicSpline(int tagInt, const Vector3& worldPos = {}) {}
+	virtual void AddDynamicSpline([[maybe_unused]] int tagInt, [[maybe_unused]] const Vector3& worldPos = {}) {}
 	/// <summary>名前でスプラインを探して消す。実体はゲーム側（GameScene）が override する。基底は no-op</summary>
 	/// <param name="name">名前</param>
-	virtual void RemoveDynamicSpline(const std::string& name) {}
+	virtual void RemoveDynamicSpline([[maybe_unused]] const std::string& name) {}
 
 	/// <summary>
 	/// プレハブ名でシーンに動的配置する。実体はゲーム側（GameScene）が override する。基底は no-op。
@@ -180,7 +180,7 @@ public:
 	/// <param name="prefabName">プレハブ名</param>
 	/// <param name="worldPos">置く位置</param>
 	/// <returns>生成したエンティティ（生成できなければ nullptr）</returns>
-	virtual IImGuiEditable* InstantiatePrefab(const std::string& prefabName, const Vector3& worldPos = {}) { return nullptr; }
+	virtual IImGuiEditable* InstantiatePrefab([[maybe_unused]] const std::string& prefabName, [[maybe_unused]] const Vector3& worldPos = {}) { return nullptr; }
 
 	/// <summary>
 	/// 動的エンティティ（Primitive / Object3D / Animated）を遅延破棄キューへ移送する。

@@ -495,8 +495,7 @@ public:
 
 #ifdef USE_IMGUI
     /// <summary>Skeletonのデバッグ描画（関節に球、親子に線。全モデル描画後に呼ぶ）</summary>
-    /// <param name="dxCore">未使用</param>
-    void DrawSkeletonDebug(DirectXCore* dxCore);
+    void DrawSkeletonDebug();
 #endif
 };
 

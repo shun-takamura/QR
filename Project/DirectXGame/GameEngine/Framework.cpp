@@ -137,7 +137,7 @@ void Framework::Initialize() {
 	InitializeRandomAndReplay();
 
 	// COMの初期化
-	HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
+	[[maybe_unused]] HRESULT hr = CoInitializeEx(0, COINIT_MULTITHREADED);
 	assert(SUCCEEDED(hr));
 
 	// クラスの生成

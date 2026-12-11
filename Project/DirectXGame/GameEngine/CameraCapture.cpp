@@ -68,7 +68,7 @@ void CameraCapture::CaptureThreadFunc()
         // この関数は同期的に動作し、フレームが来るまでブロックする
         // だから別スレッドで実行している！（メインスレッドをブロックしないため）
         HRESULT result = sourceReader_->ReadSample(
-            MF_SOURCE_READER_FIRST_VIDEO_STREAM,  // 最初のビデオストリームを使用
+            static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM),  // 最初のビデオストリームを使用
             0,              // フラグ（通常は0）
             &streamIndex,   // [出力] ストリームインデックス
             &flags,         // [出力] 状態フラグ
@@ -353,7 +353,7 @@ bool CameraCapture::OpenCamera(uint32_t deviceIndex)
 
     // フォーマットを設定
     result = sourceReader_->SetCurrentMediaType(
-        MF_SOURCE_READER_FIRST_VIDEO_STREAM,  // 最初のビデオストリーム
+        static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM),  // 最初のビデオストリーム
         nullptr,
         pType.Get()
     );
@@ -366,7 +366,7 @@ bool CameraCapture::OpenCamera(uint32_t deviceIndex)
     // 実際に設定されたフォーマットを取得
     Microsoft::WRL::ComPtr<IMFMediaType> pCurrentType;
     result = sourceReader_->GetCurrentMediaType(
-        MF_SOURCE_READER_FIRST_VIDEO_STREAM,
+        static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM),
         &pCurrentType
     );
 

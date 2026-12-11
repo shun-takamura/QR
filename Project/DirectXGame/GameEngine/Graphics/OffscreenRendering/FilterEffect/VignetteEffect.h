@@ -13,7 +13,7 @@ public:
     /// <param name="basePsoDesc">共通のパイプラインステート設定</param>
     void Initialize(
         DirectXCore* dxCore,
-        ID3D12RootSignature* copyRootSignature,
+        [[maybe_unused]] ID3D12RootSignature* copyRootSignature,
         ID3D12RootSignature* effectRootSignature,
         const D3D12_GRAPHICS_PIPELINE_STATE_DESC& basePsoDesc
     ) override;

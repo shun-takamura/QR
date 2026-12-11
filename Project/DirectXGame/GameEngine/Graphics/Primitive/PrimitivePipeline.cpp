@@ -219,7 +219,7 @@ void PrimitivePipeline::CreateGraphicsPipelineState(BlendMode blendMode, bool de
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID;
 
     // BlendState
-    static_assert(PrimitivePipeline::kBlendModeScreen == BlendModeDesc::kScreen && PrimitivePipeline::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    static_assert(static_cast<int>(PrimitivePipeline::kBlendModeScreen) == static_cast<int>(BlendModeDesc::kScreen) && static_cast<int>(PrimitivePipeline::kBlendModeMultiply) == static_cast<int>(BlendModeDesc::kMultiply), "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode);
 
     // DepthStencil（depthWrite引数で書き込み有無を切り替え）
@@ -258,7 +258,7 @@ void PrimitivePipeline::CreateGraphicsPipelineState(BlendMode blendMode, bool de
     int depthIndex = depthWrite   ? 1 : 0;
     int cullIndex  = cullBackface ? 1 : 0;
     Microsoft::WRL::ComPtr<ID3D12PipelineState>& out = target ? *target : pipelineStates_[blendMode][depthIndex][cullIndex];
-    HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&out));
+    [[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&out));
     assert(SUCCEEDED(hr));
 }
 
@@ -422,7 +422,7 @@ void PrimitivePipeline::CreateDistortionPassObjects() {
     desc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
     desc.SampleDesc.Count = 1;
 
-    HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&distortionPipelineState_));
+    [[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&distortionPipelineState_));
     assert(SUCCEEDED(hr));
 }
 

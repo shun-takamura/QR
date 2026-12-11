@@ -69,7 +69,7 @@ void RenderTexture::CreateResource()
 
 	// ===== リソース作成 =====
 	// 初期ステートはRENDER_TARGET（すぐに描画先として使える状態）
-	HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(
+	[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(
 		&heapProperties,
 		D3D12_HEAP_FLAG_NONE,
 		&resourceDesc,
@@ -93,7 +93,7 @@ void RenderTexture::CreateRTV()
 	heapDesc.NumDescriptors = 1;
 	heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;  // RTVはシェーダーから見えない
 
-	HRESULT hr = dxCore_->GetDevice()->CreateDescriptorHeap(
+	[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateDescriptorHeap(
 		&heapDesc,
 		IID_PPV_ARGS(&rtvHeap_)
 	);

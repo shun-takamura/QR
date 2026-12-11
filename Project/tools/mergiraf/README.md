@@ -10,7 +10,10 @@
 
 やっていること:
 
-1. `mergiraf_x86_64-pc-windows-gnu.zip` から `mergiraf.exe` を展開（初回のみ）
+1. `mergiraf_x86_64-pc-windows-gnu.zip` を公式の配布元（Codeberg）からダウンロードし、`mergiraf.exe` を展開（初回のみ）
+   - zip と exe はリポジトリに入れていない（`.gitignore` 済み）。ネットにつながらない時は
+     https://codeberg.org/mergiraf/mergiraf/releases/download/v0.17.0/mergiraf_x86_64-pc-windows-gnu.zip
+     を手で取ってきて、このフォルダに置いてから実行する
 2. このリポジトリの `.git/config` に merge driver を登録
 
 `.git/config` は Git の仕様上バージョン管理されないため、クローンしただけでは設定が入らない。

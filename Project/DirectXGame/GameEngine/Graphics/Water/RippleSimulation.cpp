@@ -91,7 +91,7 @@ void RippleSimulation::CreateTextures()
 
 	for (uint32_t i = 0; i < kTextureCount; ++i) {
 		states_[i] = kReadState;
-		HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
+		[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc,
 			states_[i], nullptr, IID_PPV_ARGS(&textures_[i]));
 		assert(SUCCEEDED(hr));
 
@@ -144,7 +144,7 @@ void RippleSimulation::CreatePipelineState()
 	D3D12_COMPUTE_PIPELINE_STATE_DESC desc{};
 	desc.pRootSignature = rootSignature_.Get();
 	desc.CS = { cs->GetBufferPointer(), cs->GetBufferSize() };
-	HRESULT hr = dxCore_->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&pipelineState_));
+	[[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateComputePipelineState(&desc, IID_PPV_ARGS(&pipelineState_));
 	assert(SUCCEEDED(hr));
 }
 

@@ -148,7 +148,7 @@ void HubCameraTrack::SaveTuning(JsonValue& node) const {
 	VisitTuning(*this, JsonTuning::Writer(node));
 }
 
-bool HubCameraTrack::OnImGui(float& previewTime) {
+bool HubCameraTrack::OnImGui([[maybe_unused]] float& previewTime) {
 	bool previewRequested = false;
 #ifdef _DEBUG
 	ImGui::DragFloat("Bob Amplitude", &bobAmplitude_, 0.001f, 0.0f, 0.3f);

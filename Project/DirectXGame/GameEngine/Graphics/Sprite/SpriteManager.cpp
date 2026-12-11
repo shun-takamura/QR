@@ -13,7 +13,7 @@ void SpriteManager::Initialize(DirectXCore* dxCore, SRVManager* srvManager)
     dxCore_ = dxCore;
     srvManager_ = srvManager;
     CreateRootSignature();
-    CreateGraphicsPipelineState(kBlendModeNone);
+    CreateGraphicsPipelineState();
 }
 
 void SpriteManager::DrawSetting()
@@ -88,7 +88,7 @@ void SpriteManager::CreateRootSignature()
     rootSignature_ = DirectXCore::CreateRootSignature(dxCore_->GetDevice(), rootSignaturDesc);
 }
 
-void SpriteManager::CreateGraphicsPipelineState(BlendMode blendMode)
+void SpriteManager::CreateGraphicsPipelineState()
 {
     // ===== シェーダーコンパイル =====
     // Sprite専用シェーダーを使用
@@ -127,7 +127,7 @@ void SpriteManager::CreateGraphicsPipelineState(BlendMode blendMode)
     rasterizer.FillMode = D3D12_FILL_MODE_SOLID;
 
     // BlendStateの設定
-    static_assert(SpriteManager::kBlendModeScreen == BlendModeDesc::kScreen && SpriteManager::kBlendModeMultiply == BlendModeDesc::kMultiply, "BlendMode の並びを BlendModeDesc::Mode とそろえる");
+    static_assert(static_cast<int>(SpriteManager::kBlendModeScreen) == static_cast<int>(BlendModeDesc::kScreen) && static_cast<int>(SpriteManager::kBlendModeMultiply) == static_cast<int>(BlendModeDesc::kMultiply), "BlendMode の並びを BlendModeDesc::Mode とそろえる");
     D3D12_BLEND_DESC blend = BlendModeDesc::Make(blendMode_);
 
     // DepthStencilStateの設定
@@ -207,7 +207,7 @@ Microsoft::WRL::ComPtr<ID3D12Resource> SpriteManager::CreateTextureResource(cons
     heapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
 
     Microsoft::WRL::ComPtr<ID3D12Resource> resource = nullptr;
-    HRESULT hr = device->CreateCommittedResource(
+    [[maybe_unused]] HRESULT hr = device->CreateCommittedResource(
         &heapProperties,
         D3D12_HEAP_FLAG_NONE,
         &resourceDesc,

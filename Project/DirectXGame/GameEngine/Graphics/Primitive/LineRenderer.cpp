@@ -143,7 +143,7 @@ void LineRenderer::CreatePipelineState() {
     pipelineDesc.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
     pipelineDesc.SampleDesc.Count = 1;
 
-    HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(
+    [[maybe_unused]] HRESULT hr = dxCore_->GetDevice()->CreateGraphicsPipelineState(
         &pipelineDesc, IID_PPV_ARGS(&pipelineState_));
     assert(SUCCEEDED(hr));
 }

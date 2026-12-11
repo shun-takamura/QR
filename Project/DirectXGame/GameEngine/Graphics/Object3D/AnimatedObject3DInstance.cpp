@@ -510,7 +510,7 @@ void AnimatedObject3DInstance::DrawIdPass(DirectXCore* dxCore)
 }
 
 #ifdef USE_IMGUI
-void AnimatedObject3DInstance::DrawSkeletonDebug(DirectXCore* dxCore)
+void AnimatedObject3DInstance::DrawSkeletonDebug()
 {
     if (!showSkeleton_ || !hasSkeleton_ || !camera_) {
         return;

@@ -22,7 +22,7 @@ void InputManager::Initialize(WindowsApplication* winApp) {
 	//==============================
 	// DirectInputの初期化（1回だけ）
 	//==============================
-	HRESULT hr = DirectInput8Create(
+	[[maybe_unused]] HRESULT hr = DirectInput8Create(
 		winApp->GetInstanceHandle(),
 		DIRECTINPUT_VERSION,
 		IID_IDirectInput8,

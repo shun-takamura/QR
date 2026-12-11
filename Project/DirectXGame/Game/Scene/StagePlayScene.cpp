@@ -6255,8 +6255,7 @@ void StagePlayScene::Draw() {
 bool StagePlayScene::UpdateStageStart() {
 	// 同期ロードの直後の 1 フレームは dt が大きい（ロードの間 HUB の最後の 1 枚が止まっていた）ので、降下が飛ばないよう切り詰める
 	const float dt = (std::min)(GetScaledDeltaTime(TimeGroup::kUI), 1.0f / kMinDeltaTimeFps);
-	const Vector2 screen = { static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()) };
-	stageStart_->Update(GetInput(), dt, screen);
+	stageStart_->Update(GetInput(), dt);
 	if (!stageStart_->IsActive()) {
 		// 終わった（RestoreStageEnvironment 済み）。このフレームからレール
 		phase_ = Phase::kRail;
