@@ -8,13 +8,13 @@
 namespace ArcanaEngine {
 
 /// <summary>
-/// P.E.P.P.E.R. の計測本体（シングルトン）。
+/// ArcanaProfiler の計測本体（シングルトン）。
 /// 名前付き区間ごとに CPU 時間（QueryPerformanceCounter）を計測し、
 /// 1秒ウィンドウで集計（avg/max/sum/calls）して SessionLogger の
 /// Profile カテゴリ（profile.log）へ書き出す。毎フレーム書くとログが爆発するため、
 /// 区間ごとに集計してウィンドウ終端でまとめて1行ずつ出力する。
 /// メインスレッド前提（区間スタックの順序保証のため）。
-/// シングルトンにする理由：計測の結果を 1 か所に集め、マクロ（PEPPER_SCOPE）からどこでも呼べるようにするため。
+/// シングルトンにする理由：計測の結果を 1 か所に集め、マクロ（ARC_PROFILE_SCOPE）からどこでも呼べるようにするため。
 /// </summary>
 class Profiler {
 public:
@@ -72,7 +72,7 @@ public:
     void Flush();
 
     // ============================================================
-    // ライブ表示用 API（PEPPER ImGui ウィンドウが毎フレーム読む）。
+    // ライブ表示用 API（ArcanaProfiler ImGui ウィンドウが毎フレーム読む）。
     // 直近に確定した1秒ウィンドウの集計スナップショットを保持する（毎秒更新＝数値は安定）。
     // 将来 EMA(毎フレーム平滑化) へ移行する場合も、ウィンドウUI・グラフ・カウンタ/ゲージは
     // そのまま流用でき、区間テーブルのデータソースだけ差し替えればよい設計。
@@ -246,7 +246,7 @@ private:
 };
 
 /// <summary>
-/// 区間計測を RAII で行う一時オブジェクト。PEPPER_SCOPE マクロが内部で生成する。
+/// 区間計測を RAII で行う一時オブジェクト。ARC_PROFILE_SCOPE マクロが内部で生成する。
 /// ブロックを抜けた瞬間に区間時間が確定する。
 /// </summary>
 class ProfileScope {

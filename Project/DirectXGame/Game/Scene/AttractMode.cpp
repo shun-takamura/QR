@@ -45,9 +45,9 @@ AttractMode* AttractMode::GetInstance() {
 
 // 2026-11-10：Release の exe で起動時から始めるのはやめた（展示はタイトルの放置デモ＝TitleDemoMovie で動画を流す）。
 // 2026-11-24：Release の exe は展示ロック中で起動する（タイトルに戻ってから映像が流れるまでに来場者が操作してしまうため）。
-// Development も NDEBUG なので、USE_PEPPER が無いことで Release を見分ける
+// Development も NDEBUG なので、USE_ARC_PROFILER が無いことで Release を見分ける
 AttractMode::AttractMode() {
-#if defined(NDEBUG) && !defined(USE_PEPPER)
+#if defined(NDEBUG) && !defined(USE_ARC_PROFILER)
 	exhibitionLocked_ = true;
 #endif
 	LoadSettings();

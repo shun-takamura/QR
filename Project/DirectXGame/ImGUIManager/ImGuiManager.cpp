@@ -3,7 +3,7 @@
 #include "IImGuiEditable.h"
 #include "AssetLocator.h"
 #include "FPSWindow.h"
-#include "PepperWindow.h"
+#include "ArcProfilerWindow.h"
 #include "LogWindow.h"
 #include "HierarchyWindow.h"
 #include "InspectorWindow.h"
@@ -270,7 +270,7 @@ void ImGuiManager::CreateStandardWindows() {
         windows_.push_back(std::move(viewport));
     }
     windows_.push_back(std::make_unique<FPSWindow>());
-    windows_.push_back(std::make_unique<PepperWindow>());
+    windows_.push_back(std::make_unique<ArcProfilerWindow>());
     windows_.push_back(std::make_unique<LogWindow>());
     windows_.push_back(std::make_unique<HierarchyWindow>(this));
     windows_.push_back(std::make_unique<InspectorWindow>(this));

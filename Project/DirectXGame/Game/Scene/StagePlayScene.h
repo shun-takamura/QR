@@ -343,7 +343,7 @@ private:
 	/// <param name="worldDt">世界の経過時間 [秒]</param>
 	/// <param name="gameFrozen">World が止まっているか</param>
 	void UpdateCombatAndSpecial(ArcanaEngine::InputActionMap* actions, float worldDt, bool gameFrozen);
-	/// <summary>state.log：SUNDAY のハング検知・スタック判定の基準（フレーム末尾の位置・HP・シーン）を書く</summary>
+	/// <summary>state.log：ArcanaAutoPlayer のハング検知・スタック判定の基準（フレーム末尾の位置・HP・シーン）を書く</summary>
 	void WriteFrameStateLog();
 
 	/// <summary>雲海の降下の縦穴をレールの降下区間から拾い直す（シーン読み込みでレールが差し替わった後に呼ぶ）</summary>
@@ -863,7 +863,7 @@ private:
 	bool prevMoveBlockedX_ = false;
 	bool prevMoveBlockedY_ = false;
 
-	// state.log 用のフレーム番号（このシーン開始からの経過フレーム。SUNDAY のハング/スタック判定の基準）。
+	// state.log 用のフレーム番号（このシーン開始からの経過フレーム。ArcanaAutoPlayer のハング/スタック判定の基準）。
 	uint64_t stateFrame_ = 0;
 
 	// レティクル

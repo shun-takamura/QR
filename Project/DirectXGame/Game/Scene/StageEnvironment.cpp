@@ -1,5 +1,5 @@
 #include "StageEnvironment.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 
 #include "Cloud/CloudLayer.h"
 #include "Cloud/CloudRaymarcher.h"
@@ -141,7 +141,7 @@ void StageEnvironment::InitializeRaymarchClouds(DirectXCore* dxCore, SRVManager*
 }
 
 void StageEnvironment::UpdateClouds(float deltaTime, const Vector3& eyePosition) {
-	PEPPER_SCOPE("StageEnvironment::UpdateClouds");
+	ARC_PROFILE_SCOPE("StageEnvironment::UpdateClouds");
 	if (cloudLayer_) {
 		cloudLayer_->Update(deltaTime, eyePosition);
 	}
@@ -352,7 +352,7 @@ void StageEnvironment::ApplyValues(const StageEnvValues& v, bool applyTint) {
 }
 
 void StageEnvironment::Update(float stageSec, bool applyTint) {
-	PEPPER_SCOPE("StageEnvironment::Update");
+	ARC_PROFILE_SCOPE("StageEnvironment::Update");
 	stageSec_ = stageSec;
 	if (sections_.empty()) { // セクション未定義なら従来どおり何もしない
 		return;

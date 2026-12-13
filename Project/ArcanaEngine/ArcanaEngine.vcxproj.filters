@@ -851,7 +851,7 @@
     <ClInclude Include="..\DirectXGame\ImGUIManager\LogWindow.h">
       <Filter>DirectXGame\ImGUIManager</Filter>
     </ClInclude>
-    <ClInclude Include="..\DirectXGame\ImGUIManager\PepperWindow.h">
+    <ClInclude Include="..\DirectXGame\ImGUIManager\ArcProfilerWindow.h">
       <Filter>DirectXGame\ImGUIManager</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Math\Easing.h">
@@ -1034,7 +1034,7 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Profiling\TextureLoadBenchmark.h">
       <Filter>DirectXGame\GameEngine\Profiling</Filter>
     </ClInclude>
-    <ClInclude Include="..\DirectXGame\GameEngine\Profiling\PepperMacros.h">
+    <ClInclude Include="..\DirectXGame\GameEngine\Profiling\ArcProfileMacros.h">
       <Filter>DirectXGame\GameEngine\Profiling</Filter>
     </ClInclude>
     <ClInclude Include="..\DirectXGame\GameEngine\Profiling\GpuProfiler.h">

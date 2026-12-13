@@ -1,5 +1,5 @@
 #include "RiverWater.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 
 #include "Water/WaterSurface.h"
 #include "Water/WaterReflection.h"
@@ -164,7 +164,7 @@ void RiverWater::Initialize(DirectXCore* dxCore, SRVManager* srvManager, Object3
 }
 
 void RiverWater::Update(float stageSec, float deltaTime, const Vector3* playerPosition) {
-	PEPPER_SCOPE("RiverWater::Update");
+	ARC_PROFILE_SCOPE("RiverWater::Update");
 	if (!water_) {
 		return;
 	}

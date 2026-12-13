@@ -1,4 +1,4 @@
-"""J.A.R.V.I.S. Step5: ライブ配信制御
+"""ArcanaRemoteDev Step5: ライブ配信制御
 
 ゲームを起動 → OBS仮想カメラ開始 → Discordカメラ ON（ホットキー）で配信開始。
 逆順で配信停止。状態（ゲームのプロセス／配信中フラグ）をコマンドを跨いで保持する。
@@ -41,14 +41,14 @@ except Exception:
 
 # Discordのキー割り当てと一致させるホットキー（修飾キー, 主キー）
 CAM_HOTKEY = (["ctrl", "shift"], "f10")         # カメラのオンオフ
-VC_HOTKEY = (["ctrl", "shift"], "f11")          # J.A.R.V.I.S.のVCに参加/切替
+VC_HOTKEY = (["ctrl", "shift"], "f11")          # ArcanaRemoteDevのVCに参加/切替
 DISCONNECT_HOTKEY = (["ctrl", "shift"], "f12")  # VCから切断
 
 # 起動からOBS捕捉が安定するまでの待機秒数
 WARMUP_SEC = 5
 
 # コマンドを跨いで覚えておく状態（このモジュールが生きている間だけ保持）
-# owns_game: このモジュールがゲームを起動したか（SUNDAY等が起動した窓を間借りした場合は False）
+# owns_game: このモジュールがゲームを起動したか（ArcanaAutoPlayer等が起動した窓を間借りした場合は False）
 _state = {"game": None, "live": False, "owns_game": False}
 
 
@@ -145,13 +145,13 @@ def _obs_client():
 def start_live(launch_game=True):
     """配信開始：（必要なら）ゲーム起動 → OBS仮想カメラ → DiscordカメラON
 
-    launch_game=False のときは新規起動せず、既に動いているゲーム窓（SUNDAY等が
+    launch_game=False のときは新規起動せず、既に動いているゲーム窓（ArcanaAutoPlayer等が
     起動したもの）へそのまま配信を繋ぐ。二重に窓が開くのを防ぐ。"""
     if _state["live"]:
         raise RuntimeError("すでに配信中です。先に /live_stop してください。")
 
     # 1. ゲームを起動（開いたまま保持。cwdをProjectにしないとResourcesを読めない）。
-    #    既にゲーム窓が開いていれば、誰が起動したか（SUNDAYのスレッド/別プロセス/手動）に
+    #    既にゲーム窓が開いていれば、誰が起動したか（ArcanaAutoPlayerのスレッド/別プロセス/手動）に
     #    関係なく間借りして二重起動を防ぐ。窓が無ければ launch_game に従って起動する。
     existing = gw.getWindowsWithTitle(test_run.WINDOW_TITLE)
     launched = False
@@ -182,7 +182,7 @@ def start_live(launch_game=True):
                 raise RuntimeError("OBS仮想カメラを開始できませんでした")
     time.sleep(1)
 
-    # 3. J.A.R.V.I.S.のVCに参加（入り忘れ防止。既に入っていても無害）
+    # 3. ArcanaRemoteDevのVCに参加（入り忘れ防止。既に入っていても無害）
     _send_hotkey(VC_HOTKEY)
     time.sleep(1)
 
@@ -228,8 +228,8 @@ def start_live(launch_game=True):
 def stop_live(keep_game=False):
     """配信停止：DiscordカメラOFF → OBS仮想カメラ停止 → ゲーム終了
 
-    keep_game=True のときはゲーム窓を閉じない。SUNDAY稼働中に窓を閉じると、
-    SUNDAYがプロセス終了をクラッシュと誤検知してしまうため、その防止用。"""
+    keep_game=True のときはゲーム窓を閉じない。ArcanaAutoPlayer稼働中に窓を閉じると、
+    ArcanaAutoPlayerがプロセス終了をクラッシュと誤検知してしまうため、その防止用。"""
     if not _state["live"]:
         raise RuntimeError("配信していません。")
 
@@ -262,8 +262,8 @@ def stop_live(keep_game=False):
     except Exception:
         pass
 
-    # 4. ゲームを終了（自分で起動した窓だけ。SUNDAY等の窓は間借りなので閉じない）。
-    #    keep_game=True（SUNDAY稼働中）なら、自分で起動した窓でも閉じない＝誤クラッシュ検知を防ぐ。
+    # 4. ゲームを終了（自分で起動した窓だけ。ArcanaAutoPlayer等の窓は間借りなので閉じない）。
+    #    keep_game=True（ArcanaAutoPlayer稼働中）なら、自分で起動した窓でも閉じない＝誤クラッシュ検知を防ぐ。
     game = _state.get("game")
     if game and _state.get("owns_game") and not keep_game:
         game.terminate()

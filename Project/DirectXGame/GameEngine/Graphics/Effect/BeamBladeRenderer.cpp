@@ -4,7 +4,7 @@
 #include "Camera.h"
 #include "MathUtility.h"
 #include "Log.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <dxcapi.h>
 #include <algorithm>
 #include <cassert>
@@ -235,13 +235,13 @@ void BeamBladeRenderer::DrawImpl(const Camera& camera, bool bloomPass)
 	cmd->SetGraphicsRootConstantBufferView(kRootParams,
 		(bloomPass ? bloomParamsResource_ : paramsResource_)->GetGPUVirtualAddress());
 
-	PEPPER_COUNT("DrawCall");
+	ARC_PROFILE_COUNT("DrawCall");
 	cmd->DrawInstanced(vertexCount_, 1, 0, 0);
 }
 
 void BeamBladeRenderer::Draw(const Camera& camera)
 {
-	PEPPER_SCOPE("BeamBladeRenderer::Draw");
+	ARC_PROFILE_SCOPE("BeamBladeRenderer::Draw");
 	DrawImpl(camera, false);
 }
 

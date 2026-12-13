@@ -1,11 +1,11 @@
-"""S.U.N.D.A.Y. Step8b: クラッシュの原因究明（ローカルLLM = Ollama）＋ Haikuダブルチェック
+"""ArcanaAutoPlayer Step8b: クラッシュの原因究明（ローカルLLM = Ollama）＋ Haikuダブルチェック
 
 8a で出力した crash_stack.txt（シンボル付きスタック）＋ 該当ソース抜粋 ＋ ログ末尾を
 Ollama(qwen2.5-coder:14b) に渡し、原因の見立て・該当箇所・対処方針を生成する（analyze_crash）。
 さらに同じ材料を Claude CLI(Haiku) に独立に判定させ、Ollamaの主張を評価して3分類する（double_check）。
 8c（Issue起票）がこの分析と verdict を本文に載せる。
 
-LLM が起動していない/失敗した場合は None を返す（SUNDAY 本体は止めない）。
+LLM が起動していない/失敗した場合は None を返す（ArcanaAutoPlayer 本体は止めない）。
 """
 
 import json
@@ -105,7 +105,7 @@ def _build_material(session_dir):
     session_dir = Path(session_dir)
     stack_path = session_dir / "crash_stack.txt"
     if not stack_path.exists():
-        print("[SUNDAY] crash_stack.txt が無いので解析をスキップ（Debugビルド/.pdb を確認）")
+        print("[ArcanaAutoPlayer] crash_stack.txt が無いので解析をスキップ（Debugビルド/.pdb を確認）")
         return None
     stack_text = stack_path.read_text(encoding="utf-8", errors="ignore")
 
@@ -175,7 +175,7 @@ def analyze_crash(session_dir):
         "options": {"temperature": 0.2},
     }).encode("utf-8")
 
-    print(f"[SUNDAY] Ollama({OLLAMA_MODEL}) でクラッシュ原因を解析中...")
+    print(f"[ArcanaAutoPlayer] Ollama({OLLAMA_MODEL}) でクラッシュ原因を解析中...")
     req = urllib.request.Request(
         OLLAMA_URL, data=body, headers={"Content-Type": "application/json"})
     try:
@@ -183,7 +183,7 @@ def analyze_crash(session_dir):
             result = json.loads(resp.read())
         return (result.get("response") or "").strip()
     except Exception as e:
-        print(f"[SUNDAY] Ollama解析に失敗（serve 起動を確認）: {e}")
+        print(f"[ArcanaAutoPlayer] Ollama解析に失敗（serve 起動を確認）: {e}")
         return None
 
 
@@ -215,17 +215,17 @@ def double_check(session_dir, ollama_analysis):
     )
 
     claude = find_claude()
-    print(f"[SUNDAY] Haiku({HAIKU_MODEL}) でダブルチェック中... ({claude})")
+    print(f"[ArcanaAutoPlayer] Haiku({HAIKU_MODEL}) でダブルチェック中... ({claude})")
     try:
         # ファイル編集はしないので --permission-mode は付けない（テキスト回答のみ）
         proc = subprocess.run(
             [claude, "-p", prompt, "--model", HAIKU_MODEL],
             capture_output=True, text=True, encoding="utf-8", timeout=600)
     except Exception as e:
-        print(f"[SUNDAY] Haikuダブルチェックに失敗（claude CLI を確認）: {e}")
+        print(f"[ArcanaAutoPlayer] Haikuダブルチェックに失敗（claude CLI を確認）: {e}")
         return None
     if proc.returncode != 0:
-        print(f"[SUNDAY] claude CLI が異常終了 (code={proc.returncode}): {proc.stderr.strip()[:200]}")
+        print(f"[ArcanaAutoPlayer] claude CLI が異常終了 (code={proc.returncode}): {proc.stderr.strip()[:200]}")
         return None
 
     text = (proc.stdout or "").strip()

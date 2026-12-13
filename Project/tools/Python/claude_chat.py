@@ -1,8 +1,8 @@
-"""J.A.R.V.I.S.: スマホから設計対話するための Claude CLI ラッパー
+"""ArcanaRemoteDev: スマホから設計対話するための Claude CLI ラッパー
 
 /ask       … 読み取り専用の単発相談（コード編集なし）
 /plan      … 読み取り専用の設計対話（--resume で往復）
-/plan_save … それまでの設計を Project/tools/JARVIS/Chat/<name>.md に書き出す
+/plan_save … それまでの設計を Project/tools/ArcanaRemoteDev/Chat/<name>.md に書き出す
 
 claude.exe は ai_edit.find_claude() を借りる（ai_edit 自体は変更しない）。
 編集しないことは --permission-mode plan で、会話継続は --resume で担保する。
@@ -16,7 +16,7 @@ import ai_edit  # find_claude を借りるだけ（ai_edit は変更しない）
 
 # 設計メモの保存先（既存ツールの配置は触らず、新フォルダに集約）
 #   このファイル: Project/tools/Python/claude_chat.py → parents[1] = Project/tools
-CHAT_DIR = Path(__file__).resolve().parents[1] / "JARVIS" / "Chat"
+CHAT_DIR = Path(__file__).resolve().parents[1] / "ArcanaRemoteDev" / "Chat"
 
 CLAUDE_TIMEOUT = 600  # claude の応答待ち上限（秒）
 

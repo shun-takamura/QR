@@ -1,6 +1,6 @@
 #include "RailStagePart.h"
 #include "Score/GameSession.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 
 #include "Camera.h"
 #include "Components/EntityTag.h"
@@ -231,7 +231,7 @@ void RailStagePart::ReloadWaveNow() {
 }
 
 bool RailStagePart::UpdateCamera(InputActionMap* actions, float scaledDt, float seekMaxSec) {
-	PEPPER_SCOPE("RailStagePart::UpdateCamera");
+	ARC_PROFILE_SCOPE("RailStagePart::UpdateCamera");
 	(void)actions;
 	if (!host_) {
 		return false;
@@ -306,7 +306,7 @@ bool RailStagePart::UpdateCamera(InputActionMap* actions, float scaledDt, float 
 }
 
 void RailStagePart::UpdateWaveAndEnemies(float worldDt) {
-	PEPPER_SCOPE("RailStagePart::UpdateWaveAndEnemies");
+	ARC_PROFILE_SCOPE("RailStagePart::UpdateWaveAndEnemies");
 	if (!host_) {
 		return;
 	}

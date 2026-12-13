@@ -1,7 +1,7 @@
 #pragma once
 #include "IImGuiWindow.h"
 
-#ifdef USE_PEPPER
+#ifdef USE_ARC_PROFILER
 #include "Profiler.h"
 #include "LoadProfiler.h"
 #include <cstdio>
@@ -10,27 +10,27 @@
 namespace ArcanaEngine {
 
 /// <summary>
-/// P.E.P.P.E.R. リアルタイム表示ウィンドウ（Unity プロファイラ風）。
+/// ArcanaProfiler リアルタイム表示ウィンドウ（Unity プロファイラ風）。
 /// フレーム時間グラフ・区間テーブル(CPU/GPU)・カウンタ・メモリ/リソースゲージを表示する。
 /// 数値テーブルは直近1秒ウィンドウの集計（avg/max）＝毎秒更新で安定。
 /// グラフは毎フレームのフレーム時間。
-/// 二重ガード: ImGui 本体は _DEBUG、計測データ読み出しは USE_PEPPER。
+/// 二重ガード: ImGui 本体は _DEBUG、計測データ読み出しは USE_ARC_PROFILER。
 /// </summary>
-class PepperWindow : public IImGuiWindow {
+class ArcProfilerWindow : public IImGuiWindow {
 public:
-    /// <summary>"PEPPER Profiler" ウィンドウとして作る（初めの大きさ 540×640）</summary>
-    PepperWindow() : IImGuiWindow("PEPPER Profiler") {
+    /// <summary>"Arcana Profiler" ウィンドウとして作る（初めの大きさ 540×640）</summary>
+    ArcProfilerWindow() : IImGuiWindow("Arcana Profiler") {
         SetInitialSize(ImVec2(kInitialWidth, kInitialHeight));
     }
 
 protected:
     /// <summary>
     /// フレーム時間と FPS・折れ線グラフ・低 FPS の警告・ロード計測と、直近 1 秒ウィンドウの区間・カウンタ・ゲージの表を出す
-    /// （_DEBUG かつ USE_PEPPER の時だけ。USE_PEPPER が無ければその旨だけ出す）
+    /// （_DEBUG かつ USE_ARC_PROFILER の時だけ。USE_ARC_PROFILER が無ければその旨だけ出す）
     /// </summary>
     void OnDraw() override {
 #ifdef _DEBUG
-#ifdef USE_PEPPER
+#ifdef USE_ARC_PROFILER
         Profiler& p = *Profiler::GetInstance();
 
         // フレーム予算は「快適に遊べる下限 = 60fps(16.67ms)」で固定。モニタの
@@ -84,7 +84,7 @@ protected:
             const ImGuiTableFlags flags =
                 ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
                 ImGuiTableFlags_Resizable | ImGuiTableFlags_ScrollY;
-            if (ImGui::BeginTable("pepper_sections", kSectionColumnCount, flags, ImVec2(0, kSectionTableHeight))) {
+            if (ImGui::BeginTable("arc_profile_sections", kSectionColumnCount, flags, ImVec2(0, kSectionTableHeight))) {
                 ImGui::TableSetupColumn("Section", ImGuiTableColumnFlags_WidthStretch);
                 ImGui::TableSetupColumn("CPU ms", ImGuiTableColumnFlags_WidthFixed, kMsColumnWidth);
                 ImGui::TableSetupColumn("GPU ms", ImGuiTableColumnFlags_WidthFixed, kMsColumnWidth);
@@ -130,7 +130,7 @@ protected:
         // ===== カウンタ（DrawCall 回数など）=====
         if (!p.GetLiveCounters().empty() &&
             ImGui::CollapsingHeader("Counters", ImGuiTreeNodeFlags_DefaultOpen)) {
-            if (ImGui::BeginTable("pepper_counters", kCounterColumnCount,
+            if (ImGui::BeginTable("arc_profile_counters", kCounterColumnCount,
                     ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
                 ImGui::TableSetupColumn("Counter", ImGuiTableColumnFlags_WidthStretch);
                 ImGui::TableSetupColumn("avg/frame", ImGuiTableColumnFlags_WidthFixed, kValueColumnWidth);
@@ -151,7 +151,7 @@ protected:
         if (!p.GetLiveGauges().empty() &&
             ImGui::CollapsingHeader("Memory / Resources (gauges)",
                 ImGuiTreeNodeFlags_DefaultOpen)) {
-            if (ImGui::BeginTable("pepper_gauges", kGaugeColumnCount,
+            if (ImGui::BeginTable("arc_profile_gauges", kGaugeColumnCount,
                     ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
                 ImGui::TableSetupColumn("Gauge", ImGuiTableColumnFlags_WidthStretch);
                 ImGui::TableSetupColumn("cur", ImGuiTableColumnFlags_WidthFixed, kValueColumnWidth);
@@ -169,8 +169,8 @@ protected:
             }
         }
 #else
-        ImGui::TextDisabled("USE_PEPPER is not defined in this build.");
-#endif // USE_PEPPER
+        ImGui::TextDisabled("USE_ARC_PROFILER is not defined in this build.");
+#endif // USE_ARC_PROFILER
 #endif // _DEBUG
     }
 
@@ -179,7 +179,7 @@ private:
     static constexpr int kInitialWidth = 540;
     static constexpr int kInitialHeight = 640;
 
-#ifdef USE_PEPPER
+#ifdef USE_ARC_PROFILER
     // 快適に遊べる目安の上限fps（緑の基準線）と、これを割ったら警告にする下限fps。
     // 60Hzモニタが VSync で張り付く 16.6ms で点滅しないよう、警告は 50fps(20ms) に置く。
     static constexpr double kComfortFps = 60.0;
@@ -239,7 +239,7 @@ private:
         }
         ImGui::TextDisabled("build: %s  (Debug values are for reference only)", LoadProfiler::BuildConfigName());
 
-        if (!phases.empty() && ImGui::BeginTable("pepper_load_phases", kLoadPhaseColumnCount,
+        if (!phases.empty() && ImGui::BeginTable("arc_profile_load_phases", kLoadPhaseColumnCount,
                 ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
             ImGui::TableSetupColumn("Phase", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("wall ms", ImGuiTableColumnFlags_WidthFixed, kValueColumnWidth);
@@ -256,7 +256,7 @@ private:
             ImGui::EndTable();
         }
 
-        if (!bench.empty() && ImGui::BeginTable("pepper_load_bench", kLoadBenchColumnCount,
+        if (!bench.empty() && ImGui::BeginTable("arc_profile_load_bench", kLoadBenchColumnCount,
                 ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg)) {
             ImGui::TableSetupColumn("Texture bench", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("tex", ImGuiTableColumnFlags_WidthFixed, kBenchCountColumnWidth);
@@ -292,7 +292,7 @@ private:
         }
         ImGui::TextColored(col, "%.3f", ms);
     }
-#endif // USE_PEPPER
+#endif // USE_ARC_PROFILER
 };
 
 } // namespace ArcanaEngine

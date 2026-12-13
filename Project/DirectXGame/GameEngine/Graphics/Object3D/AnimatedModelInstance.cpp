@@ -8,7 +8,7 @@
 #include "DStorageManager.h"
 #include "AnimatedMeshCache.h"
 #include "Object3DManager.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 
 namespace ArcanaEngine {
 
@@ -140,7 +140,7 @@ void AnimatedModelInstance::DrawBloomPassSkinning(DirectXCore* dxCore, const Ski
         cmd->SetGraphicsRootConstantBufferView(Object3DManager::kBloomRootMaterial, sm.materialResource->GetGPUVirtualAddress());
         const std::string& texPath = !sm.textureFilePath.empty() ? sm.textureFilePath : textureFilePath_;
         cmd->SetGraphicsRootDescriptorTable(Object3DManager::kBloomRootBaseColor, TextureManager::GetInstance()->GetSrvHandleGPU(texPath));
-        PEPPER_COUNT("DrawCall");
+        ARC_PROFILE_COUNT("DrawCall");
         cmd->DrawIndexedInstanced(sm.indexCount, 1, sm.indexStart, 0, 0);
     }
 }
@@ -175,7 +175,7 @@ void AnimatedModelInstance::DrawSubmeshes(ID3D12GraphicsCommandList* cmd)
             Object3DManager::kRootNormalMap, TextureManager::GetInstance()->GetSrvHandleGPU(normalSrvPath)
         );
 
-        PEPPER_COUNT("DrawCall");
+        ARC_PROFILE_COUNT("DrawCall");
         cmd->DrawIndexedInstanced(sm.indexCount, 1, sm.indexStart, 0, 0);
     }
 }
@@ -184,7 +184,7 @@ void AnimatedModelInstance::DrawAllIndices(ID3D12GraphicsCommandList* cmd, const
 {
     cmd->IASetVertexBuffers(0, 1, &vertexBufferView);
     cmd->IASetIndexBuffer(&indexBufferView_);
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     cmd->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 

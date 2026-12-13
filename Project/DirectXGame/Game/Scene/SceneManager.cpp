@@ -11,7 +11,7 @@
 #include "DStorageManager.h"
 #include "Components/CollisionManager.h"
 #include "SessionLogger.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "DirectXCore.h"
 #include "Profiling/LoadProfiler.h"
 #include "ScenePreloader.h"
@@ -70,7 +70,7 @@ void SceneManager::Finalize() {
 }
 
 void SceneManager::Update() {
-	PEPPER_SCOPE("SceneManager::Update");
+	ARC_PROFILE_SCOPE("SceneManager::Update");
 
 	// トランジションの更新。飛ばせる種類（羽根の着水）は何か押したら残りを飛ばす（19 番 §4.2.3。デモモード中は飛ばさない）
 	TransitionManager* transitions = TransitionManager::GetInstance();
@@ -101,7 +101,7 @@ void SceneManager::Update() {
 
 	// 現在のシーンを更新
 	if (currentScene_) {
-		// P.E.P.P.E.R. へオブジェクト/リソース数を報告（USE_PEPPER 未定義時は空）
+		// ArcanaProfiler へオブジェクト/リソース数を報告（USE_ARC_PROFILER 未定義時は空）
 		currentScene_->ReportProfileGauges();
 
 		currentScene_->Update();
@@ -126,7 +126,7 @@ void SceneManager::Update() {
 }
 
 void SceneManager::Draw() {
-	PEPPER_SCOPE("SceneManager::Draw");
+	ARC_PROFILE_SCOPE("SceneManager::Draw");
 
 	if (currentScene_) {
 		currentScene_->Draw();
@@ -339,7 +339,7 @@ void SceneManager::LogSceneChangeTiming() const {
 		wall(T::kCreated, T::kInitialized), wall(T::kInitialized, T::kFirstUpdated), wall(T::kFirstUpdated, T::kPresented),
 		loadMs, cpu(T::kChangeBegin, T::kPresented)));
 
-	// profile.log（P.E.P.P.E.R.）にも LOAD 行で残す
+	// profile.log（ArcanaProfiler）にも LOAD 行で残す
 	SessionLogger::GetInstance()->Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,
 		std::format(
 			"LOAD kind=scene_change from={} to={} total_ms={:.2f} transition_ms={:.2f} finalize_ms={:.2f} create_ms={:.2f} init_ms={:.2f} first_update_ms={:.2f} first_draw_present_ms={:.2f} load_only_ms={:.2f} load_only_cpu_ms={:.2f} init_cpu_ms={:.2f}",

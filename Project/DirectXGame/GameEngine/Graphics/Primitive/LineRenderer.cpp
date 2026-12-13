@@ -2,7 +2,7 @@
 #include "DirectXCore.h"
 #include "Camera.h"
 #include "Log.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <cassert>
 #include <dxcapi.h>
 
@@ -51,7 +51,7 @@ void LineRenderer::AddLine(const Vector3& start, const Vector3& end, const Vecto
 }
 
 void LineRenderer::Draw(Pass pass) {
-    PEPPER_SCOPE("LineRenderer::Draw");
+    ARC_PROFILE_SCOPE("LineRenderer::Draw");
     PassState& s = passes_[static_cast<int>(pass)];
     if (s.lineCount == 0) {
         return;
@@ -61,7 +61,7 @@ void LineRenderer::Draw(Pass pass) {
     *s.viewProjectionData = s.camera->GetViewProjectionMatrix();
 
     ID3D12GraphicsCommandList* commandList = dxCore_->GetCommandList();
-    PEPPER_GPU_SCOPE(commandList, "LineRenderer::Draw");
+    ARC_PROFILE_GPU_SCOPE(commandList, "LineRenderer::Draw");
     commandList->SetGraphicsRootSignature(rootSignature_.Get());
     commandList->SetPipelineState(pipelineState_.Get());
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_LINELIST);
@@ -69,7 +69,7 @@ void LineRenderer::Draw(Pass pass) {
     commandList->SetGraphicsRootConstantBufferView(
         0, s.viewProjectionResource->GetGPUVirtualAddress());
 
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     commandList->DrawInstanced(s.lineCount * 2, 1, 0, 0);
 
     s.lineCount = 0;

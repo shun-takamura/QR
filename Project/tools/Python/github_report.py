@@ -1,11 +1,11 @@
-"""S.U.N.D.A.Y. Step8c: REPRODUCIBLE クラッシュを GitHub Issue に起票する。
+"""ArcanaAutoPlayer Step8c: REPRODUCIBLE クラッシュを GitHub Issue に起票する。
 
 REST API(urllib)で shun-takamura/CG2 の Issues を叩く（gh CLI は使わない）。
-署名(SUNDAY-SIG: CRASH|<シーン>)で Open Issue を検索 → あればコメント追記、
+署名(ArcanaAutoPlayer-SIG: CRASH|<シーン>)で Open Issue を検索 → あればコメント追記、
 無ければ新規作成（同じ不具合の重複起票を防ぐ）。
 REST API は Issue に dmp を直接添付できないので、本文にローカルパス＋seed＋再現コマンドを載せる。
 
-GITHUB_TOKEN が .env に無ければ何もしない（SUNDAY 本体は止めない）。
+GITHUB_TOKEN が .env に無ければ何もしない（ArcanaAutoPlayer 本体は止めない）。
 .env の例:  GITHUB_TOKEN=ghp_xxxxxxxx   （shun-takamura/CG2 の Issues:Read and write）
 """
 
@@ -39,7 +39,7 @@ def _api(method, path, token, payload=None):
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
-        "User-Agent": "sunday-bot",
+        "User-Agent": "auto-player-bot",
     })
     with urllib.request.urlopen(req, timeout=30) as resp:
         raw = resp.read()
@@ -71,7 +71,7 @@ def _build_body(finding, analysis, check, sig):
     haiku = ("(なし)" if not check
              else f"**VERDICT: {check['verdict']}**\n\n{check['analysis']}")
     lines = [
-        "## 自動検知クラッシュ（S.U.N.D.A.Y.）",
+        "## 自動検知クラッシュ（ArcanaAutoPlayer）",
         "",
         f"- 種別: `{finding.get('type')}`（{finding.get('detail', '')}）",
         f"- シーン: `{finding.get('scene')}`",
@@ -100,20 +100,20 @@ def _build_body(finding, analysis, check, sig):
         f"- dump: `{finding.get('dmp')}`",
         f"- logs: `{finding['session_dir']}`",
         "",
-        f"<!-- SUNDAY-SIG: {sig} -->",
-        "_この Issue は S.U.N.D.A.Y. が自動起票しました。_",
+        f"<!-- ArcanaAutoPlayer-SIG: {sig} -->",
+        "_この Issue は ArcanaAutoPlayer が自動起票しました。_",
     ]
     return "\n".join(lines)
 
 
 def _search_open(sig, token):
     """同じ署名を持つ Open Issue を検索し、最初の1件（dict）を返す。無ければ None。"""
-    q = f'repo:{REPO} is:issue is:open "SUNDAY-SIG: {sig}"'
+    q = f'repo:{REPO} is:issue is:open "ArcanaAutoPlayer-SIG: {sig}"'
     path = "/search/issues?q=" + urllib.parse.quote(q)
     try:
         res = _api("GET", path, token)
     except Exception as e:
-        print(f"[SUNDAY] Issue検索に失敗（続行・新規扱い）: {e}")
+        print(f"[ArcanaAutoPlayer] Issue検索に失敗（続行・新規扱い）: {e}")
         return None
     items = (res or {}).get("items") or []
     return items[0] if items else None
@@ -124,7 +124,7 @@ def report_crash(finding, analysis=None, check=None):
     返り値: Issue番号 / None（token無し・失敗）。"""
     token = _token()
     if not token:
-        print("[SUNDAY] GITHUB_TOKEN が無いので Issue 起票をスキップ（.env を確認）")
+        print("[ArcanaAutoPlayer] GITHUB_TOKEN が無いので Issue 起票をスキップ（.env を確認）")
         return None
 
     sig = _signature(finding)
@@ -135,19 +135,19 @@ def report_crash(finding, analysis=None, check=None):
             num = existing["number"]
             _api("POST", f"/repos/{REPO}/issues/{num}/comments", token,
                  {"body": "🔁 同じシーンでクラッシュを再検知:\n\n" + body})
-            print(f"[SUNDAY] 既存 Issue #{num} にコメント追記: {existing.get('html_url')}")
+            print(f"[ArcanaAutoPlayer] 既存 Issue #{num} にコメント追記: {existing.get('html_url')}")
             return num
 
-        title = f"[SUNDAY] CRASH in {finding.get('scene') or '?'} (seed={finding.get('seed')})"
+        title = f"[ArcanaAutoPlayer] CRASH in {finding.get('scene') or '?'} (seed={finding.get('seed')})"
         issue = _api("POST", f"/repos/{REPO}/issues", token,
                      {"title": title, "body": body})
-        print(f"[SUNDAY] Issue #{issue['number']} を起票: {issue.get('html_url')}")
+        print(f"[ArcanaAutoPlayer] Issue #{issue['number']} を起票: {issue.get('html_url')}")
         return issue["number"]
     except urllib.error.HTTPError as e:
-        print(f"[SUNDAY] Issue 起票に失敗 HTTP {e.code}: {e.read().decode('utf-8', 'ignore')[:300]}")
+        print(f"[ArcanaAutoPlayer] Issue 起票に失敗 HTTP {e.code}: {e.read().decode('utf-8', 'ignore')[:300]}")
         return None
     except Exception as e:
-        print(f"[SUNDAY] Issue 起票に失敗: {e}")
+        print(f"[ArcanaAutoPlayer] Issue 起票に失敗: {e}")
         return None
 
 

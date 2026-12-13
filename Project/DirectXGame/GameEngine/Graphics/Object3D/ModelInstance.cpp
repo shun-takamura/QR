@@ -5,7 +5,7 @@
 #include <cmath>
 #include "AssetLocator.h"
 #include "DStorageManager.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Log.h"
 #include "Object3DManager.h"
 #include "MeshAssetReader.h"
@@ -260,7 +260,7 @@ void ModelInstance::Draw(DirectXCore* dxCore, const std::vector<D3D12_GPU_VIRTUA
 		}
 
 		// 分割ドロー（StartIndexLocation = indexStart）
-		PEPPER_COUNT("DrawCall");
+		ARC_PROFILE_COUNT("DrawCall");
 		cmd->DrawIndexedInstanced(sm.indexCount, 1, sm.indexStart, 0, 0);
 	}
 }
@@ -282,7 +282,7 @@ void ModelInstance::DrawAllIndices(DirectXCore* dxCore)
 	}
 	dxCore->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferView_);
 	dxCore->GetCommandList()->IASetIndexBuffer(&indexBufferView_);
-	PEPPER_COUNT("DrawCall");
+	ARC_PROFILE_COUNT("DrawCall");
 	dxCore->GetCommandList()->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 
@@ -307,7 +307,7 @@ void ModelInstance::DrawBloomPass(DirectXCore* dxCore, bool includeAll, const st
 			useOverrides ? (*materialOverrides)[i] : sm.materialResource->GetGPUVirtualAddress());
 		const std::string& texPath = !sm.textureFilePath.empty() ? sm.textureFilePath : textureFilePath_;
 		cmd->SetGraphicsRootDescriptorTable(Object3DManager::kBloomRootBaseColor, TextureManager::GetInstance()->GetSrvHandleGPU(texPath));
-		PEPPER_COUNT("DrawCall");
+		ARC_PROFILE_COUNT("DrawCall");
 		cmd->DrawIndexedInstanced(sm.indexCount, 1, sm.indexStart, 0, 0);
 	}
 }

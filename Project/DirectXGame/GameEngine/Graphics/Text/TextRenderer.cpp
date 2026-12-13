@@ -5,7 +5,7 @@
 #include "WindowsApplication.h"
 #include "Utf8.h"
 #include "Log.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "BloomEffect.h"
 
 #include <algorithm>
@@ -388,7 +388,7 @@ void TextRenderer::DrawLayer(Layer layer, ID3D12PipelineState* pso, float target
 	cmd->SetGraphicsRoot32BitConstants(kRootParamConstants, kRootConstantValueCount, &constants, 0);
 	srvManager_->SetGraphicsRootDescriptorTable(kRootParamAtlas, atlas_->GetSrvIndex());
 
-	PEPPER_COUNT("DrawCall");
+	ARC_PROFILE_COUNT("DrawCall");
 	cmd->DrawInstanced(kQuadVertexCount, n, 0, 0);
 
 	instances.clear();

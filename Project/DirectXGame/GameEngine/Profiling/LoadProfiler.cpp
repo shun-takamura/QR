@@ -63,7 +63,7 @@ uint64_t LoadProfiler::ProcessCpuCycles() {
 const char* LoadProfiler::BuildConfigName() {
 #if defined(_DEBUG)
 	return "Debug";
-#elif defined(USE_PEPPER)
+#elif defined(USE_ARC_PROFILER)
 	return "Development";
 #else
 	return "Release";
@@ -149,7 +149,7 @@ void LoadProfiler::AppendBenchCsv(const std::string& path) const {
 }
 
 void LoadProfiler::LogSummary() const {
-	// profile.log（P.E.P.P.E.R.）にも key=value 形式で残す。フレーム区間の PROFILE 行とは別の LOAD 行
+	// profile.log（ArcanaProfiler）にも key=value 形式で残す。フレーム区間の PROFILE 行とは別の LOAD 行
 	auto& logger = *SessionLogger::GetInstance();
 	for (const PhaseRecord& p : phases_) {
 		logger.Write(SessionLogger::Category::kProfile, SessionLogger::Level::kInfo,

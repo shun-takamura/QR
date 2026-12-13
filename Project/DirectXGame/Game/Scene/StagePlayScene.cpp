@@ -2,7 +2,7 @@
 #include "Enemy/Rig/SurfaceSnap.h"
 #include "DefaultTextures.h"
 #include "Score/GameSession.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Components/Gameplay.h"
 #include "SoundManager.h"
 #include "Physics/CollisionGeometry.h"
@@ -1389,7 +1389,7 @@ void StagePlayScene::EndJustDodgeCounterAction()
 
 void StagePlayScene::UpdateJustDodgeCounterAction(float dt)
 {
-	PEPPER_SCOPE("StagePlayScene::UpdateJustDodgeCounterAction");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateJustDodgeCounterAction");
 	if (!justDodgeCounterActive_) {
 		return;
 	}
@@ -1495,7 +1495,7 @@ void StagePlayScene::UpdateJustDodgeCounterAction(float dt)
 
 void StagePlayScene::UpdateJustDodgeClones(InputActionMap* actions, Vector2 moveDelta, float dt)
 {
-	PEPPER_SCOPE("StagePlayScene::UpdateJustDodgeClones");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateJustDodgeClones");
 	if (!jdSelecting_ && !jdMerging_) {
 		return;
 	}
@@ -1668,7 +1668,7 @@ void StagePlayScene::RefreshJdMeleeGoal()
 
 void StagePlayScene::UpdateJustDodgeMenu(InputActionMap* actions, float dt)
 {
-	PEPPER_SCOPE("StagePlayScene::UpdateJustDodgeMenu");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateJustDodgeMenu");
 	jdCameraPart_.Update(dt);
 	// 受付の残り（選んだ後・時間切れの後はひし形が閉じていくだけ）
 	const float remain = (justDodgeActive_ && jdSelecting_ && justDodgeReceiptWindow_ > kTinyEpsilon)
@@ -1717,7 +1717,7 @@ void StagePlayScene::ApplyJustDodgeCameraB(const Vector3& playerWorldPos)
 
 void StagePlayScene::UpdateDodge(InputActionMap* actions, Vector2 moveDelta, float dt)
 {
-	PEPPER_SCOPE("StagePlayScene::UpdateDodge");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateDodge");
 	// クールダウン・行動ロックを実時間で減衰
 	if (dodgeCooldownTimer_ > 0.0f) {
 		dodgeCooldownTimer_   -= dt;
@@ -1815,7 +1815,7 @@ void StagePlayScene::ResetDodgeState()
 
 void StagePlayScene::UpdateHeal(InputActionMap* actions)
 {
-	PEPPER_SCOPE("StagePlayScene::UpdateHeal");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateHeal");
 	if (!actions || !player_) {
 		return;
 	}
@@ -2111,7 +2111,7 @@ void StagePlayScene::RestoreComboPose()
 
 void StagePlayScene::UpdateJustDodgeEffect(float dt)
 {
-	PEPPER_SCOPE("StagePlayScene::UpdateJustDodgeEffect");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateJustDodgeEffect");
 	if (!justDodgeActive_) { jdEffectIntensity_ = 0.0f; return; }
 
 	// 回避した攻撃の持ち主が消えたら外す（世界を止めない近接派生・案 B のカメラが消えた物を読まないように）
@@ -2184,7 +2184,7 @@ void StagePlayScene::UpdateJustDodgeEffect(float dt)
 
 void StagePlayScene::UpdatePrecisionAim(InputActionMap* actions, float dt)
 {
-	PEPPER_SCOPE("StagePlayScene::UpdatePrecisionAim");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdatePrecisionAim");
 	if (!actions) {
 		return;
 	}
@@ -3668,7 +3668,7 @@ void StagePlayScene::RunDeferredInitStep() {
 }
 
 void StagePlayScene::UpdateDeferredInit(double budgetMs) {
-	PEPPER_SCOPE("StagePlayScene::UpdateDeferredInit");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateDeferredInit");
 	const double start = LoadProfiler::NowMs();
 	do {
 		RunDeferredInitStep();
@@ -4207,7 +4207,7 @@ void StagePlayScene::UpdateWorldAndEntities(InputActionMap* actions) {
 	// 全シーン共通の EffectManager + GPUParticle を更新。
 	// 実 delta（unscaled）を渡す。各エフェクト成分は EffectDef の TimeGroup（既定 World）で内部スケールされる。
 	// 必殺技の全停止中でも進めたい演出は TimeGroup=Effect にしておけば動く（Effect グループ既定 1.0）。
-	{ PEPPER_SCOPE("StagePlay::UpdateGlobalEffects"); UpdateGlobalEffects(camera_.get(), GetDxCore()->GetDeltaTime()); }
+	{ ARC_PROFILE_SCOPE("StagePlay::UpdateGlobalEffects"); UpdateGlobalEffects(camera_.get(), GetDxCore()->GetDeltaTime()); }
 }
 
 void StagePlayScene::UpdatePlayerActionsAndEnemies(InputActionMap* actions) {
@@ -5101,7 +5101,7 @@ void StagePlayScene::MoveRailPlayerInsideScreen(float dt) {
 		}
 	}
 
-	// MOVE_BLOCKED: 非ブロック→ブロックの立ち上がりエッジでのみ出力（SUNDAY のスタック判定材料）
+	// MOVE_BLOCKED: 非ブロック→ブロックの立ち上がりエッジでのみ出力（ArcanaAutoPlayer のスタック判定材料）
 	if (blockedX && !prevMoveBlockedX_) {
 		SessionLogger::GetInstance()->Write(SessionLogger::Category::kEvent, SessionLogger::Level::kInfo,
 			"MOVE_BLOCKED axis=X x=" + std::to_string(playerInputOffset_.x) + " y=" + std::to_string(playerInputOffset_.y));
@@ -6122,9 +6122,9 @@ void StagePlayScene::UpdateCombatAndSpecial(InputActionMap* actions, float world
 	}
 }
 
-// state.log：SUNDAY のハング検知・スタック判定の基準（フレーム末尾の位置・HP・シーン）
+// state.log：ArcanaAutoPlayer のハング検知・スタック判定の基準（フレーム末尾の位置・HP・シーン）
 void StagePlayScene::WriteFrameStateLog() {
-	// state.log: SUNDAY のハング検知（更新が止まる）・スタック判定（座標が動かない）の基準。
+	// state.log: ArcanaAutoPlayer のハング検知（更新が止まる）・スタック判定（座標が動かない）の基準。
 	// フレーム末尾でプレイヤーの最終位置・HP・シーンを毎フレーム記録する。
 	if (!player_) {
 		return;
@@ -6449,7 +6449,7 @@ void StagePlayScene::BeginCloudTop() {
 }
 
 void StagePlayScene::ApplyPlayerLook() {
-	PEPPER_SCOPE("StagePlayScene::ApplyPlayerLook");
+	ARC_PROFILE_SCOPE("StagePlayScene::ApplyPlayerLook");
 	if (!player_) {
 		return;
 	}
@@ -6875,7 +6875,7 @@ namespace {
 }
 
 void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
-	PEPPER_SCOPE("StagePlayScene::UpdatePlayerDamageAndUI");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdatePlayerDamageAndUI");
 	if (!player_) {
 		return;
 	}
@@ -7434,7 +7434,7 @@ void StagePlayScene::OnPlayerMeleeHit([[maybe_unused]] IImGuiEditable* target, c
 }
 
 void StagePlayScene::UpdateSpecialGaugeUI() {
-	PEPPER_SCOPE("StagePlayScene::UpdateSpecialGaugeUI");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateSpecialGaugeUI");
 	if (!gaugeBarBackground_ || !gaugeBarForeground_) {
 		return;
 	}
@@ -7466,7 +7466,7 @@ void StagePlayScene::UpdateSpecialGaugeUI() {
 }
 
 void StagePlayScene::UpdateSpecialMove(InputActionMap* actions, float dt) {
-	PEPPER_SCOPE("StagePlayScene::UpdateSpecialMove");
+	ARC_PROFILE_SCOPE("StagePlayScene::UpdateSpecialMove");
 	if (!actions) {
 		return;
 	}

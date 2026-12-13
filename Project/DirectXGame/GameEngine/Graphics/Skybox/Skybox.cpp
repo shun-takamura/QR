@@ -1,6 +1,6 @@
 #include "Skybox.h"
 #include "SkyboxManager.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Cloud/CloudLayer.h"
 #include "MathUtility.h"
 
@@ -156,7 +156,7 @@ void Skybox::Update(float deltaTime)
 void Skybox::Draw(DirectXCore* dxCore)
 {
     // 遠景の雲は Skybox の PS 内で合成するので、雲のコストもこの区間に入る
-    PEPPER_GPU_SCOPE(dxCore->GetCommandList(), "Skybox::Draw");
+    ARC_PROFILE_GPU_SCOPE(dxCore->GetCommandList(), "Skybox::Draw");
 
     // 頂点バッファビューをセット
     dxCore->GetCommandList()->IASetVertexBuffers(0, 1, &vertexBufferView_);
@@ -198,7 +198,7 @@ void Skybox::Draw(DirectXCore* dxCore)
     );
 
     // インデックスを使用して描画
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     dxCore->GetCommandList()->DrawIndexedInstanced(kIndexCount, 1, 0, 0, 0);
 }
 

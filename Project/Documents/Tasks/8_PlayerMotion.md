@@ -152,7 +152,7 @@ Stand / Ignite / Catapult / Launch / Fly（スタート演出）、Offer / Offer
 | **1** | これは性能の磨き込みではなく、**機能のブロッカー**。分身カウンターのアニメ再生（§2.4）が性能理由で実装できていない |
 | **2** | **修正が局所的**。アーキテクチャ変更を伴わず、後回しにしても安くならない |
 | **3** | 分身カウンター4方向は**実装上の最大の投資**。その見せ場が「半透明の棒立ち」のままなのは損失が大きい |
-| **4** | 就活の観点でも「自作プロファイラで計測 → ホットパス特定 → 修正」は**語れる材料**になる（P.E.P.P.E.R. が既にある） |
+| **4** | 就活の観点でも「自作プロファイラで計測 → ホットパス特定 → 修正」は**語れる材料**になる（ArcanaProfiler が既にある） |
 
 ### 4.2 観測されている事実
 
@@ -209,7 +209,7 @@ for (size_t index = 0; index < keyframes.size() - 1; ++index) {
 ### 4.5 進め方
 
 ```
-1. PEPPER で現状を計測                  分身4体をスキン付きに戻した状態で
+1. ArcanaProfiler で現状を計測                  分身4体をスキン付きに戻した状態で
                                         ※self-time 計測は要ビルド
 2. 施策 A を実装 → 再計測
 3. 施策 B を実装 → 再計測
@@ -244,7 +244,7 @@ Step 6  プレハブの弾スロットへ割り当て        melee_w1..4 / melee
 Step 7  MeleeParams の尺をモーションに合わせる
 
 エンジン側（§4）
-Step 8   PEPPER で現状計測                  分身をスキン付きに戻した状態で
+Step 8   ArcanaProfiler で現状計測                  分身をスキン付きに戻した状態で
 Step 9   施策A: ジョイント→チャンネル事前解決
 Step 10  施策B: キーフレーム探索のカーソル化
 Step 11  再計測 → 足りなければ施策C
@@ -271,4 +271,4 @@ Step 12  分身カウンターをスキン付きアニメへ戻す
 | プレイヤープレハブ | `Resources/Json/Prefabs/player.json`（`weapon.bone` / `bulletPrefabs`） |
 | 現行モデル | `Resources/Models/Animated/Walk/`（walk.mesh / .anim / .skel / .mat） |
 | アセットクック | `tools/Python/cook_assets.py` |
-| プロファイラ | `P.E.P.P.E.R..md` / `tools/Python/analyze_profile.py` |
+| プロファイラ | `ArcanaProfiler.md` / `tools/Python/analyze_profile.py` |

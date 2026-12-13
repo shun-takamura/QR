@@ -1,8 +1,8 @@
-"""J.A.R.V.I.S. Step2/4: 安全なGitパイプライン自動化
+"""ArcanaRemoteDev Step2/4: 安全なGitパイプライン自動化
 
 1本の「セッションブランチ」に作業を積み上げる方式。
-- master 上にいる時に初めて編集が来たら、master を最新化して JARVIS_ 枝を1本作る
-- すでに JARVIS_ 枝にいる時は、その枝にそのまま積む（master へ戻らない＝枝が分裂しない）
+- master 上にいる時に初めて編集が来たら、master を最新化して RemoteDev_ 枝を1本作る
+- すでに RemoteDev_ 枝にいる時は、その枝にそのまま積む（master へ戻らない＝枝が分裂しない）
 - 各コマンドは「AI編集 → msbuild検証 → 成功時ローカルcommit」まで。push はしない
 - たまった作業は push_session()（Discordの /push）でまとめて GitHub へ送る
 
@@ -23,12 +23,12 @@ PROJECT_DIR = OUT_DIR.parent.parent                    # Project フォルダ
 REPO_DIR = PROJECT_DIR.parent                          # リポジトリ直下(CG2)
 
 SLN = PROJECT_DIR / "CG2_0_1.sln"                       # ビルド対象
-MARKER = OUT_DIR / "jarvis_marker.txt"                  # 模擬修正を書き込む専用ファイル
+MARKER = OUT_DIR / "remote_dev_marker.txt"                  # 模擬修正を書き込む専用ファイル
 BUILD_LOG = OUT_DIR / "build_error.log"                 # ビルド失敗時のログ出力先
 
 BASE_BRANCH = "master"                                  # 派生元ブランチ
 REMOTE = "origin"                                       # push 先リモート
-SESSION_PREFIX = "JARVIS_"                              # セッションブランチの目印
+SESSION_PREFIX = "RemoteDev_"                              # セッションブランチの目印
 
 # vswhere（VSインストーラ付属）で msbuild の場所を探す
 VSWHERE = Path(
@@ -106,7 +106,7 @@ def run_pipeline(action="Test", instruction=None, target_file=None):
         # すでにセッション中 → その枝にそのまま積む（masterに戻らない）
         print(f"既存セッションに積みます: {branch}")
     else:
-        # 新セッション開始 → master を最新化して JARVIS_ 枝を1本作る
+        # 新セッション開始 → master を最新化して RemoteDev_ 枝を1本作る
         _run(["git", "checkout", BASE_BRANCH])
         _run(["git", "pull", REMOTE, BASE_BRANCH])
         stamp = datetime.now().strftime("%Y%m%d-%H%M")
@@ -119,8 +119,8 @@ def run_pipeline(action="Test", instruction=None, target_file=None):
         message = instruction  # 指示文をそのままコミットメッセージに（B方式）
     else:
         with MARKER.open("a", encoding="utf-8") as f:
-            f.write(f"{datetime.now().isoformat()} J.A.R.V.I.S. 配管テスト\n")
-        message = f"J.A.R.V.I.S. 配管テスト {datetime.now():%Y%m%d-%H%M}"
+            f.write(f"{datetime.now().isoformat()} ArcanaRemoteDev 配管テスト\n")
+        message = f"ArcanaRemoteDev 配管テスト {datetime.now():%Y%m%d-%H%M}"
         print(f"指示なし。配管テストとしてマーカー追記: {MARKER}")
 
     # 3. msbuild でビルド検証（ログを捕捉して失敗時に添付できるようにする）
@@ -160,7 +160,7 @@ def push_session():
     branch = _current_branch()
     if not branch.startswith(SESSION_PREFIX):
         raise PipelineError(
-            f"今 '{branch}' にいます。J.A.R.V.I.S.セッションブランチではないので push しません。"
+            f"今 '{branch}' にいます。ArcanaRemoteDevセッションブランチではないので push しません。"
         )
     _run(["git", "push", "-u", REMOTE, branch])
     print(f"\npush 完了: {branch}")

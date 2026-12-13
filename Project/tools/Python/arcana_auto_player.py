@@ -1,10 +1,10 @@
-"""S.U.N.D.A.Y. Step6: ランダム入力 → ログ追尾 → 異常検知
+"""ArcanaAutoPlayer Step6: ランダム入力 → ログ追尾 → 異常検知
 
 無人でゲームを起動し、STAGEPLAY をランダム操作で遊び倒しながら
 エンジンが書く各ログ（event.log / state.log）をリアルタイム追尾して異常を検知する。
 
 検知できたら anomalies.jsonl に記録し、コンソールに通知する（v1はここまで）。
-再現性判定(Step7)・GitHub Issue起票(Step8)・JARVIS統合(Step9)は次段で追加する。
+再現性判定(Step7)・GitHub Issue起票(Step8)・ArcanaRemoteDev統合(Step9)は次段で追加する。
 
 前提:
 - Debug ビルドの CG2_0_1.exe（全カテゴリ TRACE 出力。state/event/input.log が出る）
@@ -13,7 +13,7 @@
 - シーン認識は event.log の SCENE_CHANGE を追尾して行う（Title/Hub は state.log を出さないため）
 
 依存: pip install vgamepad（初回は ViGEmBus ドライバのインストールを促される）
-単体実行: python sunday.py  （Ctrl+C で停止）
+単体実行: python arcana_auto_player.py  （Ctrl+C で停止）
 """
 
 import json
@@ -249,7 +249,7 @@ class InputDriver:
         self.pad.update()
 
 
-class SundaySession:
+class AutoPlayerSession:
     """1回のゲーム起動ぶんの監視。異常を検知したら finding を返す。"""
 
     def __init__(self, proc, session_dir):
@@ -371,7 +371,7 @@ def report_anomaly(finding):
     with out.open("a", encoding="utf-8") as f:
         f.write(json.dumps(finding, ensure_ascii=False) + "\n")
     print("\n" + "=" * 60)
-    print(f"[SUNDAY] 異常検知: {finding['type']}  ({finding['detail']})")
+    print(f"[ArcanaAutoPlayer] 異常検知: {finding['type']}  ({finding['detail']})")
     print(f"  scene={finding['scene']} frame={finding['frame']} pos={finding['pos']}")
     print(f"  seed={finding['seed']}  session={finding['session_dir']}")
     if finding["dmp"]:
@@ -383,7 +383,7 @@ def reproduce_crash(orig_session_dir, stop_event=None):
     """記録セッションを --replay で REPLAY_RUNS 回再生し、クラッシュが再現するか判定。
     決定論リプレイ（同一シード＋dt列＋入力）なので、ロジック起因なら毎回再現する。
     (reproduced_count, total) を返す。stop_event.set() で途中打ち切り。"""
-    print(f"[SUNDAY] 再現性判定: {orig_session_dir.name} を {REPLAY_RUNS} 回再生して確認...")
+    print(f"[ArcanaAutoPlayer] 再現性判定: {orig_session_dir.name} を {REPLAY_RUNS} 回再生して確認...")
     reproduced = 0
     for i in range(REPLAY_RUNS):
         if stop_event and stop_event.is_set():
@@ -442,7 +442,7 @@ def report_reproduce(finding, result):
     with out.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     print("\n" + "#" * 60)
-    print(f"[SUNDAY] 再現性判定: {verdict}  ({reproduced}/{total} 回再現)")
+    print(f"[ArcanaAutoPlayer] 再現性判定: {verdict}  ({reproduced}/{total} 回再現)")
     print(f"  seed={finding['seed']}  session={finding['session_dir']}")
     print("#" * 60 + "\n")
     return verdict
@@ -490,16 +490,16 @@ def run_session(stop_event=None):
     stop_event.set() で起動待ち中・監視中いずれも速やかに畳んで None を返す。
     途中のどの経路（正常終了/異常検知/例外）でも proc を必ず後始末する
     （ここが手薄だと例外時にゲーム窓だけ残り、監視スレッドが無言で死んで
-    /sunday_stop が「稼働していません」を返す状態になる）。"""
+    /auto_player_stop が「稼働していません」を返す状態になる）。"""
     launch_ts = time.time()
     proc = subprocess.Popen([str(test_run.GAME_EXE)], cwd=str(test_run.PROJECT_DIR))
     try:
         session_dir = find_session_dir(launch_ts)
         if session_dir is None:
             raise RuntimeError("セッションフォルダが見つかりません（Logs/ 生成を確認）")
-        print(f"[SUNDAY] session: {session_dir.name}")
+        print(f"[ArcanaAutoPlayer] session: {session_dir.name}")
 
-        sess = SundaySession(proc, session_dir)
+        sess = AutoPlayerSession(proc, session_dir)
         driver = InputDriver()
 
         # --- 起動待ち: state.log の frame が READY_FRAMES まで進む＝ゲームが本当に動き出すまで待つ ---
@@ -531,7 +531,7 @@ def run_session(stop_event=None):
                 last_focus = now
             time.sleep(0.05)
 
-        print(f"[SUNDAY] ready (frame={sess.max_frame})")
+        print(f"[ArcanaAutoPlayer] ready (frame={sess.max_frame})")
         focus_game()
         sess.last_state_wall = time.time()  # 稼働開始を基準に検知タイマーをリセット
         start = time.time()
@@ -564,7 +564,7 @@ def run_session(stop_event=None):
 
                 # セッション上限：一旦閉じてリスタート（呼び出し側で再起動）
                 if now - start > SESSION_MAX_SEC:
-                    print("[SUNDAY] セッション上限。リスタートします。")
+                    print("[ArcanaAutoPlayer] セッション上限。リスタートします。")
                     return None
 
                 time.sleep(0.03)
@@ -585,18 +585,18 @@ def _interruptible_sleep(seconds, stop_event):
 
 
 def run(stop_event=None, on_issue=None):
-    """SUNDAY のメインループ。無人でゲームを起動し続け、異常→再現→原因究明→Issue起票を回す。
-    stop_event.set() で停止（JARVIS の /sunday_stop から別スレッド越しに使う）。
+    """ArcanaAutoPlayer のメインループ。無人でゲームを起動し続け、異常→再現→原因究明→Issue起票を回す。
+    stop_event.set() で停止（ArcanaRemoteDev の /auto_player_stop から別スレッド越しに使う）。
     Issue を起票/更新できたら on_issue(issue_no, finding) を呼ぶ（Discord通知用）。"""
-    print("[SUNDAY] 起動。")
+    print("[ArcanaAutoPlayer] 起動。")
     while not (stop_event and stop_event.is_set()):
         try:
             finding = run_session(stop_event)
         except Exception as e:
             # run_session 内で想定外の例外が起きても監視スレッド自体は生かし続ける。
-            # ここで握りつぶさないと /sunday_stop が「稼働していません」を返すのに
+            # ここで握りつぶさないと /auto_player_stop が「稼働していません」を返すのに
             # ゲーム窓だけ残る（スレッドが無言で死ぬ）事態になる。
-            print(f"[SUNDAY] run_session で例外: {e!r}（セッションを打ち切って続行）")
+            print(f"[ArcanaAutoPlayer] run_session で例外: {e!r}（セッションを打ち切って続行）")
             finding = None
         # CRASH を検知したら、同じ記録を再生して再現性を判定する
         if finding and finding.get("type") == "CRASH":
@@ -617,17 +617,17 @@ def run(stop_event=None, on_issue=None):
                     try:
                         on_issue(issue_no, finding)
                     except Exception as e:
-                        print(f"[SUNDAY] Issue通知に失敗: {e}")
+                        print(f"[ArcanaAutoPlayer] Issue通知に失敗: {e}")
         _interruptible_sleep(1.0, stop_event)  # 次セッションまで小休止
-    print("[SUNDAY] 停止しました。")
+    print("[ArcanaAutoPlayer] 停止しました。")
 
 
 def main():
-    print("[SUNDAY] 単体起動。Ctrl+C で停止。")
+    print("[ArcanaAutoPlayer] 単体起動。Ctrl+C で停止。")
     try:
         run()
     except KeyboardInterrupt:
-        print("\n[SUNDAY] 停止しました。")
+        print("\n[ArcanaAutoPlayer] 停止しました。")
 
 
 if __name__ == "__main__":

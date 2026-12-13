@@ -18,7 +18,7 @@
 #include "Transform.h"
 #include "Vector4.h"
 #include "TextureManager.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <algorithm>
 #include <cmath>
 
@@ -125,7 +125,7 @@ void Scene::UpdateGlobalEffects(Camera* camera, float deltaTime) {
 	EffectManager::GetInstance()->SetCamera(camera);
 	EffectManager::GetInstance()->Update(deltaTime);
 	if (auto* gpu = EffectManager::GetInstance()->GetGPUParticleManager()) {
-		PEPPER_SCOPE("GPUParticleManager::Update");
+		ARC_PROFILE_SCOPE("GPUParticleManager::Update");
 		gpu->Update(camera, deltaTime);
 	}
 }
@@ -611,17 +611,17 @@ bool Scene::IsDynamicObject(IImGuiEditable* editable) const {
 
 void Scene::ReportProfileGauges() {
 	// シーン内オブジェクト数（描画対象）
-	PEPPER_GAUGE("Obj3D_Count", static_cast<double>(object3DInstances_.size()));
-	PEPPER_GAUGE("Anim_Count", static_cast<double>(dynamicAnimated_.size()));
-	PEPPER_GAUGE("Sprite_Count", static_cast<double>(dynamicSprites_.size()));
-	PEPPER_GAUGE("Prim_Count", static_cast<double>(dynamicPrimitives_.size()));
+	ARC_PROFILE_GAUGE("Obj3D_Count", static_cast<double>(object3DInstances_.size()));
+	ARC_PROFILE_GAUGE("Anim_Count", static_cast<double>(dynamicAnimated_.size()));
+	ARC_PROFILE_GAUGE("Sprite_Count", static_cast<double>(dynamicSprites_.size()));
+	ARC_PROFILE_GAUGE("Prim_Count", static_cast<double>(dynamicPrimitives_.size()));
 	// 読み込み済みリソース数（全シーン共有のマネージャー）
-	PEPPER_GAUGE("Tex_Count", static_cast<double>(TextureManager::GetInstance()->GetLoadedTextureCount()));
-	PEPPER_GAUGE("Model_Count", static_cast<double>(ModelManager::GetInstance()->GetModelCount()));
+	ARC_PROFILE_GAUGE("Tex_Count", static_cast<double>(TextureManager::GetInstance()->GetLoadedTextureCount()));
+	ARC_PROFILE_GAUGE("Model_Count", static_cast<double>(ModelManager::GetInstance()->GetModelCount()));
 }
 
 void Scene::UpdateDynamicObjects() {
-	PEPPER_SCOPE("Scene::UpdateDynamicObjects");
+	ARC_PROFILE_SCOPE("Scene::UpdateDynamicObjects");
 	for (auto& o : object3DInstances_) {
 		o->SetCamera(GetCamera());
 		o->Update();
@@ -629,8 +629,8 @@ void Scene::UpdateDynamicObjects() {
 }
 
 void Scene::DrawDynamicObjects() {
-	PEPPER_SCOPE("Scene::DrawDynamicObjects");
-	PEPPER_GPU_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicObjects");
+	ARC_PROFILE_SCOPE("Scene::DrawDynamicObjects");
+	ARC_PROFILE_GPU_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicObjects");
 	for (auto& o : object3DInstances_) {
 		o->Draw(dxCore_);
 	}
@@ -648,7 +648,7 @@ void Scene::DrawShadowCasters() {
 }
 
 void Scene::UpdateDynamicAnimated(float deltaTime) {
-	PEPPER_SCOPE("Scene::UpdateDynamicAnimated");
+	ARC_PROFILE_SCOPE("Scene::UpdateDynamicAnimated");
 	for (auto& a : dynamicAnimated_) {
 		// World 以外の時間を指定した物（自機＝Player など）はその時間で進める（ワールドが止まっても動く）
 		const TimeGroup g = a->GetTimeGroup();
@@ -657,15 +657,15 @@ void Scene::UpdateDynamicAnimated(float deltaTime) {
 }
 
 void Scene::DispatchDynamicAnimatedSkinning() {
-	PEPPER_SCOPE("Scene::DispatchSkinning");
+	ARC_PROFILE_SCOPE("Scene::DispatchSkinning");
 	for (auto& a : dynamicAnimated_) {
 		a->DispatchSkinning(dxCore_);
 	}
 }
 
 void Scene::DrawDynamicAnimated() {
-	PEPPER_SCOPE("Scene::DrawDynamicAnimated");
-	PEPPER_GPU_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicAnimated");
+	ARC_PROFILE_SCOPE("Scene::DrawDynamicAnimated");
+	ARC_PROFILE_GPU_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicAnimated");
 	for (auto& a : dynamicAnimated_) {
 		a->Draw(dxCore_);
 	}
@@ -680,22 +680,22 @@ void Scene::DrawDynamicAnimatedSkeletonDebug() {
 }
 
 void Scene::UpdateDynamicSprites() {
-	PEPPER_SCOPE("Scene::UpdateDynamicSprites");
+	ARC_PROFILE_SCOPE("Scene::UpdateDynamicSprites");
 	for (auto& s : dynamicSprites_) {
 		s->Update();
 	}
 }
 
 void Scene::DrawDynamicSprites() {
-	PEPPER_SCOPE("Scene::DrawDynamicSprites");
-	PEPPER_GPU_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicSprites");
+	ARC_PROFILE_SCOPE("Scene::DrawDynamicSprites");
+	ARC_PROFILE_GPU_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicSprites");
 	for (auto& s : dynamicSprites_) {
 		s->Draw();
 	}
 }
 
 void Scene::UpdateDynamicPrimitives() {
-	PEPPER_SCOPE("Scene::UpdateDynamicPrimitives");
+	ARC_PROFILE_SCOPE("Scene::UpdateDynamicPrimitives");
 	for (auto& p : dynamicPrimitives_) {
 		// Camera が後から差し替わった場合に追従させる
 		p->SetCamera(GetCamera());
@@ -704,9 +704,9 @@ void Scene::UpdateDynamicPrimitives() {
 }
 
 void Scene::DrawDynamicPrimitives() {
-	PEPPER_SCOPE("Scene::DrawDynamicPrimitives");
+	ARC_PROFILE_SCOPE("Scene::DrawDynamicPrimitives");
 	// 半透明の板（板の雲など）のオーバードロー量を測るため、時間に加えて PS の実行回数も取る
-	PEPPER_GPU_STATS_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicPrimitives");
+	ARC_PROFILE_GPU_STATS_SCOPE(dxCore_->GetCommandList(), "Scene::DrawDynamicPrimitives");
 	for (auto& p : dynamicPrimitives_) {
 		p->Draw();
 	}

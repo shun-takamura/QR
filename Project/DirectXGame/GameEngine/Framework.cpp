@@ -44,7 +44,7 @@
 #include "LineRenderer.h"
 #include "SkinningComputeManager.h"
 #include "AbstractSceneFactory.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Profiling/LoadProfiler.h"
 #include "Profiling/TextureLoadBenchmark.h"
 
@@ -120,10 +120,10 @@ void Framework::Run() {
 		Draw();
 
 		// RAM/VRAM サンプリング（区間スコープ外で。OS問い合わせは内部で1秒throttle）
-		PEPPER_SAMPLE_MEMORY();
+		ARC_PROFILE_SAMPLE_MEMORY();
 
-		// このフレームの全区間集計を profile.log へ（USE_PEPPER 時のみ）
-		PEPPER_END_FRAME();
+		// このフレームの全区間集計を profile.log へ（USE_ARC_PROFILER 時のみ）
+		ARC_PROFILE_END_FRAME();
 	}
 
 	// ゲームの終了
@@ -506,7 +506,7 @@ void Framework::InitializeViewport() {
 }
 
 void Framework::Update() {
-	PEPPER_SCOPE("Framework::Update");
+	ARC_PROFILE_SCOPE("Framework::Update");
 
 	// 初回 Update で KPI を 1 度だけ出力
 	// (Initialize 完了 = 最初のシーンが GPU リソース全部揃った直後の地点)
@@ -712,7 +712,7 @@ void Framework::Finalize() {
 	}
 
 	// 未出力のプロファイルウィンドウを書き出す（ログを閉じる前に）
-	PEPPER_FLUSH();
+	ARC_PROFILE_FLUSH();
 
 	// セッションログを閉じる（全ファイルを flush）
 	SessionLogger::GetInstance()->Finalize();

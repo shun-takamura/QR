@@ -336,7 +336,7 @@ blender -b --factory-startup -P tools/BlenderPipeline/gen_catapult.py -- --expor
 - **回り込みの間の camera_ は回り込みのカメラ**。レールのカメラで決めたい物（敵の出現位置＝`CameraOffsetToWorld`）は `UseRailPose` で一時的に戻す。他にレールのカメラを前提にする処理を足したら同じようにする
 - 自機の配置（カメラの前の `playerLocalOffset_`）はレールのカメラで済ませてから上書きしている。上書きは Apply*Camera（精密・ジャスト回避・必殺技）の後。回り込みの間は入力を止めているのでそれらは動かない
 - **ジャスト回避の分身は walk.mesh のまま**（StagePlay.json の `clonePaths`）。自機と見た目が違う → 新モデルにするか決める（別の作業）
-- 羽根は 33 万頂点のスキニングを毎フレーム回す（開き切った後も）。重ければ PEPPER で測ってから、止まっている間はスキニングを飛ばす・頂点を減らす（rig_player_mech.py の --wings に Decimate）
+- 羽根は 33 万頂点のスキニングを毎フレーム回す（開き切った後も）。重ければ ArcanaProfiler で測ってから、止まっている間はスキニングを飛ばす・頂点を減らす（rig_player_mech.py の --wings に Decimate）
 - 羽根はシャドウ・大河の反射（`RiverWater::RenderReflection` は dynamicAnimated_ だけ）に入っていない
 - 羽根の発光（縁）はディゾルブの間だけ。`HasBloomSources` はその間 true になる
 - 新モデルはクリップが複数あり既定のアニメが付かない → player_ を作り直したら `ApplyPlayerPose` を呼ぶ（呼ばないと T ポーズ）

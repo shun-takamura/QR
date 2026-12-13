@@ -9,7 +9,7 @@
 #include "VertexData.h"
 #include "Log.h"
 #include "EngineTime.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <cassert>
 #include <algorithm>
 
@@ -481,7 +481,7 @@ void GPUParticleManager::DrawGroupBloom(GPUParticleGroup& g, ID3D12Resource* per
     commandList->SetGraphicsRootConstantBufferView(kDrawRootDissolve, g.dissolveResource->GetGPUVirtualAddress());
     srvManager_->SetGraphicsRootDescriptorTable(kDrawRootDissolveMask, g.hasDissolveMask ? g.dissolveMaskSrvIndex : whiteSrvIndex_);
 
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     commandList->DrawInstanced(kQuadVertexCount, kMaxParticles, 0, 0);
 }
 
@@ -527,7 +527,7 @@ void GPUParticleManager::DrawReflection(const Matrix4x4& mirroredView, const Mat
         commandList->SetGraphicsRootConstantBufferView(kDrawRootDissolve, g.dissolveResource->GetGPUVirtualAddress());
         srvManager_->SetGraphicsRootDescriptorTable(kDrawRootDissolveMask, g.hasDissolveMask ? g.dissolveMaskSrvIndex : whiteSrvIndex_);
 
-        PEPPER_COUNT("DrawCall");
+        ARC_PROFILE_COUNT("DrawCall");
         commandList->DrawInstanced(kQuadVertexCount, kMaxParticles, 0, 0);
     }
 }
@@ -807,7 +807,7 @@ void GPUParticleManager::SimulateAndDrawGroup(GPUParticleGroup& g, ID3D12Resourc
     commandList->SetGraphicsRootConstantBufferView(kDrawRootDissolve, g.dissolveResource->GetGPUVirtualAddress());
     srvManager_->SetGraphicsRootDescriptorTable(kDrawRootDissolveMask, g.hasDissolveMask ? g.dissolveMaskSrvIndex : whiteSrvIndex_);
 
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     commandList->DrawInstanced(kQuadVertexCount, kMaxParticles, 0, 0);
 }
 

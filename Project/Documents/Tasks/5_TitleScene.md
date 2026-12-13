@@ -190,7 +190,7 @@ Hub にチュートリアルへの導線を置く方針により、**「プレ�
 | 期待 | 実態 |
 |---|---|
 | 動画ファイル再生の仕組み | ❌ **存在しない** |
-| `CameraCapture`（`GameEngine/CameraCapture.h`） | ⚠️ **Webカメラ入力**の Media Foundation 実装（G.U.N.D.A.M. 用）。動画ファイル再生ではない |
+| `CameraCapture`（`GameEngine/CameraCapture.h`） | ⚠️ **Webカメラ入力**の Media Foundation 実装（QR コードリーダー用）。動画ファイル再生ではない |
 
 **ただし `CameraCapture` は「MF SourceReader → フレーム取得 → `TextureManager` へ流す」経路を別スレッドで完成させている。** 入力を `MFCreateSourceReaderFromURL`（＝`SoundManager::LoadFile` と同じAPI）に差し替えれば、動画ファイル再生へ転用できる見込みがある。
 

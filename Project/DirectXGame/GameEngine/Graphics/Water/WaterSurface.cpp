@@ -9,7 +9,7 @@
 #include "MathUtility.h"
 #include "WindowsApplication.h"
 #include "Log.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Cloud/CloudLayer.h"
 #include "RippleSimulation.h"
 #include <dxcapi.h>
@@ -312,9 +312,9 @@ void WaterSurface::CreateVertexBuffer()
 
 void WaterSurface::Draw(const Camera& camera, const std::string& skyCubemapPath, const WaterReflection* reflection)
 {
-	PEPPER_SCOPE("WaterSurface::Draw");
+	ARC_PROFILE_SCOPE("WaterSurface::Draw");
 	auto* cmd = dxCore_->GetCommandList();
-	PEPPER_GPU_SCOPE(cmd, "WaterSurface::Draw");
+	ARC_PROFILE_GPU_SCOPE(cmd, "WaterSurface::Draw");
 
 	const Vector3& camPos = camera.GetTranslate();
 	const Vector3 center = followCamera_ ? Vector3{ camPos.x, 0.0f, camPos.z } : center_;
@@ -381,7 +381,7 @@ void WaterSurface::Draw(const Camera& camera, const std::string& skyCubemapPath,
 	// 川のマップが無ければ床のテクスチャで埋める（シェーダは riverMode=0 で読まない）
 	cmd->SetGraphicsRootDescriptorTable(kRootRiverMap, river ? tm->GetSrvHandleGPU(riverMapPath_) : floorSrv);
 
-	PEPPER_COUNT("DrawCall");
+	ARC_PROFILE_COUNT("DrawCall");
 	cmd->DrawInstanced(kQuadVertexCount, 1, 0, 0);
 }
 
