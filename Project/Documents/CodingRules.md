@@ -468,7 +468,7 @@
 - **外部の物は namespace の外に置く。** 外部ライブラリの型の前方宣言（`struct ID3D12Device;`・`struct aiScene;`・`struct HWND__;`）と、外部の関数の宣言（`ImGui_ImplWin32_WndProcHandler`・quirc の `extern "C"`）。中に書くと、`ArcanaEngine::ID3D12Device` という別の型の宣言になる。
 - **ヘッダーに `using namespace` を書かない。** ゲーム側のヘッダーでは `ArcanaEngine::Vector3` のように省略せずに書く。エンジンの型の前方宣言は `namespace ArcanaEngine { class DirectXCore; }` の形にする。
 - **ゲーム側の .cpp は、`#include` の後に `using namespace ArcanaEngine;` を 1 行だけ書く。** ほかの所（関数の中・ヘッダー）には書かない。
-- **マクロの中の名前は `::ArcanaEngine::` から書く。** マクロは使う側のファイルで展開されるので、ヘッダーの中でも、ゲーム側の namespace の中でも通るようにする（`PEPPER_SCOPE`・`LOAD_PHASE`）。
+- **マクロの中の名前は `::ArcanaEngine::` から書く。** マクロは使う側のファイルで展開されるので、ヘッダーの中でも、ゲーム側の namespace の中でも通るようにする（`ARC_PROFILE_SCOPE`・`LOAD_PHASE`）。
 - **エンジンの中で「メンバではなく namespace の関数」と言いたい時は `ArcanaEngine::名前` と書く。** `::名前` はグローバルを指すので、もう見つからない。
 - **ゲーム側に、エンジンと同じ名前の物をグローバルに作らない。** `using namespace ArcanaEngine;` のある .cpp で、どちらか分からなくなる（あいまい）。同じ名前にしたい時は、クラスの中に入れる。
 - HLSL と同じ並びの構造体（定数バッファ）も `ArcanaEngine` の中に置く。namespace はメモリの並びを変えないので、HLSL 側は何も変えない。
@@ -523,7 +523,7 @@
 - **外に出した前方宣言**：`GpuProfiler.h`（`ID3D12Device` など）、`MemoryProbe.h`（`IDXGIAdapter3`）、`AssimpModelReader.h`（`aiNode`・`aiMesh`・`aiScene`）、`MeshAssetReader.h`（`ID3D12Resource`）、`ImGuiManager.h`（`HWND__` と `typedef HWND__* HWND`）。
 - **外に残した宣言**：`WindowsApplication.cpp` の `ImGui_ImplWin32_WndProcHandler`、`QRCodeReader.cpp` の `extern "C"`（quirc）。
 - **include の並びを直した**：`EffectManager.cpp` は無名名前空間の後に `#ifdef USE_IMGUI` の include があったので、include の並びの最後へ上げた。`ImGuiInputString.h` は全体が `#ifdef USE_IMGUI` の中なので、その中で囲んだ。
-- **マクロ**：`PepperMacros.h` の `PEPPER_*`、`LoadProfiler.h` の `LOAD_PHASE`。
+- **マクロ**：`ArcProfileMacros.h` の `ARC_PROFILE_*`、`LoadProfiler.h` の `LOAD_PHASE`。
 - **`::` から直した**：`AnimatedObject3DInstance.cpp` の `ArcanaEngine::SetDissolveSphere` など（同じ名前のメンバ関数と分けるため、`::SetDissolveSphere` と書いていた）。
 - **ゲーム側**：`Game.h` の `class Game : public ArcanaEngine::Framework`、`CollisionManager.h` の `namespace ArcanaEngine { namespace CollisionGeometry { struct WorldData; } }`、`ControlGuide.h` の `enum class InputDeviceKind : uint8_t;`（列挙型の前方宣言も `ArcanaEngine` の中）。
 - **同じ名前をクラスの中に置いている例**：`FeatherRenderer::CameraForGPU`、`CraftingCatalog` の `Material`。ゲーム側の `SphereCollider`（`Game/Components/SphereCollider.h` の `using SphereCollider = ArcanaEngine::Collider;`）は、エンジンの `ArcanaEngine::SphereCollider`（`VerletSolver.h`）とは別物。
@@ -533,7 +533,7 @@
 - **ゲーム側のコード**（`Game/`・`main.cpp`）。ゲームを namespace で囲むのは、この章の範囲ではない。`WinMain` はグローバルのまま。
 - **`externals/` の外部ライブラリ**（DirectXTex・ImGui・quirc・stb など）。`GameEngine/External/stb_truetype_impl.cpp` も中身は stb の実装なので囲まない。
 - **HLSL**（`Resources/Shaders/`）。
-- **マクロだけのヘッダー**（`PepperMacros.h`。中の名前だけ `::ArcanaEngine::` から書く）。
+- **マクロだけのヘッダー**（`ArcProfileMacros.h`。中の名前だけ `::ArcanaEngine::` から書く）。
 - **ImGui の `ImGui::` 名前空間**と、Windows・DirectX の型。
 
 ---
@@ -563,7 +563,7 @@
 - **略語は大文字のかたまりのまま 1 語として扱う。** `GPUParticleManager`・`SRVManager`・`DDSHeader`・`QRCodeReader`・`HP`、`kFourCCDXT1`、`sGPUParticleManager`、`outGPUMaterial`。`Gpu` のように頭だけ大文字にはしない。
 - **名前に `_` を入れない**（クラスのメンバの末尾の `_` だけ）。snake_case（`tex_left`）・`m_`・`s_`・`g_`・先頭の `_`（`_padding`）・定数の途中の `_`（`kFourCC_DXT1`）は使わない。
 - **1 文字の大文字や数式の記号をローカル変数にしない。** `T`・`N`・`B`・`R` は、`tangentDir`・`normalDir`・`binormalDir`・`rotAB` のように意味の分かる lowerCamel にする。ラムダを入れる変数も lowerCamel（`at`・`finishModel`）。
-- **マクロは資料に無いので、UPPER_SNAKE_CASE にする**（`PEPPER_SCOPE`・`LOAD_PHASE`・`DIRECTINPUT_VERSION`）。ほかの名前とぶつからないようにするため。
+- **マクロは資料に無いので、UPPER_SNAKE_CASE にする**（`ARC_PROFILE_SCOPE`・`LOAD_PHASE`・`DIRECTINPUT_VERSION`）。ほかの名前とぶつからないようにするため。
 - **namespace は資料と違い、PascalCase のままにする（このプロジェクトの例外）。** `ArcanaEngine`・`Easing`・`JsonTuning`・`CollisionGeometry` など。Windows・DirectX（`Microsoft::WRL`・`DirectX`）・Unreal Engine の書き方に合わせた。提出して直すように言われたら、資料どおり camelCase（`arcanaEngine`）に直す（第7章も一緒に直す）。
 - **名前を変えても、文字列は変えない。** JSON のキー・`EnumNameTable` の名前の表・ImGui のラベル・エフェクト名・プレハブ名は、コードの識別子とは別の物としてそのまま残す（変えるとデータが読めなくなる）。
 

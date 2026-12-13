@@ -9,7 +9,7 @@ class InputManager;
 
 /// <summary>
 /// 決定論リプレイの記録/再生を一元管理する（シングルトン）。
-/// S.U.N.D.A.Y. が異常を検知したとき、同一シード＋記録した dt 列＋入力で
+/// ArcanaAutoPlayer が異常を検知したとき、同一シード＋記録した dt 列＋入力で
 /// エンジン内再生して再現性を確認するための土台。
 ///
 /// 記録は1フレーム1行で input.log（SessionLogger の Input カテゴリ）へ出力する。

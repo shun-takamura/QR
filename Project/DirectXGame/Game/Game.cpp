@@ -46,7 +46,7 @@
 #include "Score/GameSession.h"
 #include "Scene/Scene.h"
 #include "LightManager.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <memory>
 
 using namespace ArcanaEngine;
@@ -430,8 +430,8 @@ void Game::InitializeEffects() {
 }
 
 void Game::StartFirstScene() {
-#if defined(_DEBUG) || defined(USE_PEPPER)
-	// Debug と Development（NDEBUG＋USE_PEPPER）は StagePlay から（HUB の降下の先読みを通らないので、
+#if defined(_DEBUG) || defined(USE_ARC_PROFILER)
+	// Debug と Development（NDEBUG＋USE_ARC_PROFILER）は StagePlay から（HUB の降下の先読みを通らないので、
 	// 区間ごとのストリーミングのロードの重さをそのまま測れる。11 番 L9）
 	std::string startScene = "STAGEPLAY";
 #else
@@ -522,7 +522,7 @@ void Game::Update() {
 }
 
 void Game::Draw() {
-	PEPPER_SCOPE("Framework::Draw");
+	ARC_PROFILE_SCOPE("Framework::Draw");
 
 	// 文字のインスタンスバッファの書き込み位置を先頭へ（同じフレームの Flush は続きへ書く）
 	TextRenderer::GetInstance()->BeginFrame();
@@ -566,7 +566,7 @@ void Game::RenderShadowPass() {
 	if (!GetShadowMap()) {
 		return;
 	}
-	PEPPER_SCOPE("Game::ShadowPass");
+	ARC_PROFILE_SCOPE("Game::ShadowPass");
 
 	if (Scene* scene = SceneManager::GetInstance()->GetCurrentScene()) {
 		if (Camera* cam = scene->GetCamera()) {
@@ -582,7 +582,7 @@ void Game::RenderShadowPass() {
 				scene->DispatchDynamicAnimatedSkinning();
 
 				// 深度を書く所だけ GPU で測る（スキニングの Compute は含めない）
-				PEPPER_GPU_SCOPE(cmd, "Game::ShadowPass");
+				ARC_PROFILE_GPU_SCOPE(cmd, "Game::ShadowPass");
 				GetShadowMap()->BeginPass(cmd);
 				for (uint32_t c = 0; c < kShadowCascadeCount; ++c) {
 					GetShadowMap()->BindCascade(cmd, c);
@@ -625,7 +625,7 @@ void Game::RenderIdMaskPass() {
 	if (!scene) {
 		return;
 	}
-	PEPPER_SCOPE("Game::IdPass");
+	ARC_PROFILE_SCOPE("Game::IdPass");
 
 	auto* cmd = GetDxCore()->GetCommandList();
 	sPostEffect->BeginIdPass(cmd);
@@ -649,7 +649,7 @@ void Game::RenderDistortionPass() {
 	if (!distortionActive) {
 		return;
 	}
-	PEPPER_SCOPE("Game::DistortionPass");
+	ARC_PROFILE_SCOPE("Game::DistortionPass");
 
 	auto* cmd = GetDxCore()->GetCommandList();
 	sPostEffect->BeginDistortionPass(cmd);
@@ -682,7 +682,7 @@ void Game::RenderBloomPass() {
 	if (!bloomActive) {
 		return;
 	}
-	PEPPER_SCOPE("Game::BloomPass");
+	ARC_PROFILE_SCOPE("Game::BloomPass");
 
 	auto* cmd = GetDxCore()->GetCommandList();
 	// RTV＋ビューポートは BeginBloomPass が設定する。深度テスト用に DSV を渡す
@@ -716,7 +716,7 @@ void Game::RenderPostEffectAndOverlay() {
 	auto* cmd = GetDxCore()->GetCommandList();
 	Scene* scene = SceneManager::GetInstance()->GetCurrentScene();
 #ifdef _DEBUG
-	{ PEPPER_SCOPE("Game::PostEffectDraw"); sPostEffect->Draw(cmd, viewportRenderTexture_.get()); }
+	{ ARC_PROFILE_SCOPE("Game::PostEffectDraw"); sPostEffect->Draw(cmd, viewportRenderTexture_.get()); }
 	if (scene) {
 		DrawOverlayOnViewportTexture(scene);
 	}
@@ -731,7 +731,7 @@ void Game::RenderPostEffectAndOverlay() {
 	GetDxCore()->RestoreSwapchainRenderTarget(cmd);
 	GetSRVManager()->PreDraw();
 #else
-	{ PEPPER_SCOPE("Game::PostEffectDraw"); sPostEffect->Draw(cmd); }
+	{ ARC_PROFILE_SCOPE("Game::PostEffectDraw"); sPostEffect->Draw(cmd); }
 	// Swapchain の RTV は DSV なしでバインド済み
 	if (scene) {
 		GetSRVManager()->PreDraw();
@@ -745,7 +745,7 @@ void Game::RenderUIPass(Scene* scene) {
 	if (!scene || TransitionManager::GetInstance()->IsTransitioning()) {
 		return;
 	}
-	PEPPER_SCOPE("Game::UIPass");
+	ARC_PROFILE_SCOPE("Game::UIPass");
 	SpriteManager* spriteManager = SceneManager::GetInstance()->GetSpriteManager();
 	TextRenderer* textRenderer = TextRenderer::GetInstance();
 	// 深度バッファはつながっていないので、深度なしの描画設定に切り替えてから描き、終わったら戻す

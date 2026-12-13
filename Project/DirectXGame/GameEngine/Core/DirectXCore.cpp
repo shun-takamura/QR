@@ -1,6 +1,6 @@
 ﻿#include "DirectXCore.h"
 #include "SRVManager.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "SessionLogger.h"
 #include "ConvertString.h"
 
@@ -67,8 +67,8 @@ void DirectXCore::Initialize(WindowsApplication* winApp) {
     hr = dxcUtils_->CreateDefaultIncludeHandler(&includeHandler_);
     assert(SUCCEEDED(hr));
 
-    // P.E.P.P.E.R. GPU 計測の初期化（タイムスタンプクエリヒープ + readback）
-    PEPPER_GPU_INIT(device_.Get(), commandQueue_.Get());
+    // ArcanaProfiler GPU 計測の初期化（タイムスタンプクエリヒープ + readback）
+    ARC_PROFILE_GPU_INIT(device_.Get(), commandQueue_.Get());
 }
 
 void DirectXCore::BeginDraw() {
@@ -137,8 +137,8 @@ void DirectXCore::EndDraw() {
     barrier.Transition.StateAfter = D3D12_RESOURCE_STATE_PRESENT;
     commandList_->ResourceBarrier(1, &barrier);
 
-    // P.E.P.P.E.R. GPU タイムスタンプを readback バッファへ解決（Close 直前）
-    PEPPER_GPU_RESOLVE(commandList_.Get());
+    // ArcanaProfiler GPU タイムスタンプを readback バッファへ解決（Close 直前）
+    ARC_PROFILE_GPU_RESOLVE(commandList_.Get());
 
     // コマンドリストを閉じる
     hr = commandList_->Close();
@@ -151,7 +151,7 @@ void DirectXCore::EndDraw() {
     // Present と GPU 完了待ち（VSync 待ちを含む）は CPU が遊んで待つ時間。
     // ここを別スコープに切り出し、Framework::Draw の「本当のCPU作業」と区別する。
     {
-        PEPPER_SCOPE("GpuWait/Present");
+        ARC_PROFILE_SCOPE("GpuWait/Present");
 
         // 画面に表示
         swapChain_->Present(1, 0);
@@ -165,8 +165,8 @@ void DirectXCore::EndDraw() {
         }
     }
 
-    // P.E.P.P.E.R. GPU 完了後にタイムスタンプを読んで Profiler へ反映
-    PEPPER_GPU_READBACK();
+    // ArcanaProfiler GPU 完了後にタイムスタンプを読んで Profiler へ反映
+    ARC_PROFILE_GPU_READBACK();
 
     // 次フレーム準備
     hr = commandAllocator_->Reset();
@@ -179,8 +179,8 @@ void DirectXCore::EndDraw() {
 }
 
 void DirectXCore::Finalize() {
-    // GPU 計測のクエリヒープ等を、デバイスより先に解放する（Initialize の PEPPER_GPU_INIT と対）
-    PEPPER_GPU_FINALIZE();
+    // GPU 計測のクエリヒープ等を、デバイスより先に解放する（Initialize の ARC_PROFILE_GPU_INIT と対）
+    ARC_PROFILE_GPU_FINALIZE();
     if (fenceEvent_) {
         CloseHandle(fenceEvent_);
         fenceEvent_ = nullptr;
@@ -804,7 +804,7 @@ void DirectXCore::CreateDevice() {
         // GPU ベース検証(GBV)は既定で OFF。
         // GBV はシェーダー/PSO を「初回描画時」にその場で計装するため、複雑な PS を持つ
         // パイプライン(Object3D 等)を初めて使った瞬間に数秒級のストール(フリーズ)を起こす。
-        // このコストは Framework::Draw を計測区間の外で発生させるため P.E.P.P.E.R. にも映らない。
+        // このコストは Framework::Draw を計測区間の外で発生させるため ArcanaProfiler にも映らない。
         // ルート引数の未初期化アクセスなど GPU 側でしか捕まえられないバグを追うときだけ、
         //   GJ1_L3_3026.exe --gpu-validation
         // で明示的に有効化する(通常の Debug プレイでは使わない)。

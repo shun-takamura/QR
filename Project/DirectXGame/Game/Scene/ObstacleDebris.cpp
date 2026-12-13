@@ -1,5 +1,5 @@
 #include "ObstacleDebris.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 
 #include "IImGuiEditable.h"
 #include "LogBuffer.h"
@@ -88,7 +88,7 @@ void ObstacleDebris::LoadTuning() {
 }
 
 bool ObstacleDebris::Break(const std::string& prefab, const Vector3& pos, const Vector3& rotate, const Vector3& awayFrom) {
-	PEPPER_SCOPE("ObstacleDebris::Break");
+	ARC_PROFILE_SCOPE("ObstacleDebris::Break");
 	if (!host_) {
 		return false;
 	}
@@ -185,7 +185,7 @@ void ObstacleDebris::SpawnChunks(const ChunkDef& def, const Vector3& pos, const 
 }
 
 void ObstacleDebris::Update(float dt) {
-	PEPPER_SCOPE("ObstacleDebris::Update");
+	ARC_PROFILE_SCOPE("ObstacleDebris::Update");
 	if (dt <= 0.0f) {
 		return;
 	}

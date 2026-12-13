@@ -8,7 +8,7 @@
 #include "Material.h"
 #include "Log.h"
 #include "EngineTime.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "RandomGenerator.h"
 #include <cassert>
 #include <cmath>
@@ -283,7 +283,7 @@ void ParticleManager::Emit(const std::string& name, const EmitParam& param)
 
 void ParticleManager::Update(float deltaTime)
 {
-    PEPPER_SCOPE("ParticleManager::Update");
+    ARC_PROFILE_SCOPE("ParticleManager::Update");
     // カメラ取得
     if (!camera_) {
         return;
@@ -408,9 +408,9 @@ void ParticleManager::Update(float deltaTime)
 
 void ParticleManager::Draw()
 {
-    PEPPER_SCOPE("ParticleManager::Draw");
+    ARC_PROFILE_SCOPE("ParticleManager::Draw");
     ID3D12GraphicsCommandList* commandList = dxCore_->GetCommandList();
-    PEPPER_GPU_SCOPE(commandList, "ParticleManager::Draw");
+    ARC_PROFILE_GPU_SCOPE(commandList, "ParticleManager::Draw");
 
     // ルートシグネチャを設定
     commandList->SetGraphicsRootSignature(rootSignature_.Get());
@@ -442,7 +442,7 @@ void ParticleManager::Draw()
         srvManager_->SetGraphicsRootDescriptorTable(kRootInstancing, group.instancingSrvIndex);
 
         // DrawCall（インスタンシング描画）
-        PEPPER_COUNT("DrawCall");
+        ARC_PROFILE_COUNT("DrawCall");
         commandList->DrawInstanced(kQuadVertexCount, group.instanceCount, 0, 0);
     }
 }

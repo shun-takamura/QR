@@ -15,7 +15,7 @@
   | 項目 | 内容 |
   |---|---|
   | 状態 | 未着手 / 実施中 / 実施済み / 却下 |
-  | 実測 | PEPPER の区間名と ms（ビルド構成・解像度・場面・日付）。未計測なら「未計測」と書く |
+  | 実測 | ArcanaProfiler の区間名と ms（ビルド構成・解像度・場面・日付）。未計測なら「未計測」と書く |
   | 原因 | 何が重いのか（推定なら推定と書く） |
   | 候補 | 軽くする案を、効果が大きく手間が小さい順に。見た目が変わるかも書く |
   | 元 | 見つけた設計書と節（例：9番 実測） |
@@ -30,10 +30,10 @@
 
 | 道具 | 使い方 | 出るもの |
 |---|---|---|
-| PEPPER（`PEPPER_SCOPE` / `PEPPER_GPU_SCOPE`） | 区間に 1 行入れる | `profile.log` に CPU / GPU の区間時間（1 秒ごと） |
-| `PEPPER_GPU_STATS_SCOPE` | 半透明・塗りの重い区間に入れる（入れ子不可） | カウンタ「区間名.PSInv」＝描いた画素数×重なり。画面の画素数で割ると重なり枚数 |
-| PEPPER の ImGui ウィンドウ（Debug） | 実行中に見る | 直近 1 秒の区間表とフレーム時間のグラフ |
-| `/pepper` スキル | `profile.log` を渡す | 最遅区間 TopN と、該当コードを読んだ上での改善案 |
+| ArcanaProfiler（`ARC_PROFILE_SCOPE` / `ARC_PROFILE_GPU_SCOPE`） | 区間に 1 行入れる | `profile.log` に CPU / GPU の区間時間（1 秒ごと） |
+| `ARC_PROFILE_GPU_STATS_SCOPE` | 半透明・塗りの重い区間に入れる（入れ子不可） | カウンタ「区間名.PSInv」＝描いた画素数×重なり。画面の画素数で割ると重なり枚数 |
+| ArcanaProfiler の ImGui ウィンドウ（Debug） | 実行中に見る | 直近 1 秒の区間表とフレーム時間のグラフ |
+| `/arcana-profiler` スキル | `profile.log` を渡す | 最遅区間 TopN と、該当コードを読んだ上での改善案 |
 | 起動引数 | `--start-scene <名前>` / `--bench-hold <秒>`（その秒でレールを止める）/ `--scene-json <パス>` / `--no-raymarch-clouds` / `--no-clouds` / `--exit-after <秒>` | 同じ画面で条件を揃えて測る |
 | `tools/Python/run_cloud_bench.py` | `--preset title / stage-planes / stage-raymarch`、`--mode "名前=引数"` で任意比較 | モードごとの区間の GPU 平均（中央値）の表 |
 | `tools/Python/run_load_bench.py` | テクスチャロードの比較 | `Documents/load_bench_result.md` |
@@ -102,7 +102,7 @@
   1. 重みが 0 の層はテクスチャを引かない分岐（`Terrain.PS.hlsl:185-187`。岩の三平面 12 回・土 4 回を飛ばせる）。見た目は不変
   2. 岩の三平面投影で寄与の小さい面を飛ばす
   3. 異方性 16→8
-  4. 影のパスに PEPPER の GPU 区間を足して頂点側も測る → 必要なら遠くの地形の LOD／チャンク分割＋視錐台カリング
+  4. 影のパスに ArcanaProfiler の GPU 区間を足して頂点側も測る → 必要なら遠くの地形の LOD／チャンク分割＋視錐台カリング
   5. 三平面投影・2 スケールのサンプル数を減らす
   6. 影のカスケードの比率（`SetCascadeLambda`）の調整
 - **元**：12番 §7・§8 後回し、11番 §3.4（L2→L8）
@@ -123,7 +123,7 @@
 - **状態**：未着手（未計測）
 - **実測**：未計測。`CanyonTerrain`（約 70 万頂点）もタグ `Terrain` なので、川の反射のパスでも描かれる
 - **候補**：
-  1. PEPPER で `WaterReflection::Render` を測る
+  1. ArcanaProfiler で `WaterReflection::Render` を測る
   2. 重ければ反射の対象から外す、または距離で絞る（13番 §4.3 の包む球の判定）
   3. 反射 RT の解像度を下げる
 - **元**：11番 §3.4（L2→L3・L8）、13番 §4
@@ -131,7 +131,7 @@
 ### 4.5 スキニング・アニメーション（分身カウンター）
 
 - **状態**：未着手（**機能のブロッカー**：分身のアニメ再生が性能理由で入れられていない）
-- **実測**：スキン付き 4 体で fps が 40 台後半（計測済み、数値の記録は 8番）。PEPPER での区間計測は未実施
+- **実測**：スキン付き 4 体で fps が 40 台後半（計測済み、数値の記録は 8番）。ArcanaProfiler での区間計測は未実施
 - **原因**（コード読解による推定。GPU のスキニングではなく CPU のアニメ適用）：
   - `ApplyAnimation` が毎フレーム・毎ジョイントで `std::map<std::string, NodeAnimation>` を文字列検索（`Skeleton.cpp:64`、ブレンド中は `:86`・`:95` で 2 回）
   - キーフレーム探索が毎回先頭からの線形走査（`Animation.cpp:79-86`）
@@ -139,7 +139,7 @@
   1. ロード時にジョイント → チャンネルを事前解決して配列に持つ（毎フレームの文字列検索が消える）。効果大・手間小
   2. キーフレーム探索のカーソルキャッシュ（前回のインデックスから再開。逆再生・シークは 0 へ戻す）。効果大・手間小
   3. `DispatchSkinning` のバリア→Dispatch→バリアを全インスタンスでまとめる（`AnimatedObject3DInstance::DispatchSkinning`、`AnimatedObject3DInstance.cpp:201` 〜）。①②で足りなければ
-- **進め方**：まず PEPPER で現状を測る（分身をスキン付きに戻した状態で）→ ① → 再計測 → ② → 再計測
+- **進め方**：まず ArcanaProfiler で現状を測る（分身をスキン付きに戻した状態で）→ ① → 再計測 → ② → 再計測
 - **元**：8番 §4
 
 ### 4.6 谷：岩柱・梁のそばを通る所
@@ -179,7 +179,7 @@
      - プレビュー・反射・歪みの CB は初めて使う時に作る（`EnsurePreviewTransform`／`EnsureReflectionTransform`／`EnsureDistortionMaterial`）
      - 弾 1 発のバッファ作成は 7 本 → 2 本（変換・マテリアル）。Ring/Cylinder/Helix は今まで通り（Primitive のプレハブで使っている物は無い）
   3. Wave のモデル：`RailStagePart::CollectWavePrefabs`（prefab と child_prefab）→ `StagePlayScene` の降下中の初期化に段 `StagePlay/WavePrefabs`（1 フレーム 1 プレハブ）。`GameScene::PreloadPrefabModels` は弾のプレハブ（`bulletPrefabs`）も 1 段たどる。谷の障害物もここで読まれる（`StageStreaming` の先読みは読み込み済みで素通り）
-  4. エフェクト：ループの 2 周目からはレンダラを使い回す（`ResetForLoop` で捨てない。向き・材質だけ設定し直す）。見た目の違いはループの境目で UV スクロールが 0 に戻らなくなることだけ。レンダラを作る所に `PEPPER_SCOPE("EffectInstance::CreatePrimitive")`
+  4. エフェクト：ループの 2 周目からはレンダラを使い回す（`ResetForLoop` で捨てない。向き・材質だけ設定し直す）。見た目の違いはループの境目で UV スクロールが 0 に戻らなくなることだけ。レンダラを作る所に `ARC_PROFILE_SCOPE("EffectInstance::CreatePrimitive")`
   - エンジン側の変更（ArcanaEngine へ同期が要る）：`Scene.h/.cpp`、`PrimitiveMesh.h/.cpp`、`PrimitiveInstance.cpp`、`PrimitivePipeline.cpp`、`EffectPrimitiveRenderer.cpp`、`EffectInstance.cpp`
   - **確認すること**：Development で雲の上からボス戦まで通し、`SceneManager::Update` の山が 16ms を超えないか。`InstantiatePrefab::AddPrimitive`／`UniqueName` の大きさ、11 秒の `AddObject3D`、30 秒おきの `UpdateInstances`（`EffectInstance::CreatePrimitive` が 2 周目から出ないこと）、降下中の `deferred_step name=StagePlay/WavePrefabs` の 1 フレームの長さ。見た目では敵弾・ボスの弾・スラスター・エフェクトの歪み／水面への映り込み
 - **候補**：

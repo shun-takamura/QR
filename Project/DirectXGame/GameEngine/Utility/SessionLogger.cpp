@@ -116,8 +116,8 @@ void SessionLogger::Initialize() {
     const Level defaultLevel = Level::kError;
 #endif
     minLevels_.fill(defaultLevel);
-#ifdef USE_PEPPER
-    // PEPPER の区間集計（TRACE）は計測用ビルド（Development）でも残す。Release は USE_PEPPER 未定義なので影響なし
+#ifdef USE_ARC_PROFILER
+    // ArcanaProfiler の区間集計（TRACE）は計測用ビルド（Development）でも残す。Release は USE_ARC_PROFILER 未定義なので影響なし
     minLevels_[static_cast<size_t>(Category::kProfile)] = Level::kTrace;
 #endif
 

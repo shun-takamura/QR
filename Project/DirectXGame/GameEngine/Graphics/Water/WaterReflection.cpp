@@ -11,7 +11,7 @@
 #include "LightManager.h"
 #include "MathUtility.h"
 #include "WindowsApplication.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Effect/EffectManager.h"
 #include <algorithm>
 #include <cassert>
@@ -166,7 +166,7 @@ void WaterReflection::Render(const Matrix4x4& viewProjection, const Vector3& eye
 
 void WaterReflection::RenderInternal(const Matrix4x4& viewProjection, const Vector3& eyePosition, const Matrix4x4* view)
 {
-	PEPPER_SCOPE("WaterReflection::Render");
+	ARC_PROFILE_SCOPE("WaterReflection::Render");
 	FitToRenderResolution();
 
 	// パスを飛ばすフレームでも、水面の空・フレネルはこの視点で計算するので先に保持する
@@ -209,7 +209,7 @@ void WaterReflection::RenderInternal(const Matrix4x4& viewProjection, const Vect
 	}
 
 	auto* cmd = dxCore_->GetCommandList();
-	PEPPER_GPU_SCOPE(cmd, "WaterReflection::Render");
+	ARC_PROFILE_GPU_SCOPE(cmd, "WaterReflection::Render");
 
 	// 鏡像行列（y = h の平面で反転。行ベクトル規約なので平行移動は 4 行目）
 	Matrix4x4 mirror = MakeIdentity4x4();

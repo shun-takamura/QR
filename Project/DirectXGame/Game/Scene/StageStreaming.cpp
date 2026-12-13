@@ -1,5 +1,5 @@
 #include "StageStreaming.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "ScenePreloader.h"
 #include "SessionLogger.h"
 #include "Profiling/LoadProfiler.h"
@@ -41,7 +41,7 @@ bool StageStreaming::HasGroup(const std::string& group) const {
 }
 
 void StageStreaming::Update(float stageSec) {
-	PEPPER_SCOPE("StageStreaming::Update");
+	ARC_PROFILE_SCOPE("StageStreaming::Update");
 	for (Group& g : groups_) {
 		if (g.state == State::kWaiting && stageSec >= g.preloadSec) {
 			g.state = State::kQueued;

@@ -112,7 +112,7 @@ private:
     Microsoft::WRL::ComPtr<ID3D12Resource> statsReadback_;
 };
 
-/// <summary>GPU 区間計測を RAII で行う。PEPPER_GPU_SCOPE マクロが内部で生成する。</summary>
+/// <summary>GPU 区間計測を RAII で行う。ARC_PROFILE_GPU_SCOPE マクロが内部で生成する。</summary>
 class GpuProfileScope {
 public:
     /// <summary>GPU 区間を開始する</summary>
@@ -133,7 +133,7 @@ private:
     ID3D12GraphicsCommandList* commandList_;
 };
 
-/// <summary>GPU 区間の時間＋パイプライン統計を RAII で取る。PEPPER_GPU_STATS_SCOPE マクロが生成する。</summary>
+/// <summary>GPU 区間の時間＋パイプライン統計を RAII で取る。ARC_PROFILE_GPU_STATS_SCOPE マクロが生成する。</summary>
 class GpuStatsScope {
 public:
     /// <summary>GPU 区間とパイプライン統計の区間を開始する</summary>

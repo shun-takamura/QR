@@ -1,4 +1,4 @@
-"""G.U.N.D.A.M. S1: 遠隔コックピット中継サーバ（FastAPI + WebSocket）
+"""ArcanaVirtualPad S1: 遠隔コックピット中継サーバ（FastAPI + WebSocket）
 
 スマホの仮想コックピット(index.html)と自宅PCの自作エンジンを繋ぐ中継点。
 Discord を脱却し、サードパーティAPIに依存しない自前の操作＆計測フロントを立てる。
@@ -10,14 +10,14 @@ Discord を脱却し、サードパーティAPIに依存しない自前の操作
   - 擬似テストモード（§9 標準搭載）: fps/encode/RTT にゆらぎノイズを合成して配信
 
 まだ実装しない（後続ステップ）:
-  - Path A: ループバックUDP→エンジン NetworkInputSource（S5/S6, USE_GUNDAM）
-  - Path B: vgamepad 注入（S3, sunday.py の InputDriver 流用）
+  - Path A: ループバックUDP→エンジン NetworkInputSource（S5/S6, USE_VIRTUAL_PAD）
+  - Path B: vgamepad 注入（S3, arcana_auto_player.py の InputDriver 流用）
   - OBS GetStats 実測（S4, live_control.py の obsws_python 流用）
   mode(A|B) の器だけ用意し、今は擬似固定。上記が入り次第、擬似値を実測へ差し替える。
 
 依存: pip install fastapi uvicorn
-起動: python pepper_server.py           （既定 0.0.0.0:8000）
-      python pepper_server.py --port 9000
+起動: python virtual_pad_server.py           （既定 0.0.0.0:8000）
+      python virtual_pad_server.py --port 9000
 確認: 同一PC/同一Tailscale内のスマホSafariで http://<PC>:8000/ を開く
 """
 
@@ -47,7 +47,7 @@ def _clamp(v, lo, hi):
     return lo if v < lo else hi if v > hi else v
 
 
-# ---- Path B: vgamepad 注入（S3。sunday.py の InputDriver と同じ vgamepad/ViGEmBus 流儀） ----
+# ---- Path B: vgamepad 注入（S3。arcana_auto_player.py の InputDriver と同じ vgamepad/ViGEmBus 流儀） ----
 # 未導入環境（別PC等）でも import で落ちないよう、失敗したら None にして SIM にフォールバック。
 try:
     import vgamepad as _vg
@@ -58,12 +58,12 @@ except Exception:
 class GamepadInjector:
     """WSで受けた入力状態を仮想Xboxコントローラへそのまま反映する（Path B）。
 
-    SUNDAY(sunday.py の InputDriver)はランダム生成だが、GUNDAM はスマホの生入力を
+    ArcanaAutoPlayer(arcana_auto_player.py の InputDriver)はランダム生成だが、ArcanaVirtualPad はスマホの生入力を
     ミラーするだけ。VX360Gamepad を1つ持ち reset→press→update で毎パケット同期する。"""
 
     def __init__(self):
         self.pad = _vg.VX360Gamepad()
-        # cockpit.html のボタンビット(XInput標準値)→ XUSB_BUTTON の対応表
+        # virtual_pad.html のボタンビット(XInput標準値)→ XUSB_BUTTON の対応表
         B = _vg.XUSB_BUTTON
         self._map = [
             (0x0001, B.XUSB_GAMEPAD_DPAD_UP),       (0x0002, B.XUSB_GAMEPAD_DPAD_DOWN),
@@ -103,13 +103,13 @@ def _init_mode(requested):
     global MODE, _injector
     if requested == "B":
         if _vg is None:
-            print("[GUNDAM] vgamepad 未導入のため SIM にフォールバック"
+            print("[ArcanaVirtualPad] vgamepad 未導入のため SIM にフォールバック"
                   "（本番Pythonに pip install vgamepad + ViGEmBus ドライバが必要）")
             MODE = "SIM"
         else:
             _injector = GamepadInjector()
             MODE = "B"
-            print("[GUNDAM] Path B 有効：スマホ入力を仮想Xboxコントローラへ注入します")
+            print("[ArcanaVirtualPad] Path B 有効：スマホ入力を仮想Xboxコントローラへ注入します")
     else:
         MODE = "SIM"
 
@@ -129,11 +129,11 @@ class Advisor:
         # WARNING: モバイル回線特有のジッターが高い
         if 30.0 <= rtt_ms < 100.0 and jitter_ms >= 12.0:
             return ("WARNING",
-                    "4Gモバイル回線特有のジッターを検知。S.U.N.D.A.Y.の無人自動デバッグへの切替を推奨。")
+                    "4Gモバイル回線特有のジッターを検知。ArcanaAutoPlayerの無人自動デバッグへの切替を推奨。")
         # EXCELLENT: 超低遅延かつGPUに余裕
         if rtt_ms < 30.0 and gpu_headroom:
             return ("EXCELLENT",
-                    "超低遅延を検知。G.U.N.D.A.M.によるフレーム単位の精密テストを推奨。")
+                    "超低遅延を検知。ArcanaVirtualPadによるフレーム単位の精密テストを推奨。")
         return ("OK", "安定動作中。")
 
 
@@ -180,21 +180,21 @@ class MetricsSynth:
         }
 
 
-app = FastAPI(title="G.U.N.D.A.M. cockpit relay")
+app = FastAPI(title="ArcanaVirtualPad cockpit relay")
 
 # 直近の入力（メーターへタグ付けする seq を引き回すため。WS接続ごとに持つ方が素直だが
 # S1は単一操作者前提で十分）
 _last_seq = {"seq": 0}
 
 
-# S2: 本番コックピットは同ディレクトリの cockpit.html（1枚完結）を配信。
+# S2: 本番コックピットは同ディレクトリの virtual_pad.html（1枚完結）を配信。
 # 毎回読むのでサーバ再起動なしにブラウザ再読込だけでUI変更が反映される（開発が楽）。
-_COCKPIT_PATH = Path(__file__).with_name("cockpit.html")
+_COCKPIT_PATH = Path(__file__).with_name("virtual_pad.html")
 
 
 @app.get("/")
 async def index():
-    """本番コックピット cockpit.html を返す。無ければ組込テストページにフォールバック。"""
+    """本番コックピット virtual_pad.html を返す。無ければ組込テストページにフォールバック。"""
     try:
         return HTMLResponse(_COCKPIT_PATH.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -283,7 +283,7 @@ _TEST_PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>G.U.N.D.A.M. S1 test</title>
+<title>ArcanaVirtualPad S1 test</title>
 <style>
   :root{--bg:#0a0e17;--fg:#cfe8ff;--neon:#39a7ff;--warn:#ffcc33;--crit:#ff5566;--ok:#44dd88;}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
@@ -306,7 +306,7 @@ _TEST_PAGE = """<!doctype html>
 </style>
 </head>
 <body>
-  <h1>G.U.N.D.A.M. ▸ S1 RELAY TEST</h1>
+  <h1>ArcanaVirtualPad ▸ S1 RELAY TEST</h1>
 
   <div class="card">
     <span id="conn" class="pill CRITICAL">DISCONNECTED</span>
@@ -378,7 +378,7 @@ _TEST_PAGE = """<!doctype html>
 
 
 def main():
-    ap = argparse.ArgumentParser(description="G.U.N.D.A.M. cockpit relay (S1)")
+    ap = argparse.ArgumentParser(description="ArcanaVirtualPad cockpit relay (S1)")
     ap.add_argument("--host", default="0.0.0.0",
                     help="バインドホスト（Tailscale内で使うなら0.0.0.0のまま）")
     ap.add_argument("--port", type=int, default=DEFAULT_PORT)
@@ -386,7 +386,7 @@ def main():
                     help="SIM=擬似のみ / B=vgamepad注入(要ViGEmBus)。A(エンジン直結)はS5で追加")
     args = ap.parse_args()
     _init_mode(args.mode)
-    print(f"[GUNDAM] relay起動 http://{args.host}:{args.port}/  mode={MODE}")
+    print(f"[ArcanaVirtualPad] relay起動 http://{args.host}:{args.port}/  mode={MODE}")
     uvicorn.run(app, host=args.host, port=args.port, log_level="info")
 
 

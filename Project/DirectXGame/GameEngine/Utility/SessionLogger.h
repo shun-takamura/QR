@@ -11,7 +11,7 @@ namespace ArcanaEngine {
 /// 1セッション1フォルダ（Logs/YYYY-MM-DD_HHMMSS/）配下に
 /// カテゴリ別ファイル（input/state/event/gfx/error/session）を出力する。
 /// 1行1レコード形式: "HH:MM:SS.mmm CAT LEVEL message"
-/// S.U.N.D.A.Y. が追尾・解析することを前提にした設計。
+/// ArcanaAutoPlayer が追尾・解析することを前提にした設計。
 /// シングルトンにする理由：1 回の起動のログを 1 つのフォルダ・ファイルにまとめるため。
 /// </summary>
 class SessionLogger {
@@ -26,7 +26,7 @@ public:
         kGfx,      // gfx.log     DirectX警告・デバイスロスト等
         kError,    // error.log   一般エラー
         kSession,  // session.log KPI・診断・一般INFO（セッション全体の流れ）
-        kProfile,  // profile.log P.E.P.P.E.R.の区間別CPU/GPU時間（高頻度・USE_PEPPER時のみ）
+        kProfile,  // profile.log ArcanaProfilerの区間別CPU/GPU時間（高頻度・USE_ARC_PROFILER時のみ）
         kCount
     };
 

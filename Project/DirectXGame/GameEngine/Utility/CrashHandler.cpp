@@ -34,7 +34,7 @@ namespace {
 
     /// <summary>
     /// クラッシュしたスレッドのスタックを .pdb でシンボル化して
-    /// 関数名 + file:line のテキストに書き出す（SUNDAY のローカルLLM原因究明用）。
+    /// 関数名 + file:line のテキストに書き出す（ArcanaAutoPlayer のローカルLLM原因究明用）。
     /// dbghelp は CreateFile/StackWalk64 を使うため、クラッシュ時でも比較的安全。ファイルを開けなければ何もしない
     /// </summary>
     /// <param name="ep">例外の情報</param>
@@ -132,7 +132,7 @@ namespace {
             OutputDebugStringA(("[CrashHandler] minidump written: " + path + "\n").c_str());
         }
 
-        // シンボル付きスタックトレースも出す（SUNDAY のローカルLLM原因究明 / Issue 用）
+        // シンボル付きスタックトレースも出す（ArcanaAutoPlayer のローカルLLM原因究明 / Issue 用）
         const std::string stackPath = gDumpDir.empty()
             ? ("crash_stack_" + TimeStampForFile() + ".txt")
             : (gDumpDir + "/crash_stack.txt");

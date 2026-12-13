@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>J.A.R.V.I.S. ▸ WEB CONSOLE</title>
+<title>ArcanaRemoteDev ▸ WEB CONSOLE</title>
 <!--
-  J.A.R.V.I.S. Web Console（脱Discord統合UI・1枚完結・外部CDN非依存）
-  ・COCKPIT  : GUNDAM操作パッド＋テレメトリ＋（Phase Bで）WebRTC映像
-  ・CONTROL  : SUNDAY起動/停止・起票一覧 / devops(push・prompt・refactor) / 実行ログ
-  GUNDAM入力は /gundam/ws（pepper_server.app を jarvis_web が /gundam に mount）へ送る。
+  ArcanaRemoteDev Web Console（脱Discord統合UI・1枚完結・外部CDN非依存）
+  ・COCKPIT  : ArcanaVirtualPad操作パッド＋テレメトリ＋（Phase Bで）WebRTC映像
+  ・CONTROL  : ArcanaAutoPlayer起動/停止・起票一覧 / devops(push・prompt・refactor) / 実行ログ
+  ArcanaVirtualPad入力は /virtual_pad/ws（virtual_pad_server.app を arcana_remote_dev_web が /virtual_pad に mount）へ送る。
 -->
 <style>
   :root{
@@ -117,7 +117,7 @@
 </head>
 <body>
   <header>
-    <span class="logo">J.A.R.V.I.S.</span>
+    <span class="logo">ArcanaRemoteDev</span>
     <span class="mode" id="mode">mode=--</span>
     <span class="spacer"></span>
     <span id="conn" class="pill s-crit"><span class="dot"></span>DISCONNECTED</span>
@@ -186,7 +186,7 @@
     <div class="page control">
       <div class="ctl col" style="flex:1;">
         <div class="card">
-          <h2>S.U.N.D.A.Y. 無人自動検証</h2>
+          <h2>ArcanaAutoPlayer 無人自動検証</h2>
           <div class="row">
             <span class="pill s-idle" id="sun-state"><span class="dot"></span>停止中</span>
             <span class="spacer"></span>
@@ -251,20 +251,20 @@ async function api(path, opts){
   return data;
 }
 
-/* SUNDAY */
+/* ArcanaAutoPlayer */
 $("sun-start").addEventListener("click", async () => {
-  try{ await api("/api/sunday/start", {method:"POST"}); log("S.U.N.D.A.Y. 開始", "ok"); pollSunday(); }
+  try{ await api("/api/auto_player/start", {method:"POST"}); log("ArcanaAutoPlayer 開始", "ok"); pollAutoPlayer(); }
   catch(e){ log("開始失敗: " + e.message, "err"); }
 });
 $("sun-stop").addEventListener("click", async () => {
-  log("S.U.N.D.A.Y. 停止要求（解析中なら終了待ち）…");
-  try{ const d = await api("/api/sunday/stop", {method:"POST"});
-    log(d.pending ? "解析中のため終了待ち" : "停止しました", d.pending ? "warn" : "ok"); pollSunday(); }
+  log("ArcanaAutoPlayer 停止要求（解析中なら終了待ち）…");
+  try{ const d = await api("/api/auto_player/stop", {method:"POST"});
+    log(d.pending ? "解析中のため終了待ち" : "停止しました", d.pending ? "warn" : "ok"); pollAutoPlayer(); }
   catch(e){ log("停止失敗: " + e.message, "err"); }
 });
-async function pollSunday(){
+async function pollAutoPlayer(){
   try{
-    const d = await api("/api/sunday/status");
+    const d = await api("/api/auto_player/status");
     const st = $("sun-state");
     st.className = "pill " + (d.running ? "s-ok" : "s-idle");
     st.innerHTML = '<span class="dot"></span>' + (d.running ? "稼働中" : "停止中");
@@ -276,7 +276,7 @@ async function pollSunday(){
       + `scene=<b>${e.scene||"?"}</b> seed=<b>${e.seed||"?"}</b></div>`).join("");
   }catch(e){ /* 接続前などは黙って次回 */ }
 }
-setInterval(pollSunday, 3000);
+setInterval(pollAutoPlayer, 3000);
 
 /* DEVOPS（破壊的なので confirm を必ず挟む） */
 $("do-push").addEventListener("click", async () => {
@@ -305,14 +305,14 @@ $("do-refactor").addEventListener("click", async () => {
   catch(e){ log("refactor 失敗: " + e.message, "err"); }
 });
 
-/* ===== GUNDAM操作（/gundam/ws。cockpit.html と同じ流儀） ===== */
+/* ===== ArcanaVirtualPad操作（/virtual_pad/ws。virtual_pad.html と同じ流儀） ===== */
 const BTN = {UP:0x0001,DOWN:0x0002,LEFT:0x0004,RIGHT:0x0008,START:0x0010,BACK:0x0020,LB:0x0100,RB:0x0200,A:0x1000,B:0x2000,X:0x4000,Y:0x8000};
 const input = {btn:0, lx:0, ly:0, lt:0, rt:0};
 function setBit(mask, on){ input.btn = on ? (input.btn|mask) : (input.btn & ~mask); }
 
 let ws=null, seq=0, backoff=250;
 function connect(){
-  ws = new WebSocket("ws://" + location.host + "/gundam/ws");
+  ws = new WebSocket("ws://" + location.host + "/virtual_pad/ws");
   ws.onopen = () => { backoff=250; $("conn").className="pill s-ok"; $("conn").innerHTML='<span class="dot"></span>CONNECTED'; };
   ws.onclose = () => { $("conn").className="pill s-crit"; $("conn").innerHTML='<span class="dot"></span>DISCONNECTED'; setTimeout(connect, backoff); backoff=Math.min(backoff*2,5000); };
   ws.onerror = () => { try{ ws.close(); }catch(e){} };
@@ -413,7 +413,7 @@ function stopVideo(){
 $("rtc-stop").addEventListener("click", () => { stopVideo(); log("画面配信を停止しました"); });
 
 /* 起動 */
-fitCanvas(); drawChart(); connect(); pollSunday();
+fitCanvas(); drawChart(); connect(); pollAutoPlayer();
 </script>
 </body>
 </html>

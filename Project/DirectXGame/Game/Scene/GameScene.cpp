@@ -1,5 +1,5 @@
 #include "GameScene.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Profiling/LoadProfiler.h"
 #include "SessionLogger.h"
 #include <format>
@@ -327,7 +327,7 @@ namespace {
 }
 
 IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, const Vector3& worldPos) {
-	PEPPER_SCOPE("GameScene::InstantiatePrefab");
+	ARC_PROFILE_SCOPE("GameScene::InstantiatePrefab");
 	const PrefabDef* def = PrefabManager::GetInstance()->Find(prefabName);
 	if (!def) {
 		LogBuffer::GetInstance()->Add("Prefab not found: " + prefabName, LogBuffer::Level::kWarning);
@@ -337,7 +337,7 @@ IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, cons
 	const std::string base = def->name.empty() ? std::string("PrefabInstance") : def->name;
 	// モデル（静的・アニメ）の共通の仕上げ：名前・タグ・既定の大きさと向き・見た目・当たり・HP
 	auto finishModel = [&](auto* back, const auto& list) -> IImGuiEditable* {
-		PEPPER_SCOPE("InstantiatePrefab::UniqueName");
+		ARC_PROFILE_SCOPE("InstantiatePrefab::UniqueName");
 		back->SetName(MakeUniqueDynamicName(base, list, back));
 		Gameplay::Of(back).SetTag(def->tag);
 		Gameplay::Of(back).SetPrefabName(prefabName);
@@ -359,9 +359,9 @@ IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, cons
 			return nullptr;
 		}
 		PrimitiveInstance* back = nullptr;
-		{ PEPPER_SCOPE("InstantiatePrefab::AddPrimitive"); back = AddDynamicPrimitive(primitiveType, worldPos); }
+		{ ARC_PROFILE_SCOPE("InstantiatePrefab::AddPrimitive"); back = AddDynamicPrimitive(primitiveType, worldPos); }
 
-		PEPPER_SCOPE("InstantiatePrefab::UniqueName");
+		ARC_PROFILE_SCOPE("InstantiatePrefab::UniqueName");
 		back->SetName(MakeUniqueDynamicName(base, GetDynamicPrimitives(), back));
 		Gameplay::Of(back).SetTag(def->tag);
 		Gameplay::Of(back).SetPrefabName(prefabName);
@@ -378,7 +378,7 @@ IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, cons
 		return back;
 	} else if (def->kind == PrefabKind::kAnimated || def->isAnimated) {
 		AnimatedObject3DInstance* back = nullptr;
-		{ PEPPER_SCOPE("InstantiatePrefab::AddAnimated"); back = AddDynamicAnimated(def->modelDir, def->modelFile, worldPos); }
+		{ ARC_PROFILE_SCOPE("InstantiatePrefab::AddAnimated"); back = AddDynamicAnimated(def->modelDir, def->modelFile, worldPos); }
 		if (!back) {
 			return nullptr;
 		}
@@ -386,7 +386,7 @@ IImGuiEditable* GameScene::InstantiatePrefab(const std::string& prefabName, cons
 		return finishModel(back, GetDynamicAnimated());
 	} else {
 		Object3DInstance* back = nullptr;
-		{ PEPPER_SCOPE("InstantiatePrefab::AddObject3D"); back = AddDynamicObject(def->modelDir, def->modelFile, worldPos); }
+		{ ARC_PROFILE_SCOPE("InstantiatePrefab::AddObject3D"); back = AddDynamicObject(def->modelDir, def->modelFile, worldPos); }
 		if (!back) {
 			return nullptr;
 		}
@@ -433,7 +433,7 @@ IImGuiEditable* GameScene::SpawnEnemyOnSpline(const std::string& prefabName,
 }
 
 void GameScene::UpdateMovingEnemies(float deltaTime) {
-	PEPPER_SCOPE("GameScene::UpdateMovingEnemies");
+	ARC_PROFILE_SCOPE("GameScene::UpdateMovingEnemies");
 	if (movingEnemies_.empty()) {
 		return;
 	}
@@ -474,7 +474,7 @@ void GameScene::UpdateMovingEnemies(float deltaTime) {
 }
 
 void GameScene::UpdateEnemyControllers(float deltaTime, IImGuiEditable* player, float stageTimeSec) {
-	PEPPER_SCOPE("GameScene::UpdateEnemyControllers");
+	ARC_PROFILE_SCOPE("GameScene::UpdateEnemyControllers");
 	// 視錐台は毎フレーム1回だけ構築して全コントローラで使い回す（敵ごとに作り直さない）。
 	// 将来フラスタムカリングを入れる時も「1回構築→多数判定」の同じ形になる。
 	Frustum viewFrustum{};
@@ -1408,7 +1408,7 @@ void GameScene::ForEachPlayerMelee(const std::function<void(PrimitiveInstance* m
 }
 
 void GameScene::SweepDeadEntities() {
-	PEPPER_SCOPE("GameScene::SweepDeadEntities");
+	ARC_PROFILE_SCOPE("GameScene::SweepDeadEntities");
 	// 死亡エンティティを収集（破棄で配列が変わるので二段階）。Player タグは除外。
 	std::vector<IImGuiEditable*> dead;
 	dead.reserve(kDeadEntityReserveCount);
@@ -1605,7 +1605,7 @@ void GameScene::ApplyPlayerBeamHit(const PlayerBeamHit& hit, int damage, const s
 }
 
 void GameScene::UpdateBullets(float worldDeltaTime, float playerBulletDeltaTime) {
-	PEPPER_SCOPE("GameScene::UpdateBullets");
+	ARC_PROFILE_SCOPE("GameScene::UpdateBullets");
 	if (bullets_.empty()) {
 		return;
 	}
@@ -1753,7 +1753,7 @@ void GameScene::UpdateBullets(float worldDeltaTime, float playerBulletDeltaTime)
 }
 
 void GameScene::UpdateMelees(float deltaTime, float rehitDeltaTime) {
-	PEPPER_SCOPE("GameScene::UpdateMelees");
+	ARC_PROFILE_SCOPE("GameScene::UpdateMelees");
 	if (melees_.empty()) {
 		return;
 	}
@@ -2099,7 +2099,7 @@ bool GameScene::ApplySceneLoadStep(double budgetMs) {
 }
 
 size_t GameScene::LoadStreamGroup(const std::string& group) {
-	PEPPER_SCOPE("GameScene::LoadStreamGroup");
+	ARC_PROFILE_SCOPE("GameScene::LoadStreamGroup");
 	if (group.empty()) {
 		return 0;
 	}

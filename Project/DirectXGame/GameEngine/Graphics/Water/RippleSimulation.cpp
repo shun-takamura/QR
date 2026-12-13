@@ -3,7 +3,7 @@
 #include "DirectXCore.h"
 #include "SRVManager.h"
 #include "Log.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <dxcapi.h>
 #include <algorithm>
 #include <cassert>
@@ -224,9 +224,9 @@ void RippleSimulation::Dispatch()
 	}
 	accumulator_ = (std::max)(accumulator_ - step * static_cast<float>(steps), 0.0f);
 
-	PEPPER_SCOPE("RippleSimulation::Dispatch");
+	ARC_PROFILE_SCOPE("RippleSimulation::Dispatch");
 	auto* cmd = dxCore_->GetCommandList();
-	PEPPER_GPU_SCOPE(cmd, "RippleSimulation::Dispatch");
+	ARC_PROFILE_GPU_SCOPE(cmd, "RippleSimulation::Dispatch");
 
 	const float dx = settings_.simSize / static_cast<float>(kResolution);
 

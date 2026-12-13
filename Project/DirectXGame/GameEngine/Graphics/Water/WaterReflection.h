@@ -119,7 +119,7 @@ public:
 	/// <returns>ワールド座標</returns>
 	const Vector3& GetSourceEyePosition() const { return sourceEyePosition_; }
 
-	/// <summary>このフレームに反射 RT へ描いた物の数（PEPPER/ImGui の確認用）</summary>
+	/// <summary>このフレームに反射 RT へ描いた物の数（ArcanaProfiler/ImGui の確認用）</summary>
 	/// <returns>描いた物の数</returns>
 	uint32_t GetDrawnCount() const { return drawnCount_; }
 

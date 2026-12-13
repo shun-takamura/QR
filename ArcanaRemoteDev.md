@@ -1,6 +1,4 @@
-# 🚀 ウェアラブル開発インフラシステム『J.A.R.V.I.S.』インプリメントプラン
-
-~ Just A Remote Visual-Studio Infrastructure System ~
+# 🚀 ウェアラブル開発インフラシステム『ArcanaRemoteDev』インプリメントプラン
 
 ## 1. 開発コンセプト
 
@@ -12,13 +10,13 @@
 
 ## 2. システムアーキテクチャ（2面コンポーネント）
 
-J.A.R.V.I.S.は、役割の異なる2つのAIパイプラインを統合して運用する。スマホ側のUIは「Discord（同じAPI・同一チャット画面）」に一元化する。
+ArcanaRemoteDevは、役割の異なる2つのAIパイプラインを統合して運用する。スマホ側のUIは「Discord（同じAPI・同一チャット画面）」に一元化する。
 
 ```
 [移動中のスマホ (Discord / Typelessによる音声入力)]
                          │
                          ▼ (Tailscaleによる安全な通信)
-            【自宅PC：J.A.R.V.I.S. (Python Bot)】
+            【自宅PC：ArcanaRemoteDev (Python Bot)】
                          │
         ┌────────────────┴────────────────┐
         ▼ [指示の先頭に「[C]」や「クロード」]  ▼ [通常時 / リファクタリング時]
@@ -40,7 +38,7 @@ J.A.R.V.I.S.は、役割の異なる2つのAIパイプラインを統合して�
 ### 🤖 タイプA：高度設計・直接ファイル編集（クラウド・Claude Code CLI連携型）
 
 - **インフラ**: スマホ（Discord） ⇄ 自宅PC（Claude Code CLIツール：`claude` コマンド）
-- **仕組み**: J.A.R.V.I.S.がプロンプトの先頭にある `[C]` や `クロード` のプレフィックスを検知すると、自宅PCのバックグラウンドで Claude CodeのCLI を直接子プロセスとして叩き、対象ファイルを直接編集させる。
+- **仕組み**: ArcanaRemoteDevがプロンプトの先頭にある `[C]` や `クロード` のプレフィックスを検知すると、自宅PCのバックグラウンドで Claude CodeのCLI を直接子プロセスとして叩き、対象ファイルを直接編集させる。
 
 ```bash
 claude "Renderer.cpp の〇〇をスレッドセーフになるよう書き換えて" --yes
@@ -55,7 +53,7 @@ claude "Renderer.cpp の〇〇をスレッドセーフになるよう書き換�
 - **インフラ**: スマホ（Discord） ⇄ 自宅PC（Ollama / Llama 3.1 8B ＆ Qwen2.5-Coder 14B）
 - **役割**: API制限を一切気にせず無制限にコードをぶん回す。命名規則チェック（キャメルケース・スネークケース、メンバ変数の `m_` 付与）、大規模な誤字脱字チェック、冗長コードの削除など。
 
-## 3. J.A.R.V.I.S. コアインターフェース（Discord スラッシュコマンド）
+## 3. ArcanaRemoteDev コアインターフェース（Discord スラッシュコマンド）
 
 ### ① `/prompt`（音声・自由記述プロンプトによるダイレクト開発）
 
@@ -112,7 +110,7 @@ msbuild YourEngine.sln /p:Configuration=Debug /p:Platform=x64
 
 ★ **合格基準**: 手動でPythonを実行すると、GitHub上にビルド確認済みの新しいブランチが自動生成されている。
 
-### 【Step 3：J.A.R.V.I.S. の脳みそ（LLM & Claude CLI）の接続】
+### 【Step 3：ArcanaRemoteDev の脳みそ（LLM & Claude CLI）の接続】
 
 **目的**: 各種AIをスクリプトから呼び出し、ファイルを直接編集する。
 
@@ -124,7 +122,7 @@ msbuild YourEngine.sln /p:Configuration=Debug /p:Platform=x64
 
 ### 【Step 4：Discordインターフェースの実装（スマホ連動）】
 
-**目的**: スマホからDiscord経由でJ.A.R.V.I.S.を自在に操る。
+**目的**: スマホからDiscord経由でArcanaRemoteDevを自在に操る。
 
 - [ ] `discord.py` を用いて、自宅PC側で常時待機するBotを起動。
 - [ ] `/prompt`, `/refactor`, `/test_run` のスラッシュコマンド（引数付き）を実装。
@@ -132,7 +130,7 @@ msbuild YourEngine.sln /p:Configuration=Debug /p:Platform=x64
 
 ★ **合格基準**: スマホからDiscordで指示を出し、数分後にビルド成否とスクショ画像がピコンとスマホに届く。
 
-**【J.A.R.V.I.S. 基本版の完成】**
+**【ArcanaRemoteDev 基本版の完成】**
 
 ### 【Step 5：ウェアラブル・拡張機能の実装（未来化）】
 

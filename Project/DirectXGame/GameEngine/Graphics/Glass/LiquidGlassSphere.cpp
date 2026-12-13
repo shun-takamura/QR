@@ -6,7 +6,7 @@
 #include "Camera.h"
 #include "MathUtility.h"
 #include "Log.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Primitive/PrimitiveGenerator.h"
 #include "Water/RippleSimulation.h"
 #include <dxcapi.h>
@@ -483,14 +483,14 @@ void LiquidGlassSphere::DrawImpl(const Camera& camera, const std::string& enviro
 		TextureManager::GetInstance()->GetSrvHandleGPU(environmentCubemapPath));
 	cmd->SetGraphicsRootDescriptorTable(kRootRippleHeight, rippleSimulation_->GetHeightSrvHandle());
 
-	PEPPER_COUNT("DrawCall");
+	ARC_PROFILE_COUNT("DrawCall");
 	cmd->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 
 void LiquidGlassSphere::Draw(const Camera& camera, const std::string& environmentCubemapPath)
 {
-	PEPPER_SCOPE("LiquidGlassSphere::Draw");
-	PEPPER_GPU_SCOPE(dxCore_->GetCommandList(), "LiquidGlassSphere::Draw");
+	ARC_PROFILE_SCOPE("LiquidGlassSphere::Draw");
+	ARC_PROFILE_GPU_SCOPE(dxCore_->GetCommandList(), "LiquidGlassSphere::Draw");
 	DrawImpl(camera, environmentCubemapPath, false);
 }
 

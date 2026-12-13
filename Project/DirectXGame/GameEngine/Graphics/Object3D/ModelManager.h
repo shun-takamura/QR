@@ -67,7 +67,7 @@ public:
 	/// <returns>唯一のインスタンス</returns>
 	static ModelManager* GetInstance();
 
-	/// <summary>読み込み済みモデル数（P.E.P.P.E.R. 計測用）</summary>
+	/// <summary>読み込み済みモデル数（ArcanaProfiler 計測用）</summary>
 	/// <returns>登録済みのモデル数</returns>
 	size_t GetModelCount() const { std::lock_guard<std::mutex> lock(mutex_); return models.size(); }
 

@@ -3,7 +3,7 @@
 #include "Camera.h"
 #include "TextureManager.h"
 #include "MathUtility.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <algorithm>
 #include <cassert>
 #include <cmath>
@@ -342,7 +342,7 @@ void PrimitiveMesh::Draw() {
         PrimitivePipeline::kRootMaterial, materialResource_->GetGPUVirtualAddress());
 
     // 描画
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 
@@ -390,7 +390,7 @@ void PrimitiveMesh::DrawSliceBloomPass() {
         // 溶接線：本体の CB（materialData_->slice に溶接線の値が入っている）で 1 回
         cmd->SetGraphicsRootConstantBufferView(PrimitivePipeline::kRootTransform, transformResource_->GetGPUVirtualAddress());
         cmd->SetGraphicsRootConstantBufferView(PrimitivePipeline::kRootMaterial, materialResource_->GetGPUVirtualAddress());
-        PEPPER_COUNT("DrawCall");
+        ARC_PROFILE_COUNT("DrawCall");
         cmd->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
         return;
     }
@@ -449,7 +449,7 @@ void PrimitiveMesh::DrawSliceHalfPasses(ID3D12GraphicsCommandList* commandList, 
     commandList->OMSetStencilRef(kSliceStencilRef);
     for (ID3D12PipelineState* pso : { body, mark, cap }) {
         commandList->SetPipelineState(pso);
-        PEPPER_COUNT("DrawCall");
+        ARC_PROFILE_COUNT("DrawCall");
         commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
     }
 }
@@ -474,7 +474,7 @@ void PrimitiveMesh::DrawIdPass(uint32_t objectId) {
     // PS Root Constant b0 = objectId
     cmd->SetGraphicsRoot32BitConstant(PrimitivePipeline::kIdRootObjectId, objectId, 0);
 
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     cmd->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 
@@ -506,7 +506,7 @@ void PrimitiveMesh::DrawDistortionPass(uint32_t normalMapSrvIndex) {
     // [3] PS: t1 — Distortion パスでは未使用だがルートシグネチャ上必須。white1x1 をバインド。
     cmd->SetGraphicsRootDescriptorTable(PrimitivePipeline::kRootDissolveMask, srvManager->GetGPUDescriptorHandle(whiteSrvIndex_));
 
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     cmd->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 
@@ -577,7 +577,7 @@ void PrimitiveMesh::DrawBloomPassImpl(ID3D12Resource* transformResource, float i
     cmd->SetGraphicsRootDescriptorTable(PrimitivePipeline::kRootTexture, srvManager->GetGPUDescriptorHandle(hasTexture_ ? textureSrvIndex_ : whiteSrvIndex_));
     cmd->SetGraphicsRootDescriptorTable(PrimitivePipeline::kRootDissolveMask, srvManager->GetGPUDescriptorHandle(hasDissolveMask_ ? dissolveMaskSrvIndex_ : whiteSrvIndex_));
 
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     cmd->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 
@@ -645,7 +645,7 @@ void PrimitiveMesh::DrawReflection(const Matrix4x4& mirroredView, const Matrix4x
     const uint32_t maskIdx = hasDissolveMask_ ? dissolveMaskSrvIndex_ : whiteSrvIndex_;
     commandList->SetGraphicsRootDescriptorTable(PrimitivePipeline::kRootDissolveMask, srvManager->GetGPUDescriptorHandle(maskIdx));
 
-    PEPPER_COUNT("DrawCall");
+    ARC_PROFILE_COUNT("DrawCall");
     commandList->DrawIndexedInstanced(indexCount_, 1, 0, 0, 0);
 }
 

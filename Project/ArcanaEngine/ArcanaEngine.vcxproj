@@ -383,7 +383,7 @@
     <ClInclude Include="..\DirectXGame\ImGUIManager\IImGuiWindow.h" />
     <ClInclude Include="..\DirectXGame\ImGUIManager\FPSWindow.h" />
     <ClInclude Include="..\DirectXGame\ImGUIManager\LogWindow.h" />
-    <ClInclude Include="..\DirectXGame\ImGUIManager\PepperWindow.h" />
+    <ClInclude Include="..\DirectXGame\ImGUIManager\ArcProfilerWindow.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Math\Easing.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Graphics\Particle\EmitParam.h" />
     <ClInclude Include="..\externals\ImGUI\imconfig.h" />
@@ -444,7 +444,7 @@
     <ClInclude Include="..\DirectXGame\GameEngine\Profiling\Profiler.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Profiling\LoadProfiler.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Profiling\TextureLoadBenchmark.h" />
-    <ClInclude Include="..\DirectXGame\GameEngine\Profiling\PepperMacros.h" />
+    <ClInclude Include="..\DirectXGame\GameEngine\Profiling\ArcProfileMacros.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Profiling\GpuProfiler.h" />
     <ClInclude Include="..\DirectXGame\GameEngine\Profiling\MemoryProbe.h" />
     <ClInclude Include="..\externals\quirc\quirc.h" />

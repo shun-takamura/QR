@@ -71,8 +71,8 @@ public:
 	virtual void DrawUI() {}
 
 	/// <summary>
-	/// シーン内オブジェクト数・読み込み済みリソース数を P.E.P.P.E.R. ゲージへ報告する。
-	/// 毎フレーム SceneManager::Update から呼ぶ（USE_PEPPER 未定義時は中身が空展開）。
+	/// シーン内オブジェクト数・読み込み済みリソース数を ArcanaProfiler ゲージへ報告する。
+	/// 毎フレーム SceneManager::Update から呼ぶ（USE_ARC_PROFILER 未定義時は中身が空展開）。
 	/// </summary>
 	void ReportProfileGauges();
 

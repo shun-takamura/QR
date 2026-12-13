@@ -4,7 +4,7 @@
 #include "Camera.h"
 #include "MathUtility.h"
 #include "Log.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include <dxcapi.h>
 #include <algorithm>
 #include <cassert>
@@ -267,13 +267,13 @@ void BladeTrailRenderer::DrawImpl(const Camera& camera, bool bloomPass)
 	cmd->SetGraphicsRootConstantBufferView(kRootParams,
 		(bloomPass ? bloomParamsResource_ : paramsResource_)->GetGPUVirtualAddress());
 
-	PEPPER_COUNT("DrawCall");
+	ARC_PROFILE_COUNT("DrawCall");
 	cmd->DrawInstanced(vertexCount_, 1, 0, 0);
 }
 
 void BladeTrailRenderer::Draw(const Camera& camera)
 {
-	PEPPER_SCOPE("BladeTrailRenderer::Draw");
+	ARC_PROFILE_SCOPE("BladeTrailRenderer::Draw");
 	DrawImpl(camera, false);
 }
 

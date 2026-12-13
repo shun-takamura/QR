@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-P.E.P.P.E.R. profile.log 解析ツール
+ArcanaProfiler profile.log 解析ツール
 
 profile.log（1秒ウィンドウ集計）を読み、区間別の負荷を集計して
 「最遅区間 TopN」を file:line 付きで提示する。CPU優位／GPU優位を区別し、
@@ -237,7 +237,7 @@ def print_efficiency(result, top, hints):
 
 def print_report(result, fps, top, hints):
     budget = 1000.0 / fps
-    print(f"P.E.P.P.E.R. プロファイル解析")
+    print(f"ArcanaProfiler プロファイル解析")
     print(f"  セッション : {result['session']}")
     print(f"  ログ       : {result['log_path']}")
     print(f"  解析フレーム: {result['total_frames']}  ウィンドウ: {result['windows']}  "
@@ -292,7 +292,7 @@ def print_report(result, fps, top, hints):
 
 def main():
     reconfigure_stdout()
-    ap = argparse.ArgumentParser(description="P.E.P.P.E.R. profile.log アナライザ")
+    ap = argparse.ArgumentParser(description="ArcanaProfiler profile.log アナライザ")
     ap.add_argument("path", nargs="?", help="セッションフォルダ / profile.log / Logs ルート（無指定で最新）")
     ap.add_argument("--fps", type=float, default=60.0, help="フレーム予算の基準FPS（既定60）")
     ap.add_argument("--top", type=int, default=10, help="表示する区間数（既定10）")

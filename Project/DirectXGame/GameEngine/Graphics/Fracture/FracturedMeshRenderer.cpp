@@ -4,7 +4,7 @@
 #include "LightManager.h"
 #include "MathUtility.h"
 #include "Object3DManager.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "SRVManager.h"
 #include "TextureManager.h"
 #include <algorithm>
@@ -346,7 +346,7 @@ void FracturedMeshRenderer::Draw(const Camera& camera, const std::vector<RockDra
 	if (lightAddress == 0) {
 		return;
 	}
-	PEPPER_SCOPE("FracturedMeshRenderer::Draw");
+	ARC_PROFILE_SCOPE("FracturedMeshRenderer::Draw");
 
 	const uint32_t fragmentCount = static_cast<uint32_t>(fragments_.size());
 	const size_t rockCount = (std::min)(rocks.size(), static_cast<size_t>(maxRocks_));
@@ -455,7 +455,7 @@ void FracturedMeshRenderer::Draw(const Camera& camera, const std::vector<RockDra
 		}
 		const DrawConstants dc{ groupStart[g], broken ? 1u : 0u, fragmentCount };
 		cmd->SetGraphicsRoot32BitConstants(kRootDraw, kDrawConstantCount, &dc, 0);
-		PEPPER_COUNT("DrawCall");
+		ARC_PROFILE_COUNT("DrawCall");
 		if (broken) {
 			cmd->DrawIndexedInstanced(fragmentIndexCount_, groupRocks[g], fragmentFirstIndex_, 0, 0);
 		} else {

@@ -229,7 +229,7 @@ public:
 	/// <returns>TextureManager のインスタンス</returns>
 	static TextureManager* GetInstance();
 
-	/// <summary>登録済みテクスチャ数を返す（P.E.P.P.E.R. 計測用）</summary>
+	/// <summary>登録済みテクスチャ数を返す（ArcanaProfiler 計測用）</summary>
 	/// <returns>登録数（読み込み途中・外部登録を含む）</returns>
 	size_t GetLoadedTextureCount() const { return textureDatas.size(); }
 

@@ -1,4 +1,4 @@
-"""J.A.R.V.I.S. Step3: AI編集モジュール
+"""ArcanaRemoteDev Step3: AI編集モジュール
 
 指示文を見て Claude CLI / Ollama に振り分け、対象ファイルを編集させる。
 - Claude編集: Claude自身がファイルを読み書きする（Pythonは呼ぶだけ）

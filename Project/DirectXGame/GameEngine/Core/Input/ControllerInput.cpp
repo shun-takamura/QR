@@ -36,7 +36,7 @@ void ControllerInput::Update() {
 	// まだ「実際に操作されているスロット」を掴んでいない、または今のスロットが切断された場合は
 	// 0~3 を走査して、実際に入力が来ているスロットへ切り替える。
 	// スロット0に固定ドリフト値で居座る幽霊パッド（電源OFFのBluetooth残骸・Steam Input等）が
-	// conn=1 のまま存在しても、HasActivity で弾いて仮想パッド(SUNDAY/ViGEm)や人間の実パッドを拾える。
+	// conn=1 のまま存在しても、HasActivity で弾いて仮想パッド(ArcanaAutoPlayer/ViGEm)や人間の実パッドを拾える。
 	// 一度掴んだら切断されるまで固定するので、通常プレイ中に別スロットへ勝手に奪われない。
 	if (!activeSlotLocked_ || result != ERROR_SUCCESS) {
 		for (DWORD i = 0; i < XUSER_MAX_COUNT; ++i) {

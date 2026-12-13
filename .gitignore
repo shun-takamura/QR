@@ -19,7 +19,7 @@ mono_crash.*
 # Build results
 Generated/
 
-# S.U.N.D.A.Y. セッションログ（自宅PCのみ・コミットしない）
+# ArcanaAutoPlayer セッションログ（自宅PCのみ・コミットしない）
 Logs/
 Project/Logs/
 
@@ -343,9 +343,9 @@ git rm --cached Project/imgui.ini
 # HDR ファイル（変換元、DDS化済みなので不要）
 *.hdr
 
-# J.A.R.V.I.S. 使い捨て/ローカル専用ファイル
-Project/tools/Python/jarvis_test.txt
-Project/tools/Python/jarvis_marker.txt
+# ArcanaRemoteDev 使い捨て/ローカル専用ファイル
+Project/tools/Python/remote_dev_test.txt
+Project/tools/Python/remote_dev_marker.txt
 Project/tools/Python/ollama_sample.cpp
 .claude/worktrees/
 .env

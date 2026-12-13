@@ -4,7 +4,7 @@ exe を `--exit-after <秒>` 付きで起動すると、最初のフレームか
 モード＝起動引数の組。各モードを交互に N 回ずつ実行し、各セッションの profile.log から次を集計する。
 
   - 区間ごとの GPU 平均 [ms]（--sections）
-  - パイプライン統計のカウンタ（PEPPER_GPU_STATS_SCOPE の「区間名.PSInv」）の 1 フレーム平均
+  - パイプライン統計のカウンタ（ARC_PROFILE_GPU_STATS_SCOPE の「区間名.PSInv」）の 1 フレーム平均
     → 画面の画素数で割ると「平均の重なり枚数（オーバードロー）」
   - フレーム時間（参考。VSync で頭打ちになるので差は出にくい）
 
@@ -129,7 +129,7 @@ def run_once(exe, mode_args, seconds, timeout):
         raise RuntimeError("新しいセッションフォルダ（Logs/）が見つからない")
     log = created[-1] / "profile.log"
     if not log.exists():
-        raise RuntimeError(f"profile.log が無い: {log}（USE_PEPPER が有効な Debug / Development で実行する）")
+        raise RuntimeError(f"profile.log が無い: {log}（USE_ARC_PROFILER が有効な Debug / Development で実行する）")
     return created[-1], log
 
 

@@ -7,7 +7,7 @@
 #include "Log.h"
 #include "MathUtility.h"
 #include "RenderTexture.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "SRVManager.h"
 #include "TextureManager.h"
 #include "AssetLocator.h"
@@ -648,7 +648,7 @@ void CloudRaymarcher::Draw(const Camera& camera, RenderTexture* sceneTarget, con
 		CreateTarget();
 	}
 
-	PEPPER_SCOPE("CloudRaymarcher::Draw");
+	ARC_PROFILE_SCOPE("CloudRaymarcher::Draw");
 	auto* cmd = dxCore_->GetCommandList();
 	// カメラが飛んだら（ワープ・シーンの切り替え）積み重ねを捨てる
 	if (Distance(camera.GetTranslate(), prevEye_) > kHistoryResetDistance) {
@@ -664,7 +664,7 @@ void CloudRaymarcher::Draw(const Camera& camera, RenderTexture* sceneTarget, con
 	srvManager_->PreDraw();
 
 	{
-		PEPPER_GPU_SCOPE(cmd, "CloudRaymarcher::March");
+		ARC_PROFILE_GPU_SCOPE(cmd, "CloudRaymarcher::March");
 		depthTarget_->BeginRender(cmd);
 		target_->BeginRender(cmd);
 		const D3D12_CPU_DESCRIPTOR_HANDLE rtvs[2] = { target_->GetRTVHandle(), depthTarget_->GetRTVHandle() };
@@ -689,7 +689,7 @@ void CloudRaymarcher::Draw(const Camera& camera, RenderTexture* sceneTarget, con
 	// 時間方向の積み重ね：前のフレームの結果を雲の距離で今の画面へ写し、今のフレームと混ぜる
 	RenderTexture* result = target_.get();
 	if (params_.temporal) {
-		PEPPER_GPU_SCOPE(cmd, "CloudRaymarcher::Temporal");
+		ARC_PROFILE_GPU_SCOPE(cmd, "CloudRaymarcher::Temporal");
 		RenderTexture* prev = history_[historyIndex_].get();
 		RenderTexture* next = history_[historyIndex_ ^ 1].get();
 		if (!historyValid_) {
@@ -716,7 +716,7 @@ void CloudRaymarcher::Draw(const Camera& camera, RenderTexture* sceneTarget, con
 	++frameIndex_;
 
 	{
-		PEPPER_GPU_SCOPE(cmd, "CloudRaymarcher::Composite");
+		ARC_PROFILE_GPU_SCOPE(cmd, "CloudRaymarcher::Composite");
 		const D3D12_CPU_DESCRIPTOR_HANDLE sceneRtv = sceneTarget->GetRTVHandle();
 		cmd->OMSetRenderTargets(1, &sceneRtv, FALSE, nullptr);
 		D3D12_VIEWPORT viewport{ 0.0f, 0.0f, static_cast<float>(sceneTarget->GetWidth()),

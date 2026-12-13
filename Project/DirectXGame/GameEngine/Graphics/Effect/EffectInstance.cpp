@@ -7,7 +7,7 @@
 #include "Quaternion.h"
 #include "EngineTime.h"
 #include "TimeGroup.h"
-#include "PepperMacros.h"
+#include "ArcProfileMacros.h"
 #include "Camera.h"
 #include "RandomGenerator.h"
 #include <algorithm>
@@ -508,7 +508,7 @@ void EffectInstance::EnsureRibbonRenderer(size_t index, uint32_t capacity) {
                 &RibbonMeshNeedsRebuild);
         }
         if (!rt.renderer) {
-            PEPPER_SCOPE("EffectInstance::CreateRibbon");
+            ARC_PROFILE_SCOPE("EffectInstance::CreateRibbon");
             rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
             rt.renderer->InitializeDynamic(CreateRibbonMesh(capacity), rc.texturePath);
         }
@@ -794,7 +794,7 @@ void EffectInstance::StartPrimitive(size_t index) {
             &PrimitiveMeshNeedsRebuild);
     }
     if (!rt.renderer) {
-        PEPPER_SCOPE("EffectInstance::CreatePrimitive");
+        ARC_PROFILE_SCOPE("EffectInstance::CreatePrimitive");
         rt.renderer = std::make_unique<EffectPrimitiveRenderer>();
         rt.renderer->Initialize(pc.meshType, pc.texturePath,
                                 pc.ringParams, pc.cylinderParams, pc.helixParams, pc.beamParams,

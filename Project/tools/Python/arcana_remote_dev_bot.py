@@ -1,4 +1,4 @@
-"""J.A.R.V.I.S. Step4: Discord Bot
+"""ArcanaRemoteDev Step4: Discord Bot
 
 .env のトークンで Bot を起動し、スラッシュコマンドを受けて自宅PCを駆動する。
 まずは /ping → pong! の疎通確認から（動作確認済み）。
@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 import test_run  # 同フォルダの「ゲーム起動＆スクショ」モジュール
 import git_pipeline  # 同フォルダの「AI編集→ビルド→push」モジュール
 import live_control  # 同フォルダの「配信制御」モジュール
-import sunday  # 無人ゲーム自動検証(S.U.N.D.A.Y.)本体
+import arcana_auto_player  # 無人ゲーム自動検証(ArcanaAutoPlayer)本体
 import claude_chat  # スマホからの設計対話(/ask /plan /plan_save)
 
 # /refactor で使う定型指示（規約クリーンアップ。実際の規約は ai_edit のシステムプロンプト側）
@@ -40,7 +40,7 @@ def _ensure_single_instance():
         _lock_socket.bind(("127.0.0.1", _SINGLE_INSTANCE_PORT))
         _lock_socket.listen(1)
     except OSError:
-        print("J.A.R.V.I.S. Bot は既に起動しています。多重起動はできません。")
+        print("ArcanaRemoteDev Bot は既に起動しています。多重起動はできません。")
         print("（既存を止めてから起動し直してください）")
         sys.exit(1)
 
@@ -175,10 +175,10 @@ async def push_cmd(interaction: discord.Interaction):
 async def live_start_cmd(interaction: discord.Interaction):
     await interaction.response.defer()  # 起動+待機で3秒を超えるので即「考え中」
     try:
-        # SUNDAY稼働中は既にゲーム窓が開いているので、新規起動せず間借りする（二重起動防止）。
-        # start_live 側でも窓の有無を見て二重起動を防ぐ（別プロセスのSUNDAY/手動起動にも効く）。
-        sunday_running = bool(_sunday_thread and _sunday_thread.is_alive())
-        result = await asyncio.to_thread(live_control.start_live, not sunday_running)
+        # ArcanaAutoPlayer稼働中は既にゲーム窓が開いているので、新規起動せず間借りする（二重起動防止）。
+        # start_live 側でも窓の有無を見て二重起動を防ぐ（別プロセスのArcanaAutoPlayer/手動起動にも効く）。
+        auto_player_running = bool(_auto_player_thread and _auto_player_thread.is_alive())
+        result = await asyncio.to_thread(live_control.start_live, not auto_player_running)
         mode = "🆕 新規にゲームを起動して配信" if result.get("launched") else "🔗 既存のゲーム窓に接続して配信"
         await interaction.followup.send(
             f"{interaction.user.mention} 🔴 配信開始！（{mode}） ボイスチャンネルでゲーム画面を視聴できます。"
@@ -192,10 +192,10 @@ async def live_start_cmd(interaction: discord.Interaction):
 async def live_stop_cmd(interaction: discord.Interaction):
     await interaction.response.defer()
     try:
-        # SUNDAY稼働中はゲーム窓を閉じない（閉じるとSUNDAYがクラッシュと誤検知するため）
-        sunday_running = bool(_sunday_thread and _sunday_thread.is_alive())
-        await asyncio.to_thread(live_control.stop_live, sunday_running)
-        tail = "ゲームはSUNDAYが使用中なので開いたままです。" if sunday_running else "ゲームを閉じました。"
+        # ArcanaAutoPlayer稼働中はゲーム窓を閉じない（閉じるとArcanaAutoPlayerがクラッシュと誤検知するため）
+        auto_player_running = bool(_auto_player_thread and _auto_player_thread.is_alive())
+        await asyncio.to_thread(live_control.stop_live, auto_player_running)
+        tail = "ゲームはArcanaAutoPlayerが使用中なので開いたままです。" if auto_player_running else "ゲームを閉じました。"
         await interaction.followup.send(
             f"{interaction.user.mention} ⏹️ 配信終了。{tail}"
         )
@@ -203,66 +203,66 @@ async def live_stop_cmd(interaction: discord.Interaction):
         await interaction.followup.send(f"{interaction.user.mention} ❌ 配信停止失敗: {e}")
 
 
-# S.U.N.D.A.Y. の稼働状態（Botプロセス内で同時に1つだけ動かす）
-_sunday_thread = None   # sunday.run を回している別スレッド
-_sunday_stop = None     # その停止フラグ（threading.Event）
+# ArcanaAutoPlayer の稼働状態（Botプロセス内で同時に1つだけ動かす）
+_auto_player_thread = None   # arcana_auto_player.run を回している別スレッド
+_auto_player_stop = None     # その停止フラグ（threading.Event）
 
 
-# /sunday_start コマンド：無人ゲーム自動検証を別スレッドで開始する
-@tree.command(name="sunday_start", description="無人ゲーム自動検証(S.U.N.D.A.Y.)を開始する")
-async def sunday_start_cmd(interaction: discord.Interaction):
-    global _sunday_thread, _sunday_stop
+# /auto_player_start コマンド：無人ゲーム自動検証を別スレッドで開始する
+@tree.command(name="auto_player_start", description="無人ゲーム自動検証(ArcanaAutoPlayer)を開始する")
+async def auto_player_start_cmd(interaction: discord.Interaction):
+    global _auto_player_thread, _auto_player_stop
     await interaction.response.defer()
-    if _sunday_thread and _sunday_thread.is_alive():
+    if _auto_player_thread and _auto_player_thread.is_alive():
         await interaction.followup.send(
-            f"{interaction.user.mention} ⚠️ S.U.N.D.A.Y. は既に稼働中です。停止は `/sunday_stop`。")
+            f"{interaction.user.mention} ⚠️ ArcanaAutoPlayer は既に稼働中です。停止は `/auto_player_stop`。")
         return
 
     # 通知先チャンネルと asyncio ループを今のうちに掴んでおく
-    # （sunday.run は別スレッドで回るので、Discord送信はこのループへ橋渡しする必要がある）
+    # （arcana_auto_player.run は別スレッドで回るので、Discord送信はこのループへ橋渡しする必要がある）
     channel = interaction.channel
     loop = asyncio.get_running_loop()
 
     def on_issue(issue_no, finding):
-        # 別スレッド(sunday.run)から呼ばれる。discord送信はループ上でしか出来ないので投げ込む。
+        # 別スレッド(arcana_auto_player.run)から呼ばれる。discord送信はループ上でしか出来ないので投げ込む。
         url = f"https://github.com/shun-takamura/CG2/issues/{issue_no}"
-        msg = (f"S.U.N.D.A.Y. がクラッシュを検知し Issue #{issue_no} を起票/更新しました。\n"
+        msg = (f"ArcanaAutoPlayer がクラッシュを検知し Issue #{issue_no} を起票/更新しました。\n"
                f"シーン: `{finding.get('scene')}`  seed: `{finding.get('seed')}`\n{url}")
         asyncio.run_coroutine_threadsafe(channel.send(msg), loop)
 
-    _sunday_stop = threading.Event()
-    _sunday_thread = threading.Thread(
-        target=sunday.run,
-        kwargs={"stop_event": _sunday_stop, "on_issue": on_issue},
+    _auto_player_stop = threading.Event()
+    _auto_player_thread = threading.Thread(
+        target=arcana_auto_player.run,
+        kwargs={"stop_event": _auto_player_stop, "on_issue": on_issue},
         daemon=True,  # Botを閉じたら一緒に落とす
     )
-    _sunday_thread.start()
+    _auto_player_thread.start()
     await interaction.followup.send(
-        f"{interaction.user.mention} ▶️ S.U.N.D.A.Y. 開始。無人でゲームを遊び続け、"
-        f"再現性のあるクラッシュを見つけたらこのチャンネルに Issue 番号を通知します。停止は `/sunday_stop`。")
+        f"{interaction.user.mention} ▶️ ArcanaAutoPlayer 開始。無人でゲームを遊び続け、"
+        f"再現性のあるクラッシュを見つけたらこのチャンネルに Issue 番号を通知します。停止は `/auto_player_stop`。")
 
 
-# /sunday_stop コマンド：無人ゲーム自動検証を停止する
-@tree.command(name="sunday_stop", description="無人ゲーム自動検証(S.U.N.D.A.Y.)を停止する")
-async def sunday_stop_cmd(interaction: discord.Interaction):
-    global _sunday_thread, _sunday_stop
+# /auto_player_stop コマンド：無人ゲーム自動検証を停止する
+@tree.command(name="auto_player_stop", description="無人ゲーム自動検証(ArcanaAutoPlayer)を停止する")
+async def auto_player_stop_cmd(interaction: discord.Interaction):
+    global _auto_player_thread, _auto_player_stop
     await interaction.response.defer()
-    if not (_sunday_thread and _sunday_thread.is_alive()):
+    if not (_auto_player_thread and _auto_player_thread.is_alive()):
         await interaction.followup.send(
-            f"{interaction.user.mention} ⚠️ S.U.N.D.A.Y. は稼働していません。")
+            f"{interaction.user.mention} ⚠️ ArcanaAutoPlayer は稼働していません。")
         return
 
-    _sunday_stop.set()  # ループに停止を依頼（現在のセッション/再生は速やかに畳まれる）
+    _auto_player_stop.set()  # ループに停止を依頼（現在のセッション/再生は速やかに畳まれる）
     # クラッシュ解析中(Ollama/Haiku)だと止まるまで時間がかかるので、待ち過ぎない範囲で join
-    await asyncio.to_thread(_sunday_thread.join, 60.0)
-    if _sunday_thread.is_alive():
+    await asyncio.to_thread(_auto_player_thread.join, 60.0)
+    if _auto_player_thread.is_alive():
         await interaction.followup.send(
             f"{interaction.user.mention} ⏳ 停止要求を送りました。"
             f"クラッシュ解析中のため、現在の処理が終わり次第停止します。")
     else:
-        _sunday_thread = None
-        _sunday_stop = None
-        await interaction.followup.send(f"{interaction.user.mention} ⏹️ S.U.N.D.A.Y. 停止しました。")
+        _auto_player_thread = None
+        _auto_player_stop = None
+        await interaction.followup.send(f"{interaction.user.mention} ⏹️ ArcanaAutoPlayer 停止しました。")
 
 
 # ===== スマホ単独で設計まで完結する対話系（/ask /plan /plan_save） =====
