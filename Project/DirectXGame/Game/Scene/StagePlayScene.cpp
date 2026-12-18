@@ -8146,6 +8146,8 @@ void StagePlayScene::UpdateEnemyRigs(float dt) {
 		enemyBeam_->Update(dt);
 	}
 	if (enemyBall_) {
+		// kPlayerFacing の打ち返しは、いま出している技の向きへ飛ぶ
+		enemyBall_->SetPlayerFacing(meleeBasisForward_);
 		enemyBall_->Update(dt);
 	}
 }

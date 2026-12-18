@@ -8,6 +8,14 @@ class EtherState;
 /// 各項目は I・V・IX の 3 点の倍率を持ち、その間は直線でつなぐ。V で今までの強さ（1.0）。値は JSON＋ImGui。
 /// 読む所：敵とボスの体力（GameScene のスポーン）・敵の攻撃のダメージ（StagePlayScene の被弾）・
 /// 射撃の間隔（RailStagePart のコントローラ作成）・ボスの攻撃のクールタイム（BossStateMachine）。
+///
+/// 【原則（34_DifficultyRoles.md §2）：純度で変えるのは「振幅」だけ】
+/// 変えてよい：敵・ボスの体力とダメージ／攻撃の頻度・クールタイム／爆発までの時間・ボスの硬直の長さ（反応の猶予）／
+///   Director が追う目標の山の「高さ」／打ち返しの寄せの強さなど操作の助け。
+/// 変えない（作り手が決める）：作り手が置いた敵（Wave）の出る時刻・数・配置／山と解放の位置／教える順番／
+///   Director の段階の回し方・解放の区間／ボスの攻撃の種類・隙の場所。
+/// 敵の数は直接指定しない。Director が出す敵は山の高さに届くまで出すので、結果として数が変わる（山の位置は変わらない）。
+/// 例外を作りたくなったら、先に 34 番に理由を書いてから倍率を足す。
 /// </summary>
 class DifficultyProfile {
 public:
@@ -39,6 +47,18 @@ public:
 	/// <summary>今の純度でのボスの攻撃のクールタイムの倍率を取得する（小さいほど速い）</summary>
 	/// <returns>倍率</returns>
 	float GetBossCooldownScale() const { return Evaluate(bossCooldown_); }
+	/// <summary>今の純度での爆発までの時間の倍率を取得する（小さいほど早く爆発＝打ち返しが難しい）</summary>
+	/// <returns>倍率</returns>
+	float GetBombFuseScale() const { return Evaluate(bombFuse_); }
+	/// <summary>今の純度でのボスの硬直の長さの倍率を取得する（小さいほど隙が短い）</summary>
+	/// <returns>倍率</returns>
+	float GetBossRecoverScale() const { return Evaluate(bossRecover_); }
+	/// <summary>今の純度での打ち返しの寄せの強さの倍率を取得する（小さいほど寄せが弱い＝自分で狙う）</summary>
+	/// <returns>倍率</returns>
+	float GetReflectAssistScale() const { return Evaluate(reflectAssist_); }
+	/// <summary>今の純度での Director が追う目標の山の高さの倍率を取得する（山の位置は変えない）</summary>
+	/// <returns>倍率</returns>
+	float GetPeakHeightScale() const { return Evaluate(peakHeight_); }
 	/// <summary>報酬の倍率。中身は G7（コンテストの後）。今はいつも 1.0</summary>
 	/// <returns>常に 1.0</returns>
 	float GetRewardScale() const { return 1.0f; }
@@ -86,4 +106,8 @@ private:
 	Curve damage_{ 0.5f, 1.0f, 2.0f };
 	Curve shootInterval_{ 1.6f, 1.0f, 0.55f };     // 小さいほど速く撃つ
 	Curve bossCooldown_{ 1.6f, 1.0f, 0.5f };
+	Curve bombFuse_{ 1.0f, 1.0f, 1.0f };           // 小さいほど早く爆発（値の調整は 34 番 S3）
+	Curve bossRecover_{ 1.0f, 1.0f, 1.0f };        // 小さいほど隙が短い
+	Curve reflectAssist_{ 1.0f, 1.0f, 1.0f };      // 小さいほど打ち返しの寄せが弱い
+	Curve peakHeight_{ 1.0f, 1.0f, 1.0f };         // Director が追う山の高さ（位置は変えない）
 };

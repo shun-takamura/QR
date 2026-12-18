@@ -236,6 +236,17 @@ struct BossTuning {
 };
 
 /// <summary>
+/// Debug の行動の指示（BossStagePart の ImGui が毎フレーム書く。31_RailAction.md §2.4）。
+/// enabled の間は、チェックした攻撃だけを選び、移動は allowMove の時だけする。発狂の咆哮・GravityOrb の自動発動はしない
+/// </summary>
+struct BossDebugControl {
+	bool enabled = false;                    // true の間は下の指示に従う
+	bool allowMove = false;                  // 移動（接近・ジャンプ）をするか
+	std::vector<std::string> allowedAttacks; // 出してよい攻撃の名前（BossAttack.json の attacks[].name。空なら攻撃しない）
+	bool fireNow = false;                    // 次の待機で、出してよい攻撃からすぐ 1 回出す（クールタイムを待たない）
+};
+
+/// <summary>
 /// 状態をまたいで使う、行動を選ぶための共有データ（黒板）。BossStateMachine が持ち、状態クラスが読み書きする。
 /// クールタイムは BossStateMachine が毎フレーム減らす。調整値は BossIdleState の選び方で使う。
 /// </summary>
@@ -250,6 +261,8 @@ struct BossBrain {
 
 	// 選び方の調整値（BossAttack.json）
 	BossTuning tuning;
+	// Debug の行動の指示（enabled が false なら何もしない）
+	BossDebugControl debug;
 };
 
 /// <summary>

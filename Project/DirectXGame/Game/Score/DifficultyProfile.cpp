@@ -66,7 +66,7 @@ float DifficultyProfile::EvaluateAt(const Curve& c, float purity) const {
 template <class Self, class Visitor>
 void DifficultyProfile::VisitTuning(Self& self, const Visitor& v) {
 	if constexpr (!Visitor::kIsReader) {
-		v.Json()["_comment"] = JsonValue(std::string("19_GameOverAndDifficulty.md §5。純度 I・V・IX のときの倍率（間は直線）。純度は EtherState。shootInterval・bossCooldown は小さいほど速い"));
+		v.Json()["_comment"] = JsonValue(std::string("19_GameOverAndDifficulty.md §5。純度 I・V・IX のときの倍率（間は直線）。純度は EtherState。shootInterval・bossCooldown は小さいほど速い。bombFuse（爆発までの時間）・bossRecover（ボスの硬直）・reflectAssist（打ち返しの寄せ）は小さいほど難しい。peakHeight は Director が追う山の高さ（位置は変えない）。純度で変えるのは振幅だけ（34_DifficultyRoles.md §2）"));
 	}
 	v("midPurity", self.midPurity_);
 	VisitCurve(v, "enemyHp", self.enemyHp_);
@@ -74,6 +74,10 @@ void DifficultyProfile::VisitTuning(Self& self, const Visitor& v) {
 	VisitCurve(v, "damage", self.damage_);
 	VisitCurve(v, "shootInterval", self.shootInterval_);
 	VisitCurve(v, "bossCooldown", self.bossCooldown_);
+	VisitCurve(v, "bombFuse", self.bombFuse_);
+	VisitCurve(v, "bossRecover", self.bossRecover_);
+	VisitCurve(v, "reflectAssist", self.reflectAssist_);
+	VisitCurve(v, "peakHeight", self.peakHeight_);
 }
 
 bool DifficultyProfile::LoadTuning() {
@@ -99,6 +103,8 @@ void DifficultyProfile::OnImGui() {
 		GetEnemyHpScale(), GetBossHpScale(), GetDamageScale());
 	ImGui::Text("ShootInterval x%.2f  BossCooldown x%.2f  Reward x%.2f (G7)",
 		GetShootIntervalScale(), GetBossCooldownScale(), GetRewardScale());
+		ImGui::Text("BombFuse x%.2f  BossRecover x%.2f  ReflectAssist x%.2f  PeakHeight x%.2f",
+			GetBombFuseScale(), GetBossRecoverScale(), GetReflectAssistScale(), GetPeakHeightScale());
 	ImGui::SeparatorText("I / V / IX");
 	ImGui::DragFloat("V Purity##Difficulty", &midPurity_, 0.1f, 1.0f, 9.0f, "%.1f");
 	auto curve = [](const char* label, Curve& c) {
@@ -112,6 +118,10 @@ void DifficultyProfile::OnImGui() {
 	curve("Damage##Difficulty", damage_);
 	curve("Shoot Interval##Difficulty", shootInterval_);
 	curve("Boss Cooldown##Difficulty", bossCooldown_);
+	curve("Bomb Fuse##Difficulty", bombFuse_);
+	curve("Boss Recover##Difficulty", bossRecover_);
+	curve("Reflect Assist##Difficulty", reflectAssist_);
+	curve("Peak Height##Difficulty", peakHeight_);
 	if (ImGui::Button("Save##DifficultyProfile")) {
 		SaveTuning();
 	}

@@ -1,5 +1,6 @@
 #pragma once
 #include "Vector3.h"
+#include "Scene/Beam/IPlayerBeamHost.h" // PlayerBeamHit
 #include <cstdint>
 #include <string>
 #include <unordered_set>
@@ -13,22 +14,69 @@ class IEnemyRigHost;
 class EnemyRigPart;
 
 /// <summary>
-/// CreateBall が投げる球（27_EnemyModels.md §6）。
+/// 打ち返せる弾（CreateBall の球・爆弾。27_EnemyModels.md §6、31_RailAction.md §2）。
 ///   Thrown    : 重力なしで、ゆっくり自機へ曲がりながら近づく（曲がる速さに上限があるので、動けば避けられる）
-///   Reflected : 自機の近接が当たると打ち返され、速く投げた敵へ曲がって飛ぶ。敵に当たると大きなダメージ
+///   Reflected : 自機の近接が当たると打ち返され、速く飛ぶ（向きは ReflectAim）。敵に当たると大きなダメージ
+/// 爆弾は fuseSec が尽きると爆発する（打ち返した後も時間は進む）。爆風は範囲の敵とほかの爆弾にも効く（誘爆）。
+/// 打ち返す前の爆発は自機にだけ効き、打ち返した後（とそれが誘爆させた）爆発は敵にだけ効く。
 /// 自機への当たりは StagePlayScene の被弾処理が FindPlayerHit で見る（ジャスト回避・ガード・バリアの対象）。
-/// 処理された球（ConsumeHit）は砕けて消える。寿命が尽きた・カメラから遠く離れた球も消える
+/// 処理された球（ConsumeHit）は砕けて消える（爆弾は爆発する）。寿命が尽きた・カメラから遠く離れた球も消える
 /// </summary>
 class EnemyBallPart {
 public:
 	using BallId = uint32_t;
 	static constexpr BallId kInvalidBall = 0;
+	// fuseSec がこの値なら爆発しない
+	static constexpr float kNoFuse = -1.0f;
+	// homingTurnRate がこの値なら調整値（turnRate）を使う
+	static constexpr float kUseTuning = -1.0f;
+	// aimAssistDeg の既定値 [度]
+	static constexpr float kDefaultAimAssistDeg = 25.0f;
 
-	/// <summary>自機に当たった球</summary>
+	/// <summary>打ち返せる弾の種類</summary>
+	enum class BallKind { kBall, kBomb };
+	/// <summary>打ち返した後の向きの決め方</summary>
+	enum class ReflectAim {
+		kOwner,         // 撃った敵へ曲がる（今の CreateBall）
+		kPlayerFacing,  // 自機の攻撃の向きへ飛び、aimAssistDeg 以内の敵へ少し寄せる
+	};
+	/// <summary>打ち返した弾が最初に当たった物</summary>
+	enum class ReflectTarget { kNone, kBoss, kEnemy, kBomb };
+
+	/// <summary>弾を撃つときの指定（Throw はこれを既定値で呼ぶ）</summary>
+	struct BallLaunchDesc {
+		ArcanaEngine::IImGuiEditable* owner = nullptr;    // 撃った敵（kOwner のとき打ち返した弾が向かう先）
+		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };     // 出す位置（ワールド）
+		ArcanaEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f }; // 初速（長さが自機へ迫る速さ）[m/秒]
+		BallKind kind = BallKind::kBall;
+		float fuseSec = kNoFuse;                           // 爆発までの時間 [秒]（kNoFuse で爆発しない。爆弾だけ見る）
+		ReflectAim reflectAim = ReflectAim::kOwner;
+		float aimAssistDeg = kDefaultAimAssistDeg;         // kPlayerFacing のとき、この角度以内の敵へ少し寄せる [度]
+		std::string prefab;                                // 見た目（空なら調整値の ballPrefab / bombPrefab）
+		float scale = 1.0f;                                // 見た目と当たりの大きさ
+		float homingTurnRate = kUseTuning;                 // 打ち返す前に自機へ曲がる速さ [rad/秒]（kUseTuning で調整値）
+		bool followCamera = true;                          // カメラ（レールの前進）と一緒に動かす（ボス戦は false）。調整値の followCamera も true のときだけ効く
+	};
+
+	/// <summary>打ち返した弾 1 つの結果（GetReflectHits。30 番のボスのダウン・33 番の緊張度が読む）</summary>
+	struct ReflectHit {
+		BallId id = kInvalidBall;
+		BallKind kind = BallKind::kBall;
+		ReflectTarget target = ReflectTarget::kNone;       // 最初に当たった物（寿命・遠すぎ・空中で爆発なら kNone）
+		ArcanaEngine::IImGuiEditable* targetEntity = nullptr; // 当たった敵・ボスのダメージの持ち主（kBomb・kNone は nullptr）
+		ArcanaEngine::IImGuiEditable* owner = nullptr;     // 撃った敵（もういなければ nullptr）
+		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };     // 終わった位置（当たった所・爆心）
+		bool bossHit = false;                              // 直撃か爆風でボスにダメージを入れた
+		int enemiesHit = 0;                                // ダメージを入れた雑魚の数（直撃＋爆風。ボスは数えない）
+		int enemiesKilled = 0;                             // そのうち倒した数
+		bool chained = false;                              // 打ち返した爆風で誘爆した爆弾（自分は打ち返されていない）
+	};
+
+	/// <summary>自機に当たった球（爆風も含む）</summary>
 	struct PlayerHit {
 		BallId id = kInvalidBall;
 		int damage = 0;
-		ArcanaEngine::Vector3 sourcePos{ 0.0f, 0.0f, 0.0f };  // 球の位置（ガードの向き・ノックバックの元）
+		ArcanaEngine::Vector3 sourcePos{ 0.0f, 0.0f, 0.0f };  // 球の位置・爆心（ガードの向き・ノックバックの元）
 		ArcanaEngine::IImGuiEditable* attacker = nullptr;      // 投げた敵（ジャスト回避の演出の相手）
 	};
 
@@ -36,11 +84,18 @@ public:
 	/// <param name="host">シーンへの窓口</param>
 	/// <param name="rig">敵の部品（抱えた球の位置）</param>
 	void Initialize(IEnemyRigHost* host, const EnemyRigPart* rig);
-	/// <summary>敵が抱えている球を投げる（抱えた球は小さくなり、EnemyRigPart が時間で抱え直す）</summary>
+	/// <summary>敵が抱えている球を投げる（抱えた球は小さくなり、EnemyRigPart が時間で抱え直す）。Launch を既定値で呼ぶ</summary>
 	/// <param name="owner">投げる敵</param>
 	/// <returns>投げたら true</returns>
 	bool Throw(ArcanaEngine::IImGuiEditable* owner);
-	/// <summary>球を進め、近接で打ち返す・打ち返した球を敵に当てる・寿命で消す</summary>
+	/// <summary>打ち返せる弾を撃つ（ボスの爆弾・爆弾を撃つ雑魚など）</summary>
+	/// <param name="desc">撃つ指定</param>
+	/// <returns>撃った弾の番号。撃てなければ kInvalidBall</returns>
+	BallId Launch(const BallLaunchDesc& desc);
+	/// <summary>自機の攻撃の向きを受け取る（kPlayerFacing の打ち返しの向き）。シーンが Update の前に呼ぶ</summary>
+	/// <param name="forward">攻撃の向き（ワールド）</param>
+	void SetPlayerFacing(const ArcanaEngine::Vector3& forward);
+	/// <summary>球を進め、近接で打ち返す・打ち返した球を敵に当てる・爆弾を爆発させる・寿命で消す</summary>
 	/// <param name="dt">経過時間 [秒]（World）</param>
 	void Update(float dt);
 	/// <summary>全部消す（シーンの終わり・やり直し）</summary>
@@ -49,8 +104,14 @@ public:
 	/// <param name="e">調べる実体</param>
 	/// <returns>球なら true</returns>
 	bool IsBallEntity(const ArcanaEngine::IImGuiEditable* e) const;
+	/// <summary>
+	/// 最後の Update で終わった打ち返しの結果（打ち返した弾が当たった・爆発した・消えた）。
+	/// 次の Update の最初に空になるので、読む側は毎フレーム 1 回読む（何か所から読んでもよい）
+	/// </summary>
+	/// <returns>結果の一覧</returns>
+	const std::vector<ReflectHit>& GetReflectHits() const { return reflectHits_; }
 
-	/// <summary>自機へ向かっている球のうち、自機の当たり判定（カプセル）に重なっている最初の 1 つを探す</summary>
+	/// <summary>自機へ向かっている球と打ち返す前の爆風のうち、自機の当たり判定（カプセル）に重なっている最初の 1 つを探す</summary>
 	/// <param name="capsuleCenter">自機のカプセルの中心</param>
 	/// <param name="capsuleAxes">自機のカプセルの軸（[1] が長さの向き）</param>
 	/// <param name="capsuleHeight">自機のカプセルの円柱部分の長さ [m]</param>
@@ -60,7 +121,7 @@ public:
 	/// <returns>当たっていれば true</returns>
 	bool FindPlayerHit(const ArcanaEngine::Vector3& capsuleCenter, const ArcanaEngine::Vector3* capsuleAxes, float capsuleHeight, float capsuleRadius,
 		bool skipDodgeable, PlayerHit& out) const;
-	/// <summary>当たった・避けられた・守られた球を砕いて消す</summary>
+	/// <summary>当たった・避けられた・守られた球を砕いて消す（爆弾はその場で爆発する。爆風は二度当たらない）</summary>
 	/// <param name="id">球の番号</param>
 	void ConsumeHit(BallId id);
 	/// <summary>
@@ -84,7 +145,7 @@ public:
 	bool LoadTuning();
 	/// <summary>調整値を JSON へ書く</summary>
 	void SaveTuning() const;
-	/// <summary>調整値の ImGui（Debug だけ）</summary>
+	/// <summary>調整値の ImGui（Debug だけ）。テスト用の爆弾を撃つボタンもここ</summary>
 	void OnImGui();
 
 private:
@@ -93,21 +154,59 @@ private:
 	struct Ball {
 		BallId id = kInvalidBall;
 		ArcanaEngine::IImGuiEditable* entity = nullptr;
-		ArcanaEngine::IImGuiEditable* owner = nullptr;   // 投げた敵（打ち返した球が向かう先）
+		ArcanaEngine::IImGuiEditable* owner = nullptr;   // 投げた敵（kOwner で打ち返した球が向かう先）
 		State state = State::kThrown;
+		BallKind kind = BallKind::kBall;
+		ReflectAim reflectAim = ReflectAim::kOwner;
 		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };
 		ArcanaEngine::Vector3 velocity{ 0.0f, 0.0f, 0.0f };
+		float speed = 0.0f;                // 打ち返す前の速さ [m/秒]
+		float homingTurnRate = kUseTuning; // 打ち返す前に自機へ曲がる速さ [rad/秒]
+		float aimAssistDeg = kDefaultAimAssistDeg;
+		bool followCamera = true;
+		bool holdsOwnerRig = false;        // Throw で出した（消えたら投げた敵に抱え直させる）
+		bool hasFuse = false;              // 爆弾の時間が進んでいる
+		float fuse = 0.0f;                 // 爆発までの残り [秒]
+		bool playerOwned = false;          // 自機の攻撃（打ち返した・打ち返した爆風で誘爆した）
+		bool chained = false;              // ほかの爆風で誘爆した
+		ArcanaEngine::IImGuiEditable* assistTarget = nullptr; // kPlayerFacing で寄せる敵
 		float life = 0.0f;
 		float scale = 1.0f;
 		ArcanaEngine::Vector3 spin{ 0.0f, 0.0f, 0.0f };  // 見た目の回転（オイラー角）[ラジアン]
 		float guardSparkTimer = 0.0f;      // ビームの火花を次に出せるまで [秒]
+		// 打ち返した結果（Break で ReflectHit にする）
+		ReflectTarget target = ReflectTarget::kNone;
+		ArcanaEngine::IImGuiEditable* targetEntity = nullptr;
+		bool bossHit = false;
+		int enemiesHit = 0;
+		int enemiesKilled = 0;
 		bool dead = false;
 	};
 
-	/// <summary>球を砕いて消す（エフェクトを出す）</summary>
+	/// <summary>打ち返す前の爆弾の爆風（自機にだけ効く。この Update の間だけ残る）</summary>
+	struct Blast {
+		BallId id = kInvalidBall;
+		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };
+		float radius = 0.0f;
+		int damage = 0;
+		ArcanaEngine::IImGuiEditable* attacker = nullptr;
+		bool consumed = false;
+	};
+
+	/// <summary>球を砕いて消す（エフェクトを出す）。自機の攻撃だった球は ReflectHit を残す</summary>
 	/// <param name="b">球</param>
 	/// <param name="effect">出すエフェクト名（空なら出さない）</param>
 	void Break(Ball& b, const std::string& effect);
+	/// <summary>爆弾を爆発させる（範囲ダメージ・誘爆・エフェクト）して消す</summary>
+	/// <param name="b">爆弾</param>
+	/// <param name="directTarget">爆発のきっかけになった物（時間切れなら kNone）</param>
+	/// <param name="directEntity">きっかけになった敵・ボスのダメージの持ち主（無ければ nullptr）</param>
+	/// <param name="hurtsPlayer">打ち返す前の爆風を自機へ当てるか（自機に触れて爆発した時は false＝二度当てない）</param>
+	void Explode(Ball& b, ReflectTarget directTarget, ArcanaEngine::IImGuiEditable* directEntity, bool hurtsPlayer);
+	/// <summary>自機の攻撃として敵に入れたダメージを、球の結果に数える</summary>
+	/// <param name="b">球</param>
+	/// <param name="hit">ダメージを入れた敵</param>
+	void RecordDamage(Ball& b, const PlayerBeamHit& hit);
 	/// <summary>投げた敵に「球が残っていない」と伝え、抱え直しを始めさせる</summary>
 	/// <param name="b">消える球</param>
 	void ReleaseOwner(Ball& b);
@@ -115,14 +214,45 @@ private:
 	/// <param name="b">球</param>
 	/// <returns>重なっていれば true</returns>
 	bool TouchesPlayerMelee(const Ball& b) const;
+	/// <summary>近接が当たった球を打ち返す（向き・寄せる敵を決め、エフェクトと音を出す）</summary>
+	/// <param name="b">球</param>
+	/// <param name="cur">打ち返す前の進む向き（単位ベクトル）</param>
+	void Reflect(Ball& b, const ArcanaEngine::Vector3& cur);
+	/// <summary>kPlayerFacing で寄せる敵を探す（向きから aimAssistDeg 以内・aimAssistRange_ 以内で、いちばん角度の近い敵）</summary>
+	/// <param name="b">球</param>
+	/// <param name="facing">飛ばす向き（単位ベクトル）</param>
+	/// <returns>寄せる敵。いなければ nullptr</returns>
+	ArcanaEngine::IImGuiEditable* FindAssistTarget(const Ball& b, const ArcanaEngine::Vector3& facing) const;
+	/// <summary>線分に重なっている、打ち返す前の爆弾を探す（打ち返した弾が当たる）</summary>
+	/// <param name="from">線分の始点</param>
+	/// <param name="to">線分の終点</param>
+	/// <param name="radius">線分の太さ（半径）[m]</param>
+	/// <param name="self">自分（探さない）</param>
+	/// <returns>見つけた爆弾。無ければ nullptr</returns>
+	Ball* FindThrownBombOnSegment(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float radius, BallId self);
+	/// <summary>実体がまだいて、HP が尽きていないか</summary>
+	/// <param name="e">調べる実体</param>
+	/// <returns>生きていれば true</returns>
+	bool IsAliveTarget(ArcanaEngine::IImGuiEditable* e) const;
+#ifdef _DEBUG
+	/// <summary>テスト用の爆弾をカメラの前から自機へ撃つ（Debug の ImGui のボタン）</summary>
+	void LaunchTestBombs();
+	/// <summary>テスト用の止まる爆弾を、自機の前に水平の円形に置く（ボスが周りに置く爆弾の形。Debug の ImGui のボタン）</summary>
+	void LaunchTestRing();
+#endif
 
 	IEnemyRigHost* host_ = nullptr;
 	const EnemyRigPart* rig_ = nullptr;
 	std::vector<Ball> balls_;
+	std::vector<Blast> blasts_;
+	std::vector<ReflectHit> reflectHits_;
+	std::vector<PlayerBeamHit> blastHits_; // 爆風の当たりを集める作業用
 	std::unordered_set<const ArcanaEngine::IImGuiEditable*> entities_;
 	BallId nextId_ = 1;
 	ArcanaEngine::Vector3 prevCamPos_ = { 0.0f, 0.0f, 0.0f }; // 前のフレームのカメラの位置（カメラが進んだ分を求める）
 	bool hasPrevCamPos_ = false;
+	ArcanaEngine::Vector3 playerFacing_ = { 0.0f, 0.0f, 1.0f }; // 自機の攻撃の向き（SetPlayerFacing）
+	bool hasPlayerFacing_ = false;
 
 	// ----- 調整値（Tuning/EnemyBall.json）-----
 	std::string ballPrefab_ = "createball_ball";
@@ -135,7 +265,7 @@ private:
 	float life_ = 12.0f;             // 寿命 [秒]
 	float despawnDistance_ = 400.0f; // カメラからこれより離れたら消す [m]
 	float reflectSpeed_ = 70.0f;     // 打ち返した球の速さ [m/秒]
-	float reflectTurnRate_ = 10.0f;  // 打ち返した球が敵へ曲がる速さ [rad/秒]
+	float reflectTurnRate_ = 10.0f;  // 打ち返した球が敵へ曲がる速さ [rad/秒]（kOwner）
 	int reflectDamage_ = 400;        // 打ち返した球が敵に当たった時のダメージ
 	float spinSpeed_ = 4.0f;         // 見た目の回る速さ [rad/秒]
 	std::string reflectEffect_ = "MeleeHit_Heavy"; // 打ち返した瞬間
@@ -143,4 +273,27 @@ private:
 	std::string breakEffect_ = "Hit_Small";        // 自機に当たった・寿命で消えた時
 	std::string guardEffect_ = "GuardSpark";       // ビームが当たっても効かない時（弾の時はプレハブの "guard" スロット）
 	float guardSparkInterval_ = 0.25f;             // ビームの火花を同じ球に出す間隔 [秒]
+	// 打ち返しの向きの寄せ（kPlayerFacing）
+	float aimAssistRange_ = 80.0f;   // これより遠い敵へは寄せない [m]
+	float assistTurnRate_ = 3.0f;    // 寄せる敵へ曲がる速さ [rad/秒]（kOwner の reflectTurnRate より弱く）
+	// 爆弾
+	std::string bombPrefab_ = "createball_ball"; // 爆弾の見た目（専用のプレハブは 31 番 S3 で作る）
+	float bombFuseSec_ = 4.0f;       // テストの爆弾の爆発までの時間 [秒]（撃つ側が fuseSec を決める）
+	float explosionRadius_ = 4.0f;   // 爆風の半径 [m]
+	int explosionDamage_ = 300;      // 打ち返した爆風が敵に入れるダメージ
+	int explosionPlayerDamage_ = 25; // 打ち返す前の爆弾が自機に入れるダメージ（触れた時・爆風）
+	std::string explodeEffect_ = "Explosion_00"; // 爆発のエフェクト
+	std::string explodeSound_ = "se_explode";    // 爆発の音（空なら鳴らさない）
+	float chainDelay_ = 0.1f;        // 爆風に入った爆弾が誘爆するまで [秒]（連なって見える）
+
+#ifdef _DEBUG
+	// ----- テストの爆弾（ImGui だけ。保存しない）-----
+	int testReflectAim_ = static_cast<int>(ReflectAim::kPlayerFacing);
+	int testBombCount_ = 1;
+	int testRingCount_ = 6;         // 円形に置く数
+	float testRingRadius_ = 4.0f;   // 円の半径 [m]
+	bool testRingFollowCamera_ = true; // カメラと一緒に動かす（レール中は前進で置いていかれないように ON）
+	ReflectHit lastReflectHit_;     // 最後の打ち返しの結果（確認用の表示）
+	bool hasLastReflectHit_ = false;
+#endif
 };
