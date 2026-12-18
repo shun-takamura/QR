@@ -20,6 +20,7 @@ class SplineCurveActor;
 class EnemyController;
 class GameSession;
 class BossGravityOrb;
+class EnemyBallPart;
 
 /// <summary>
 /// ゲーム用シーン基底。エンジン足場 Scene に、本作のゲームロジック
@@ -34,6 +35,9 @@ public:
 	/// <summary>ボスの必殺技 GravityOrb の段取り（岩・演出）を返す。ボス戦のあるシーンだけが持つ</summary>
 	/// <returns>段取り。このシーンに無ければ nullptr</returns>
 	virtual BossGravityOrb* GetBossGravityOrb() { return nullptr; }
+	/// <summary>打ち返せる弾（球・爆弾）の部品を返す（31_RailAction.md §2）</summary>
+	/// <returns>部品。このシーンに無ければ nullptr</returns>
+	virtual EnemyBallPart* GetEnemyBallPart() { return nullptr; }
 
 	//====================
 	// 1 回のプレイの状態（SceneManager がシーンを作るたびに渡す）

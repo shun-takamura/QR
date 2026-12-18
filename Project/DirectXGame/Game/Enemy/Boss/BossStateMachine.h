@@ -25,6 +25,12 @@ public:
 	/// <summary>true の間は次の行動を選ばない（今の行動は最後までやる）。自機の死亡演出の間（19 番 G3）</summary>
 	/// <param name="standDown">選ばないなら true</param>
 	void SetStandDown(bool standDown) { brain_.standDown = standDown; }
+	/// <summary>Debug の行動の指示（BossStagePart の ImGui が書く）</summary>
+	/// <returns>指示</returns>
+	BossDebugControl& GetDebugControl() { return brain_.debug; }
+	/// <summary>ランダムに選ぶ攻撃の表（BossAttack.json。Debug の ImGui が名前を並べる）</summary>
+	/// <returns>攻撃の表</returns>
+	const std::vector<BossAttackDef>& GetAttacks() const { return brain_.tuning.attacks; }
 
 	/// <summary>Resources/Json/Tuning/BossAttack.json から行動の選び方の調整値を読む</summary>
 	/// <returns>調整値。ファイルが無い・読めない時は BossTuning の初期値（攻撃の表は空）</returns>

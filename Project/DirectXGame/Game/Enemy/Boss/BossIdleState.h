@@ -23,6 +23,19 @@ private:
 	/// <returns>選んだ攻撃の状態</returns>
 	std::unique_ptr<IBossState> SelectAttack(BossStateContext& ctx, bool rage);
 
+	/// <summary>移動を 1 つ選ぶ（ジャンプのクールタイムが明けていれば確率で飛び越え、それ以外は接近）</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	/// <returns>選んだ移動の状態</returns>
+	std::unique_ptr<IBossState> SelectMove(BossStateContext& ctx);
+
+	/// <summary>
+	/// Debug の指示（BossBrain::debug）に従って次の行動を選ぶ。チェックした攻撃だけを選び、移動は allowMove の時だけ。
+	/// 発狂の咆哮・GravityOrb の自動発動はしない（GravityOrb の ImGui の「今すぐ使う」は受ける）
+	/// </summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	/// <returns>次の状態。何もしなければ nullptr（待機のまま）</returns>
+	std::unique_ptr<IBossState> UpdateDebug(BossStateContext& ctx);
+
 	/// <summary>自機が近接レンジ（XZ 距離）の中にいるか</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	/// <returns>中にいれば true</returns>

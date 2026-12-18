@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <string>
+#include <vector>
 #include "Vector2.h"
 #include "Vector3.h"
 #include "Enemy/Boss/BossRig.h"
@@ -341,6 +342,17 @@ private:
 	BossRig   rig_;
 	LootDrops lootDrops_;               // 壊れた腕が落とす素材（落ち方・拾い方はシューティングと同じ）
 	float     partStaggerSeconds_ = 2.0f; // 腕が壊れたときのひるみ [s]
+#ifdef _DEBUG
+	// ----- Debug の行動の指示（ImGui の「Debug Control」。ボスが出直しても残し、毎フレームボスへ渡す）-----
+	bool debugControlEnabled_ = false;              // true の間はチェックした攻撃だけ・移動は debugAllowMove_ の時だけ
+	bool debugAllowMove_ = false;                   // 移動（接近・ジャンプ）をするか
+	std::vector<std::string> debugAllowedAttacks_;  // 出してよい攻撃の名前（BossAttack.json の attacks[].name）
+	bool debugFireNow_ = false;                     // 次のフレームで、チェックした攻撃からすぐ 1 回出させる
+	/// <summary>Debug の行動の指示をボスへ渡す（Update の最初）</summary>
+	void ApplyDebugControl();
+	/// <summary>Debug の行動の指示の ImGui（攻撃ごとのチェック・移動のチェック・今すぐ出す）</summary>
+	void OnImGuiDebugControl();
+#endif
 	/// <summary>ボス戦の最初のカメラ（自機の開始位置からボスの出る位置を向く）。Enter と着陸の終点で同じ姿勢にする</summary>
 	/// <param name="outEye">目の位置</param>
 	/// <param name="outYaw">yaw [rad]</param>

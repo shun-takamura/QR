@@ -47,6 +47,12 @@ public:
 	/// <summary>true の間は次の行動を選ばない（BossStateMachine::SetStandDown）</summary>
 	/// <param name="standDown">選ばないなら true</param>
 	void SetStandDown(bool standDown) { stateMachine_.SetStandDown(standDown); }
+	/// <summary>Debug の行動の指示（BossStateMachine::GetDebugControl）</summary>
+	/// <returns>指示</returns>
+	BossDebugControl& GetDebugControl() { return stateMachine_.GetDebugControl(); }
+	/// <summary>ランダムに選ぶ攻撃の表（BossStateMachine::GetAttacks）</summary>
+	/// <returns>攻撃の表</returns>
+	const std::vector<BossAttackDef>& GetAttacks() const { return stateMachine_.GetAttacks(); }
 	/// <summary>部位が壊れた：今の行動を打ち切ってひるむ（BossStateMachine::RequestStagger）</summary>
 	/// <param name="seconds">ひるむ時間 [秒]</param>
 	void RequestStagger(float seconds) { stateMachine_.RequestStagger(seconds); }

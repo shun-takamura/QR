@@ -140,6 +140,9 @@ public:
 	/// <summary>ボスの必殺技 GravityOrb の段取りを返す（ボス戦の間だけ）</summary>
 	/// <returns>段取り。ボス戦でなければ nullptr</returns>
 	BossGravityOrb* GetBossGravityOrb() override;
+	/// <summary>打ち返せる弾（球・爆弾）の部品を返す（31_RailAction.md §2。ボスの行動が爆弾を撃つ）</summary>
+	/// <returns>部品</returns>
+	EnemyBallPart* GetEnemyBallPart() override { return enemyBall_.get(); }
 
 protected:
 	// シーン配置（プレハブ・スプライン等）の保存/復元。

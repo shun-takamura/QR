@@ -105,6 +105,9 @@ std::unique_ptr<IBossState> BossIdleState::Update(float dt, BossStateContext& ct
 	if (brain.standDown) {
 		return nullptr;
 	}
+	if (brain.debug.enabled) {
+		return UpdateDebug(ctx);
+	}
 
 	std::uniform_real_distribution<float> dist(0.0f, 1.0f);
 	const bool rage = IsRage(ctx);
@@ -127,11 +130,46 @@ std::unique_ptr<IBossState> BossIdleState::Update(float dt, BossStateContext& ct
 		return SelectAttack(ctx, rage);
 	}
 	// 攻撃しないときは移動（ジャンプで飛び越える or 近づく）
+	return SelectMove(ctx);
+}
+
+std::unique_ptr<IBossState> BossIdleState::SelectMove(BossStateContext& ctx) {
+	BossBrain& brain = *ctx.brain;
+	std::uniform_real_distribution<float> dist(0.0f, 1.0f);
 	if (brain.jumpCooldown <= 0.0f && dist(brain.rng) < brain.tuning.jumpChance) {
 		brain.jumpCooldown = brain.tuning.jumpCooldownBase;
 		return std::make_unique<BossMoveJumpOver>(brain.tuning.jumpOver);
 	}
 	return std::make_unique<BossMoveApproach>(brain.tuning.approach);
+}
+
+std::unique_ptr<IBossState> BossIdleState::UpdateDebug(BossStateContext& ctx) {
+	BossBrain& brain = *ctx.brain;
+	BossDebugControl& debug = brain.debug;
+	// GravityOrb の ImGui の「今すぐ使う」は、Debug の間も受ける（HP のしきい値での自動発動はしない）
+	BossGravityOrb* orb = ctx.scene ? ctx.scene->GetBossGravityOrb() : nullptr;
+	if (orb && !orb->IsRunning() && orb->ConsumeDebugTrigger()) {
+		brain.attackCooldown = brain.tuning.attackCooldownBase;
+		return std::make_unique<BossAttackGravityOrb>();
+	}
+	if (debug.allowedAttacks.empty()) {
+		debug.fireNow = false;
+	} else {
+		std::uniform_real_distribution<float> dist(0.0f, 1.0f);
+		const bool rage = IsRage(ctx);
+		const bool ready = brain.attackCooldown <= 0.0f && dist(brain.rng) < (rage ? brain.tuning.rageAttackChance : brain.tuning.attackChance);
+		if (debug.fireNow || ready) {
+			debug.fireNow = false;
+			brain.attackCooldown = (rage ? brain.tuning.rageAttackCooldown : brain.tuning.attackCooldownBase)
+				* ctx.scene->GetGameSession()->GetDifficultyProfile()->GetBossCooldownScale();
+			return SelectAttack(ctx, rage);
+		}
+	}
+	if (debug.allowMove) {
+		return SelectMove(ctx);
+	}
+	// 移動しない：待機のまま（次のフレームにまた選ぶ）
+	return nullptr;
 }
 
 std::unique_ptr<IBossState> BossIdleState::SelectAttack(BossStateContext& ctx, bool rage) {
@@ -161,13 +199,31 @@ std::unique_ptr<IBossState> BossIdleState::SelectAttack(BossStateContext& ctx, b
 		}
 	}
 
+	// Debug の指示：チェックしていない攻撃は選ばない
+	const bool debugFilter = brain.debug.enabled;
+	std::vector<size_t> allowed;
+	if (debugFilter) {
+		const std::vector<std::string>& names = brain.debug.allowedAttacks;
+		for (size_t i = 0; i < attacks.size(); ++i) {
+			if (std::find(names.begin(), names.end(), attacks[i].name) != names.end()) {
+				allowed.push_back(i);
+			} else {
+				weights[i] = 0.0f;
+			}
+		}
+	}
+
 	float total = 0.0f;
 	for (float w : weights) {
 		total += w;
 	}
-	// 抽選から漏れた時（重みが全部 0・誤差）は最後の攻撃
+	// 抽選から漏れた時（重みが全部 0・誤差）は最後の攻撃。Debug の指示があれば、チェックした攻撃から同じ確率で選ぶ
+	// （近接レンジの内外で重みが 0 の攻撃もチェックしていれば出す）
 	size_t kind = attacks.size() - 1;
-	if (total > 0.0f) {
+	if (debugFilter && total <= 0.0f && !allowed.empty()) {
+		std::uniform_int_distribution<size_t> pick(0, allowed.size() - 1);
+		kind = allowed[pick(brain.rng)];
+	} else if (total > 0.0f) {
 		std::uniform_real_distribution<float> dist(0.0f, total);
 		float r = dist(brain.rng);
 		for (size_t i = 0; i < weights.size(); ++i) {

@@ -1,9 +1,13 @@
 {
-  "_comment": "19_GameOverAndDifficulty.md §5。純度 I・V・IX のときの倍率（間は直線）。純度は EtherState。shootInterval・bossCooldown は小さいほど速い",
+  "_comment": "19_GameOverAndDifficulty.md §5。純度 I・V・IX のときの倍率（間は直線）。純度は EtherState。shootInterval・bossCooldown は小さいほど速い。bombFuse（爆発までの時間）・bossRecover（ボスの硬直）・reflectAssist（打ち返しの寄せ）は小さいほど難しい。peakHeight は Director が追う山の高さ（位置は変えない）。純度で変えるのは振幅だけ（34_DifficultyRoles.md §2）",
   "midPurity": 5.0,
   "enemyHp": { "I": 0.6, "V": 1.0, "IX": 1.8 },
   "bossHp": { "I": 0.7, "V": 1.0, "IX": 1.5 },
   "damage": { "I": 0.5, "V": 1.0, "IX": 2.0 },
   "shootInterval": { "I": 1.6, "V": 1.0, "IX": 0.55 },
-  "bossCooldown": { "I": 1.6, "V": 1.0, "IX": 0.5 }
+  "bossCooldown": { "I": 1.6, "V": 1.0, "IX": 0.5 },
+  "bombFuse": { "I": 1.0, "V": 1.0, "IX": 1.0 },
+  "bossRecover": { "I": 1.0, "V": 1.0, "IX": 1.0 },
+  "reflectAssist": { "I": 1.0, "V": 1.0, "IX": 1.0 },
+  "peakHeight": { "I": 1.0, "V": 1.0, "IX": 1.0 }
 }

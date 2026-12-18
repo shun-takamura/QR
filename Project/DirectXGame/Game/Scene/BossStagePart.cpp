@@ -305,6 +305,9 @@ void BossStagePart::Update(float worldDt) {
 	}
 
 	CheckBossDefeated();
+#ifdef _DEBUG
+	ApplyDebugControl();
+#endif
 
 	// ボスAI（敵コントローラ）駆動。静止ボスなので stageTimeSec は未使用（0 を渡す）。
 	// 倒れたボスを残している間は AI を止める（崩すまでその場で固まる）
@@ -792,6 +795,50 @@ void BossStagePart::SetBossStandDown(bool standDown) {
 	}
 }
 
+#ifdef _DEBUG
+void BossStagePart::ApplyDebugControl() {
+	if (!brain_) {
+		return;
+	}
+	BossDebugControl& control = brain_->GetDebugControl();
+	control.enabled = debugControlEnabled_;
+	control.allowMove = debugAllowMove_;
+	control.allowedAttacks = debugAllowedAttacks_;
+	if (debugFireNow_) {
+		control.fireNow = true;
+		debugFireNow_ = false;
+	}
+}
+
+void BossStagePart::OnImGuiDebugControl() {
+	ImGui::SeparatorText("Debug Control (ボスの行動を絞る)");
+	ImGui::Checkbox("Enabled (チェックした行動だけ)", &debugControlEnabled_);
+	ImGui::Checkbox("Move (接近・ジャンプ)", &debugAllowMove_);
+	if (!brain_) {
+		ImGui::TextDisabled("ボスがいない（出たら攻撃の一覧が出る）");
+		return;
+	}
+	ImGui::TextDisabled("攻撃（チェックなし＝攻撃しない。間隔はクールタイム）");
+	for (const BossAttackDef& def : brain_->GetAttacks()) {
+		auto it = std::find(debugAllowedAttacks_.begin(), debugAllowedAttacks_.end(), def.name);
+		bool allowed = (it != debugAllowedAttacks_.end());
+		if (ImGui::Checkbox(def.name.c_str(), &allowed)) {
+			if (allowed) {
+				debugAllowedAttacks_.push_back(def.name);
+			} else {
+				debugAllowedAttacks_.erase(it);
+			}
+		}
+	}
+	ImGui::BeginDisabled(!debugControlEnabled_ || debugAllowedAttacks_.empty());
+	if (ImGui::Button("Fire Now (チェックした攻撃をすぐ 1 回)")) {
+		debugFireNow_ = true;
+	}
+	ImGui::EndDisabled();
+	ImGui::TextDisabled("GravityOrb は「Boss GravityOrb（必殺技）」の「今すぐ使う」で出せる");
+}
+#endif
+
 void BossStagePart::OnImGuiTuning(bool& changed) {
 #ifdef _DEBUG
 	if (ImGui::CollapsingHeader("Boss Battle")) {
@@ -824,6 +871,8 @@ void BossStagePart::OnImGuiTuning(bool& changed) {
 		ImGui::SeparatorText("Parts (手足・部位破壊)");
 		ImGui::DragFloat("Part Stagger (s)", &partStaggerSeconds_, 0.05f, 0.0f, 10.0f, "%.2f");
 		rig_.OnImGui();
+
+		OnImGuiDebugControl();
 
 		ImGui::SeparatorText("Landing (谷の出口 → 闘技場)");
 		ImGui::Text("Landing: %s  %.2f / %.2f s", landingActive_ ? "active" : "-", landingTimer_, landingDuration_);
