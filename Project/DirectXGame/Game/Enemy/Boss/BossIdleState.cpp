@@ -115,7 +115,7 @@ std::unique_ptr<IBossState> BossIdleState::Update(float dt, BossStateContext& ct
 	// 必殺技 GravityOrb（HP のしきい値で。終わった後はいつもの間隔を空ける）
 	if (ShouldUseGravityOrb(ctx)) {
 		brain.attackCooldown = brain.tuning.attackCooldownBase;
-		return std::make_unique<BossAttackGravityOrb>();
+		return std::make_unique<BossAttackGravityOrb>(brain.tuning.gravityOrb);
 	}
 	// 発狂した最初の 1 回は咆哮
 	if (rage && !brain.rageEntered) {
@@ -150,7 +150,7 @@ std::unique_ptr<IBossState> BossIdleState::UpdateDebug(BossStateContext& ctx) {
 	BossGravityOrb* orb = ctx.scene ? ctx.scene->GetBossGravityOrb() : nullptr;
 	if (orb && !orb->IsRunning() && orb->ConsumeDebugTrigger()) {
 		brain.attackCooldown = brain.tuning.attackCooldownBase;
-		return std::make_unique<BossAttackGravityOrb>();
+		return std::make_unique<BossAttackGravityOrb>(brain.tuning.gravityOrb);
 	}
 	if (debug.allowedAttacks.empty()) {
 		debug.fireNow = false;

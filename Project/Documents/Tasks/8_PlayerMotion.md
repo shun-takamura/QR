@@ -26,9 +26,7 @@
 
 ### モデル待ちで保留中の項目
 
-- 武器を手に持たせる（ボーンのワールド行列取得APIは実装済み）
-- 武器ソケットからの発射 origin オフセット（trail エフェクトがキャラに食い込むのを防ぐ）
-- プレイヤーモデルの origin 修正（現状**足元**。胸位置へ調整が必要）
+→ [Backlog.md §3](Backlog.md) へ移した（2026-12-19）。
 
 ---
 
@@ -46,7 +44,7 @@
 | Y1〜Y4 | — | `base.Y[0..3].clip` | B より重い振り |
 | 溜めの構え | ✅ | `charge.<種類>.holdClip` | 3 種類で共用可 |
 | 溜めを放つ（単独／B4 段目から／Y4 段目から） | — | `charge.<種類>.levels[i].clip` | 段階違いは速度違い（`clipSpeed`）で流用可 |
-| 特別なルートの技 | — | `routes.<押した順番>.clip` | 後で |
+| 特別なルートの技 | — | `routes.<押した順番>.clip` | → [Backlog.md §3](Backlog.md) へ移した（2026-12-19） |
 
 ⚠️ 判定の出る時間（プレハブの `MeleeParams` の startup / activeDuration / recovery）に振りを合わせる（24 番）。
 
@@ -102,11 +100,7 @@
 
 ### 2.6 後で（`PlayerAnim/common.json`。持ち主はまだ無い）
 
-| クリップ | 状態 | 備考 |
-|---|---|---|
-| クリア・勝利 | `victory` | ボスを倒した時（23 番の撃破の段取りと合わせる） |
-| Landing の着地 | `landingTouchdown` | 着陸で足場に着いた時 |
-| STG での死亡 | `railDeath` | 鳴らした後は死亡演出（PlayerDeathPart）に任せる。ボス戦の死亡は Kneel（作成済み） |
+→ [Backlog.md §3](Backlog.md) へ移した（2026-12-19）（クリア・勝利 `victory`／着地 `landingTouchdown`／STG の死亡 `railDeath`）。
 
 ### 2.7 既存のクリップ（`player_clips/start.py`、作成済み）
 

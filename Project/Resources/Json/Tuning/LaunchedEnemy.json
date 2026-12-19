@@ -1,0 +1,28 @@
+{
+  "_comment": "吹っ飛ばし（31_RailAction.md §3）。blowAway のある近接の技でとどめを刺した smallPrefabs の雑魚を、身代わりにして飛ばす。速さ＝speed × 技の blowAway、向き＝技の向き＋移動入力 × inputBias、assistDeg 以内の敵へ寄せる。最初に当たった敵の所で止まって爆発（体のダメージ＝とどめの技の威力 × damageRate、爆発＝体のダメージ × explosionDamageRate、半径 explosionRadius × explosionRadiusGrowth^段）。当たった雑魚は HP に関係なく倒れて maxChain 段まで連鎖で飛び、段ごとに体のダメージ × chainDamageRate",
+  "smallPrefabs": [
+    "drone",
+    "HoverEnemy"
+  ],
+  "speed": 45.0,
+  "life": 1.2,
+  "maxDistance": 60.0,
+  "spinSpeed": 12.0,
+  "inputBias": 0.5,
+  "assistDeg": 20.0,
+  "assistRange": 40.0,
+  "assistTurnRate": 4.0,
+  "hitRadiusScale": 1.0,
+  "damageRate": 2.5,
+  "maxChain": 3,
+  "chainPowerRate": 0.8,
+  "chainDamageRate": 1.3,
+  "explosionDamageRate": 1.0,
+  "explosionRadius": 4.0,
+  "explosionRadiusGrowth": 1.25,
+  "followCamera": true,
+  "hitEffect": "MeleeHit_Heavy",
+  "explosionEffect": "",
+  "launchSound": "",
+  "finishSound": "se_explode"
+}

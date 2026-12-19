@@ -25,6 +25,7 @@ class RailCameraController;
 class RailAimController;
 class EnemyController;
 struct PrefabDef;
+struct OffscreenApproachParams;
 
 /// <summary>
 /// RailStagePart が GameScene / StagePlayScene に対して必要とする操作だけを切り出した
@@ -190,6 +191,21 @@ public:
 	/// <summary>Wave で出すプレハブ名（prefab と child_prefab、重複なし）。ステージ開始時にモデルを先読みする用</summary>
 	/// <returns>プレハブ名の一覧</returns>
 	std::vector<std::string> CollectWavePrefabs() const;
+	/// <summary>今の Wave（Pacing ウィンドウの密度の曲線に使う。読むだけ）</summary>
+	/// <returns>Wave</returns>
+	const WaveDef& GetWave() const { return currentWave_; }
+	/// <summary>Wave のエントリが谷の障害物か（道中の緊張度で敵に数えないため）</summary>
+	/// <param name="waveEntryIndex">Wave のエントリ番号（範囲外・Wave に無い敵は false）</param>
+	/// <returns>障害物なら true</returns>
+	bool IsObstacleWaveEntry(int waveEntryIndex) const;
+	/// <summary>
+	/// スプライン無しで動く敵を 1 体出す（33_PacingDirector.md §6.2。Director と Pacing ウィンドウのテストが使う出現の口）。
+	/// カメラ相対の出す所に置き、OffscreenApproachCommand（寄る）→ RetreatCommand（退避）を積む。撃破は Wave の敵と同じく加点する
+	/// </summary>
+	/// <param name="prefab">敵のプレハブ名</param>
+	/// <param name="params">動きの値（位置はカメラのローカル）</param>
+	/// <returns>出した敵。出せなければ nullptr</returns>
+	ArcanaEngine::IImGuiEditable* SpawnFreeEnemy(const std::string& prefab, const OffscreenApproachParams& params);
 
 	/// <summary>"Rail Camera" と（Debug のみ）"Wave Editor" の調整 UI</summary>
 	/// <param name="changed">値を書き換えたら true にする（呼ぶ側が保存する）</param>
@@ -346,6 +362,8 @@ private:
 	};
 	/// <summary>Wave Editor の設定（編集モード・自動読み直し・置く深さ）</summary>
 	void DrawWaveEditorSettings();
+	/// <summary>読む Wave のファイルを Resources/Json/Waves/ から選んで読み直す（テスト用の Wave と切り替える。31 番 S6）</summary>
+	void DrawWaveFileSelector();
 	/// <summary>レールの時刻のスクラブと、今の時刻で中央にエントリを足すボタン</summary>
 	/// <param name="nowSec">今のレールの時刻 [s]</param>
 	/// <param name="totalSec">レールの全体の尺 [s]</param>

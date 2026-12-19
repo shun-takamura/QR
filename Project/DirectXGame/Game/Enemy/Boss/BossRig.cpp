@@ -1,7 +1,9 @@
 #include "BossRig.h"
+#include "BossWeakPoints.h"
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "IImGuiEditable.h"
 #include "Components/Gameplay.h"
@@ -86,16 +88,29 @@ namespace {
 	constexpr float kDebrisBounceFriction = 0.6f;
 	// 破片が床に当たったときの回転の速さの倍率
 	constexpr float kDebrisBounceSpinDamping = 0.5f;
+	// 足元を狙う点：脚の付け根から足先までのどこか（付け根 0 〜 足先 1）
+	constexpr float kFeetAimAlong = 0.75f;
+	// 部品の中心：付け根から長さのこの割合だけ先
+	constexpr float kPieceCenterAlong = 0.5f;
 
 	/// <summary>左右の符号</summary>
 	/// <param name="side">左右</param>
 	/// <returns>右なら +1、左なら −1</returns>
 	float SideSign(BossRig::Side side) { return side == BossRig::Side::kRight ? 1.0f : -1.0f; }
 
+	/// <summary>腕の添字（0 = 左、1 = 右）の部位</summary>
+	/// <param name="index">腕の添字</param>
+	/// <returns>部位</returns>
+	BossPart ArmPart(int index) { return index == static_cast<int>(BossRig::Side::kRight) ? BossPart::kRightArm : BossPart::kLeftArm; }
+
 }
+
+BossRig::BossRig() : weakPoints_(std::make_unique<BossWeakPoints>()) {}
+BossRig::~BossRig() = default;
 
 void BossRig::Initialize(IBossRigHost* host) {
 	host_ = host;
+	weakPoints_->Initialize(host);
 	LoadTuning();
 }
 
@@ -158,12 +173,22 @@ bool BossRig::LoadTuning() {
 		ReadTuningVector3(n, "rotateDeg", legAdjust_.rotateDeg);
 		ReadTuningVector3(n, "offset", legAdjust_.offset);
 	}
+	// 部位ごとの倍率（30 番 §3.1.5）
+	if (const JsonValue& parts = root["parts"]; parts.IsObject()) {
+		for (int i = 0; i < static_cast<int>(BossPart::kCount); ++i) {
+			if (const JsonValue& n = parts[kBossPartNames[i]]; n.IsObject()) {
+				JsonTuning::ReadFloat(n, "damageScale", partScales_[i].damageScale);
+				JsonTuning::ReadFloat(n, "stunScale", partScales_[i].stunScale);
+			}
+		}
+	}
+	weakPoints_->LoadTuning(root["weakPoints"]);
 	return true;
 }
 
 void BossRig::SaveTuning() const {
 	JsonValue root = JsonValue::MakeObject();
-	root["_comment"] = JsonValue(std::string("ボスの手足（27_EnemyModels.md §7）。位置は胴の中心から [m]（右腕・右脚の値、左は反転）。Adjust はモデルの向き [度]・位置 [m] の補正で、部品の右・上・前が軸"));
+	root["_comment"] = JsonValue(std::string("ボスの手足（27_EnemyModels.md §7）。parts は部位ごとのダメージ・スタンの倍率（30 番 §3.1.5）、weakPoints は隙の弱点（30 番 §2.2）。位置は胴の中心から [m]（右腕・右脚の値、左は反転）。Adjust はモデルの向き [度]・位置 [m] の補正で、部品の右・上・前が軸"));
 	root["shoulderX"] = JsonValue(static_cast<double>(shoulderX_));
 	root["shoulderY"] = JsonValue(static_cast<double>(shoulderY_));
 	root["upperArmLength"] = JsonValue(static_cast<double>(upperArmLength_));
@@ -219,6 +244,17 @@ void BossRig::SaveTuning() const {
 		n["length"] = JsonValue(static_cast<double>(legAdjust_.length));
 		root["legAdjust"] = std::move(n);
 	}
+	{
+		JsonValue parts = JsonValue::MakeObject();
+		for (int i = 0; i < static_cast<int>(BossPart::kCount); ++i) {
+			JsonValue n = JsonValue::MakeObject();
+			JsonTuning::WriteFloat(n, "damageScale", partScales_[i].damageScale);
+			JsonTuning::WriteFloat(n, "stunScale", partScales_[i].stunScale);
+			parts[kBossPartNames[i]] = std::move(n);
+		}
+		root["parts"] = std::move(parts);
+	}
+	weakPoints_->SaveTuning(root["weakPoints"]);
 	JsonTuning::SaveFile(kTuningPath, root);
 }
 
@@ -265,7 +301,13 @@ void BossRig::Spawn(IImGuiEditable* body) {
 				Gameplay::Of(piece).SetDamageOwner(body_);
 			}
 		}
+		const bool right = i == static_cast<int>(Side::kRight);
+		AttachTouchListener(a.upper, right ? kTouchUpperRight : kTouchUpperLeft);
+		AttachTouchListener(a.fore, right ? kTouchForeRight : kTouchForeLeft);
+		AttachTouchListener(l.leg, right ? kTouchLegRight : kTouchLegLeft);
 	}
+	AttachTouchListener(body_, kTouchBody);
+	bodyLastHp_ = Gameplay::Of(body_).GetHP().currentHP;
 	Update(0.0f);
 }
 
@@ -297,6 +339,9 @@ void BossRig::Clear() {
 	}
 	debris_.clear();
 	brokenQueue_.clear();
+	weakPoints_->Clear();
+	partHits_.clear();
+	std::fill(std::begin(touch_), std::end(touch_), static_cast<uint8_t>(0));
 	body_ = nullptr;
 	hasPrevBody_ = false;
 }
@@ -420,6 +465,117 @@ Vector3 BossRig::GetFistPos(Side side) const {
 	return a.fistPos;
 }
 
+void BossRig::SetExposed(const BossExposedDef& exposed) {
+	weakPoints_->SetExposed(exposed);
+}
+
+void BossRig::SetPlayerPosition(const Vector3* pos) {
+	weakPoints_->SetPlayerPosition(pos);
+}
+
+float BossRig::GetWeakPointGaugeGain(BossHitKind kind) const {
+	return weakPoints_->GetGaugeGain(kind);
+}
+
+const BossPartScale& BossRig::GetPartScale(BossPart part) const {
+	const int index = std::clamp(static_cast<int>(part), 0, static_cast<int>(BossPart::kCount) - 1);
+	return partScales_[index];
+}
+
+bool BossRig::IsPartAvailable(BossPart part) const {
+	switch (part) {
+	case BossPart::kCore:
+		return body_ != nullptr;
+	case BossPart::kRightArm:
+		return IsArmAlive(Side::kRight);
+	case BossPart::kLeftArm:
+		return IsArmAlive(Side::kLeft);
+	case BossPart::kFeet:
+		return legs_[0].leg != nullptr || legs_[1].leg != nullptr;
+	default:
+		return false;
+	}
+}
+
+Vector3 BossRig::GetPartAimPoint(BossPart part) const {
+	const Vector3 core = ToWorldPoint(bodyColliderOffset_);
+	if (part == BossPart::kRightArm || part == BossPart::kLeftArm) {
+		const Arm& a = arms_[static_cast<int>(part == BossPart::kRightArm ? Side::kRight : Side::kLeft)];
+		if (!a.upper || a.broken || !a.poseInit) {
+			return core;
+		}
+		return Subtract(a.forePose.joint, Scale(a.forePose.up, a.forePose.length * kPieceCenterAlong));
+	}
+	if (part == BossPart::kFeet) {
+		Vector3 sum{ 0.0f, 0.0f, 0.0f };
+		int count = 0;
+		for (const Leg& l : legs_) {
+			if (l.leg) {
+				sum = Add(sum, Subtract(l.pose.joint, Scale(l.pose.up, l.pose.length * kFeetAimAlong)));
+				++count;
+			}
+		}
+		return count > 0 ? Scale(sum, 1.0f / static_cast<float>(count)) : core;
+	}
+	return core;
+}
+
+uint8_t BossRig::GetTouchBit(IImGuiEditable* other) {
+	if (!other) {
+		return 0;
+	}
+	const EntityTag tag = Gameplay::Of(other).GetTag();
+	if (tag == EntityTag::kPlayerBullet) {
+		return BossHitTouch::kShot;
+	}
+	if (tag == EntityTag::kPlayerMelee) {
+		return BossHitTouch::kMelee;
+	}
+	return 0;
+}
+
+void BossRig::AttachTouchListener(IImGuiEditable* piece, int slot) {
+	if (!piece || slot < 0 || slot >= kTouchSlotCount) {
+		return;
+	}
+	Gameplay::Of(piece).GetCollider().onCollision = [this, slot](IImGuiEditable* other) {
+		touch_[slot] = static_cast<uint8_t>(touch_[slot] | GetTouchBit(other));
+	};
+}
+
+void BossRig::RecordPartHit(BossPart part, int raw, int toBody, uint8_t touch, const Vector3& pos) {
+	if (raw <= 0) {
+		return;
+	}
+	BossPartHit hit;
+	hit.part = part;
+	hit.kind = BossHitKindFromTouch(touch);
+	hit.rawDamage = raw;
+	hit.damage = toBody;
+	hit.touch = touch;
+	hit.pos = pos;
+	partHits_.push_back(hit);
+}
+
+void BossRig::ApplyCoreDirectDamage() {
+	if (!body_) {
+		return;
+	}
+	HP& hp = Gameplay::Of(body_).GetHP();
+	const int raw = bodyLastHp_ - hp.currentHP;
+	if (raw <= 0) {
+		return;
+	}
+	// 胴の倍率との差分だけ足す（倍率が 1 より小さい時は戻す）
+	const int scaled = ScaleBossDamage(raw, GetPartScale(BossPart::kCore).damageScale);
+	if (scaled > raw) {
+		hp.TakeDamage(scaled - raw);
+	} else if (scaled < raw && hp.currentHP > 0) {
+		hp.currentHP = (std::min)(hp.maxHP, hp.currentHP + (raw - scaled));
+	}
+	RecordPartHit(BossPart::kCore, raw, scaled, touch_[kTouchBody], ToWorldPoint(bodyColliderOffset_));
+}
+
 bool BossRig::PopBrokenArm(Side& outSide, Vector3& outPos) {
 	if (brokenQueue_.empty()) {
 		return false;
@@ -461,16 +617,16 @@ bool BossRig::PredictShatterlineBreak(IImGuiEditable* entity, int damage, const 
 		return dealt > 0 && Gameplay::Of(a.upper).GetHP().currentHP - dealt <= 0;
 	};
 
-	// 胴：自分が受ける分＋線上の部位から回る分（ForwardDamage と同じ割合・丸め）
+	// 胴：自分が受ける分＋線上の部位から回る分（ForwardDamage・ApplyCoreDirectDamage と同じ倍率・丸め）
 	if (entity == body_) {
-		int total = inHits(body_) ? dealtTo(body_, damage) : 0;
-		auto forward = [&](int dealt) {
-			total += static_cast<int>(std::lround(static_cast<float>(dealt) * damageToBody_));
+		int total = inHits(body_) ? ScaleBossDamage(dealtTo(body_, damage), GetPartScale(BossPart::kCore).damageScale) : 0;
+		auto forward = [&](int dealt, BossPart part) {
+			total += ScaleBossDamage(dealt, damageToBody_ * GetPartScale(part).damageScale);
 		};
 		for (int i = 0; i < kSideCount; ++i) {
-			forward(armDealt(arms_[i]));
+			forward(armDealt(arms_[i]), ArmPart(i));
 			if (legs_[i].leg && inHits(legs_[i].leg)) {
-				forward(dealtTo(legs_[i].leg, damage));
+				forward(dealtTo(legs_[i].leg, damage), BossPart::kFeet);
 			}
 		}
 		const HP& bodyHp = Gameplay::Of(body_).GetHP();
@@ -489,13 +645,16 @@ bool BossRig::PredictShatterlineBreak(IImGuiEditable* entity, int damage, const 
 	return false;
 }
 
-int BossRig::ForwardDamage(IImGuiEditable* part, int& lastHp, bool keepAlive) {
+int BossRig::ForwardDamage(IImGuiEditable* part, int& lastHp, bool keepAlive, float partScale, int& outRaw, int& outToBody) {
 	HP& hp = Gameplay::Of(part).GetHP();
 	const int dealt = lastHp - hp.currentHP;
+	outRaw = (std::max)(dealt, 0);
+	outToBody = 0;
 	if (dealt > 0 && body_) {
-		const int toBody = static_cast<int>(std::lround(static_cast<float>(dealt) * damageToBody_));
+		const int toBody = ScaleBossDamage(dealt, damageToBody_ * partScale);
 		if (toBody > 0) {
 			Gameplay::Of(body_).GetHP().TakeDamage(toBody);
+			outToBody = toBody;
 		}
 	}
 	if (keepAlive) {
@@ -592,17 +751,28 @@ void BossRig::Update(float dt) {
 	prevBodyPos_ = bodyPos_;
 	hasPrevBody_ = true;
 
-	// ----- 部位のダメージ（前腕→上腕→本体）・腕が壊れたか -----
+	// ----- 部位のダメージ（胴の直接の分、前腕→上腕→本体）・腕が壊れたか -----
+	partHits_.clear();
+	ApplyCoreDirectDamage();
 	for (int i = 0; i < kSideCount; ++i) {
 		Arm& a = arms_[i];
+		const bool right = i == static_cast<int>(Side::kRight);
+		int raw = 0;
+		int toBody = 0;
 		if (a.upper && !a.broken) {
 			ForwardForeArmDamage(a);
-			if (ForwardDamage(a.upper, a.lastHp, false) <= 0) {
+			const BossPart part = ArmPart(i);
+			const int hp = ForwardDamage(a.upper, a.lastHp, false, GetPartScale(part).damageScale, raw, toBody);
+			const uint8_t touch = static_cast<uint8_t>(touch_[right ? kTouchUpperRight : kTouchUpperLeft] | touch_[right ? kTouchForeRight : kTouchForeLeft]);
+			RecordPartHit(part, raw, toBody, touch, a.poseInit ? a.fistPos : bodyPos_);
+			if (hp <= 0) {
 				BreakArm(static_cast<Side>(i));
 			}
 		}
 		if (legs_[i].leg) {
-			ForwardDamage(legs_[i].leg, legs_[i].lastHp, true);
+			ForwardDamage(legs_[i].leg, legs_[i].lastHp, true, GetPartScale(BossPart::kFeet).damageScale, raw, toBody);
+			const Vector3* lp = legs_[i].leg->GetEditableTranslate();
+			RecordPartHit(BossPart::kFeet, raw, toBody, touch_[right ? kTouchLegRight : kTouchLegLeft], lp ? *lp : bodyPos_);
 		}
 	}
 
@@ -641,6 +811,11 @@ void BossRig::Update(float dt) {
 		ApplyAdjust(l.pose, legAdjust_, legCollider_, static_cast<Side>(i));
 		ApplyPiecePose(l.leg, l.pose, true);
 	}
+
+	// ----- 隙の弱点：球を置き直し、弱点への当たりを読み替えて倍率の差分を本体へ入れる -----
+	weakPoints_->Update(dt, *this, body_, partHits_);
+	bodyLastHp_ = Gameplay::Of(body_).GetHP().currentHP;
+	std::fill(std::begin(touch_), std::end(touch_), static_cast<uint8_t>(0));
 
 #ifdef _DEBUG
 	if (showBones_) {
@@ -747,6 +922,7 @@ void BossRig::BreakAll() {
 	}
 	// 撃破のときは素材のドロップ・ひるみは要らない（撃破の報酬は別）
 	brokenQueue_.clear();
+	weakPoints_->Clear();
 	body_ = nullptr;
 }
 
@@ -839,6 +1015,16 @@ void BossRig::OnImGui() {
 		}
 	}
 	ImGui::DragFloat("Damage To Body", &damageToBody_, 0.05f, 0.0f, 2.0f, "%.2f");
+	ImGui::SeparatorText("Parts (30 番 §3.1.5)");
+	for (int i = 0; i < static_cast<int>(BossPart::kCount); ++i) {
+		ImGui::PushID(kBossPartNames[i]);
+		ImGui::Text("%s%s", kBossPartNames[i], IsPartAvailable(static_cast<BossPart>(i)) ? "" : " (なし)");
+		ImGui::DragFloat("Damage Scale", &partScales_[i].damageScale, 0.05f, 0.0f, 10.0f, "%.2f");
+		ImGui::DragFloat("Stun Scale", &partScales_[i].stunScale, 0.05f, 0.0f, 10.0f, "%.2f");
+		ImGui::PopID();
+	}
+	ImGui::SeparatorText("Weak Points (30 番 §2.2)");
+	weakPoints_->OnImGui();
 	ImGui::SeparatorText("Arm");
 	ImGui::DragFloat("Shoulder X", &shoulderX_, 0.05f, 0.0f, 6.0f, "%.2f");
 	ImGui::DragFloat("Shoulder Y", &shoulderY_, 0.05f, -3.0f, 3.0f, "%.2f");

@@ -80,6 +80,7 @@ BossTuning BossStateMachine::LoadTuning() {
 	JsonTuning::Load(actions["Charge"], tuning.charge);
 	JsonTuning::Load(actions["Spread"], tuning.spread);
 	JsonTuning::Load(actions["Ranged"], tuning.ranged);
+	JsonTuning::Load(actions["GravityOrb"], tuning.gravityOrb);
 	JsonTuning::Load(actions["Approach"], tuning.approach);
 	JsonTuning::Load(actions["JumpOver"], tuning.jumpOver);
 	JsonTuning::Load(actions["Roar"], tuning.roar);

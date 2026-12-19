@@ -19,11 +19,13 @@
 #include "Beam/PlayerBeamPart.h"
 #include "EnemyBeam/EnemyBeamPart.h"
 #include "EnemyBall/EnemyBallPart.h"
+#include "LaunchedEnemy/LaunchedEnemyPart.h"
 #include "Enemy/Rig/EnemyRigPart.h"
 #include "Enemy/Rig/IEnemyRigHost.h"
 #include "Melee/MeleeComboPart.h"
 #include "JustDodge/JustDodgeMenuPart.h"
 #include "JustDodge/JustDodgeCameraPart.h"
+#include "Pacing/PacingPart.h"
 #include "PlayerAnim/PlayerAnimPart.h"
 #include "Special/ISpecialMoveHost.h"
 #include "Special/ShatterlinePart.h"
@@ -143,6 +145,9 @@ public:
 	/// <summary>打ち返せる弾（球・爆弾）の部品を返す（31_RailAction.md §2。ボスの行動が爆弾を撃つ）</summary>
 	/// <returns>部品</returns>
 	EnemyBallPart* GetEnemyBallPart() override { return enemyBall_.get(); }
+	/// <summary>敵のビーム（レーザー）の部品を返す（31_RailAction.md §7 S9）</summary>
+	/// <returns>部品</returns>
+	EnemyBeamPart* GetEnemyBeamPart() override { return enemyBeam_.get(); }
 
 protected:
 	// シーン配置（プレハブ・スプライン等）の保存/復元。
@@ -400,7 +405,11 @@ private:
 		GameScene::UpdateEnemyControllers(dt, player, stageTimeSec);
 	}
 	/// <summary>HP が尽きた動的エンティティを死亡エフェクト付きで破棄する（GameScene::SweepDeadEntities の委譲。IBossStageHost も満たす）</summary>
-	void SweepDeadEntities() override { GameScene::SweepDeadEntities(); }
+	void SweepDeadEntities() override {
+		// 消す前に、倒れた敵を道中の緊張度へ知らせる（33 番）
+		NotifyPacingKills();
+		GameScene::SweepDeadEntities();
+	}
 	/// <summary>シーンをまたいで残るプレイの状態を取得する（GameScene の物。IRailStageHost / IBossStageHost / IFlightUnitHost を満たす）</summary>
 	/// <returns>プレイの状態</returns>
 	GameSession* GetGameSession() const override { return GameScene::GetGameSession(); }
@@ -473,6 +482,9 @@ private:
 	}
 	/// <summary>Enemy/Boss/Terrain タグの動的エンティティ＋敵コントローラを一括破棄（Reset/シーン再入用。定義は .cpp）</summary>
 	void ClearBossRuntimeState() override;
+	/// <summary>必殺技ゲージを溜める（上限で止める）。ボスの隙の弱点に当てた時（30_BossInteraction.md §3.1.4。定義は .cpp）</summary>
+	/// <param name="amount">溜める量</param>
+	void AddSpecialGauge(float amount) override;
 
 	// ----- IStageStartHost 実装（private override。StageStartPart 経由のみ）-----
 	/// <summary>ゲームの自機（player_）を隠す。演出の間は演出専用の機体（新モデル）を描くので隠しておく</summary>
@@ -659,6 +671,8 @@ private:
 	std::unique_ptr<EnemyBeamPart> enemyBeam_;
 	// CreateBall の投げる球
 	std::unique_ptr<EnemyBallPart> enemyBall_;
+	// 強い近接のとどめで倒した雑魚を飛ばす（31_RailAction.md §3）
+	std::unique_ptr<LaunchedEnemyPart> launchedEnemy_;
 
 	// 自機のビーム（チャージ射撃・ファンネル大）。撃っている間はレティクルへ付いていき、線分の上の敵へ間隔ごとにダメージ
 	std::unique_ptr<PlayerBeamPart> playerBeam_;
@@ -788,13 +802,52 @@ private:
 	std::unique_ptr<ArcanaEngine::BladeTrailRenderer> bladeTrail_;
 	ArcanaEngine::BladeTrailAppearance bladeTrailLook_;   // StagePlay.json "melee"."bladeTrail"
 	// 飛ぶビームの刃（24 番 §14）：刃に判定を付けた振りのたびに、振った面の傾きの三日月の刃をレティクルへ飛ばす。
-	// 射撃弾との違い：遅い（60m/s）・曲がらない・大きい・威力が高い。近くでは近接の判定と両方入る。StagePlay.json "melee"."bladeWave"
+	// 射撃弾との違い：遅い（80m/s）・曲がらない・大きい・威力が高い。近くでは近接の判定と両方入る。StagePlay.json "melee"."bladeWave"
 	std::string bladeWavePrefab_ = "PlayerBladeWave";
 	float bladeWaveDamageScale_  = 1.5f;   // 近接の技の威力に掛ける倍率（技の倍率 1 なら通常弾の 1.5 倍）
-	float bladeWaveSpeed_        = 60.0f;  // 速さ [m/秒]（通常弾よりずっと遅い）
+	float bladeWaveSpeed_        = 80.0f;  // 速さ [m/秒]（通常弾よりずっと遅い）
+	float bladeWaveDelayAfterSwing_ = 0.0f; // 振り切った（判定が消えた）後、さらにこれだけ待って撃つ [秒]
+	// 撃つのを待っている飛ぶビームの刃（振り切ってから撃つ。近接のとどめを先に入れて吹っ飛ばしを起こすため。31 番 §3）
+	struct PendingBladeWave {
+		float wait = 0.0f;    // 撃つまでの残り [秒]（自機の弾と同じ時間）
+		int attackPower = 0;  // 近接の技の威力
+		float blowAway = 0.0f; // 撃った技の blowAway（強い範囲のとどめで吹っ飛ばす強さ）
+	};
+	std::vector<PendingBladeWave> pendingBladeWaves_;
+	/// <summary>待ちが明けた飛ぶビームの刃を撃つ</summary>
+	/// <param name="dt">経過時間 [秒]（自機の弾と同じ時間）</param>
+	void UpdatePendingBladeWaves(float dt);
 	float bladeWaveDistance_     = 40.0f;  // これだけ飛んだら消える [m]
 	bool  bladeWaveRail_         = true;   // STG で飛ばす
 	bool  bladeWaveBoss_         = true;   // ボス戦で飛ばす
+	// 飛ぶ斬撃の強さの距離での変化（31 番 §3）。出てから strongDistance までは強い（威力 × strongDamageScale・見た目を
+	// strongSizeScale 倍・strongEffect を付ける・とどめで吹っ飛ばす）。その後は威力が下がっていき、distance で falloffMinScale 倍
+	float bladeWaveStrongDistance_    = 10.0f; // 強い範囲 [m]（撃った所から）
+	float bladeWaveStrongDamageScale_ = 1.5f;  // 強い範囲の威力の倍率
+	float bladeWaveFalloffMinScale_   = 0.4f;  // 届く距離の端での威力の倍率
+	float bladeWaveStrongSizeScale_   = 1.5f;  // 強い範囲の見た目の大きさの倍率（当たりは変えない）
+	std::string bladeWaveStrongEffect_;        // 強い範囲の間だけ付いていくエフェクト（空なら出さない）
+	/// <summary>撃った飛ぶ斬撃 1 枚の状態</summary>
+	struct BladeWaveRuntime {
+		ArcanaEngine::Vector3 origin{ 0.0f, 0.0f, 0.0f }; // 撃った所（飛んだ距離を測る）
+		float blowAway = 0.0f;   // 撃った技の blowAway
+		int attackPower = 0;     // 近接の技の威力（吹っ飛ばした体のダメージの元）
+		bool strong = true;      // まだ強い範囲か
+		uint64_t effectHandle = 0; // 強い範囲のエフェクト
+	};
+	// キーは弾の見た目のプリミティブ（消えたら UpdateBladeWaves で忘れる）
+	std::unordered_map<ArcanaEngine::PrimitiveInstance*, BladeWaveRuntime> bladeWaves_;
+	/// <summary>飛ぶ斬撃の強い範囲の見た目とエフェクトを進め、消えた斬撃を忘れる</summary>
+	void UpdateBladeWaves();
+	/// <summary>飛ぶ斬撃が撃った所から飛んだ距離</summary>
+	/// <param name="bullet">弾の見た目のプリミティブ</param>
+	/// <param name="wave">斬撃の状態</param>
+	/// <returns>距離 [m]</returns>
+	float BladeWaveTraveled(ArcanaEngine::PrimitiveInstance* bullet, const BladeWaveRuntime& wave) const;
+	/// <summary>飛ぶ斬撃の強い範囲を終える（見た目の大きさを戻し、エフェクトを止める）</summary>
+	/// <param name="bullet">弾の見た目のプリミティブ</param>
+	/// <param name="wave">斬撃の状態</param>
+	void EndBladeWaveStrong(ArcanaEngine::PrimitiveInstance* bullet, BladeWaveRuntime& wave);
 	bool weaponBladePreview_ = false; // Debug：近接でなくても出して調整する
 
 	// シーン停止中（エディタ Pause = SceneTimeScale==0）だけレティクル照準追従を止め、
@@ -928,6 +981,9 @@ private:
 	// B/Y どちらでも段が進む 4 段コンボと Y+B の溜め攻撃（24 番）。技の表は Resources/Json/Tuning/MeleeCombo.json。
 	// 各技の発生/持続/後隙・受付猶予は技のプレハブの MeleeParams から読む。
 	MeleeComboPart meleeCombo_;
+	// ----- 道中の緩急（33 番）-----
+	// 緊張度の計算・記録と Debug の「Pacing」ウィンドウ。シーンは入力（HP・画面内の数・撃破・ジャスト回避）を渡すだけ
+	PacingPart pacing_;
 	// ----- 自機のアニメ（25 番）-----
 	// どのクリップをどう鳴らすかは Resources/Json/Tuning/PlayerAnim/*.json。シーンは行動の始まり・終わりを伝えるだけ
 	PlayerAnimPart playerAnim_;
@@ -1066,6 +1122,20 @@ private:
 	/// <param name="prefabName">近接のプレハブ名（使わない）</param>
 	/// <param name="clean">本あて（出てから cleanWindow 以内）なら true</param>
 	void OnPlayerMeleeHit(ArcanaEngine::IImGuiEditable* target, const std::string& prefabName, bool clean, int hitIndex) override;
+	/// <summary>飛ぶ斬撃のダメージを飛んだ距離で決め直す（強い範囲は上げ、その後は下げていく）。ほかの弾はそのまま</summary>
+	/// <param name="bullet">弾の見た目のプリミティブ</param>
+	/// <param name="target">当たった相手</param>
+	/// <param name="damage">弾のダメージ</param>
+	/// <returns>入れるダメージ</returns>
+	int AdjustPlayerBulletDamage(ArcanaEngine::PrimitiveInstance* bullet, ArcanaEngine::IImGuiEditable* target, int damage) override;
+	/// <summary>飛ぶ斬撃が強い範囲でとどめを刺したら、倒した雑魚を吹っ飛ばす（31 番 §3）</summary>
+	/// <param name="bullet">弾の見た目のプリミティブ</param>
+	/// <param name="target">当たった相手</param>
+	void OnPlayerBulletHit(ArcanaEngine::PrimitiveInstance* bullet, ArcanaEngine::IImGuiEditable* target) override;
+	/// <summary>吹っ飛ばした元の敵は消える時に爆発音を鳴らさない（飛ぶ体の爆発で鳴らす。31 番 §3）</summary>
+	/// <param name="dead">消す敵</param>
+	/// <returns>鳴らすなら true</returns>
+	bool ShouldPlayDeathSound(ArcanaEngine::IImGuiEditable* dead) const override;
 	/// <summary>近接の判定を刃に付ける時の、刃の根元と刃先（メイン武器のビームの刃。伸び切った長さ＋reach）</summary>
 	/// <param name="reachRail">STG で刃先より先へ伸ばす長さ</param>
 	/// <param name="reachBoss">ボス戦で刃先より先へ伸ばす長さ</param>
@@ -1078,7 +1148,8 @@ private:
 	/// 刃の向きを三日月の幅にして傾ける
 	/// </summary>
 	/// <param name="attackPower">近接の技の威力（これに bladeWaveDamageScale_ を掛ける）</param>
-	void FireBladeWave(int attackPower);
+	/// <param name="blowAway">撃った技の blowAway（強い範囲のとどめで吹っ飛ばす強さ。0 なら飛ばさない）</param>
+	void FireBladeWave(int attackPower, float blowAway);
 
 	// クールタイム（両必殺技共通）。発動終了でタイマー開始、>0 の間は再発動不可。
 	float specialCooldown_      = 30.0f;  // クールタイム長（秒）
@@ -1320,6 +1391,13 @@ private:
 	/// <summary>ジャスト回避を成立させる（加点・攻撃元のハイライトとグレースケール・World のスロー・分身の表示）</summary>
 	/// <param name="attacker">攻撃元</param>
 	void TriggerJustDodge(ArcanaEngine::IImGuiEditable* attacker);
+	/// <summary>道中の緊張度（33 番）へ、HP が尽きた敵（谷の障害物を除く）と自機からの距離を知らせる（SweepDeadEntities の前に呼ぶ）</summary>
+	void NotifyPacingKills();
+	/// <summary>道中の緊張度（33 番）の毎フレームの入力を集める（自機の HP・画面内の敵と敵弾の数）</summary>
+	/// <returns>入力</returns>
+	TensionFrameInput GatherPacingInput() const;
+	/// <summary>道中の緊張度（33 番）を進める（レールの間で死亡演出中でない時だけ測り、それ以外は記録を区切る）</summary>
+	void UpdatePacing();
 	/// <summary>
 	/// 回避・ジャスト回避のランタイム状態を即時クリア（Seek / LoadScene で呼ぶ）。
 	/// スロー・グレースケールが残るのを防ぐため TimeScale と PostEffect も元に戻す。
@@ -1373,6 +1451,8 @@ private:
 public:
 	/// <summary>ImGuiManager の "StagePlay Tuning" タブから呼ばれる中身（ImGui::Begin/End なし。開いたら後回しの初期化を済ませる）</summary>
 	void OnImGuiTuning();
+	/// <summary>ImGuiManager の "Pacing" ウィンドウ（33 番）から呼ばれる中身（ImGui::Begin/End なし。Seek・スプライン無しの敵のテストをつなぐ）</summary>
+	void OnImGuiPacing();
 private:
 	// OnImGuiTuning の中身（_DEBUG のみ定義）
 	/// <summary>調整の画面：自機・自機のスラスター・近接</summary>

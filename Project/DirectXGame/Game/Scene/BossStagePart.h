@@ -49,6 +49,9 @@ public:
 	/// <summary>実体を 1 つ消す（ボスの手足・破片・落とし物）</summary>
 	/// <param name="entity">消す実体</param>
 	virtual void DestroyEntity(ArcanaEngine::IImGuiEditable* entity) = 0;
+	/// <summary>必殺技ゲージを溜める（上限で止める）。隙の弱点に当てた時（30_BossInteraction.md §3.1.4）</summary>
+	/// <param name="amount">溜める量</param>
+	virtual void AddSpecialGauge(float amount) = 0;
 };
 
 /// <summary>

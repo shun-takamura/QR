@@ -1,4 +1,7 @@
 #pragma once
+#include <cmath>
+#include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 #include "Vector3.h"
@@ -6,6 +9,72 @@
 namespace ArcanaEngine {
 class IImGuiEditable;
 } // namespace ArcanaEngine
+
+class BossWeakPoints;
+struct BossExposedDef;
+
+/// <summary>ボスの部位（30_BossInteraction.md §3.1.2・§3.1.5）。部位ロック（S4）の候補とスタンの倍率（S6）の単位</summary>
+enum class BossPart {
+	kCore = 0, // 胴（ボス本体。背中・胴の正面の弱点もここ）
+	kRightArm, // 右腕（上腕＋前腕）
+	kLeftArm,  // 左腕
+	kFeet,     // 足元（両脚。いつもあるスタン部位）
+	kCount,
+};
+
+/// <summary>JSON の部位の名前（BossPart の並び順）</summary>
+inline constexpr const char* kBossPartNames[] = { "Core", "RightArm", "LeftArm", "Feet" };
+
+/// <summary>部位に当てた攻撃の種類（スタンの溜まり方は近接と射撃で違う。§3.1.5）</summary>
+enum class BossHitKind {
+	kOther = 0, // 当たりの球を通らないダメージ（ビーム・必殺技・打ち返した弾など）
+	kShot,      // 自機の弾
+	kMelee,     // 自機の近接
+};
+
+/// <summary>部位に触れた自機の攻撃のビット（BossPartHit::touch）</summary>
+namespace BossHitTouch {
+	inline constexpr uint8_t kShot = 1u << 0;  // 自機の弾
+	inline constexpr uint8_t kMelee = 1u << 1; // 自機の近接
+} // namespace BossHitTouch
+
+/// <summary>触れた自機の攻撃のビットから、当てた攻撃の種類を決める（両方なら近接）</summary>
+/// <param name="touch">BossHitTouch のビット</param>
+/// <returns>種類</returns>
+inline BossHitKind BossHitKindFromTouch(uint8_t touch) {
+	if (touch & BossHitTouch::kMelee) {
+		return BossHitKind::kMelee;
+	}
+	if (touch & BossHitTouch::kShot) {
+		return BossHitKind::kShot;
+	}
+	return BossHitKind::kOther;
+}
+
+/// <summary>ダメージに倍率を掛けて丸める（部位・弱点の倍率で同じ丸めにする）</summary>
+/// <param name="damage">素のダメージ</param>
+/// <param name="scale">倍率</param>
+/// <returns>倍率を掛けたダメージ</returns>
+inline int ScaleBossDamage(int damage, float scale) {
+	return static_cast<int>(std::lround(static_cast<float>(damage) * scale));
+}
+
+/// <summary>このフレームに部位が受けた当たり 1 つ（BossRig::GetPartHits。S6 のスタン・S2 の必殺技ゲージが読む）</summary>
+struct BossPartHit {
+	BossPart part = BossPart::kCore;       // 当たった部位
+	BossHitKind kind = BossHitKind::kOther; // 当てた攻撃の種類
+	int rawDamage = 0;                     // 部位が受けた素のダメージ（倍率の前）
+	int damage = 0;                        // 本体へ入れたダメージ（部位・弱点の倍率の後）
+	bool weak = false;                     // 隙の弱点への当たりか
+	uint8_t touch = 0;                     // 触れていた自機の攻撃（BossHitTouch のビット）
+	ArcanaEngine::Vector3 pos{};           // 当たった所の目安（部位・弱点の中心）
+};
+
+/// <summary>部位ごとの倍率（BossRig.json の "parts"）</summary>
+struct BossPartScale {
+	float damageScale = 1.0f; // 本体へ入れるダメージの倍率
+	float stunScale = 1.0f;   // スタンの溜まりの倍率（スタンゲージは S6）
+};
 
 /// <summary>
 /// BossRig がシーンに頼むこと（部位・破片の実体の出し入れ）。BossStagePart が取り次ぐ
@@ -33,11 +102,20 @@ public:
 ///     腕は上腕の体力が尽きると上腕・前腕ごと壊れる（外れて落ちる）、脚は壊れない
 ///   - 右の腕・脚のモデルを左右反転して左を作ってある（プレハブ boss_*_l / boss_*_r）
 ///   - 壊れた腕は PopBrokenArm で知らせる（ひるみ・ドロップはホスト側）
+///   - 部位（胴・右腕・左腕・足元）ごとにダメージ・スタンの倍率を持ち、受けた当たりを GetPartHits で出す（30_BossInteraction.md §3.1.5）。
+///     硬直の間の隙の弱点は BossWeakPoints に任せる（§2.2）
 /// 腕の向き：構え raise（0 = 真下に垂らす、π/2 = 前へ水平、π = 真上）と振り swing（+ で体の内側へ薙ぐ）
 /// </summary>
 class BossRig {
 public:
 	enum class Side { kLeft = 0, kRight = 1 };
+
+	/// <summary>隙の弱点（BossWeakPoints）を作る</summary>
+	BossRig();
+	/// <summary>破棄（BossWeakPoints を完全型で消すため .cpp で定義）</summary>
+	~BossRig();
+	BossRig(const BossRig&) = delete;
+	BossRig& operator=(const BossRig&) = delete;
 
 	/// <summary>部位・破片の出し入れを頼む相手を受け取る</summary>
 	/// <param name="host">実体の出し入れを取り次ぐホスト（BossStagePart）</param>
@@ -74,6 +152,47 @@ public:
 	/// <param name="side">左右どちらの腕か</param>
 	/// <returns>拳の中心（ワールド）。腕が無い・壊れていれば本体の中心</returns>
 	ArcanaEngine::Vector3 GetFistPos(Side side) const;
+	/// <summary>胴の座標系（右・上・前）で表した点をワールドへ移す（胴の向きは本体の向きへなめらかに寄せた物）</summary>
+	/// <param name="local">胴の中心からのローカル位置 [m]</param>
+	/// <returns>ワールド位置</returns>
+	ArcanaEngine::Vector3 ToWorldPoint(const ArcanaEngine::Vector3& local) const;
+
+	// ----- 隙の弱点（30 番 §2.1・§2.2）-----
+	/// <summary>このフレームに出す隙の弱点を渡す（今の行動の硬直の間だけ kNone 以外）。Update より前に呼ぶ</summary>
+	/// <param name="exposed">弱点の場所と倍率</param>
+	void SetExposed(const BossExposedDef& exposed);
+	/// <summary>このフレームの自機の位置を渡す（背中は後ろから・胴の正面は前からだけ弱点に数える）。Update より前に呼ぶ</summary>
+	/// <param name="pos">自機の位置（ワールド）。nullptr なら向きを見ない</param>
+	void SetPlayerPosition(const ArcanaEngine::Vector3* pos);
+	/// <summary>弱点に当てた時に溜まる必殺技ゲージの量（30 番 §3.1.4）</summary>
+	/// <param name="kind">当てた攻撃の種類</param>
+	/// <returns>溜まる量</returns>
+	float GetWeakPointGaugeGain(BossHitKind kind) const;
+
+	// ----- 部位（30 番 §3.1.2・§3.1.5。S4 の部位ロック・S6 のスタンが使う）-----
+	/// <summary>最後の Update で部位が受けた当たり（次の Update までそのまま）</summary>
+	/// <returns>当たりの一覧</returns>
+	const std::vector<BossPartHit>& GetPartHits() const { return partHits_; }
+	/// <summary>部位ごとの倍率</summary>
+	/// <param name="part">部位</param>
+	/// <returns>ダメージとスタンの倍率</returns>
+	const BossPartScale& GetPartScale(BossPart part) const;
+	/// <summary>部位のスタンの倍率（S6 のスタンゲージが掛ける）</summary>
+	/// <param name="part">部位</param>
+	/// <returns>倍率</returns>
+	float GetPartStunScale(BossPart part) const { return GetPartScale(part).stunScale; }
+	/// <summary>部位をロックできるか（壊れた腕・無い部位は false）。見えているかは見ない</summary>
+	/// <param name="part">部位</param>
+	/// <returns>ロックできるなら true</returns>
+	bool IsPartAvailable(BossPart part) const;
+	/// <summary>部位ロックで狙う点（胴は胴の中心、腕は前腕の中ほど、足元は両脚の間）</summary>
+	/// <param name="part">部位</param>
+	/// <returns>ワールド位置。部位が無ければ胴の中心</returns>
+	ArcanaEngine::Vector3 GetPartAimPoint(BossPart part) const;
+	/// <summary>当たりの相手が自機の攻撃なら、そのビットを返す（部位・弱点の onCollision が使う）</summary>
+	/// <param name="other">触れた相手</param>
+	/// <returns>BossHitTouch のビット（自機の弾・近接でなければ 0）</returns>
+	static uint8_t GetTouchBit(ArcanaEngine::IImGuiEditable* other);
 
 	// ----- 部位破壊の知らせ -----
 	/// <summary>壊れた腕の知らせを 1 本分取り出す（古い順）</summary>
@@ -160,10 +279,6 @@ private:
 		float life = 0.0f;
 	};
 
-	/// <summary>胴の座標系（右・上・前）で表した点をワールドへ移す</summary>
-	/// <param name="local">胴の中心からのローカル位置 [m]</param>
-	/// <returns>ワールド位置</returns>
-	ArcanaEngine::Vector3 ToWorldPoint(const ArcanaEngine::Vector3& local) const;
 	/// <summary>胴の座標系（右・上・前）で表した向きをワールドへ回す（平行移動なし）</summary>
 	/// <param name="local">ローカルの向き</param>
 	/// <returns>ワールドの向き</returns>
@@ -205,12 +320,28 @@ private:
 	/// <param name="pose">姿勢</param>
 	/// <param name="withCollider">当たり判定も合わせるなら true（破片は false）</param>
 	static void ApplyPiecePose(ArcanaEngine::IImGuiEditable* e, const PiecePose& pose, bool withCollider);
-	/// <summary>前回から部位が受けたダメージを本体へ入れる</summary>
+	/// <summary>前回から部位が受けたダメージを本体へ入れる（部位のダメージの倍率を掛ける）</summary>
 	/// <param name="part">部位の実体</param>
 	/// <param name="lastHp">前回の部位の体力（読んで、今の体力へ書き換える）</param>
 	/// <param name="keepAlive">true なら部位の体力を満タンへ戻す（壊れない脚）</param>
+	/// <param name="partScale">本体へ入れる分に掛ける部位の倍率</param>
+	/// <param name="outRaw">部位が受けた素のダメージ</param>
+	/// <param name="outToBody">本体へ入れたダメージ</param>
 	/// <returns>部位の今の体力</returns>
-	int ForwardDamage(ArcanaEngine::IImGuiEditable* part, int& lastHp, bool keepAlive);
+	int ForwardDamage(ArcanaEngine::IImGuiEditable* part, int& lastHp, bool keepAlive, float partScale, int& outRaw, int& outToBody);
+	/// <summary>部位の当たりの球に、自機の攻撃が触れたら覚える口（onCollision）を付ける</summary>
+	/// <param name="piece">部位の実体</param>
+	/// <param name="slot">覚える場所（TouchSlot）</param>
+	void AttachTouchListener(ArcanaEngine::IImGuiEditable* piece, int slot);
+	/// <summary>部位の当たりを 1 つ積む（ダメージが 0 なら積まない）</summary>
+	/// <param name="part">部位</param>
+	/// <param name="raw">素のダメージ</param>
+	/// <param name="toBody">本体へ入れたダメージ</param>
+	/// <param name="touch">触れていた自機の攻撃のビット</param>
+	/// <param name="pos">当たった所の目安</param>
+	void RecordPartHit(BossPart part, int raw, int toBody, uint8_t touch, const ArcanaEngine::Vector3& pos);
+	/// <summary>胴が前回から直接受けたダメージに、胴の倍率の差分を入れて積む（部位から回す前に呼ぶ）</summary>
+	void ApplyCoreDirectDamage();
 	/// <summary>前回から前腕が受けたダメージを上腕（腕の体力）へ入れ、前腕の体力を満タンへ戻す</summary>
 	/// <param name="a">腕</param>
 	void ForwardForeArmDamage(Arm& a);
@@ -226,8 +357,30 @@ private:
 	/// <param name="dt">経過時間 [秒]</param>
 	void UpdateDebris(float dt);
 
+	/// <summary>自機の攻撃が触れたかを覚える場所（部位の実体ごと）</summary>
+	enum TouchSlot : int {
+		kTouchBody = 0,
+		kTouchUpperLeft,
+		kTouchForeLeft,
+		kTouchUpperRight,
+		kTouchForeRight,
+		kTouchLegLeft,
+		kTouchLegRight,
+		kTouchSlotCount,
+	};
+
 	IBossRigHost* host_ = nullptr;
 	ArcanaEngine::IImGuiEditable* body_ = nullptr;
+	std::unique_ptr<BossWeakPoints> weakPoints_; // 隙の弱点
+	uint8_t touch_[kTouchSlotCount] = {};        // このフレームに触れた自機の攻撃（BossHitTouch のビット）
+	int bodyLastHp_ = 0;                         // 前回の Update の終わりの本体の体力（胴が直接受けた分を見る）
+	std::vector<BossPartHit> partHits_;          // 最後の Update で部位が受けた当たり
+	BossPartScale partScales_[static_cast<int>(BossPart::kCount)] = {
+		{ 1.0f, 1.0f }, // 胴
+		{ 1.0f, 1.0f }, // 右腕
+		{ 1.0f, 1.0f }, // 左腕
+		{ 1.0f, 3.0f }, // 足元（スタンしやすい）
+	};
 	Arm arms_[2];
 	Leg legs_[2];
 	std::vector<Debris> debris_;

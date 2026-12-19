@@ -1,0 +1,16 @@
+{
+  "_comment": "ステージ 1 の大きな山と解放の印（33_PacingDirector.md §5・29 番 §4.4）。releases＝解放の区間（sec〜untilSec [秒]・label 名前）、peaks＝山（sec [秒]・height 0〜1）、hook＝最初の 1 割のつかみ（hasHook で使うか）、baseLevel＝始めの目標の高さ、releaseLevel＝解放の区間の目標の高さ。Wave（Waves/stage1.json）とは別のファイル。Pacing ウィンドウの「印を保存」で書き出せる",
+  "releases": [
+    { "sec": 51.0, "untilSec": 72.0, "label": "雲抜け" },
+    { "sec": 117.0, "untilSec": 123.0, "label": "滝から谷へ" }
+  ],
+  "peaks": [
+    { "sec": 48.0, "height": 0.6 },
+    { "sec": 113.0, "height": 0.8 },
+    { "sec": 172.0, "height": 1.0 }
+  ],
+  "hook": { "sec": 6.0, "height": 0.4 },
+  "hasHook": true,
+  "baseLevel": 0.2,
+  "releaseLevel": 0.05
+}

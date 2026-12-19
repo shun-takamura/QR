@@ -16,6 +16,9 @@
     <Filter Include="DirectXGame\Game\Scene\EnemyBall">
       <UniqueIdentifier>{f1402ac4-1375-4287-9c7d-14e7178a0a08}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DirectXGame\Game\Scene\LaunchedEnemy">
+      <UniqueIdentifier>{14048eda-987a-4fb4-a22b-0229225b54f7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="DirectXGame\Game\Components">
       <UniqueIdentifier>{16b86750-4c0b-529c-baf0-e92cac776a2d}</UniqueIdentifier>
     </Filter>
@@ -97,6 +100,9 @@
     <Filter Include="DirectXGame\Game\Wave">
       <UniqueIdentifier>{ac188f8c-b2fd-5c82-aec6-b1a3f591fb10}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DirectXGame\Game\Pacing">
+      <UniqueIdentifier>{3c67abd2-e108-4f6f-afc9-45a599330047}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Resources">
       <UniqueIdentifier>{a7d4510a-b6ff-55f9-9689-a6a89d19a059}</UniqueIdentifier>
     </Filter>
@@ -146,6 +152,21 @@
   <ItemGroup>
     <ClCompile Include="DirectXGame\Game\Wave\WaveDef.cpp">
       <Filter>DirectXGame\Game\Wave</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Pacing\PacingPart.cpp">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Pacing\PacingTrack.cpp">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Pacing\TensionMeter.cpp">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Pacing\TensionRecorder.cpp">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Pacing\PacingWindow.cpp">
+      <Filter>DirectXGame\Game\Pacing</Filter>
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\Spline\SplineCurveActor.cpp">
       <Filter>DirectXGame\Game\Spline</Filter>
@@ -420,7 +441,13 @@
     <ClCompile Include="DirectXGame\Game\Scene\EnemyBall\EnemyBallPart.cpp">
       <Filter>DirectXGame\Game\Scene\EnemyBall</Filter>
     </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Scene\LaunchedEnemy\LaunchedEnemyPart.cpp">
+      <Filter>DirectXGame\Game\Scene\LaunchedEnemy</Filter>
+    </ClCompile>
     <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossRig.cpp">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossWeakPoints.cpp">
       <Filter>DirectXGame\Game\Enemy\Boss</Filter>
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\Scene\GameScene.cpp">
@@ -520,6 +547,21 @@
   <ItemGroup>
     <ClInclude Include="DirectXGame\Game\Wave\WaveDef.h">
       <Filter>DirectXGame\Game\Wave</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Pacing\PacingPart.h">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Pacing\PacingTrack.h">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Pacing\TensionMeter.h">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Pacing\TensionRecorder.h">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Pacing\PacingWindow.h">
+      <Filter>DirectXGame\Game\Pacing</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Spline\SplineCurveActor.h">
       <Filter>DirectXGame\Game\Spline</Filter>
@@ -833,6 +875,9 @@
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\HoverStationCommand.h">
       <Filter>DirectXGame\Game\Enemy\Commands</Filter>
     </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Commands\OffscreenApproachCommand.h">
+      <Filter>DirectXGame\Game\Enemy\Commands</Filter>
+    </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\ObstacleCommand.h">
       <Filter>DirectXGame\Game\Enemy\Commands</Filter>
     </ClInclude>
@@ -881,7 +926,13 @@
     <ClInclude Include="DirectXGame\Game\Scene\EnemyBall\EnemyBallPart.h">
       <Filter>DirectXGame\Game\Scene\EnemyBall</Filter>
     </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Scene\LaunchedEnemy\LaunchedEnemyPart.h">
+      <Filter>DirectXGame\Game\Scene\LaunchedEnemy</Filter>
+    </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossRig.h">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossWeakPoints.h">
       <Filter>DirectXGame\Game\Enemy\Boss</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossBrainCommand.h">

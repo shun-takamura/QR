@@ -15,6 +15,46 @@ class GameScene;
 class BossRig;
 class IBossState;
 
+/// <summary>硬直の間だけ出る隙の弱点の場所（30_BossInteraction.md §2.1）</summary>
+enum class BossExposedPart {
+	kNone = 0, // 弱点を出さない
+	kBack,     // 背中（胴の後ろの表面。胴の向きで置く）
+	kArm,      // 地面に刺さった腕（残っている拳の位置）
+	kCore,     // 胴の正面（胴の向きで置く）
+};
+
+/// <summary>JSON の弱点の名前（BossExposedPart の並び順）</summary>
+inline constexpr const char* kBossExposedPartNames[] = { "None", "Back", "Arm", "Core" };
+
+/// <summary>攻撃の硬直の間に出す弱点（BossAttack.json の actions.*.exposed）</summary>
+struct BossExposedDef {
+	BossExposedPart part = BossExposedPart::kNone; // 弱点の場所
+	float damageScale = 1.0f;                      // 弱点に近接を当てた時のダメージの倍率
+	float shotDamageScale = 1.0f;                  // 弱点に射撃を当てた時のダメージの倍率（貫通で遠くから取れるので近接より小さくする）
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v.Enum("part", part, kBossExposedPartNames);
+		v("damageScale", damageScale);
+		v("shotDamageScale", shotDamageScale);
+	}
+
+	/// <summary>当てた攻撃の種類に合う倍率</summary>
+	/// <param name="shot">射撃か</param>
+	/// <returns>ダメージの倍率</returns>
+	float ScaleFor(bool shot) const { return shot ? shotDamageScale : damageScale; }
+};
+
+/// <summary>Visit の中で、exposed の欄（オブジェクト）を読み書きする</summary>
+/// <param name="v">JsonTuning::Reader か Writer</param>
+/// <param name="exposed">読み書きする弱点</param>
+template <class Visitor>
+inline void VisitBossExposed(Visitor& v, BossExposedDef& exposed) {
+	v.Section("exposed", [&exposed](auto sub) { exposed.Visit(sub); });
+}
+
 /// <summary>近接（BossAttackMelee）。予兆の長さは attacks[] の telegraphの調整値（BossAttack.json の actions）</summary>
 struct BossMeleeParams {
 	float activeDuration = 0.25f; // 判定が出ている時間 [秒]（腕で薙ぐ時は薙ぐ時間以上に延ばす）
@@ -39,7 +79,8 @@ struct BossSlamParams {
 	float landShortDistance = 5.0f; // プレイヤーの手前に降りる距離 [m]
 	float shockwaveHeight = 1.0f;   // プレイヤー足元からの衝撃波の高さ [m]
 	float shockwaveSpeed = 25.0f;   // 衝撃波の速さ [m/秒]（通常弾より遅く、見て避けられる速さ）
-	float recoverTime = 1.2f;       // 硬直 [秒]
+	float recoverTime = 1.8f;       // 硬直 [秒]
+	BossExposedDef exposed{ BossExposedPart::kArm, 2.0f, 1.3f }; // 硬直の間に出す弱点（地面に刺さった腕）
 
 	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
 	/// <param name="v">JsonTuning::Reader か Writer</param>
@@ -52,6 +93,7 @@ struct BossSlamParams {
 		v("shockwaveHeight", shockwaveHeight);
 		v("shockwaveSpeed", shockwaveSpeed);
 		v("recoverTime", recoverTime);
+		VisitBossExposed(v, exposed);
 	}
 };
 
@@ -74,9 +116,10 @@ struct BossRadialParams {
 /// <summary>突進（BossAttackCharge）の調整値（BossAttack.json の actions）</summary>
 struct BossChargeParams {
 	float dashDuration = 0.6f;                      // 突進の時間 [秒]
-	float overshoot = 6.0f;                         // プレイヤー位置からさらに進む距離 [m]
-	float recoverTime = 0.8f;                       // 硬直 [秒]
+	float overshoot = 3.0f;                         // プレイヤー位置からさらに進む距離 [m]
+	float recoverTime = 2.0f;                       // 硬直 [秒]
 	ArcanaEngine::Vector3 hitLocalOffset = { 0.0f, -1.6f, 1.5f }; // 判定の位置（胴の中心は脚の分だけ高い＝地面から 3.4m なので、自機の胸の高さまで下げる）
+	BossExposedDef exposed{ BossExposedPart::kBack, 2.5f, 1.3f }; // 硬直の間に出す弱点（背中）
 
 	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
 	/// <param name="v">JsonTuning::Reader か Writer</param>
@@ -86,6 +129,7 @@ struct BossChargeParams {
 		v("overshoot", overshoot);
 		v("recoverTime", recoverTime);
 		v("hitLocalOffset", hitLocalOffset);
+		VisitBossExposed(v, exposed);
 	}
 };
 
@@ -116,6 +160,20 @@ struct BossRangedParams {
 	template <class Visitor>
 	void Visit(Visitor& v) {
 		v("recoverTime", recoverTime);
+	}
+};
+
+/// <summary>必殺技 GravityOrb（BossAttackGravityOrb）の後の硬直の調整値（BossAttack.json の actions）。無敵の見せ方は §4 S15</summary>
+struct BossGravityOrbParams {
+	float recoverTime = 3.0f; // 技が終わった後の硬直 [秒]
+	BossExposedDef exposed{ BossExposedPart::kCore, 2.0f, 1.3f }; // 硬直の間に出す弱点（胴の正面）
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("recoverTime", recoverTime);
+		VisitBossExposed(v, exposed);
 	}
 };
 
@@ -229,6 +287,7 @@ struct BossTuning {
 	BossChargeParams   charge;
 	BossSpreadParams   spread;
 	BossRangedParams   ranged;
+	BossGravityOrbParams gravityOrb;
 	BossApproachParams approach;
 	BossJumpOverParams jumpOver;
 	BossRoarParams     roar;
@@ -285,6 +344,9 @@ struct BossStateContext {
 
 	// 手足（無ければ null）。攻撃は腕の構えを指示し、近接の判定は拳に付ける
 	BossRig* rig = nullptr;
+
+	// out: このフレームに出す隙の弱点。硬直の段の攻撃だけが書く。毎フレーム kNone から始まる（30 番 §2.1）
+	BossExposedDef exposed{};
 };
 
 // 予兆の点滅色：弾幕系（撃つ攻撃）は黄

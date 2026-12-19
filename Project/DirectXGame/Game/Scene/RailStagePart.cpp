@@ -9,6 +9,8 @@
 #include "Components/PrefabManager.h"
 #include "Enemy/EnemyCommandFactory.h"
 #include "Enemy/EnemyController.h"
+#include "Enemy/Commands/OffscreenApproachCommand.h"
+#include "Enemy/Commands/RetreatCommand.h"
 #include "IImGuiEditable.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonTuningIO.h"
@@ -55,6 +57,8 @@ namespace {
 	constexpr float kDefaultRetreatDelaySec = 3.0f;
 	// スプラインの踏破時間の下限 [秒]
 	constexpr float kMinTraverseSec = 0.1f;
+	// Wave に無い敵（スプライン無しで出した敵）のエントリ番号
+	constexpr int kNoWaveEntry = -1;
 	/// <summary>Wave のエントリから敵 1 体ぶんの EnemyController を作る（出現時と Seek で復元した時の両方で使う）</summary>
 	/// <param name="spawned">出した敵</param>
 	/// <param name="entryIndex">Wave のエントリ番号</param>
@@ -321,6 +325,11 @@ void RailStagePart::UpdateWaveAndEnemies(float worldDt) {
 		const float currentT = railCamera_ ? railCamera_->GetProgress() : 0.0f;
 		host_->ForEachMovingEnemy([&](IImGuiEditable* entity, int waveEntryIndex) {
 			if (waveEntryIndex < 0) {
+				// Wave に無い敵（SpawnFreeEnemy で出した敵）は加点だけする（直後の Sweep で消えるので二重には数えない）
+				if (Gameplay::Of(entity).GetHP().IsDead()) {
+					host_->GetGameSession()->GetScoreManager()->AddScore(Gameplay::Of(entity).GetScoreValue());
+					host_->GetGameSession()->GetScoreManager()->AddKill();
+				}
 				return;
 			}
 			if (static_cast<size_t>(waveEntryIndex) >= killAtT_.size()) {
@@ -594,6 +603,39 @@ void RailStagePart::AttachWaveControllers(const std::vector<IImGuiEditable*>& sp
 		host_->LinkEnemyController(spawned, ctrl.get());
 		host_->RegisterEnemyController(std::move(ctrl));
 	}
+}
+
+IImGuiEditable* RailStagePart::SpawnFreeEnemy(const std::string& prefab, const OffscreenApproachParams& params) {
+	if (!host_) {
+		return nullptr;
+	}
+	IImGuiEditable* spawned = host_->SpawnEnemyAt(prefab, CameraOffsetToWorld(params.startOffset));
+	if (!spawned) {
+		return nullptr;
+	}
+	// 撃破の加点・Seek の掃除を Wave の敵と同じにするため、移動する敵の表にも入れる（スプライン無し・速度 0。位置はコマンドが決める）
+	host_->RegisterStationaryMovingEnemy(spawned, kNoWaveEntry);
+
+	EnemyWaveParams waveParams;
+	// 予兆と射撃の時刻は出した秒から数える。射撃の間隔には純度の倍率を掛ける（Wave の敵と同じ。19 番 §5）
+	waveParams.triggerSec = GetStageSeconds();
+	waveParams.shootIntervalSec = params.shootIntervalSec
+		* host_->GetGameSession()->GetDifficultyProfile()->GetShootIntervalScale();
+	std::vector<std::unique_ptr<IEnemyCommand>> commands;
+	commands.push_back(std::make_unique<OffscreenApproachCommand>(params));
+	commands.push_back(std::make_unique<RetreatCommand>());
+	auto ctrl = std::make_unique<EnemyController>();
+	ctrl->Init(spawned, kNoWaveEntry, true, waveParams, std::move(commands));
+	host_->LinkEnemyController(spawned, ctrl.get());
+	host_->RegisterEnemyController(std::move(ctrl));
+	return spawned;
+}
+
+bool RailStagePart::IsObstacleWaveEntry(int waveEntryIndex) const {
+	if (waveEntryIndex < 0 || static_cast<size_t>(waveEntryIndex) >= currentWave_.entries.size()) {
+		return false;
+	}
+	return currentWave_.entries[static_cast<size_t>(waveEntryIndex)].enemyType == "Obstacle";
 }
 
 float RailStagePart::GetCameraProgressT() const {
@@ -950,12 +992,41 @@ void RailStagePart::DrawWaveEditorUI(bool& changed) {
 	if (ImGui::Button("Save Wave")) { SaveWaveToDisk(); }
 	ImGui::SameLine();
 	ImGui::Text("(%s)", wavePath_.c_str());
+	DrawWaveFileSelector();
 
 	const WaveListOps ops = DrawWaveEntryList();
 
 	DrawSelectedWaveEntry(nowSec, totalSec, changed);
 
 	ApplyWaveListOps(ops, changed);
+}
+
+void RailStagePart::DrawWaveFileSelector() {
+	// Wave の JSON を置くフォルダ
+	constexpr const char* kWaveDirectory = "Resources/Json/Waves";
+	const std::string currentName = std::filesystem::path(wavePath_).filename().string();
+	if (!ImGui::BeginCombo("Wave File", currentName.c_str())) {
+		return;
+	}
+	std::string picked;
+	std::error_code ec;
+	for (const auto& entry : std::filesystem::directory_iterator(kWaveDirectory, ec)) {
+		if (!entry.is_regular_file(ec) || entry.path().extension() != ".json") {
+			continue;
+		}
+		const std::string name = entry.path().filename().string();
+		if (ImGui::Selectable(name.c_str(), name == currentName)) {
+			picked = std::string(kWaveDirectory) + "/" + name;
+		}
+	}
+	ImGui::EndCombo();
+	if (picked.empty() || picked == wavePath_) {
+		return;
+	}
+	// 監視の記録は前のファイルの物なので捨てる（ReloadWaveNow が新しいファイルで記録し直す）
+	wavePath_ = picked;
+	waveWatchInitialized_ = false;
+	ReloadWaveNow();
 }
 
 void RailStagePart::DrawWaveEditorSettings() {

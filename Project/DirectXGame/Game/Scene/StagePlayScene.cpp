@@ -58,6 +58,7 @@
 #include "Score/ScoreManager.h"
 #include "Score/BossRetryState.h"
 #include "Score/EtherState.h"
+#include "Frustum.h"
 #include "Score/DifficultyProfile.h"
 #include "Score/MainWeaponCatalog.h"
 #include "Score/ShieldCatalog.h"
@@ -96,6 +97,7 @@
 
 #ifdef _DEBUG
 #include "imgui.h"
+#include "ImGuiInputString.h"
 #include "ImGuiManager.h"
 #include "IImGuiEditable.h"
 #include "Primitive/DebugDraw.h"
@@ -521,6 +523,12 @@ void StagePlayScene::VisitTuning(Self& self, const Visitor& v) {
 			wave("prefab", self.bladeWavePrefab_);
 			wave("damageScale", self.bladeWaveDamageScale_);
 			wave("speed", self.bladeWaveSpeed_);
+			wave("delayAfterSwing", self.bladeWaveDelayAfterSwing_);
+			wave("strongDistance", self.bladeWaveStrongDistance_);
+			wave("strongDamageScale", self.bladeWaveStrongDamageScale_);
+			wave("falloffMinScale", self.bladeWaveFalloffMinScale_);
+			wave("strongSizeScale", self.bladeWaveStrongSizeScale_);
+			wave("strongEffect", self.bladeWaveStrongEffect_);
 			wave("distance", self.bladeWaveDistance_);
 			wave("rail", self.bladeWaveRail_);
 			wave("boss", self.bladeWaveBoss_);
@@ -753,6 +761,8 @@ void StagePlayScene::TriggerJustDodge(IImGuiEditable* attacker)
 	// （ストック制廃止：左派生＝小回復・無制限、デフォルトHeal＝大回復・固定回数制に再設計）
 	// スコア加点
 	GetGameSession()->GetScoreManager()->AddScore(justDodgeScore_);
+	// 道中の緊張度（33 番）
+	pacing_.OnJustDodge();
 	// 機動系の飛行ユニット：ジャスト回避で必殺技ゲージを足す（20 番 §3.3）
 	if (flightUnit_) {
 		specialGauge_ = (std::min)(specialGaugeMax_, specialGauge_ + flightUnit_->GetJustDodgeGaugeBonus());
@@ -779,6 +789,89 @@ void StagePlayScene::TriggerJustDodge(IImGuiEditable* attacker)
 	} else {
 		SpawnJustDodgeClones();
 	}
+}
+
+// ----- 道中の緩急（33 番）の配線。中身は Pacing/PacingPart -----
+
+void StagePlayScene::NotifyPacingKills() {
+	if (!player_ || phase_ != Phase::kRail) {
+		return;
+	}
+	const Vector3 playerPos = GameScene::GetShotAimPoint(player_);
+	ForEachEnemyController([&](const EnemyController& ctrl) {
+		IImGuiEditable* e = ctrl.GetEntity();
+		if (!e || Gameplay::Of(e).GetTag() != EntityTag::kEnemy || !Gameplay::Of(e).GetHP().IsDead()) {
+			return;
+		}
+		if (railStage_ && railStage_->IsObstacleWaveEntry(ctrl.GetWaveEntryIndex())) {
+			return;
+		}
+		if (const Vector3* pos = e->GetEditableTranslate()) {
+			pacing_.OnEnemyKilled(Length(Subtract(*pos, playerPos)));
+		}
+	});
+}
+
+TensionFrameInput StagePlayScene::GatherPacingInput() const {
+	TensionFrameInput input;
+	if (player_) {
+		const HP& hp = Gameplay::Of(player_).GetHP();
+		input.currentHP = hp.currentHP;
+		input.maxHP = hp.maxHP;
+	}
+	if (!camera_) {
+		return input;
+	}
+	const Frustum frustum = Frustum::FromViewProjection(camera_->GetViewProjectionMatrix());
+	ForEachEnemyController([&](const EnemyController& ctrl) {
+		IImGuiEditable* e = ctrl.GetEntity();
+		if (!e || Gameplay::Of(e).GetTag() != EntityTag::kEnemy || Gameplay::Of(e).GetHP().IsDead()) {
+			return;
+		}
+		if (railStage_ && railStage_->IsObstacleWaveEntry(ctrl.GetWaveEntryIndex())) {
+			return;
+		}
+		const Vector3* pos = e->GetEditableTranslate();
+		if (pos && frustum.ContainsPoint(*pos)) {
+			++input.enemiesOnScreen;
+		}
+	});
+	ForEachEnemyBullet([&](PrimitiveInstance* bullet) {
+		const Vector3* pos = bullet->GetEditableTranslate();
+		if (pos && frustum.ContainsPoint(*pos)) {
+			++input.bulletsOnScreen;
+		}
+	});
+	return input;
+}
+
+void StagePlayScene::UpdatePacing() {
+	PacingFrame frame;
+	frame.active = phase_ == Phase::kRail && railStage_ && !IsPlayerDying();
+	if (frame.active) {
+		frame.dt = GetScaledDeltaTime();
+		frame.stageSec = railStage_->GetStageSeconds();
+		frame.purity = GetGameSession()->GetEtherState()->GetDifficulty();
+		frame.tension = GatherPacingInput();
+	}
+	pacing_.Update(frame);
+}
+
+void StagePlayScene::OnImGuiPacing() {
+#ifdef _DEBUG
+	PacingImGuiHost host;
+	host.nowSec = railStage_ ? railStage_->GetStageSeconds() : 0.0f;
+	host.totalSec = seekMaxSec_;
+	host.wave = railStage_ ? &railStage_->GetWave() : nullptr;
+	host.peakScale = GetGameSession()->GetDifficultyProfile()->GetPeakHeightScale();
+	host.seek = [this](float sec) { Seek(sec); };
+	if (phase_ == Phase::kRail && railStage_) {
+		host.spawnFreeEnemy = [this](const std::string& prefab, const OffscreenApproachParams& params) {
+			railStage_->SpawnFreeEnemy(prefab, params);
+		};
+	}
+	pacing_.OnImGui(host);
+#endif
 }
 
 void StagePlayScene::ApplyJustDodgeCamera(const Vector3& playerWorldPos)
@@ -1893,12 +1986,121 @@ void StagePlayScene::SpawnComboMelee(const std::string& prefab, float damageScal
 	const float meleeSize = (phase_ == Phase::kBoss) ? meleeBossSizeScale_ : 1.0f;
 	SpawnPlayerMelee(player_, right, up, forward, prefab, atk,
 		{ 0.0f, meleeOriginHeight_, 0.0f }, meleeSize, rehitInterval, durationScale, maxHits);
-	// 刃に判定を付けた振りは、飛ぶビームの刃も撃つ（全方位の回転・溜めの放出・突進は振りではないので撃たない）
+	// 刃に判定を付けた振りは、飛ぶビームの刃も撃つ（全方位の回転・溜めの放出・突進は振りではないので撃たない）。
+	// 撃つのは振り切った（判定が消えた）後。近くの敵には刃のとどめが先に入り、吹っ飛ばし（31 番 §3）が起きる
 	const PrefabDef* meleeDef = PrefabManager::GetInstance()->Find(prefab);
 	const bool waveEnabled = (phase_ == Phase::kBoss) ? bladeWaveBoss_ : bladeWaveRail_;
 	if (meleeDef && meleeDef->hasMelee && meleeDef->meleeFollowBlade && waveEnabled) {
-		FireBladeWave(atk);
+		PendingBladeWave wave;
+		wave.wait = meleeDef->meleeActiveDuration * durationScale + bladeWaveDelayAfterSwing_;
+		wave.attackPower = atk;
+		wave.blowAway = meleeCombo_.GetCurrentBlowAway();
+		pendingBladeWaves_.push_back(wave);
 	}
+}
+
+void StagePlayScene::UpdatePendingBladeWaves(float dt)
+{
+	for (auto it = pendingBladeWaves_.begin(); it != pendingBladeWaves_.end();) {
+		it->wait -= dt;
+		if (it->wait > 0.0f) {
+			++it;
+			continue;
+		}
+		// 撃つ所と向きは、撃つ時の刃とレティクルで決める（レールで進んでも置いていかれない）
+		FireBladeWave(it->attackPower, it->blowAway);
+		it = pendingBladeWaves_.erase(it);
+	}
+	UpdateBladeWaves();
+}
+
+float StagePlayScene::BladeWaveTraveled(PrimitiveInstance* bullet, const BladeWaveRuntime& wave) const
+{
+	const Vector3* p = bullet ? bullet->GetEditableTranslate() : nullptr;
+	return p ? Length(Subtract(*p, wave.origin)) : 0.0f;
+}
+
+void StagePlayScene::EndBladeWaveStrong(PrimitiveInstance* bullet, BladeWaveRuntime& wave)
+{
+	wave.strong = false;
+	if (wave.effectHandle != 0) {
+		EffectManager::GetInstance()->Stop(wave.effectHandle);
+		wave.effectHandle = 0;
+	}
+	if (bullet) {
+		if (const PrefabDef* def = PrefabManager::GetInstance()->Find(bladeWavePrefab_)) {
+			bullet->SetScale(def->defaultScale);
+		}
+	}
+}
+
+void StagePlayScene::UpdateBladeWaves()
+{
+	EffectManager* em = EffectManager::GetInstance();
+	for (auto it = bladeWaves_.begin(); it != bladeWaves_.end();) {
+		PrimitiveInstance* bullet = it->first;
+		BladeWaveRuntime& wave = it->second;
+		// 弾が消えた（当たって消えた・届く距離を飛びきった）。同じアドレスに別の弾が出た時も忘れる
+		if (!IsSpecialTargetAlive(bullet) || Gameplay::Of(bullet).GetPrefabName() != bladeWavePrefab_) {
+			if (wave.effectHandle != 0) {
+				em->Stop(wave.effectHandle);
+			}
+			it = bladeWaves_.erase(it);
+			continue;
+		}
+		if (wave.strong) {
+			if (BladeWaveTraveled(bullet, wave) > bladeWaveStrongDistance_) {
+				EndBladeWaveStrong(bullet, wave);
+			} else if (wave.effectHandle != 0) {
+				if (!em->IsAlive(wave.effectHandle)) {
+					wave.effectHandle = 0;
+				} else if (const Vector3* p = bullet->GetEditableTranslate()) {
+					em->SetPosition(wave.effectHandle, *p);
+				}
+			}
+		}
+		++it;
+	}
+}
+
+int StagePlayScene::AdjustPlayerBulletDamage(PrimitiveInstance* bullet, IImGuiEditable* target, int damage)
+{
+	(void)target;
+	auto found = bladeWaves_.find(bullet);
+	if (found == bladeWaves_.end() || damage <= 0) {
+		return damage;
+	}
+	// 強い範囲は上げる。その後は届く距離の端へ向けて falloffMinScale まで下げていく
+	const float traveled = BladeWaveTraveled(bullet, found->second);
+	float scale = bladeWaveStrongDamageScale_;
+	if (traveled > bladeWaveStrongDistance_) {
+		const float span = (std::max)(bladeWaveDistance_ - bladeWaveStrongDistance_, kNearZero);
+		const float t = std::clamp((traveled - bladeWaveStrongDistance_) / span, 0.0f, 1.0f);
+		scale = Lerp(1.0f, bladeWaveFalloffMinScale_, t);
+	}
+	return (std::max)(1, static_cast<int>(std::lround(static_cast<float>(damage) * scale)));
+}
+
+void StagePlayScene::OnPlayerBulletHit(PrimitiveInstance* bullet, IImGuiEditable* target)
+{
+	auto found = bladeWaves_.find(bullet);
+	if (found == bladeWaves_.end() || !launchedEnemy_ || !target) {
+		return;
+	}
+	const BladeWaveRuntime& wave = found->second;
+	if (wave.blowAway <= 0.0f || BladeWaveTraveled(bullet, wave) > bladeWaveStrongDistance_) {
+		return;
+	}
+	// 強い範囲のとどめだけ吹っ飛ばす（倒れていない相手は RequestLaunch が断る）
+	IImGuiEditable* root = Gameplay::DamageRootOf(target);
+	if (Gameplay::Of(root).GetHP().IsDead()) {
+		launchedEnemy_->RequestLaunch(root, wave.blowAway, wave.attackPower);
+	}
+}
+
+bool StagePlayScene::ShouldPlayDeathSound(IImGuiEditable* dead) const
+{
+	return !(launchedEnemy_ && launchedEnemy_->IsLaunchSource(dead));
 }
 
 void StagePlayScene::LaunchComboProjectile(const MeleeLaunch& launch, float damageScale)
@@ -2022,7 +2224,7 @@ void StagePlayScene::UpdateMeleeLaunches(float dt)
 	}
 }
 
-void StagePlayScene::FireBladeWave(int attackPower)
+void StagePlayScene::FireBladeWave(int attackPower, float blowAway)
 {
 	Vector3 root, tip;
 	if (!GetMeleeBladeSegment(0.0f, 0.0f, root, tip)) {
@@ -2044,8 +2246,24 @@ void StagePlayScene::FireBladeWave(int attackPower)
 		: 0;
 	const float speed = (std::max)(bladeWaveSpeed_, kNearZero);
 	// 曲がらない（ホーミングなし）。遅く大きいので、狙いを付けて置くように撃つ
-	SpawnPlayerBullet(root, dir, speed, bladeWaveDistance_ / speed, 0.0f, nullptr, 0.0f, bladeWaveDistance_,
+	PrimitiveInstance* bullet = SpawnPlayerBullet(root, dir, speed, bladeWaveDistance_ / speed, 0.0f, nullptr, 0.0f, bladeWaveDistance_,
 		bladeWavePrefab_, damage, 1.0f, &span);
+	if (!bullet) {
+		return;
+	}
+	// 強い範囲（31 番 §3）：見た目を大きくし、エフェクトを付けていく。距離での威力と吹っ飛ばしは当たった時に見る
+	BladeWaveRuntime wave;
+	wave.origin = root;
+	wave.blowAway = blowAway;
+	wave.attackPower = attackPower;
+	if (const PrefabDef* def = PrefabManager::GetInstance()->Find(bladeWavePrefab_)) {
+		bullet->SetScale(Scale(def->defaultScale, bladeWaveStrongSizeScale_));
+	}
+	if (!bladeWaveStrongEffect_.empty()) {
+		wave.effectHandle = EffectManager::GetInstance()->Play(bladeWaveStrongEffect_, root);
+		EffectManager::GetInstance()->SetRotation(wave.effectHandle, DirectionToEuler(dir));
+	}
+	bladeWaves_[bullet] = wave;
 }
 
 bool StagePlayScene::GetMeleeBladeSegment(float reachRail, float reachBoss, Vector3& outRoot, Vector3& outTip) const
@@ -2393,6 +2611,20 @@ bool StagePlayScene::DrawTuningPlayerSections() {
 		if (ImGui::TreeNode("Blade Wave")) {
 			changed |= ImGui::DragFloat("Damage Scale##Wave", &bladeWaveDamageScale_, 0.01f, 0.0f, 10.0f, "%.2f x");
 			changed |= ImGui::DragFloat("Speed##Wave", &bladeWaveSpeed_, 0.5f, 1.0f, 500.0f, "%.1f m/s");
+			// 振り切った後に足す待ちの上限 [秒]
+			constexpr float kBladeWaveDelayMax = 1.0f;
+			changed |= ImGui::DragFloat("Delay After Swing##Wave", &bladeWaveDelayAfterSwing_, 0.005f, 0.0f, kBladeWaveDelayMax, "%.3f s");
+			// 強い範囲・威力の倍率の上限
+			constexpr float kBladeWaveScaleMax = 5.0f;
+			// エフェクト名を打つ欄の文字数
+			constexpr size_t kBladeWaveEffectNameSize = 64;
+			ImGui::SeparatorText("Strong (31)");
+			changed |= ImGui::DragFloat("Strong Distance##Wave", &bladeWaveStrongDistance_, 0.1f, 0.0f, bladeWaveDistance_, "%.1f m");
+			changed |= ImGui::DragFloat("Strong Damage Scale##Wave", &bladeWaveStrongDamageScale_, 0.01f, 0.0f, kBladeWaveScaleMax, "%.2f x");
+			changed |= ImGui::DragFloat("Falloff Min Scale##Wave", &bladeWaveFalloffMinScale_, 0.01f, 0.0f, kBladeWaveScaleMax, "%.2f x");
+			changed |= ImGui::DragFloat("Strong Size Scale##Wave", &bladeWaveStrongSizeScale_, 0.01f, 0.0f, kBladeWaveScaleMax, "%.2f x");
+			changed |= ImGuiInput::InputString<kBladeWaveEffectNameSize>("Strong Effect##Wave", bladeWaveStrongEffect_);
+			ImGui::Text("Flying waves %d", static_cast<int>(bladeWaves_.size()));
 			changed |= ImGui::DragFloat("Distance##Wave", &bladeWaveDistance_, 0.5f, 1.0f, 300.0f, "%.1f m");
 			changed |= ImGui::Checkbox("Rail (STG)##Wave", &bladeWaveRail_);
 			changed |= ImGui::Checkbox("Boss##Wave", &bladeWaveBoss_);
@@ -3183,6 +3415,9 @@ bool StagePlayScene::DrawTuningPresentationSections() {
 	if (ImGui::CollapsingHeader("Enemy Ball (27)") && enemyBall_) {
 		enemyBall_->OnImGui();
 	}
+	if (ImGui::CollapsingHeader("Launched Enemy (31)") && launchedEnemy_) {
+		launchedEnemy_->OnImGui();
+	}
 	if (ImGui::CollapsingHeader("Main Weapon (20 1)")) {
 		ImGui::Checkbox("Preview Blade (show without melee)##MainWeapon", &weaponBladePreview_);
 		if (GetGameSession()->GetLoadoutState()->OnImGuiMainWeapon()) {
@@ -3353,8 +3588,13 @@ void StagePlayScene::CreateStageParts() {
 	enemyBeam_->Initialize(this);
 	enemyBall_ = std::make_unique<EnemyBallPart>();
 	enemyBall_->Initialize(this, enemyRig_.get());
+	// 吹っ飛ばし（31 番 §3）。調整値は Resources/Json/Tuning/LaunchedEnemy.json
+	launchedEnemy_ = std::make_unique<LaunchedEnemyPart>();
+	launchedEnemy_->Initialize(this);
 	// 近接コンボ（24 番）。技の表は Resources/Json/Tuning/MeleeCombo.json
 	meleeCombo_.Initialize(this);
+	// 道中の緩急（33 番）。調整値は Resources/Json/Tuning/Pacing.json、山と解放の印は Resources/Json/Pacing/stage1_pacing.json
+	pacing_.Initialize();
 	playerAnim_.Initialize(player_);
 	// ストリーミングの時刻表（LoadTuningFromJson で root["streaming"] を読む。配置を読む前に要る＝どれを後回しにするか）
 	streaming_ = std::make_unique<StageStreaming>();
@@ -3694,6 +3934,8 @@ void StagePlayScene::CompleteDeferredInit() {
 }
 
 void StagePlayScene::Finalize() {
+	// 道中の緊張度の記録（33 番）を、レールの途中で抜けた時も書いておく
+	pacing_.FinishRun();
 	StopAllPlayerBeams();
 	ClearEnemyRigs();
 	// 画面の水滴は PostEffect（シーンをまたいで残る）にあるので消しておく
@@ -4250,6 +4492,8 @@ void StagePlayScene::UpdatePlayerActionsAndEnemies(InputActionMap* actions) {
 			cloudTopIntro_->UseIntroPose(camera_.get());
 		}
 	}
+	// 道中の緊張度（33 番）：撃破は上の Wave の更新の中（SweepDeadEntities の前）で知らせ済み
+	UpdatePacing();
 
 	// LightningRuntime テスト：Active なら毎フレ Update。始終点はテストパネル側で更新済み
 	if (lightningTest_ && lightningTest_->IsActive()) {
@@ -6386,12 +6630,15 @@ void StagePlayScene::BeginPlayerDeath(bool preview) {
 		return;
 	}
 	StopAllPlayerBeams();
-	// 敵のビーム・球は止める（死亡演出の間に当たらない・残らない）。部品は敵に付いたまま
+	// 敵のビーム・球・飛んでいる体は止める（死亡演出の間に当たらない・残らない）。部品は敵に付いたまま
 	if (enemyBeam_) {
 		enemyBeam_->Clear();
 	}
 	if (enemyBall_) {
 		enemyBall_->Clear();
+	}
+	if (launchedEnemy_) {
+		launchedEnemy_->Clear();
 	}
 	// 被弾・回避の点滅を止めて素の見た目から光らせる
 	playerInvincibilityTimer_ = 0.0f;
@@ -6594,6 +6841,7 @@ void StagePlayScene::Seek(float seconds) {
 	if (railStage_) {
 		railStage_->Seek(seconds);
 	}
+	pacing_.OnSeek(seconds);
 	// 環境セクションはクロスフェードを挟まず即時適用する（巻き戻しで色を確認するため）。
 	if (stageEnv_) {
 		stageEnv_->Reset(seconds);
@@ -6738,6 +6986,10 @@ bool StagePlayScene::ShouldSkipOnSave(const IImGuiEditable* entity, EntityTag ta
 		return true;
 	}
 	if ((enemyRig_ && enemyRig_->IsRigEntity(entity)) || (enemyBall_ && enemyBall_->IsBallEntity(entity))) {
+		return true;
+	}
+	// 吹っ飛ばしの身代わりもランタイム実体
+	if (launchedEnemy_ && launchedEnemy_->IsLaunchedEntity(entity)) {
 		return true;
 	}
 	// 谷の障害物が崩れた部品も同じくランタイム実体
@@ -7405,8 +7657,25 @@ void StagePlayScene::InitializeSpecialGaugeUI() {
 	gaugeBarForeground_ = AdoptDynamicSprite(std::move(fg));
 }
 
-void StagePlayScene::OnPlayerMeleeHit([[maybe_unused]] IImGuiEditable* target, const std::string& prefabName, bool clean, int hitIndex) {
-	if (!player_ || specialActive_) {
+void StagePlayScene::OnPlayerMeleeHit(IImGuiEditable* target, const std::string& prefabName, bool clean, int hitIndex) {
+	if (!player_ || !target) {
+		return;
+	}
+	// 相殺できる技の当たりを知らせる（30 番の相殺が GetCounterHits で読む）と、強い技のとどめなら倒した雑魚を飛ばす（31 番 §3）
+	{
+		IImGuiEditable* root = Gameplay::DamageRootOf(target);
+		const Vector3* tp = target->GetEditableTranslate();
+		meleeCombo_.NotifyHit(root, tp ? *tp : Vector3{ 0.0f, 0.0f, 0.0f });
+		const float blowAway = meleeCombo_.GetCurrentBlowAway();
+		if (launchedEnemy_) {
+			launchedEnemy_->NotifyMeleeHit(root, blowAway);
+		}
+		if (launchedEnemy_ && blowAway > 0.0f) {
+			const int damage = static_cast<int>(std::lround(static_cast<float>(ScaledPlayerAttack()) * meleeCombo_.GetCurrentDamageScale()));
+			launchedEnemy_->RequestLaunch(root, blowAway, damage);
+		}
+	}
+	if (specialActive_) {
 		return;
 	}
 	(void)prefabName;
@@ -7431,6 +7700,10 @@ void StagePlayScene::OnPlayerMeleeHit([[maybe_unused]] IImGuiEditable* target, c
 		gain *= meleeLateGaugeRate_;
 	}
 	specialGauge_ = (std::min)(specialGaugeMax_, specialGauge_ + gain);
+}
+
+void StagePlayScene::AddSpecialGauge(float amount) {
+	specialGauge_ = (std::min)(specialGaugeMax_, specialGauge_ + amount);
 }
 
 void StagePlayScene::UpdateSpecialGaugeUI() {
@@ -8092,6 +8365,7 @@ void StagePlayScene::UpdatePlayerBeams(float dt) {
 		}
 	}
 	UpdateMeleeLaunches(dt);
+	UpdatePendingBladeWaves(dt);
 	playerBeam_->Update(dt);
 }
 
@@ -8108,6 +8382,13 @@ void StagePlayScene::StopAllPlayerBeams() {
 	}
 	chargeBeamId_ = PlayerBeamPart::kInvalidBeam;
 	meleeLaunches_.clear();
+	pendingBladeWaves_.clear();
+	for (auto& [bullet, wave] : bladeWaves_) {
+		if (wave.effectHandle != 0) {
+			EffectManager::GetInstance()->Stop(wave.effectHandle);
+		}
+	}
+	bladeWaves_.clear();
 }
 
 //====================
@@ -8150,6 +8431,15 @@ void StagePlayScene::UpdateEnemyRigs(float dt) {
 		enemyBall_->SetPlayerFacing(meleeBasisForward_);
 		enemyBall_->Update(dt);
 	}
+	if (launchedEnemy_) {
+		// 飛ぶ向き＝技の向き＋移動入力（STG は画面の右・上へ。ボス戦は技の向きがもうスティックの向きなので足さない）
+		Vector3 moveDir{ 0.0f, 0.0f, 0.0f };
+		if (phase_ != Phase::kBoss) {
+			moveDir = Add(Scale(meleeBasisRight_, playerMoveInput_.x), Scale(meleeBasisUp_, playerMoveInput_.y));
+		}
+		launchedEnemy_->SetAttackDirection(meleeBasisForward_, moveDir);
+		launchedEnemy_->Update(dt);
+	}
 }
 
 void StagePlayScene::RefreshRigPosesWhileFrozen() {
@@ -8167,6 +8457,9 @@ void StagePlayScene::ClearEnemyRigs() {
 	}
 	if (enemyBall_) {
 		enemyBall_->Clear();
+	}
+	if (launchedEnemy_) {
+		launchedEnemy_->Clear();
 	}
 	if (enemyRig_) {
 		enemyRig_->Clear();

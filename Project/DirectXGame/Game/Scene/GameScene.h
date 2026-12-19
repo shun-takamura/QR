@@ -21,6 +21,7 @@ class EnemyController;
 class GameSession;
 class BossGravityOrb;
 class EnemyBallPart;
+class EnemyBeamPart;
 
 /// <summary>
 /// ゲーム用シーン基底。エンジン足場 Scene に、本作のゲームロジック
@@ -38,6 +39,9 @@ public:
 	/// <summary>打ち返せる弾（球・爆弾）の部品を返す（31_RailAction.md §2）</summary>
 	/// <returns>部品。このシーンに無ければ nullptr</returns>
 	virtual EnemyBallPart* GetEnemyBallPart() { return nullptr; }
+	/// <summary>敵のビーム（レーザー）の部品を返す（31_RailAction.md §7 S9。ボスの行動が撃つ）</summary>
+	/// <returns>部品。このシーンに無ければ nullptr</returns>
+	virtual EnemyBeamPart* GetEnemyBeamPart() { return nullptr; }
 
 	//====================
 	// 1 回のプレイの状態（SceneManager がシーンを作るたびに渡す）
@@ -96,7 +100,8 @@ public:
 	/// <param name="sizeScale">判定＋見た目のサイズ倍率（メイン武器の弾の大きさ）</param>
 	/// <param name="spanAxis">弾のローカル X を向ける軸（nullptr なら進む向きだけで回す）。飛ぶ刃のように進む向きのまわりの傾きを
 	/// 持つ弾に使い、ローカル Y が進む向き・ローカル X がこの軸（進む向きに直交させた物）になるよう、ホーミングで曲がっても毎フレーム合わせる</param>
-	virtual void SpawnPlayerBullet(const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& direction,
+	/// <returns>出した弾の見た目のプリミティブ（出せなければ nullptr）</returns>
+	virtual ArcanaEngine::PrimitiveInstance* SpawnPlayerBullet(const ArcanaEngine::Vector3& pos, const ArcanaEngine::Vector3& direction,
 		float speed = 80.0f, float lifetime = 2.0f,
 		float colliderGrowthPerMeter = 0.0f,
 		ArcanaEngine::IImGuiEditable* homingTarget = nullptr,
@@ -430,6 +435,26 @@ protected:
 	/// <param name="hitIndex">この判定がこの相手に当たった何回目か（1 から。多段の 2 回目以降はヒットストップを短くする）</param>
 	virtual void OnPlayerMeleeHit([[maybe_unused]] ArcanaEngine::IImGuiEditable* target, [[maybe_unused]] const std::string& prefabName,
 		[[maybe_unused]] bool clean, [[maybe_unused]] int hitIndex) {}
+	/// <summary>自機の弾が敵/ボスにダメージを入れる直前に、ダメージを決め直す（飛ぶ斬撃の距離での強さ。31 番 §3）。既定はそのまま</summary>
+	/// <param name="bullet">弾の見た目のプリミティブ</param>
+	/// <param name="target">当たった相手</param>
+	/// <param name="damage">弾のダメージ</param>
+	/// <returns>入れるダメージ</returns>
+	virtual int AdjustPlayerBulletDamage([[maybe_unused]] ArcanaEngine::PrimitiveInstance* bullet,
+		[[maybe_unused]] ArcanaEngine::IImGuiEditable* target, int damage) {
+		return damage;
+	}
+	/// <summary>自機の弾が敵/ボスにダメージを入れた直後に呼ばれる（飛ぶ斬撃のとどめで吹っ飛ばす。31 番 §3）</summary>
+	/// <param name="bullet">弾の見た目のプリミティブ</param>
+	/// <param name="target">当たった相手</param>
+	virtual void OnPlayerBulletHit([[maybe_unused]] ArcanaEngine::PrimitiveInstance* bullet,
+		[[maybe_unused]] ArcanaEngine::IImGuiEditable* target) {}
+	/// <summary>倒れた敵を消す時に爆発音を鳴らすか（吹っ飛ばした敵は飛ぶ体の爆発で鳴らすので鳴らさない。31 番 §3）</summary>
+	/// <param name="dead">消す敵</param>
+	/// <returns>鳴らすなら true</returns>
+	virtual bool ShouldPlayDeathSound([[maybe_unused]] ArcanaEngine::IImGuiEditable* dead) const {
+		return true;
+	}
 	/// <summary>近接の判定を刃に付ける時の、刃の根元と刃先（刃先より先へ reach だけ伸ばした所）。刃が無ければ false</summary>
 	/// <param name="reachRail">STG で刃先より先へ伸ばす長さ</param>
 	/// <param name="reachBoss">ボス戦で刃先より先へ伸ばす長さ</param>

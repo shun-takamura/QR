@@ -467,7 +467,13 @@
     "bladeWave": {
       "prefab": "PlayerBladeWave",
       "damageScale": 1.5,
-      "speed": 60,
+      "speed": 80,
+      "delayAfterSwing": 0.0,
+      "strongDistance": 10.0,
+      "strongDamageScale": 1.5,
+      "falloffMinScale": 0.4,
+      "strongSizeScale": 1.5,
+      "strongEffect": "",
       "distance": 40,
       "rail": true,
       "boss": true

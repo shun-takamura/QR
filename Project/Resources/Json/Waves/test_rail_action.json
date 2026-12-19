@@ -1,0 +1,413 @@
+{
+  "name": "test_rail_action",
+  "spawn_entries": [
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 3.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        15.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 15.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        15.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 15.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        22.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 15.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        1.5,
+        0.0,
+        28.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 15.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        -1.5,
+        0.5,
+        34.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 28.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        -2.0,
+        -0.8,
+        15.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 28.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        2.0,
+        -0.8,
+        15.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 28.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        0.2,
+        17.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 28.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        24.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 41.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        1.0,
+        -0.8,
+        15.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 41.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        3.5,
+        0.0,
+        26.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 41.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        -4.0,
+        0.5,
+        30.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 54.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        15.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 54.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        22.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 54.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        1.5,
+        0.0,
+        28.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 54.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        -1.5,
+        0.5,
+        34.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 66.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        15.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 66.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        0.0,
+        -0.8,
+        22.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 66.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        1.5,
+        0.0,
+        28.0
+      ]
+    },
+    {
+      "enemy_type": "Drone",
+      "prefab": "HoverEnemy",
+      "trigger_sec": 66.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 10.0,
+      "spline_id": "",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": "",
+      "camera_offset": [
+        -1.5,
+        0.5,
+        34.0
+      ]
+    },
+    {
+      "enemy_type": "Rusher",
+      "prefab": "rusher",
+      "trigger_sec": 70.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 3.75,
+      "spline_id": "EnemyPath_Low_Rusher",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": ""
+    },
+    {
+      "enemy_type": "Rusher",
+      "prefab": "rusher",
+      "trigger_sec": 72.0,
+      "retreat_sec": -1.0,
+      "traverse_sec": 3.75,
+      "spline_id": "EnemyPath_Low_Rusher",
+      "count": 1,
+      "shoot_interval_sec": 5.0,
+      "spawn_interval_sec": 5.0,
+      "spawn_limit": 4,
+      "child_prefab": "",
+      "child_spline_id": ""
+    }
+  ]
+}

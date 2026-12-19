@@ -167,6 +167,11 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="DirectXGame\Game\Wave\WaveDef.cpp" />
+    <ClCompile Include="DirectXGame\Game\Pacing\PacingPart.cpp" />
+    <ClCompile Include="DirectXGame\Game\Pacing\PacingTrack.cpp" />
+    <ClCompile Include="DirectXGame\Game\Pacing\TensionMeter.cpp" />
+    <ClCompile Include="DirectXGame\Game\Pacing\TensionRecorder.cpp" />
+    <ClCompile Include="DirectXGame\Game\Pacing\PacingWindow.cpp" />
     <ClCompile Include="DirectXGame\Game\Spline\SplineCurveActor.cpp" />
     <ClCompile Include="DirectXGame\Game\Spline\RailCameraController.cpp" />
     <ClCompile Include="DirectXGame\Game\Spline\CameraRotKey.cpp" />
@@ -255,10 +260,12 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClCompile Include="DirectXGame\Game\Enemy\Boss\Special\BossGravityOrbFx.cpp" />
     <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossStateMachine.cpp" />
     <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossRig.cpp" />
+    <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossWeakPoints.cpp" />
     <ClCompile Include="DirectXGame\Game\Enemy\Rig\SurfaceSnap.cpp" />
     <ClCompile Include="DirectXGame\Game\Enemy\Rig\EnemyRigPart.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\EnemyBeam\EnemyBeamPart.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\EnemyBall\EnemyBallPart.cpp" />
+    <ClCompile Include="DirectXGame\Game\Scene\LaunchedEnemy\LaunchedEnemyPart.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\GameScene.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\SceneFactory.cpp" />
     <ClCompile Include="DirectXGame\Game\Scene\SceneManager.cpp" />
@@ -295,6 +302,11 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="DirectXGame\Game\Wave\WaveDef.h" />
+    <ClInclude Include="DirectXGame\Game\Pacing\PacingPart.h" />
+    <ClInclude Include="DirectXGame\Game\Pacing\PacingTrack.h" />
+    <ClInclude Include="DirectXGame\Game\Pacing\TensionMeter.h" />
+    <ClInclude Include="DirectXGame\Game\Pacing\TensionRecorder.h" />
+    <ClInclude Include="DirectXGame\Game\Pacing\PacingWindow.h" />
     <ClInclude Include="DirectXGame\Game\Spline\SplineCurveActor.h" />
     <ClInclude Include="DirectXGame\Game\Spline\RailCameraController.h" />
     <ClInclude Include="DirectXGame\Game\Spline\CameraRotKey.h" />
@@ -399,6 +411,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\ShootAtPlayerCommand.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\AttackNotice.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\HoverStationCommand.h" />
+    <ClInclude Include="DirectXGame\Game\Enemy\Commands\OffscreenApproachCommand.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\ObstacleCommand.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\RetreatCommand.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\BossAttackCommand.h" />
@@ -411,6 +424,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\Action\BossStagger.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossStateMachine.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossRig.h" />
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossWeakPoints.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\BeamAtPlayerCommand.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Commands\ThrowBallCommand.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Rig\IEnemyRigHost.h" />
@@ -418,6 +432,7 @@ copy "$(ProjectDir)externals\DirectStorage\bin\x64\dstoragecore.dll" "$(TargetDi
     <ClInclude Include="DirectXGame\Game\Enemy\Rig\EnemyRigPart.h" />
     <ClInclude Include="DirectXGame\Game\Scene\EnemyBeam\EnemyBeamPart.h" />
     <ClInclude Include="DirectXGame\Game\Scene\EnemyBall\EnemyBallPart.h" />
+    <ClInclude Include="DirectXGame\Game\Scene\LaunchedEnemy\LaunchedEnemyPart.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossBrainCommand.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\Action\BossAttackRanged.h" />
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\Action\BossMoveApproach.h" />

@@ -1,5 +1,5 @@
 {
-  "_comment": "Turret の赤黒のビーム（27_EnemyModels.md §4.2）。予兆 aimTime で自機を追い、lockTime 固定して点滅、fireTime 撃つ",
+  "_comment": "Turret の赤黒のビーム（27_EnemyModels.md §4.2）。予兆 aimTime で自機を追い、lockTime 固定して点滅、fireTime 撃つ。fireTurnRate(rad/秒)が0超なら撃っている間も自機を追う(0は向き固定)",
   "telegraphEffect": "EnemyBeamTelegraph",
   "beamEffect": "EnemyBeamRedBlack",
   "aimTime": 1.0,
@@ -9,6 +9,7 @@
   "radius": 0.9,
   "muzzle": 0.6,
   "aimTurnRate": 3.5,
+  "fireTurnRate": 0.0,
   "lockBlinkRate": 18.0,
   "damage": 20
 }

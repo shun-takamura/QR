@@ -38,6 +38,7 @@ public:
 
 		ctx.billboardToPlayer = bctx.billboardToPlayer;
 		ApplyTint(entity, bctx.tint);
+		exposed_ = bctx.exposed;
 	}
 
 	/// <summary>コマンドが終わったか（撃破されるまでループするので終わらない）</summary>
@@ -56,6 +57,9 @@ public:
 	/// <summary>部位が壊れた：今の行動を打ち切ってひるむ（BossStateMachine::RequestStagger）</summary>
 	/// <param name="seconds">ひるむ時間 [秒]</param>
 	void RequestStagger(float seconds) { stateMachine_.RequestStagger(seconds); }
+	/// <summary>最後の Update で今の行動が出した隙の弱点（硬直の間だけ。それ以外は kNone）</summary>
+	/// <returns>弱点の場所と倍率</returns>
+	const BossExposedDef& GetExposed() const { return exposed_; }
 
 private:
 	/// <summary>予兆の点滅色をボス本体（モデルか Primitive）へ反映する。元の色は初回に控えて、重み 0 で元へ戻す</summary>
@@ -89,5 +93,6 @@ private:
 	BossRig* rig_ = nullptr;
 	ArcanaEngine::Vector4 baseColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
 	bool    baseColorCaptured_ = false;
+	BossExposedDef exposed_{}; // 最後の Update で出した隙の弱点
 	BossStateMachine stateMachine_;
 };

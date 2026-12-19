@@ -8,6 +8,7 @@
 #include "Json/JsonTuningIO.h"
 #include "SoundManager.h"
 #include "RandomGenerator.h"
+#include "Effect/EffectManager.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -119,8 +120,10 @@ namespace {
 		v("tempo", m.tempo);
 		v.Enum("hitStop", m.hitStop, kHitStopTierNames);
 
-		// 読む時は、JSON に無い判定・移動・飛び道具・ガードは無しにする
+		// 読む時は、JSON に無い判定・移動・飛び道具・ガード・相殺・吹っ飛ばしは無しにする
 		if constexpr (Visitor::kIsReader) {
+			m.counter = false;
+			m.blowAway = 0.0f;
 			m.hits.clear();
 			m.motions.clear();
 			m.launch = MeleeLaunch{};
@@ -147,6 +150,12 @@ namespace {
 		}
 		if (v.IncludeIf(m.poseReturnTime > 0.0f)) {
 			v("poseReturnTime", m.poseReturnTime);
+		}
+		if (v.IncludeIf(m.counter)) {
+			v("counter", m.counter);
+		}
+		if (v.IncludeIf(m.blowAway > 0.0f)) {
+			v("blowAway", m.blowAway);
 		}
 		if (v.IncludeIf(m.launch.type != MeleeLaunchType::kNone)) {
 			v.Section("launch", [&m](const auto& launch) {
@@ -189,6 +198,7 @@ namespace {
 	constexpr float kImGuiGuardPushbackTimeMax = 1.0f;
 	constexpr float kImGuiBuffScaleMax = 3.0f;
 	constexpr float kImGuiBuffTimeMax = 60.0f;
+	constexpr float kImGuiBlowAwayMax = 5.0f;
 
 
 	/// <summary>技 1 つ分の編集欄</summary>
@@ -200,6 +210,11 @@ namespace {
 		ImGuiInput::InputString<kTextBufferSize>("Clip", m.clip);
 		ImGui::DragFloat("Clip Speed", &m.clipSpeed, 0.01f, 0.0f, kImGuiSpeedMax, "%.2f");
 		ImGui::DragFloat("Tempo", &m.tempo, 0.01f, kMinTempo, kImGuiSpeedMax, "%.2f x");
+		ImGui::Checkbox("Counter", &m.counter);
+		ImGui::SameLine();
+		ImGui::TextDisabled("相殺できる技（Y 系・溜め。30 番 §3.1.6）");
+		ImGui::DragFloat("Blow Away", &m.blowAway, 0.01f, 0.0f, kImGuiBlowAwayMax, "%.2f x");
+		ImGui::TextDisabled("とどめで雑魚を飛ばす強さ（0 で飛ばさない。31 番 §3）");
 		{
 			int tier = static_cast<int>(m.hitStop);
 			if (ImGui::Combo("Hit Stop", &tier, kHitStopTierNames, kHitStopTierCount)) {
@@ -324,6 +339,8 @@ void MeleeComboPart::Initialize(IMeleeComboHost* host) {
 }
 
 void MeleeComboPart::Update(const InputActionMap* actions, float dt, bool acceptInput) {
+	// 前のフレームの当たり判定で積んだ相殺の当たりは、読む機会が過ぎたので空にする
+	counterHits_.clear();
 	// ----- タイマー -----
 	if (lockTimer_ > 0.0f) {
 		lockTimer_ = (std::max)(0.0f, lockTimer_ - dt);
@@ -497,6 +514,7 @@ void MeleeComboPart::ResetCombo() {
 
 void MeleeComboPart::Reset() {
 	ResetCombo();
+	counterHits_.clear();
 	comboTimer_ = 0.0f;
 	lockTimer_ = 0.0f;
 	startupTimer_ = 0.0f;
@@ -639,6 +657,19 @@ void MeleeComboPart::UpdateMoveTimeline(float dt) {
 	}
 	if (lockTimer_ <= 0.0f) {
 		moveActive_ = false;
+	}
+}
+
+void MeleeComboPart::NotifyHit(IImGuiEditable* target, const Vector3& pos) {
+	if (!IsCounterActive()) {
+		return;
+	}
+	counterHits_.push_back(MeleeCounterHit{ target, pos });
+	++counterHitTotal_;
+	if (!counterHitEffect_.empty()) {
+		if (auto* em = EffectManager::GetInstance()) {
+			em->Play(counterHitEffect_, pos);
+		}
 	}
 }
 
@@ -851,6 +882,7 @@ void MeleeComboPart::VisitTuning(Self& self, const Visitor& v) {
 	v("clipFade", self.clipFade_);
 	v("autoChargeTime", self.autoChargeTime_);
 	v("tempo", self.globalTempo_);
+	v("counterHitEffect", self.counterHitEffect_);
 
 	v.Section("base", [&self](const auto& base) {
 		base.Elements("B", self.baseB_.size(), [&self](size_t i, const auto& n) { VisitMove(self.baseB_[i], n); });
@@ -942,6 +974,9 @@ void MeleeComboPart::OnImGui() {
 	}
 	ImGui::Text("Lock %.2f  Combo %.2f  Pending %s", lockTimer_, comboTimer_, pending_ ? pendingPrefab_.c_str() : "-");
 	ImGui::Text("Buff Lv %d  (%.1f s)  Lockout %.1f s", buffLevel_, buffTimer_, buffLockoutTimer_);
+	ImGui::Text("Counter Active %s  Counter Hits %d", IsCounterActive() ? "YES" : "no", counterHitTotal_);
+	ImGuiInput::InputString<kTextBufferSize>("Counter Hit Effect", counterHitEffect_);
+	ImGui::TextDisabled("相殺できる技が当たった所に出す合図（空なら出さない）");
 
 	// ----- 入力 -----
 	ImGui::DragFloat("Input Buffer", &inputBuffer_, 0.005f, 0.0f, kImGuiTimeMax, "%.3f s");
