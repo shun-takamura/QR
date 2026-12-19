@@ -991,7 +991,7 @@ bool GameScene::IsDynamicObject(IImGuiEditable* editable) const {
 // プレイヤー弾 / 近接
 //====================
 
-void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
+PrimitiveInstance* GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 	float speed, float lifetime, float colliderGrowthPerMeter,
 	IImGuiEditable* homingTarget, float homingStrength,
 	float maxTravelDistance,
@@ -1005,7 +1005,7 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 		LogBuffer::GetInstance()->Add(
 			std::string("SpawnPlayerBullet: prefab not spawned as primitive: ") + prefabName,
 			LogBuffer::Level::kWarning);
-		return;
+		return nullptr;
 	}
 
 	// velocity = direction * speed（direction は呼び出し側が正規化済みの前提）
@@ -1107,9 +1107,10 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 					return;
 				}
 				if (hp.enabled) {
-					hp.TakeDamage(b->hitDamage);
+					hp.TakeDamage(AdjustPlayerBulletDamage(spawned, other, b->hitDamage));
 				}
 				PlayHitEffects(spawned, other, hitPos);
+				OnPlayerBulletHit(spawned, other);
 				b->hitCooldowns[root] = b->penetrateDamageRate;
 				// 寄っていた相手を貫いたら、もう寄らない（通り過ぎた後に戻ってきて周り続けないように）
 				if (b->homingTarget && Gameplay::DamageRootOf(b->homingTarget) == root) {
@@ -1122,9 +1123,10 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 				}
 				b->hasHit = true;
 				if (hp.enabled) {
-					hp.TakeDamage(b->hitDamage);
+					hp.TakeDamage(AdjustPlayerBulletDamage(spawned, other, b->hitDamage));
 				}
 				PlayHitEffects(spawned, other, hitPos);
+				OnPlayerBulletHit(spawned, other);
 				b->remainingLifetime = -1.0f;
 			}
 			// HPゼロの敵は SweepDeadEntities が後で破棄する
@@ -1143,6 +1145,7 @@ void GameScene::SpawnPlayerBullet(const Vector3& pos, const Vector3& direction,
 
 	// 弾追従エフェクトの向きは弾の進行方向に合わせる
 	RegisterBullet(std::move(br), &bulletEuler);
+	return spawned;
 }
 
 void GameScene::SpawnPlayerMelee(IImGuiEditable* owner,
@@ -1431,7 +1434,7 @@ void GameScene::SweepDeadEntities() {
 	// 安全にクリアしてくれるので、こちらを経由して破棄する。
 	for (IImGuiEditable* e : dead) {
 		const EntityTag deadTag = Gameplay::Of(e).GetTag();
-		if (deadTag == EntityTag::kEnemy || deadTag == EntityTag::kBoss) {
+		if ((deadTag == EntityTag::kEnemy || deadTag == EntityTag::kBoss) && ShouldPlayDeathSound(e)) {
 			SoundManager::GetInstance()->Play2DSound("se_explode");
 		}
 		// 死亡エフェクト（"death" スロット）を破棄直前の位置で再生

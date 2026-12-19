@@ -315,8 +315,19 @@ void BossStagePart::Update(float worldDt) {
 		host_->UpdateEnemyControllers(worldDt, host_->GetPlayer(), 0.0f);
 	}
 
-	// 手足：本体の動きに付け直し、部位のダメージを本体へ回す。腕が壊れたらひるませて素材を落とす
+	// 手足：本体の動きに付け直し、部位のダメージを本体へ回す。腕が壊れたらひるませて素材を落とす。
+	// 今の行動が硬直の間に出した隙の弱点も渡す（30 番 §2.1。倒れたボスには出さない）
+	rig_.SetExposed(brain_ ? brain_->GetExposed() : BossExposedDef{});
+	// 背中は後ろから・胴の正面は前からだけ弱点に数えるため、自機の位置も渡す
+	IImGuiEditable* player = host_->GetPlayer();
+	rig_.SetPlayerPosition(player ? player->GetEditableTranslate() : nullptr);
 	rig_.Update(worldDt);
+	// 隙の弱点に当てたら必殺技ゲージを溜める（30 番 §3.1.4。スタンは S6）
+	for (const BossPartHit& hit : rig_.GetPartHits()) {
+		if (hit.weak) {
+			host_->AddSpecialGauge(rig_.GetWeakPointGaugeGain(hit.kind));
+		}
+	}
 	BossRig::Side brokenSide;
 	Vector3 brokenPos;
 	while (rig_.PopBrokenArm(brokenSide, brokenPos)) {

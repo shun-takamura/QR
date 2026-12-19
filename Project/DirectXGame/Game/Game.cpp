@@ -248,6 +248,18 @@ void Game::RegisterGameEditorWindows() {
 			}
 		});
 
+	// 道中の緩急（33 番）。StagePlay Tuning の中から開くと Tuning 側が裏にある間は描かれずチカチカするので独立させる
+	imgui.AddCallbackWindow("Pacing",
+		[]() {
+			auto* sm = SceneManager::GetInstance();
+			auto* scene = sm ? sm->GetCurrentScene() : nullptr;
+			if (auto* stage = dynamic_cast<StagePlayScene*>(scene)) {
+				stage->OnImGuiPacing();
+			} else {
+				ImGui::TextDisabled("Active only in StagePlay scene.");
+			}
+		});
+
 	imgui.AddCallbackWindow("Collision",
 		[]() {
 			auto* cm = CollisionManager::GetInstance();

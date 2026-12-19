@@ -1,6 +1,6 @@
 # 33. 道中の密度と緩急（緊張度の曲線と Director）
 
-2026-12-15 作成。[29 番](29_ImprovementRoadmap.md)の優先順位 4。**設計の案。実装はまだ。**
+2026-12-15 作成。[29 番](29_ImprovementRoadmap.md)の優先順位 4。**2026-12-18 S1〜S4・S6 をコードまで（ビルド・実機は未確認。§8.1）。S5・S7（Director）はまだ。**
 
 先生の指摘：道中がスカスカ。雑魚としっかり戦うのか、なぎ倒して進むのか。→ 方向は**なぎ倒して進む（無双寄り）**。ただし常に敵が多いと解放の時間がないので、**緊張と解放の波**をつける。
 
@@ -133,6 +133,32 @@
 | S6 | スプライン無しで動く敵のコマンド（画面の外から入って寄る） | ― |
 | S7 | Director が出す敵の表と、出す場所 | S5・S6 |
 | S8 | 31 番の打ち返し・吹っ飛ばしの知らせを緊張度に入れる | 31 番 S2 |
+
+### 8.1 進み具合（2026-12-18、段階 1 の子チャット）
+
+| 段 | 状態 | 中身 |
+|---|---|---|
+| S1 | コードまで・ビルド未確認 | Debug の ImGui ウィンドウ「Pacing」。横軸 0〜`Seek Max`（StagePlay の `seekMaxSec_`）秒。Wave の密度の曲線（エントリごとに出現〜退避の間「数 × 重さ」を足して `smoothSec` でならす。退避の無いエントリは `defaultLifeSec`。運び屋の子は数えず運び屋の重さで見込む）・区間の境界（`StagePlay.json` の `sections` を読むだけ）・今の秒の縦線・クリックで Seek・マウスの秒のツールチップ。描き方は `CurveEditorWidget` と同じく ImDrawList に直接描く。重さの表・ならす幅はウィンドウで変えると `Tuning/Pacing.json` に保存 |
+| S2 | コードまで・ビルド未確認 | `Resources/Json/Pacing/stage1_pacing.json`（§5 の形＋`hasHook`・`baseLevel`・`releaseLevel`）。目標の曲線は印を秒の順に線でつなぐ（始め＝baseLevel、つかみ・山＝高さ、解放の区間＝releaseLevel で平ら）。山の高さに `DifficultyProfile::GetPeakHeightScale()` を掛ける。ウィンドウの「山と解放の印」で足す・消す・秒と高さを変え、「印を保存」で書く |
+| S3 | コードまで・ビルド未確認 | `TensionMeter`。被弾（HP が前のフレームより減った量 ÷ 最大 HP。`OnPlayerTakeDamage` は直さず、接触ダメージなど全部の経路を拾う）・瀕死（HP 割合 ≤ `lowHpRatio` の間 毎秒）・撃破（近い 1 倍〜遠い `killFarRate` 倍）・ジャスト回避・画面内の敵と敵弾（1 体／1 発につき毎秒）。最後に「出来事」で上がってから `decayDelaySec` 過ぎて、交戦中（画面内の敵 ≥ `engageEnemyCount` か敵弾 ≥ `engageBulletCount`）でなければ `decayPerSec` で下がる。0〜1 で止める。重みの組 `killHeavy`・`damageHeavy` を `Tuning/Pacing.json` の `tension.weightSets` に持ち、ウィンドウのコンボで切り替える（`activeWeightSet` に保存）。谷の障害物は敵に数えない。測るのはレールの間で死亡演出中でない時だけ |
+| S4 | コードまで・ビルド未確認 | `TensionRecorder`。0.1 秒（`recordIntervalSec`）ごとに記録し、プレイの区切り（レールの終わり・死亡演出の始まり・シーンを抜ける・重みの組を変えた・ボタン）で `Logs/Pacing/stage1_日時_組.json` に書く（`weightSet`・`purity`・`dateTime`・`startSec`・`seeked`・`samples`）。**置き場はユーザー決定で `Logs/Pacing/`（Git に載せない）**。Seek したら飛んだ先より後を消して `seeked` を立てる。ウィンドウで読んだ記録を色分けして重ね、一覧のチェックで表示を切り替える。今のプレイは白の太線 |
+| S6 | コードまで・ビルド未確認 | `Enemy/Commands/OffscreenApproachCommand.h`（新しいファイル。今あるコマンドは直していない）。位置をカメラのローカルで持ち、`startOffset`（画面の外）→ `nearOffset`（近接が届く距離）へ寄り、`holdSec` の間揺れながら予兆（`AttackNotice`）→ 撃つ、の後 `RetreatCommand`。出す口は `RailStagePart::SpawnFreeEnemy`（Director の S7 もこれを使う）。値は `Tuning/Pacing.json` の `freeEnemy`。ウィンドウの「スプライン無しの敵」の「左から出す／右から出す」で試せる（レールの間だけ）。`EnemyCommandFactory`・`EnemyBehavior.json` には足していない（Wave からは使わない） |
+
+**新しいファイル**：`Game/Pacing/`（`PacingPart`・`PacingTrack`・`TensionMeter`・`TensionRecorder`・`PacingWindow`。`PacingWindow.cpp` の中身は `_DEBUG` だけ）、`Game/Enemy/Commands/OffscreenApproachCommand.h`、`Resources/Json/Tuning/Pacing.json`、`Resources/Json/Pacing/stage1_pacing.json`。`CG2_0_1.vcxproj`・`.filters` に行とフィルタ `DirectXGame\Game\Pacing` を足した。
+
+**触った関数（みんなが触るファイル）**
+- `StagePlayScene.h`：`#include "Pacing/PacingPart.h"`、メンバ `pacing_`、`SweepDeadEntities()`（消す前に `NotifyPacingKills()`）、新しい private 関数 `NotifyPacingKills`・`GatherPacingInput`・`UpdatePacing` の宣言、public の `OnImGuiPacing`（「Pacing」ウィンドウの中身）。
+- `StagePlayScene.cpp`：`Initialize`（`pacing_.Initialize()`）、`Finalize`（`pacing_.FinishRun()`）、`TriggerJustDodge`（`pacing_.OnJustDodge()`）、`Update`（Wave の更新の直後に `UpdatePacing()`）、`Seek`（`pacing_.OnSeek`）、`OnImGuiPacing`（「Pacing」ウィンドウの中身）、新しい関数 4 つ（`TriggerJustDodge` の直後に置いた）。`#include "Frustum.h"`。
+- `Game.cpp`：`RegisterGameEditorWindows` に `AddCallbackWindow("Pacing", …)`。最初は StagePlay Tuning の中から `Begin` していたが、Tuning が裏のタブや折りたたみの間は描かれずチカチカしたので独立させた（2026-12-18）。
+- `RailStagePart`（33 番の持ち物）：`GetWave`・`IsObstacleWaveEntry`・`SpawnFreeEnemy` を足した。`UpdateWaveAndEnemies` の撃破の記録で、Wave に無い敵（エントリ番号 -1＝`SpawnFreeEnemy` で出した敵）も加点・撃破数に数える。
+- `WaveDef.*`・`stage1.json`・`EnemyCommandFactory` は直していない。
+
+**確かめること（実機）**
+- 「Pacing」ウィンドウは StagePlay の調整の画面（`OnImGuiTuning`）から開く。調整の画面を閉じていると出ない。
+- 密度の曲線で今のステージのスカスカの所が分かるか。`fullScale`（グラフの上）を見やすい値に直す。
+- 緊張度が遊んだ感覚と合うか。2 つの組で 1 回ずつ通して、記録を重ねて比べる。交戦中の判定（`engage*`）が厳しすぎ／緩すぎないか。
+- 「左から出す」で敵が画面の外から入り、近接が届く所まで寄って撃ち、退避するか。レールの速い所（降下・谷）でも追いつくか。
+- → [Backlog.md §5](Backlog.md) へ移した（2026-12-19）：`OffscreenApproachCommand` と `HoverStationCommand` の式の共通化
 
 ## 9. 触るファイル
 

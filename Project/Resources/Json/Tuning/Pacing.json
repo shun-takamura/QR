@@ -1,0 +1,87 @@
+{
+  "_comment": "道中の緩急（33_PacingDirector.md）。recordIntervalSec＝緊張度を記録する間隔 [秒]。density＝Wave の密度の曲線（DensitySettings：smoothSec ならす幅 [秒]・defaultLifeSec 退避なしのエントリの長さ [秒]・defaultWeight 表に無い敵の重さ・fullScale この密度でグラフの上・weights 敵の種類ごとの重さ）。freeEnemy＝スプライン無しの敵（prefab と OffscreenApproachParams。位置はカメラのローカル 右/上/前 [m]）。tension＝緊張度（activeWeightSet 使う組・weightSets の killHeavy 撃破重め / damageHeavy 被弾重め は TensionWeights・settings は TensionSettings）",
+  "recordIntervalSec": 0.10000000149011612,
+  "density": {
+    "smoothSec": 4,
+    "defaultLifeSec": 10,
+    "defaultWeight": 1,
+    "fullScale": 8,
+    "weights": [
+      {
+        "enemyType": "Drone",
+        "weight": 1
+      },
+      {
+        "enemyType": "Carrier",
+        "weight": 3
+      },
+      {
+        "enemyType": "Rusher",
+        "weight": 1.5
+      },
+      {
+        "enemyType": "Turret",
+        "weight": 1
+      },
+      {
+        "enemyType": "CreateBall",
+        "weight": 1.5
+      },
+      {
+        "enemyType": "Obstacle",
+        "weight": 0
+      }
+    ]
+  },
+  "freeEnemy": {
+    "prefab": "drone",
+    "startOffset": [
+      -28,
+      6,
+      40
+    ],
+    "nearOffset": [
+      -4,
+      0,
+      14
+    ],
+    "approachSpeed": 30,
+    "slowDistance": 6,
+    "holdSec": 4,
+    "swayAmplitude": 0.60000002384185791,
+    "swayHz": 0.5,
+    "shootIntervalSec": 2.5
+  },
+  "tension": {
+    "activeWeightSet": "killHeavy",
+    "weightSets": {
+      "killHeavy": {
+        "damage": 1,
+        "lowHpPerSec": 0.10000000149011612,
+        "kill": 0.059999998658895493,
+        "justDodge": 0.029999999329447746,
+        "enemyOnScreenPerSec": 0.0099999997764825821,
+        "bulletOnScreenPerSec": 0.004999999888241291
+      },
+      "damageHeavy": {
+        "damage": 3,
+        "lowHpPerSec": 0.30000001192092896,
+        "kill": 0.014999999664723873,
+        "justDodge": 0.05000000074505806,
+        "enemyOnScreenPerSec": 0.019999999552965164,
+        "bulletOnScreenPerSec": 0.0099999997764825821
+      }
+    },
+    "settings": {
+      "decayPerSec": 0.079999998211860657,
+      "decayDelaySec": 2,
+      "engageEnemyCount": 2,
+      "engageBulletCount": 3,
+      "onScreenCap": 10,
+      "lowHpRatio": 0.30000001192092896,
+      "killNearDistance": 20,
+      "killFarDistance": 80,
+      "killFarRate": 0.30000001192092896
+    }
+  }
+}

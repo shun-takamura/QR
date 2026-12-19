@@ -66,7 +66,9 @@ public:
 				timer_ = 0.0f;
 			}
 		} else if (phase_ == Phase::kRecover) {
-			ctx.billboardToPlayer = true;
+			// 硬直の間は突進の向きのまま振り向かない（背中に回り込めるように）。背中に弱点を出す（30 番 §2.1）
+			ctx.billboardToPlayer = false;
+			ctx.exposed = params_.exposed;
 			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::kDone;
 			}

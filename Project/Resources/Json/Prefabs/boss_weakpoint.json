@@ -1,0 +1,38 @@
+{
+  "kind": "Primitive",
+  "model": { "dir": "", "file": "", "animated": false },
+  "tag": "Boss",
+  "defaults": {
+    "scale": [2.0, 2.0, 2.0],
+    "rotate": [0, 0, 0]
+  },
+  "primitive": {
+    "primitiveType": 2,
+    "texturePath": "Resources/Textures/white1x1.dds",
+    "color": [1.0, 0.55, 0.15, 0.6],
+    "blendMode": 2,
+    "depthWrite": false,
+    "alphaReference": 0,
+    "cullBackface": false,
+    "samplerMode": 0,
+    "uvAutoScroll": false,
+    "uvScrollSpeed": [0, 0],
+    "uvOffset": [0, 0],
+    "uvScale": [1, 1],
+    "uvFlipU": false,
+    "uvFlipV": false,
+    "billboardMode": "None",
+    "timeGroup": "World"
+  },
+  "collider": {
+    "shape": "Sphere",
+    "offset": [0, 0, 0],
+    "radius": 1.0
+  },
+  "hp": {
+    "maxHP": 99999
+  },
+  "effects": {
+    "hurt": "Hit_Small"
+  }
+}

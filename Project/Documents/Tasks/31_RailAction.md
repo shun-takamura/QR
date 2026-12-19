@@ -206,15 +206,18 @@ BallId Launch(const BallLaunchDesc& desc);
 
 - 道中の近接が成り立つには、雑魚が近くまで来る必要がある。
 - Rusher（突進）・ScreenHover（画面内で止まる）・爆弾を抱えた雑魚は近くに来る。遠くの Drone は来ない。
+- **2026-12-18 確かめた事実**：今の `stage1.json` では近接が届く雑魚がほぼいない。自機はカメラの 12m 前（`StagePlay.json` の `player.localOffset` z=12。h の既定値 6 ではない）、近接の当たりは自機から 2〜3m（Y4 のカプセル半径 1・高さ 3）。HoverEnemy の `camera_offset` は z≈30 なので自機の約 18m 先で止まる。Rusher は突進ですれ違う一瞬だけ。Drone・CreateBall・Carrier は遠い。**近くに来させるには HoverEnemy の `camera_offset` の z を 14〜16 にする**（自機の 2〜4m 先）。**敵は必ず自機より奥（z > 12）に置く。カメラと自機の間に出すと見づらい（2026-12-18 ユーザー指摘）**。32 番・33 番の配置で使う。
 - **近くに来る敵をどの時間に何体出すか**は、32 番（起・承の配置）と 33 番（Director）で決める。この設計書は「近くに来る敵の動き」までを持つ。
 
 ## 6. 決めること（ユーザー）
 
-- [ ] 吹っ飛ばしの向きの決め方（攻撃の向き＋寄せ／レティクル）
-- [x] 吹っ飛ばす技 → **強い技だけ（2026-12-15 決定）**：Y の 4 段目・Y+B の溜め・RT+Y+B の大技などで、とどめを刺した時だけ飛ぶ
-- [ ] 連鎖の上限
+- [ ] 吹っ飛ばしの向きの決め方（攻撃の向き＋寄せ／レティクル）：**仮決め（2026-12-18）＝攻撃の向き（技の向き＋移動入力）＋一定の角度以内の敵へ少し寄せる**。実機で見て直す（`LaunchedEnemy.json`）
+- [x] 吹っ飛ばす技 → **Y の全段と溜め・大技（2026-12-18 変更）**：Y の 1〜4 段目・Y+B の溜め・RT+Y+B の大技でとどめを刺した時に飛ぶ。B では飛ばない。（2026-12-15 は「Y の 4 段目など強い技だけ」だったが、Y4 までに雑魚が倒れて飛ばせないので Y 全段にした）
+- [ ] 連鎖の上限：**仮決め（2026-12-18）＝3 段**。実機で見て直す（`LaunchedEnemy.json` の `maxChain`）
+- [x] 連鎖の形 → **当たったら爆発・HP に関係なく連鎖・段ごとに強くなる（2026-12-19 決定、数字は仮）**：飛ぶ体は最初に当たった敵の所で止まって爆発し、範囲ダメージを出す。当たった敵がドローン・ホバーなら HP に関係なく倒れて次の体になる。段が進むほど体のダメージ・爆発のダメージ・爆発の半径が大きくなる。飛ぶのはドローンとホバーだけ（Rusher・CreateBall は外した）。Carrier は飛ばないが、出したドローンを連鎖で巻き込むと爆発で大きく削れる（「連鎖を使うと Carrier を楽に倒せる」）。爆発の範囲で倒れただけの敵は飛ばない。
+- [ ] チャージ射撃のビームで薙ぎ払えるようにする（長く・判定を細く狙わせるか）→ [Backlog.md §4](Backlog.md) へ（2026-12-19、ユーザーが後で調整）
 - [ ] 新しい雑魚の 2 種でよいか
-- [ ] 道中の敵ごとのロック（レティクルがロックした敵へ瞬時に合う。近接が当たるかを判断しやすい）：**保留（2026-12-18）**。今の道中のロックは、レティクルの線が敵の球に重なった時だけロックする作り（`StagePlayScene::UpdateAimTarget`）
+- [ ] 道中の敵ごとのロック → [Backlog.md §4](Backlog.md) へ移した（2026-12-19）
 
 ## 7. 実装ステップ
 
@@ -230,6 +233,94 @@ BallId Launch(const BallLaunchDesc& desc);
 | S7 | **30 番からの依頼**：近接の技に「相殺できる」印を付け、当たった時に分かるようにする（Y 系と溜め攻撃。`MeleeCombo.json` の技ごとに持つ形が案。30 番 §3.1.6）。30 番 S7 の前に要る | ― |
 | S8 | 精密射撃で見える雑魚の弱点（§4.1：Rusher のコア・Carrier の弱点） | 30 番 S10 |
 | S9 | **30 番からの依頼**：`Scene/EnemyBeam/EnemyBeamPart`（Turret のビーム）に「撃っている間も自機を追う」設定（向きを変える速さの上限。JSON で調整）を足し、ボスからも撃てる口を作る。今の Turret の動き（撃っている間は向き固定）は設定の既定値で残す（30 番 §2.8） | ― |
+
+### S9 の状態（2026-12-18：コードまで・ビルド未確認）
+
+`EnemyBeamPart` に「撃っている間も自機を追う」設定と、ボスから撃つ口を足した。Turret の動きは変わらない（`fireTurnRate` の既定 0 ＝撃っている間は向き固定）。
+
+- `Tuning/EnemyBeam.json` に `fireTurnRate`（rad/秒）を追加。0 超にすると、撃っている間も自機へ向きを変える（毎秒この角度が上限。横へ動き続けると追いつかれない遅れを作る）。ImGui にも欄を追加。
+- ボスから撃つ口（呼び出しは 30 番 S16 側）：
+
+```cpp
+EnemyBeamPart::Options opt;
+opt.fireTurnRate = 1.2f;   // 負なら JSON の値。0 で固定
+opt.aimTurnRate  = -1.0f;  // 負なら JSON の値（予兆で追う速さ）
+opt.damage       = -1;     // 負なら JSON の値
+opt.turnOwner    = false;  // ボスは自分の向きをビームに合わせない
+opt.originProvider = [this](Vector3& out) { out = /* 口・手などのワールド位置 */; return true; };  // 空なら撃った敵の位置
+EnemyBeamPart::BeamId id = scene->GetEnemyBeamPart()->Start(bossEntity, opt);
+// 途中かどうか：GetEnemyBeamPart()->IsActive(id)
+```
+
+- `Start(owner)`（引数 1 つ）は従来どおり Turret 用。撃った敵（owner）が消えるとビームも消える。当たりは今までどおり `FindPlayerHit`（ジャスト回避・ガード・バリア）で処理される。
+- `GameScene::GetEnemyBeamPart()` を追加（`StagePlayScene` が `enemyBeam_` を返す）。
+- ビーム部品はレールのカメラに依存しない（自機の当たり判定の中心だけを狙う）ので、カメラが前進しないボス戦でもそのまま使える。
+- 撃つ所は `muzzle`（元の位置から向きへ出す距離）。ボスは大きいので `originProvider` で口の位置を渡し、必要なら `muzzle` を調整。
+
+### S7 の状態（2026-12-18：コードまで・ビルド未確認）
+
+近接の技に「相殺できる」印を付け、30 番の相殺が読む口を作った。相殺そのもの（受付・ハイパーアーマー・ボスが弾かれる）は 30 番 S7。
+
+- `MeleeMove` に `counter`（bool）を追加。`MeleeCombo.json` の技ごとに `"counter": true` で付ける（無い技は false）。ImGui の技の欄にもチェックを追加。
+  - 付けた技：Y の 1〜4 段目（`base.Y`）、溜め攻撃の `afterB4`・`afterY4`・`burst`（RT+Y+B の大技）の全段階。単独の溜め（`solo`）は強化だけで攻撃を出さないので付けない。B は付けない。
+- **読む口（30 番が使う）**
+
+| API | 中身 |
+|---|---|
+| `MeleeComboPart::IsCounterActive()` | 相殺できる技の判定がいま出ているか（判定が出てからスキが明けるまで。出る前の予兆の間は false） |
+| `MeleeComboPart::GetCounterHits()` | 相殺できる技が当たった一覧（`MeleeCounterHit { target＝ダメージの持ち主, pos＝当たった所 }`）。近接の当たり（当たり判定の中）で積まれ、次の `meleeCombo_.Update` の最初に空になる。`OnPlayerMeleeHit` の後〜次の近接の Update の前に読む |
+
+  - 30 番は「ボスの近接攻撃の受付中に、`GetCounterHits()` に `target＝ボス` が入った」か、ボスへの当たりの所で `IsCounterActive()` を見て相殺にする。
+- **当たった時に分かるように**：`MeleeCombo.json` の `counterHitEffect`（空なら出さない）を、相殺できる技が当たった所に出す。ImGui「Melee Combo」に `Counter Active`（いま相殺できるか）と `Counter Hits`（当たった回数）を出した。合図のエフェクトは 30 番の相殺の見た目と合わせて決める（今は空）。
+- 触った関数：`MeleeComboPart.h`（`MeleeMove::counter`・`MeleeCounterHit`・`IsCounterActive`・`GetCounterHits`・`NotifyHit`・`counterHitEffect_` など）、`MeleeComboPart.cpp` の `VisitMove`（`counter`・`blowAway` の読み書き）・`Update`（最初に一覧を空に）・`Reset`・`NotifyHit`（新規）・`VisitTuning`（`counterHitEffect`）・`OnImGui`・`DrawMove`。`StagePlayScene::OnPlayerMeleeHit`（`meleeCombo_.NotifyHit` を呼ぶ）。
+
+### S1・S2 の状態（2026-12-18 実機 OK・連鎖まで確認。2026-12-19 連鎖を爆発式に作り直し＝ビルド・実機 OK）
+
+強い技（`MeleeMove::blowAway` > 0）でとどめを刺した小さい雑魚を飛ばし、飛ぶ体がほかの敵に当たってダメージ・連鎖する。
+
+- **飛ばす技**：`MeleeMove` に `blowAway`（飛ばす強さ。0 で飛ばさない、1 で基準の速さ）を追加。付けた技：Y の 1〜4 段目（0.6 / 0.7 / 0.8 / 1.0。2026-12-18 に Y1〜Y3 を追加）、`afterB4`・`afterY4`・`burst` の段階 1〜3（1.0 / 1.2 / 1.5）。大技の回転斬り（2 回目以降の判定）も同じ技なので飛ばす。
+  - 飛ぶ斬撃・ビーム（`MeleeLaunch`・刃の飛ぶビーム）のとどめは飛ばない（近接の判定のとどめだけ）。
+- **身代わりで飛ばす**：倒した敵そのものは今まで通り次の `SweepDeadEntities` で消える（スコア・撃破数・ドロップ・kill t はそのまま）。死亡エフェクト（"death" スロット）だけ空にして、同じプレハブから当たりの無い身代わり（タグ None・当たり無し・HP 無効）を出して飛ばす。飛び終わった所で元の死亡エフェクトと `finishSound`（`se_explode`）を出す。
+  - `GameScene`・`RailStagePart` は触らずに済んだ。代わりに、倒した瞬間の爆発音は今まで通り鳴る。Rusher の頭骨・CreateBall の抱えた球などの部品は身代わりに付かない（手触りの段で直す）。
+  - 身代わりを出すのは次のフレームの `Update`（当たり判定の中で実体を足さないため）。
+- **飛ぶ向き（仮決め）**：技の向き（`meleeBasisForward_`）＋移動入力（STG は技の右・上 × 入力 × `inputBias`。ボス戦は技の向きがもうスティックの向きなので足さない）。その向きから `assistDeg` 以内・`assistRange` 以内で角度がいちばん近い敵を 1 体決め、`assistTurnRate` で少しずつ曲がる。
+- **2026-12-19 作り直し（爆発式の連鎖、ビルド・実機 OK）**：下の「当たり」「連鎖」「飛ぶ敵」は 12-18 の形。12-19 からはこう：
+  - **当たり**：毎フレーム体の通った線分でいちばん手前の敵 1 体に当て、**その所で止まって爆発する**（貫かない）。何にも当たらなければ `life`・`maxDistance` で終わった所で爆発する。
+  - **爆発**：中心から半径 `explosionRadius`（4m）× `explosionRadiusGrowth`（1.25）^段 の中の敵に、体のダメージ × `explosionDamageRate`（1.0）。当たった敵（Carrier など倒れない敵）にも体のダメージと爆発の両方が入る。爆発で倒れた敵は飛ばない。見た目は元の敵の死亡エフェクト＋`explosionEffect`（空。大きさは段で変えていない＝エフェクトの大きさを変える仕組みが EffectManager に無い）。
+  - **連鎖**：当たった敵が `smallPrefabs`（`drone`・`HoverEnemy`）なら、**HP に関係なく倒して**（ダメージを残りの HP 以上にする）同じ向きへ次の体として飛ばす（`maxChain` 3 段まで。上限を超えた段ではダメージだけ）。体のダメージは段ごとに × `chainDamageRate`（0.8→**1.3**）。`damageRate` 1.0→**2.5**（攻撃力 14 なら 35 → 46 → 59 → 77。Carrier の HP は 500）。
+  - **爆発音の二重**：倒した瞬間の音を止めた。`GameScene::SweepDeadEntities` が `ShouldPlayDeathSound`（新しい仮想関数、既定 true）を聞き、`StagePlayScene` は飛ばした元の敵（`LaunchedEnemyPart::IsLaunchSource`）なら false。体の爆発の `finishSound` だけ鳴る。
+  - 触った関数：`LaunchedEnemyPart::HitAlongSegment`（作り直し）・`Explode`（新規）・`Finish`（爆発を呼ぶ・`explosionEffect`）・`Update`（当たって止まったら続きを飛ばす）・`IsLaunchSource`（新規）・`VisitTuning`・`OnImGui`、`GameScene::ShouldPlayDeathSound`（新規）・`SweepDeadEntities`、`StagePlayScene::ShouldPlayDeathSound`（override）。`LaunchedEnemy.json` に `explosionDamageRate`・`explosionRadius`・`explosionRadiusGrowth`・`explosionEffect`。
+  - 実機で見ること：手前の敵に当たって止まり爆発するか／奥のドローン・ホバーへ 3 段まで続くか／段ごとに強くなる手応え／Carrier の近くで連鎖させると大きく削れるか／爆発音が 1 回か。テスト Wave に Carrier はまだいない。
+- **当たり（S2）**：毎フレーム、体の通った線分（太さ＝元の敵の当たりの半径 × `hitRadiusScale`）に重なった敵（`CollectRigEnemiesOnSegment`）に、とどめの技の威力（攻撃力 × 技の `damageScale`）× `damageRate` のダメージ。同じ相手には 1 回だけで、体は貫いて進む。もう倒れている敵には当てない。
+- **連鎖（S2、仮決め 3 段）**：飛ぶ体で倒した小さい雑魚も、当てた体の向きへ飛ぶ。強さ × `chainPowerRate`、ダメージ × `chainDamageRate`。`maxChain` 段まで。
+- **飛ぶ敵**：`smallPrefabs` のプレハブ名（drone・rusher・createball・HoverEnemy）で Enemy タグのもの。carrier・turret は飛ばない。
+- 飛ぶ時間 `life`・距離 `maxDistance` で終わる。`followCamera` でカメラ（レールの前進）と一緒に動く。
+- **知らせ（33 番の緊張度へ）**：`LaunchedEnemyPart::GetResults()`。最後の `Update` で飛び終わった体ごとの `Result { chainDepth, enemiesHit, enemiesKilled, pos }`。次の `Update` の最初に空になる。何か所から読んでもよい（`GetReflectHits` と同じ形）。33 番は `enemiesKilled` を足す。部品は `StagePlayScene::launchedEnemy_`。
+- **調整値**：`Resources/Json/Tuning/LaunchedEnemy.json`（`smallPrefabs`・`speed`・`life`・`maxDistance`・`spinSpeed`・`inputBias`・`assistDeg`・`assistRange`・`assistTurnRate`・`hitRadiusScale`・`damageRate`・`maxChain`・`chainPowerRate`・`chainDamageRate`・`followCamera`・`hitEffect`・`launchSound`・`finishSound`）。ImGui「Launched Enemy (31)」で調整・Save。
+- 新しいファイル：`Game/Scene/LaunchedEnemy/LaunchedEnemyPart.h/.cpp`、`Tuning/LaunchedEnemy.json`。`CG2_0_1.vcxproj` に `ClCompile`/`ClInclude` を 1 行ずつ、`.filters` にフィルタ `DirectXGame\Game\Scene\LaunchedEnemy` と 2 ファイルの行を足した。
+- 触った関数
+  - `LaunchedEnemyPart`（新規）：`Initialize`・`SetAttackDirection`・`RequestLaunch`・`Update`・`Clear`・`IsLaunchedEntity`・`GetResults`・`LoadTuning`・`SaveTuning`・`VisitTuning`・`OnImGui`・`IsSmallEnemy`・`PushRequest`・`Spawn`・`FindAssistTarget`・`HitAlongSegment`・`Finish`・`IsAliveTarget`
+  - `MeleeComboPart`：`MeleeMove::blowAway`、`GetCurrentBlowAway`・`GetCurrentDamageScale`（新規）
+  - `StagePlayScene.h`：`#include "LaunchedEnemy/LaunchedEnemyPart.h"`、`launchedEnemy_`
+  - `StagePlayScene.cpp`：`Initialize` の部品を作る所（`enemyBall_` の後）、`UpdateEnemyRigs`（`SetAttackDirection`→`Update`）、`ClearEnemyRigs`、死亡演出の始まり（敵のビーム・球を止める所）、保存から外す判定（`IsLaunchedEntity`）、ImGui（「Launched Enemy (31)」）、`OnPlayerMeleeHit`（`RequestLaunch`。`specialActive_` の早期 return より前に移した）
+  - `Resources/Json/Tuning/MeleeCombo.json`：`counter`・`blowAway` を足した（ほかの値は変えていない）
+- 実機で見ること：Y4・溜め・大技のとどめで雑魚が飛ぶか／B では飛ばないか／飛ぶ向きと寄せが自然か／連鎖で 3 段まで倒れるか／倒した瞬間に二重に爆発しないか。
+- **2026-12-18 実機で飛ばなかった（Launched Total が 0）**：振りと同時に撃つ飛ぶビームの刃（24 番 §14）が先に敵を倒していた（近接の判定のとどめでないと飛ばない）。**飛ぶビームの刃を振り切った（判定が消えた）後に撃つ**ように変えた：`StagePlayScene::SpawnComboMelee` で予約（待ち＝判定の持続 `meleeActiveDuration` × 技の速さ＋`delayAfterSwing`）→ `UpdatePendingBladeWaves`（`UpdatePlayerBeams` の中、`UpdateMeleeLaunches` の後）で撃つ。`StopAllPlayerBeams` で予約も捨てる。`StagePlay.json` の `melee.bladeWave`：`speed` 60→80、`delayAfterSwing` 0.0 を新設（ImGui「Blade Wave」の Delay After Swing）。コードまで・ビルド未確認。Y4 からの溜めの斬撃（`launch`、24 番 §15）は技が出た時に撃つまま（溜めのとどめで飛ばなければ同じ待ちを入れる）
+- **2026-12-18 飛ぶ斬撃の強い範囲（コードまで・ビルド未確認）**：剣のカプセルが外れて斬撃がとどめを刺すと飛ばなかった（盾の突進 18・剣 42/28・斬撃 21 に対し HoverEnemy は純度 I で 18、V で 30）。**斬撃は撃った所から `strongDistance`（10m）までを強い範囲**にした：威力 × `strongDamageScale`（1.5）・見た目 × `strongSizeScale`（1.5。当たりは変えない）・`strongEffect` を付けていく（空なら出さない。専用のエフェクトは未作成）・**Blow Away のある技（Y の全段）から出た斬撃は、強い範囲のとどめで吹っ飛ばす**。その後は威力が下がっていき、届く距離（`distance` 40m）で × `falloffMinScale`（0.4）。遠くの敵は倒すだけで飛ばない。時間でなく距離にしたのは、80 m/s で 40m だと飛んでいる時間が 0.5 秒しかないため。
+  - `GameScene`：`SpawnPlayerBullet` が弾のプリミティブを返す。自機の弾の当たりに `AdjustPlayerBulletDamage`（ダメージの直前）・`OnPlayerBulletHit`（直後）の仮想関数を足した（既定は何もしない）
+  - `StagePlayScene`：`BladeWaveRuntime`・`bladeWaves_`、`FireBladeWave(attackPower, blowAway)`、`UpdateBladeWaves`・`BladeWaveTraveled`・`EndBladeWaveStrong`（新規）、`AdjustPlayerBulletDamage`・`OnPlayerBulletHit`（override）、`StopAllPlayerBeams`。`StagePlay.json` の `melee.bladeWave` に `strongDistance`・`strongDamageScale`・`falloffMinScale`・`strongSizeScale`・`strongEffect`。ImGui「Blade Wave」の Strong (31)
+
+### S6 の状態（2026-12-18：作成済み・実機未確認）
+
+- `Resources/Json/Waves/test_rail_action.json`（新規）：HoverEnemy を自機の近くの奥（`camera_offset` z 15〜34。自機は z=12）に止めて、近接・吹っ飛ばし・連鎖を試す Wave。
+  - 3 秒：正面に 1 体（Y4・溜めのとどめで飛ぶか）
+  - 15・54・66 秒：正面から奥へ一列に 4 体（連鎖。手前を飛ばすと奥へ当たる）
+  - 28 秒：手前にかたまって 4 体（近接で複数に当たる・連鎖）
+  - 41 秒：正面の 1 体と、斜め奥に 2 体（寄せ `assistDeg` が効くか）
+  - 70・72 秒：Rusher（本番と同じ `EnemyPath_Low_Rusher`）
+  - 爆弾の雑魚（S3・S4）ができたら足す。
+- **読み込む Wave の切り替え（Debug のみ）**：Wave Editor に「Wave File」のコンボ（`Resources/Json/Waves/` の JSON を選ぶと読み直す）を足した。起動時は今まで通り `stage1.json`。Save Wave は選んでいるファイルへ保存する。
+- 触った関数：`RailStagePart::DrawWaveFileSelector`（新規。`RailStagePart.h` に宣言）、`RailStagePart::DrawWaveEditorUI`（Save Wave の行の後で呼ぶ）。
 
 本番の `stage1.json` への配置は 32 番の担当（29 番 §7.2）。
 

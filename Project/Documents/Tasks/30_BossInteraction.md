@@ -287,9 +287,7 @@
 
 #### 3.1.8 保留・後回し
 
-- 道中の敵ごとのロック（レティクルが敵へ瞬時に合う）：保留（31 番 §6）。
-- ギミック起動（石柱を落とすなど）：後回し（§3.0）。
-- 設定（扇の移動の ON/OFF・部位の切り替えキー・アシストの輪の OFF）：今後作る設定画面で（29 番 §4.8）。
+→ [Backlog.md §4](Backlog.md) へ移した（2026-12-19）（道中の敵ごとのロック・ギミック起動・設定）。
 
 ### 3.2 決めることの残り
 
@@ -306,9 +304,9 @@
 
 | 段 | 中身 | 前提 |
 |---|---|---|
-| S1 | `actions.*` に `exposed`（弱点の場所と倍率）を足して読む。`Boss*Params` に欄を足す。弱点を出すのは Slam（腕）・Charge（背中）・GravityOrb の後（胴の正面）だけ（§2.1） | ― |
-| S2 | 硬直の間だけ弱点の当たりを出し、**いつでも光って見せる**（出た瞬間に光と音）。当たったら倍率と専用の反応。背中と胴の正面はボスの体の向きで置く（§2.2）。**弱点に当てたら必殺技ゲージが溜まる**（§3.1.4） | S1 |
-| S3 | 部位の定義：胴（中心）・右腕・左腕・足元の当たりと、部位ごとのダメージの倍率・スタンの倍率（§3.1.5） | ― |
+| S1 | **[コードまで・ビルド未確認 2026-12-18。§4.1]** `actions.*` に `exposed`（弱点の場所と倍率）を足して読む。`Boss*Params` に欄を足す。弱点を出すのは Slam（腕）・Charge（背中）・GravityOrb の後（胴の正面）だけ（§2.1） | ― |
+| S2 | **[コードまで・ビルド未確認 2026-12-18。§4.1]** 硬直の間だけ弱点の当たりを出し、**いつでも光って見せる**（出た瞬間に光と音）。当たったら倍率と専用の反応。背中と胴の正面はボスの体の向きで置く（§2.2）。**弱点に当てたら必殺技ゲージが溜まる**（§3.1.4） | S1 |
+| S3 | **[コードまで・ビルド未確認 2026-12-18。§4.1]** 部位の定義：胴（中心）・右腕・左腕・足元の当たりと、部位ごとのダメージの倍率・スタンの倍率（§3.1.5） | ― |
 | S4 | 部位ロック：カメラとレティクルを分ける、右スティックの弾き（切り替え）と倒し続け（調整）、見えている部位だけ、隠れた・壊れたら胴へ（§3.1.2） | S3 |
 | S5 | 狙いの遅れ（案 F）：扇でカメラが回る割合、移動の速さに比例するレティクルの遅れ、調整した分のずらし（§3.1.3） | S4 |
 | S6 | スタンゲージ：溜まり方の表、時間で減る、ワンパターン相殺（§3.1.5） | S3 |
@@ -320,10 +318,62 @@
 | S12 | 誘爆とリターンの段階 | S11 |
 | S13 | 純度で爆発までの時間・硬直の長さを変える（34 番の倍率を読む） | 34 番 S1 |
 | S14 | ImGui：隙の表・スタンの溜まり方を見て調整（Debug）。射撃と近接の削る速さを測る（近接が約 2〜3 倍か確かめる） | S1 |
-| S15 | GravityOrb の無敵の見せ方（殻が張る・効かない火花・割れる）と、後の長い硬直＋胴の正面の弱点（§2.7） | S2 |
+| S15 | GravityOrb の無敵の見せ方（殻が張る・効かない火花・割れる）と、後の長い硬直＋胴の正面の弱点（§2.7）。**後の硬直（3 秒）と胴の正面の弱点は S1・S2 で入れた（§4.1）。残りは見せ方** | S2 |
 | S16 | Ranged をレーザーの薙ぎにする（ボスから `EnemyBeamPart` で撃つ。§2.8） | 31 番 S9 |
 
 - 段階の分け方の案（統括チャットが決める）：段階 1＝S1〜S8（隙・弱点・部位・部位ロック・狙いの遅れ・スタン・相殺・ダウン）、段階 2＝S9〜S16。
+
+### 4.1 S1〜S3 の実装メモ（2026-12-18、子チャット）
+
+**状態：S1・S2・S3 ともコードまで。ビルド・実機は未確認**（ユーザーが Visual Studio で確認する）。
+
+**S1（exposed を読む）**
+- `IBossState.h`：`BossExposedPart`（None / Back / Arm / Core）・`kBossExposedPartNames`・`BossExposedDef`（part・damageScale）・`VisitBossExposed`。`BossSlamParams` / `BossChargeParams` に `exposed`、新しく `BossGravityOrbParams`（recoverTime 3.0・exposed Core ×2.0）、`BossTuning::gravityOrb`。`BossStateContext::exposed`（硬直の段の攻撃が毎フレーム書く。tint と同じく毎フレーム kNone から）
+- `BossAttack.json`：Slam `Arm ×2.0`、Charge `Back ×2.5`、`actions.GravityOrb`（recoverTime 3.0・Core ×2.0）
+- `BossStateMachine::LoadTuning`：`actions.GravityOrb` を読む。`BossIdleState::Update` / `UpdateDebug`：`BossAttackGravityOrb` に params を渡す
+- `BossAttackSlam::Tick`：硬直の間ずっと腕を地面に付けたまま（前は硬直の半分で戻していた）にして、腕の弱点を出す
+- `BossAttackCharge::Tick`：硬直の間は振り向かない（`billboardToPlayer = false`。背中に回り込めるように）にして、背中の弱点を出す
+- `BossAttackGravityOrb`：コンストラクタで params を受け取る。`Tick` は技が終わったら無敵を戻して後の硬直（recoverTime）へ入り、胴の正面の弱点を出す。`OnPartBroken` は硬直の間だけ普通にひるむ。**殻・効かない火花などの見せ方は S15 のまま**
+- `BossBrainCommand::Update` / `GetExposed()`：最後の Update で出した弱点を控える
+
+**S2（弱点の球・反応・必殺技ゲージ）**
+- 新しいファイル：`Game/Enemy/Boss/BossWeakPoints.h/.cpp`（BossRig が持つ）、`Resources/Json/Prefabs/boss_weakpoint.json`（Primitive の球・加算・タグ Boss・球の当たり・体力 99999）。`CG2_0_1.vcxproj` と `.filters` に BossWeakPoints の .h / .cpp を 1 行ずつ足した
+- `BossWeakPoints::Update`（`ResolveHits` → `SyncSpheres` → `ApplySpherePose`）：硬直の間だけ球を出す（背中・胴の正面は `BossRig::ToWorldPoint`＝胴の向きの基底、腕は残っている拳ごと）。出た瞬間にエフェクトと音、出ている間は光が脈打つ
+- **当たりの読み替え**：自機の弾・近接は「1 発が同じ持ち主に 1 回」で、本体と球に同時に触れると先に登録された本体だけに入る。そこで球の `onCollision` で「自機の攻撃が触れた」を覚え、同じフレームに本体・腕が受けた当たり（`BossRig::GetPartHits`）を弱点への当たりに読み替えて、倍率との差分を本体へ足す。球が先に受けた時は受けた分 × 倍率を本体へ。反応は `PlayHitReaction`（火花・音・球を一瞬大きく明るく）
+- 調整値は `BossRig.json` の `weakPoints`（置き場所・半径・光・エフェクトと音の名前・ゲージの量）。ImGui は BossRig の「Weak Points」。**エフェクトと音は仮**（出現 `notice`＋`se_just_dodge`、当たり `MeleeHit_Heavy`＋`se_just_dodge`）。専用の素材ができたら名前を変えるだけ
+- 必殺技ゲージ：`IBossStageHost::AddSpecialGauge` を足した。`BossStagePart::Update` が `rig_.SetExposed(brain_->GetExposed())` → `rig_.Update` → 弱点の当たり（`hit.weak`）ごとに `AddSpecialGauge(GetWeakPointGaugeGain(kind))`（近接 3・射撃 1。仮）
+- **StagePlayScene（配線）**：`StagePlayScene.h` に `AddSpecialGauge` の宣言、`StagePlayScene.cpp` に `StagePlayScene::AddSpecialGauge`（`specialGauge_` を上限で止めて足すだけ）
+- **制限**：`PlayerBeamPart` のビームは当たりの球を使わない線分の判定なので、弱点は効かない（読み替えもされない）。体の陰の弱点が透けるのは S10
+
+**S3（部位の定義）**
+- `BossRig.h`：`BossPart`（Core / RightArm / LeftArm / Feet）・`kBossPartNames`・`BossHitKind`（Other / Shot / Melee）・`BossHitTouch`・`BossPartHit`（部位・種類・素のダメージ・本体へ入れたダメージ・弱点か・触れた攻撃・位置）・`BossPartScale`・`BossHitKindFromTouch`・`ScaleBossDamage`
+- 部位ごとの倍率は `BossRig.json` の `parts`（足元はダメージ ×1・スタン ×3、ほかは ×1 / ×1）。ImGui は BossRig の「Parts」
+- `BossRig::ForwardDamage`：本体へ回す分に部位のダメージの倍率を掛ける。`ApplyCoreDirectDamage`：胴が直接受けた分に胴の倍率との差分を入れる。`PredictShatterlineBreak` も同じ倍率で予測する
+- `BossRig::Update`：部位ごとの当たりを `partHits_` に積む（`RecordPartHit`）。どの攻撃が触れたかは `AttachTouchListener`（胴・上腕・前腕・脚の `onCollision`）と `GetTouchBit` で覚える。最後に弱点を呼ぶ
+- **S4・S6 が使う口**：`GetPartHits()`（そのフレームの当たり）・`GetPartScale` / `GetPartStunScale`・`IsPartAvailable`（壊れた腕は false。見えているかは見ない）・`GetPartAimPoint`（胴の中心・前腕の中ほど・両脚の間）・`ToWorldPoint`（public にした）
+- スタンゲージ本体は S6。`BossPartHit::kind` で近接・射撃を分けられる
+
+**触った関数（まとめ）**：`BossStateMachine::LoadTuning`、`BossIdleState::Update` / `UpdateDebug`、`BossAttackSlam::Tick`、`BossAttackCharge::Tick`、`BossAttackGravityOrb`（コンストラクタ・`OnEnter`・`Tick`・`OnPartBroken`）、`BossBrainCommand::Update`、`BossRig`（コンストラクタ・デストラクタ・`Initialize`・`LoadTuning`・`SaveTuning`・`Spawn`・`Clear`・`BreakAll`・`Update`・`ForwardDamage`・`PredictShatterlineBreak`・`OnImGui`、新しく `SetExposed`・`GetWeakPointGaugeGain`・`GetPartScale`・`IsPartAvailable`・`GetPartAimPoint`・`GetTouchBit`・`AttachTouchListener`・`RecordPartHit`・`ApplyCoreDirectDamage`）、`BossStagePart::Update`、`StagePlayScene::AddSpecialGauge`（新しい）
+
+**実機で見てほしいこと**
+- Slam の後に両拳、Charge の後に背中、GravityOrb の後に胴の正面に、オレンジの球が光って出るか。硬直が終わると消えるか
+- 球に撃つ・斬ると、火花と音が出て、ダメージが増え（ImGui の HP）、必殺技ゲージが溜まるか。球の外を撃っても倍率がかからないか
+- Charge の硬直で振り向かず、回り込んで背中を撃てるか
+- 球の大きさ・位置（`weakPoints` の offset / radius）が体に合っているか
+
+**1 回目の実機の後の調整（2026-12-18、コードまで・ビルド未確認）**
+
+ユーザーの評価：球が高すぎて近接が届かず、貫通の射撃で後隙をどこからでも取れて射撃の方が得。背中には回れるが隙が短く、突進の後は追いつけない。大きさと出ている時間は良い。
+
+| 直したこと | 値・場所 |
+|---|---|
+| 背中・胴の正面の球を近接が届く高さへ下げた（胴の中心は地面から 3.4m） | `BossRig.json` `weakPoints.back` / `core` の offset の y を 0.2 → −1.9（地面から約 1.5m） |
+| 弱点の倍率を近接と射撃で分けた。射撃の攻撃力そのものは下げない（§3.0） | `exposed.shotDamageScale` を新設。近接 `damageScale` は今のまま、射撃は 3 つとも 1.3 |
+| 背中は後ろから・胴の正面は前からの当たりだけ弱点に数える（貫通で正面から背中を抜けない）。腕はどこからでも。突けない側からの当たりは倍率なし・ゲージなし・反応なし | `BossWeakPoints::IsPlayerOnExposedSide`。境目は `weakPoints.sideThreshold`（胴の前向きとの cos、0＝真横まで） |
+| 後隙を延ばした | Charge：recoverTime 0.8 → 2.0、overshoot 6 → 3。Slam：recoverTime 1.2 → 1.8 |
+
+触った関数：`BossExposedDef`（`shotDamageScale`・`ScaleFor`）、`BossWeakPoints`（`Update`・`ResolveHits`・`LoadTuning`・`SaveTuning`・`OnImGui`、新しく `SetPlayerPosition`・`IsPlayerOnExposedSide`）、`BossRig::SetPlayerPosition`（新しい）、`BossStagePart::Update`（自機の位置を渡す）。
+
 
 ## 5. 触るファイル
 

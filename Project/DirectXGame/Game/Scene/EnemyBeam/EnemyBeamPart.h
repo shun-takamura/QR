@@ -1,6 +1,7 @@
 #pragma once
 #include "Vector3.h"
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -34,13 +35,32 @@ public:
 		bool justDodgeable = true;
 	};
 
+	/// <summary>撃ち方の上書き（ボスなど Turret 以外から撃つ時に使う。既定値は Turret と同じ動き）</summary>
+	struct Options {
+		/// <summary>撃っている間に自機を追う速さ [rad/秒]。負なら EnemyBeam.json の fireTurnRate を使う（0 なら向き固定）</summary>
+		float fireTurnRate = -1.0f;
+		/// <summary>予兆・追う間の速さ [rad/秒]。負なら EnemyBeam.json の aimTurnRate を使う</summary>
+		float aimTurnRate = -1.0f;
+		/// <summary>1 回のダメージ。負なら EnemyBeam.json の damage を使う</summary>
+		int damage = -1;
+		/// <summary>撃つ所の元になる位置を返す関数（ボスの口・手など）。空なら撃った敵の位置。false を返したらその間は前の位置のまま</summary>
+		std::function<bool(ArcanaEngine::Vector3& outOrigin)> originProvider;
+		/// <summary>true なら撃っている間、撃った敵の向きをビームに合わせる（Turret のコア）。ボスは false にする</summary>
+		bool turnOwner = true;
+	};
+
 	/// <summary>シーンへの窓口を受け取り、調整値を読む</summary>
 	/// <param name="host">シーンへの窓口</param>
 	void Initialize(IEnemyRigHost* host);
-	/// <summary>撃ち始める（予兆から）</summary>
+	/// <summary>撃ち始める（予兆から）。Turret の撃ち方（撃っている間は向き固定）</summary>
 	/// <param name="owner">撃つ敵</param>
 	/// <returns>ビームの番号</returns>
 	BeamId Start(ArcanaEngine::IImGuiEditable* owner);
+	/// <summary>撃ち方を指定して撃ち始める（ボスから撃つ口。レールのカメラには依存しない。30 番 §2.8）</summary>
+	/// <param name="owner">撃つ敵（消えたらビームも消える）</param>
+	/// <param name="options">撃ち方の上書き</param>
+	/// <returns>ビームの番号</returns>
+	BeamId Start(ArcanaEngine::IImGuiEditable* owner, const Options& options);
 	/// <summary>予兆か撃っている途中か</summary>
 	/// <param name="id">ビームの番号</param>
 	/// <returns>途中なら true</returns>
@@ -92,11 +112,20 @@ private:
 		uint64_t beamHandle = 0;
 		bool consumed = false;
 		bool done = false;
+		float fireTurnRate = 0.0f;   // 撃っている間に追う速さ [rad/秒]
+		float aimTurnRate = 0.0f;    // 予兆で追う速さ [rad/秒]
+		int damage = 0;
+		bool turnOwner = true;
+		std::function<bool(ArcanaEngine::Vector3&)> originProvider;
 	};
 
 	/// <summary>撃つ所を敵の位置と今の向きから求める</summary>
 	/// <param name="b">ビーム</param>
 	void UpdateMuzzle(Beam& b) const;
+	/// <summary>ビームの元になる位置（originProvider があればその位置、無ければ撃った敵の位置）</summary>
+	/// <param name="b">ビーム</param>
+	/// <returns>ワールド位置</returns>
+	ArcanaEngine::Vector3 GetOrigin(const Beam& b) const;
 	/// <summary>エフェクトを今の位置・向き・長さに合わせる</summary>
 	/// <param name="handle">エフェクト</param>
 	/// <param name="b">ビーム</param>
@@ -119,6 +148,7 @@ private:
 	float radius_ = 0.9f;       // 判定の太さ（半径）[m]
 	float muzzle_ = 0.6f;       // コアの中心から撃つ所までの距離 [m]
 	float aimTurnRate_ = 3.5f;  // 予兆で自機を追う速さ [rad/秒]（瞬間で合わせず、遅れて付いてくる）
+	float fireTurnRate_ = 0.0f; // 撃っている間に自機を追う速さ [rad/秒]（0 で向き固定＝Turret の今の動き）
 	int damage_ = 20;           // 1 回のダメージ
 	float lockBlinkRate_ = 18.0f; // 固定中の予兆の点滅の速さ [回/秒]
 };

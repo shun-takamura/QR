@@ -8,6 +8,7 @@
 
 namespace ArcanaEngine {
 class InputActionMap;
+class IImGuiEditable;
 } // namespace ArcanaEngine
 
 /// <summary>近接のボタン（B=近接弱 MeleeWeak / Y=近接強 MeleeStrong）</summary>
@@ -104,6 +105,16 @@ struct MeleeMove {
 	// 技の始まりから、クリップが待機の姿勢へ戻り始める時間 [秒]（0 以下なら使わない。
 	// ジャスト回避の近接派生は、ここで時間停止を終えて通常の画面へ戻す）
 	float poseReturnTime = 0.0f;
+	// 相殺できる技か（Y 系と溜め攻撃。30 番 §3.1.6。ボスの近接攻撃の受付中に当たれば相殺になる）
+	bool counter = false;
+	// とどめを刺した時に倒した雑魚を飛ばす強さ（0 で飛ばさない、1 で基準の速さ。31 番 §3）
+	float blowAway = 0.0f;
+};
+
+/// <summary>相殺できる技が当たった 1 回分（GetCounterHits。30 番の相殺が読む）</summary>
+struct MeleeCounterHit {
+	ArcanaEngine::IImGuiEditable* target = nullptr;  // 当たった相手（ダメージの持ち主）
+	ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };  // 当たった所
 };
 
 /// <summary>溜め攻撃の 1 段階分</summary>
@@ -218,6 +229,28 @@ public:
 	bool IsReturningToPose() const {
 		return moveActive_ && currentMove_.poseReturnTime > 0.0f && moveElapsed_ >= currentMove_.poseReturnTime;
 	}
+	/// <summary>相殺できる技の判定がいま出ているか（技の判定が出てからスキが明けるまで。30 番の相殺の受付が読む）</summary>
+	/// <returns>出ていれば true</returns>
+	bool IsCounterActive() const { return moveActive_ && !pending_ && currentMove_.counter; }
+	/// <summary>いま出している技の、とどめで雑魚を飛ばす強さ</summary>
+	/// <returns>強さ（技が無い・飛ばさない技は 0）</returns>
+	float GetCurrentBlowAway() const { return moveActive_ ? currentMove_.blowAway : 0.0f; }
+	/// <summary>いま出している技の威力の倍率（攻撃力に掛ける。吹っ飛ばした体のダメージに使う）</summary>
+	/// <returns>倍率（技が無ければ 1）</returns>
+	float GetCurrentDamageScale() const { return moveActive_ ? currentMove_.damageScale : 1.0f; }
+	/// <summary>
+	/// 近接の判定が当たったことを受け取る（シーンの OnPlayerMeleeHit が呼ぶ）。
+	/// 相殺できる技なら GetCounterHits に積み、相殺の合図のエフェクトを出す
+	/// </summary>
+	/// <param name="target">当たった相手（ダメージの持ち主）</param>
+	/// <param name="pos">当たった所</param>
+	void NotifyHit(ArcanaEngine::IImGuiEditable* target, const ArcanaEngine::Vector3& pos);
+	/// <summary>
+	/// 相殺できる技が当たった一覧。近接の当たりは Update の後（当たり判定）で積まれ、次の Update の最初に空になる。
+	/// 読む側は OnPlayerMeleeHit の後〜次の meleeCombo の Update の前に読む（何か所から読んでもよい）
+	/// </summary>
+	/// <returns>一覧</returns>
+	const std::vector<MeleeCounterHit>& GetCounterHits() const { return counterHits_; }
 	/// <summary>同時押しとみなす時間（RT+Y+B の見分けで、シーンが射撃を待つ時間にも使う）</summary>
 	/// <returns>時間 [秒]</returns>
 	float GetChordWindow() const { return chordWindow_; }
@@ -394,6 +427,11 @@ private:
 	float buffReleaseLock_ = 0.0f; // かける時のクリップの間、他の行動を禁止する時間 [秒]（調整値）
 	ArcanaEngine::Vector3 buffBladeCoreColor_{}; // 強化中の刃の面の色（調整値。いつもの色は武器の bladeLook）
 	ArcanaEngine::Vector3 buffBladeEdgeColor_{}; // 強化中の刃の縁の色（調整値）
+	// ----- 相殺（30 番 §3.1.6） -----
+	std::string counterHitEffect_;                 // 相殺できる技が当たった所に出す合図のエフェクト（調整値。空なら出さない）
+	std::vector<MeleeCounterHit> counterHits_;     // 相殺できる技が当たった一覧（Update の最初に空にする）
+	int   counterHitTotal_ = 0;                    // 相殺できる技が当たった回数（ImGui の確認用）
+
 	int   buffLevel_       = 0;    // 0＝強化なし
 	float buffTimer_       = 0.0f; // 強化の残り [秒]
 	float buffLockoutTimer_ = 0.0f; // 切れた後の待ちの残り [秒]

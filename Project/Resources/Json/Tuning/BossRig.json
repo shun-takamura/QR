@@ -1,5 +1,5 @@
 {
-  "_comment": "ボスの手足（27_EnemyModels.md §7）。位置は胴の中心から [m]（右腕・右脚の値、左は反転）。Adjust はモデルの向き [度]・位置 [m] の補正で、部品の右・上・前が軸",
+  "_comment": "ボスの手足（27_EnemyModels.md §7）。parts は部位ごとのダメージ・スタンの倍率（30 番 §3.1.5）、weakPoints は隙の弱点（30 番 §2.2）。位置は胴の中心から [m]（右腕・右脚の値、左は反転）。Adjust はモデルの向き [度]・位置 [m] の補正で、部品の右・上・前が軸",
   "shoulderX": 1.1499999761581421,
   "shoulderY": -0.10000000149011612,
   "upperArmLength": 1.3999999761581421,
@@ -50,6 +50,32 @@
     "radius": 0.37000000476837158,
     "lengthScale": 1,
     "shift": 0
+  },
+  "parts": {
+    "Core": { "damageScale": 1, "stunScale": 1 },
+    "RightArm": { "damageScale": 1, "stunScale": 1 },
+    "LeftArm": { "damageScale": 1, "stunScale": 1 },
+    "Feet": { "damageScale": 1, "stunScale": 3 }
+  },
+  "weakPoints": {
+    "_comment": "隙の弱点（30_BossInteraction.md §2.2）。back / core は胴の中心からの位置（胴の右・上・前）[m]、arm は拳からのずれ [m]。radius は球の半径 [m]。gaugeGain は弱点に 1 回当てた時の必殺技ゲージ。sideThreshold は背中は後ろから・胴の正面は前からだけ弱点に数える境目（胴の前向きとの cos。0 で真横まで）",
+    "back": { "offset": [ 0, -1.9, -1.1 ], "radius": 1.1 },
+    "core": { "offset": [ 0, -1.9, 1.1 ], "radius": 1.0 },
+    "arm": { "offset": [ 0, 0, 0 ], "radius": 1.0 },
+    "prefab": "boss_weakpoint",
+    "appearEffect": "notice",
+    "appearSound": "se_just_dodge",
+    "hitEffect": "MeleeHit_Heavy",
+    "hitSound": "se_just_dodge",
+    "glowColor": [ 1, 0.55, 0.15 ],
+    "glowAlphaMin": 0.35,
+    "glowAlphaMax": 0.8,
+    "glowPulseHz": 2.5,
+    "hitFlashSeconds": 0.25,
+    "hitFlashScale": 1.3,
+    "gaugeGainMelee": 3,
+    "gaugeGainShot": 1,
+    "sideThreshold": 0
   },
   "upperArmAdjust": {
     "rotateDeg": [

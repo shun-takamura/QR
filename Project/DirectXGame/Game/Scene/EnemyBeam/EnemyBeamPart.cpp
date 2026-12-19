@@ -42,6 +42,10 @@ void EnemyBeamPart::Initialize(IEnemyRigHost* host) {
 }
 
 EnemyBeamPart::BeamId EnemyBeamPart::Start(IImGuiEditable* owner) {
+	return Start(owner, Options{});
+}
+
+EnemyBeamPart::BeamId EnemyBeamPart::Start(IImGuiEditable* owner, const Options& options) {
 	if (!owner || !owner->GetEditableTranslate()) {
 		return kInvalidBeam;
 	}
@@ -52,8 +56,17 @@ EnemyBeamPart::BeamId EnemyBeamPart::Start(IImGuiEditable* owner) {
 	}
 	b.owner = owner;
 	b.phase = Phase::kAim;
+	// 負の値は EnemyBeam.json の値を使う
+	b.fireTurnRate = options.fireTurnRate >= 0.0f ? options.fireTurnRate : fireTurnRate_;
+	b.aimTurnRate = options.aimTurnRate >= 0.0f ? options.aimTurnRate : aimTurnRate_;
+	b.damage = options.damage >= 0 ? options.damage : damage_;
+	b.turnOwner = options.turnOwner;
+	b.originProvider = options.originProvider;
 	// 最初の向きは自機へ（ビルボードで向いていたのと同じ）
-	const Vector3 pos = *owner->GetEditableTranslate();
+	Vector3 pos = *owner->GetEditableTranslate();
+	if (b.originProvider) {
+		b.originProvider(pos);
+	}
 	const Vector3 target = host_ ? host_->GetRigPlayerAimPoint() : Add(pos, { 0.0f, 0.0f, 1.0f });
 	b.dir = SafeNormalize(Subtract(target, pos), { 0.0f, 0.0f, 1.0f }, kNearZeroLength);
 	UpdateMuzzle(b);
@@ -76,9 +89,23 @@ bool EnemyBeamPart::IsActive(BeamId id) const {
 }
 
 void EnemyBeamPart::UpdateMuzzle(Beam& b) const {
+	Vector3 origin{ 0.0f, 0.0f, 0.0f };
+	if (b.originProvider && b.originProvider(origin)) {
+		b.from = Add(origin, Scale(b.dir, muzzle_));
+		return;
+	}
 	if (const Vector3* p = b.owner ? b.owner->GetEditableTranslate() : nullptr) {
 		b.from = Add(*p, Scale(b.dir, muzzle_));
 	}
+}
+
+Vector3 EnemyBeamPart::GetOrigin(const Beam& b) const {
+	Vector3 origin{ 0.0f, 0.0f, 0.0f };
+	if (b.originProvider && b.originProvider(origin)) {
+		return origin;
+	}
+	const Vector3* p = b.owner ? b.owner->GetEditableTranslate() : nullptr;
+	return p ? *p : b.from;
 }
 
 void EnemyBeamPart::ApplyEffectPose(uint64_t handle, const Beam& b) const {
@@ -117,9 +144,8 @@ void EnemyBeamPart::Update(float dt) {
 		switch (b.phase) {
 		case Phase::kAim: {
 			// 自機を遅れて追う（瞬間で合わせないので、動いていれば少しずれる）
-			const Vector3* p = b.owner->GetEditableTranslate();
-			const Vector3 want = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), *p), b.dir, kNearZeroLength);
-			b.dir = TurnToward(b.dir, want, aimTurnRate_ * dt);
+			const Vector3 want = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), GetOrigin(b)), b.dir, kNearZeroLength);
+			b.dir = TurnToward(b.dir, want, b.aimTurnRate * dt);
 			if (b.timer >= aimTime_) {
 				b.phase = Phase::kLock;
 				b.timer = 0.0f;
@@ -147,6 +173,11 @@ void EnemyBeamPart::Update(float dt) {
 			break;
 		}
 		case Phase::kFire:
+			// 撃っている間も追う設定なら、向きを変える速さの上限つきで自機へ向ける（0 なら固定）
+			if (b.fireTurnRate > 0.0f) {
+				const Vector3 want = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), GetOrigin(b)), b.dir, kNearZeroLength);
+				b.dir = TurnToward(b.dir, want, b.fireTurnRate * dt);
+			}
 			if (b.timer >= fireTime_) {
 				b.done = true;
 			}
@@ -156,7 +187,9 @@ void EnemyBeamPart::Update(float dt) {
 			continue;
 		}
 		// コアをビームの向きへ向け（撃っている間はビルボードを止めている）、撃つ所とエフェクトを付け直す
-		b.owner->SetRotate(DirectionToEuler(b.dir));
+		if (b.turnOwner) {
+			b.owner->SetRotate(DirectionToEuler(b.dir));
+		}
 		UpdateMuzzle(b);
 		if (b.phase == Phase::kAim) {
 			ApplyEffectPose(b.telegraphHandle, b);
@@ -209,7 +242,7 @@ bool EnemyBeamPart::FindPlayerHit(const Vector3& capsuleCenter, const Vector3* c
 			continue;
 		}
 		out.id = b.id;
-		out.damage = damage_;
+		out.damage = b.damage;
 		out.sourcePos = b.from;
 		out.attacker = b.owner;
 		out.guardable = true;
@@ -231,7 +264,7 @@ void EnemyBeamPart::ConsumeHit(BeamId id) {
 template <class Self, class Visitor>
 void EnemyBeamPart::VisitTuning(Self& self, const Visitor& v) {
 	if constexpr (!Visitor::kIsReader) {
-		v.Json()["_comment"] = JsonValue(std::string("Turret の赤黒のビーム（27_EnemyModels.md §4.2）。予兆 aimTime で自機を追い、lockTime 固定して点滅、fireTime 撃つ"));
+		v.Json()["_comment"] = JsonValue(std::string("Turret の赤黒のビーム（27_EnemyModels.md §4.2）。予兆 aimTime で自機を追い、lockTime 固定して点滅、fireTime 撃つ。fireTurnRate [rad/秒] が 0 超なら撃っている間も自機を追う（0 は向き固定）"));
 	}
 	v("telegraphEffect", self.telegraphEffect_);
 	v("beamEffect", self.beamEffect_);
@@ -242,6 +275,7 @@ void EnemyBeamPart::VisitTuning(Self& self, const Visitor& v) {
 	v("radius", self.radius_);
 	v("muzzle", self.muzzle_);
 	v("aimTurnRate", self.aimTurnRate_);
+	v("fireTurnRate", self.fireTurnRate_);
 	v("lockBlinkRate", self.lockBlinkRate_);
 	v("damage", self.damage_);
 }
@@ -274,6 +308,7 @@ void EnemyBeamPart::OnImGui() {
 	ImGui::DragFloat("Muzzle", &muzzle_, 0.01f, 0.0f, 5.0f, "%.2f m");
 	ImGui::DragFloat("Aim Turn Rate", &aimTurnRate_, 0.05f, 0.0f, 30.0f, "%.2f rad/s");
 	ImGui::DragFloat("Lock Blink", &lockBlinkRate_, 0.5f, 0.0f, 60.0f, "%.1f /s");
+	ImGui::DragFloat("Fire Turn Rate", &fireTurnRate_, 0.05f, 0.0f, 30.0f, "%.2f rad/s");
 	ImGui::DragInt("Damage", &damage_, 1.0f, 0, 999);
 	if (ImGui::Button("Save##EnemyBeam")) {
 		SaveTuning();

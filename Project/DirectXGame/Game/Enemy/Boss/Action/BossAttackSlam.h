@@ -77,10 +77,9 @@ public:
 				timer_ = 0.0f;
 			}
 		} else if (phase_ == Phase::kRecover) {
-			// 叩きつけた腕を少しの間そのまま（地面を叩いた手応え）
-			if (timer_ < params_.recoverTime * 0.5f) {
-				SetArms(ctx, kLandRaise, kLandSwing, kLandSmoothTime);
-			}
+			// 叩きつけた腕は硬直の間ずっと地面に刺さったまま。その間は腕に弱点を出す（30 番 §2.1）
+			SetArms(ctx, kLandRaise, kLandSwing, kLandSmoothTime);
+			ctx.exposed = params_.exposed;
 			if (timer_ >= params_.recoverTime) {
 				phase_ = Phase::kDone;
 			}
