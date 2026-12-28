@@ -1,0 +1,203 @@
+{
+  "name": "BossTelegraph_Orb",
+  "totalDuration": 0.4,
+  "loop": false,
+  "primitives": [
+    {
+      "displayName": "dark",
+      "meshType": 0,
+      "startTime": 0.0,
+      "texturePath": "Resources/Textures/Effect/circle.dds",
+      "blendMode": 1,
+      "billboardMode": "Full",
+      "depthWrite": false,
+      "lifetime": 0.32,
+      "startScale": [
+        2.4,
+        2.4,
+        1
+      ],
+      "endScale": [
+        2.8,
+        2.8,
+        1
+      ],
+      "startColor": [
+        0,
+        0.12,
+        0.04,
+        0.0
+      ],
+      "endColor": [
+        0,
+        0.12,
+        0.04,
+        0.35
+      ]
+    },
+    {
+      "displayName": "core",
+      "meshType": 0,
+      "startTime": 0.0,
+      "texturePath": "Resources/Textures/Effect/circle.dds",
+      "blendMode": 2,
+      "billboardMode": "Full",
+      "depthWrite": false,
+      "lifetime": 0.3,
+      "startScale": [
+        1.9,
+        1.9,
+        1
+      ],
+      "endScale": [
+        1.3,
+        1.3,
+        1
+      ],
+      "startColor": [
+        0.15,
+        1.0,
+        0.35,
+        0.8
+      ],
+      "endColor": [
+        0.15,
+        1.0,
+        0.35,
+        0.15
+      ],
+      "useBloom": true,
+      "bloomIntensity": 0.8
+    },
+    {
+      "displayName": "shell",
+      "meshType": 3,
+      "startTime": 0.0,
+      "texturePath": "",
+      "blendMode": 2,
+      "billboardMode": "Full",
+      "depthWrite": false,
+      "ringParams": {
+        "outerRadius": 1.0,
+        "innerRadius": 0.86,
+        "divisions": 48
+      },
+      "lifetime": 0.3,
+      "startScale": [
+        0.85,
+        0.85,
+        1
+      ],
+      "endScale": [
+        0.7,
+        0.7,
+        1
+      ],
+      "startColor": [
+        0.6,
+        1,
+        0.7,
+        0.9
+      ],
+      "endColor": [
+        0.15,
+        1.0,
+        0.35,
+        0.3
+      ]
+    },
+    {
+      "displayName": "gather",
+      "meshType": 3,
+      "startTime": 0.0,
+      "texturePath": "",
+      "blendMode": 2,
+      "billboardMode": "Full",
+      "depthWrite": false,
+      "ringParams": {
+        "outerRadius": 1.0,
+        "innerRadius": 0.93,
+        "divisions": 48
+      },
+      "lifetime": 0.3,
+      "startScale": [
+        2.6,
+        2.6,
+        1
+      ],
+      "endScale": [
+        0.8,
+        0.8,
+        1
+      ],
+      "startColor": [
+        0.15,
+        1.0,
+        0.35,
+        0.0
+      ],
+      "endColor": [
+        0.15,
+        1.0,
+        0.35,
+        0.9
+      ]
+    }
+  ],
+  "particles": [
+    {
+      "displayName": "in",
+      "gpuParticleGroupName": "BossTelegraph_Orb_In",
+      "texturePath": "Resources/Textures/Effect/circle.dds",
+      "startTime": 0.0,
+      "burstCount": 14,
+      "billboardMode": "Full",
+      "blendMode": 2,
+      "colorMode": 1,
+      "startColor": [
+        0.15,
+        1.0,
+        0.35,
+        0.5
+      ],
+      "endColor": [
+        0.7,
+        1,
+        0.8,
+        1
+      ],
+      "scaleMin": [
+        0.12,
+        0.12
+      ],
+      "scaleMax": [
+        0.22,
+        0.22
+      ],
+      "startScale": 1.0,
+      "endScale": 0.4,
+      "emitRadius": 2.6,
+      "particleLifeTime": 0.35,
+      "convergeEnable": true,
+      "convergeCurve": {
+        "enabled": true,
+        "points": [
+          [
+            0,
+            0
+          ],
+          [
+            0.5,
+            0.3
+          ],
+          [
+            1,
+            1
+          ]
+        ]
+      }
+    }
+  ],
+  "lights": [],
+  "sounds": []
+}

@@ -1,5 +1,5 @@
 {
-  "_comment": "CreateBall の球（27_EnemyModels.md §6）。重力なしで turnRate までの速さで自機へ曲がる。近接で打ち返すと reflect の値で敵へ飛ぶ。爆弾は fuse が尽きると explosion の範囲で爆発し、ほかの爆弾を誘爆させる（31_RailAction.md §2）",
+  "_comment": "CreateBall の球（27_EnemyModels.md §6）。重力なしで turnRate までの速さで自機へ曲がる。近接で打ち返すと reflect の値で敵へ飛ぶ。爆弾は fuse が尽きると explosion の範囲で爆発し、ほかの爆弾を誘爆させる（31_RailAction.md §2）。CreateBall は throwBomb で爆弾を投げ、throwLaunch で打ち返しが吹っ飛ばした雑魚と同じ動きになる（31_RailAction.md §7 S3・S5）",
   "ballPrefab": "createball_ball",
   "speed": 7.0,
   "followCamera": true,
@@ -27,5 +27,12 @@
   "explosionPlayerDamage": 25,
   "explodeEffect": "Explosion_00",
   "explodeSound": "se_explode",
-  "chainDelay": 0.1
+  "chainDelay": 0.1,
+  "throwBombPrefab": "enemy_bomb",
+  "throwBomb": true,
+  "throwLaunch": true,
+  "launchPower": 1.5,
+  "launchDamage": 120,
+  "shotDamage": 40,
+  "shotRadius": 3.0
 }

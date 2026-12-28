@@ -2,6 +2,7 @@
 #include <algorithm>
 #include "MathUtility.h"
 #include <cmath>
+#include <iterator>
 #include <memory>
 #include <random>
 #include <string>
@@ -116,6 +117,7 @@ struct BossRadialParams {
 /// <summary>突進（BossAttackCharge）の調整値（BossAttack.json の actions）</summary>
 struct BossChargeParams {
 	float dashDuration = 0.6f;                      // 突進の時間 [秒]
+	float crouchDepth = 0.8f;                       // 溜めの間に沈み込む深さ [m]（走り出しで戻す）
 	float overshoot = 3.0f;                         // プレイヤー位置からさらに進む距離 [m]
 	float recoverTime = 2.0f;                       // 硬直 [秒]
 	ArcanaEngine::Vector3 hitLocalOffset = { 0.0f, -1.6f, 1.5f }; // 判定の位置（胴の中心は脚の分だけ高い＝地面から 3.4m なので、自機の胸の高さまで下げる）
@@ -126,6 +128,7 @@ struct BossChargeParams {
 	template <class Visitor>
 	void Visit(Visitor& v) {
 		v("dashDuration", dashDuration);
+		v("crouchDepth", crouchDepth);
 		v("overshoot", overshoot);
 		v("recoverTime", recoverTime);
 		v("hitLocalOffset", hitLocalOffset);
@@ -253,6 +256,96 @@ struct BossStaggerParams {
 	}
 };
 
+/// <summary>ダウン（BossDown）の調整値（BossAttack.json の actions）。30_BossInteraction.md §3.1.7</summary>
+struct BossDownParams {
+	float duration = 6.0f;        // ダウンの長さ [秒]（起き上がる動きも含む）
+	float sinkDepth = 0.6f;       // 沈み込む深さ [m]
+	float sinkSeconds = 0.3f;     // 沈み切るまで [秒]
+	float riseSeconds = 0.6f;     // 起き上がる動きの長さ [秒]
+	float armRaise = 0.35f;       // 垂らした腕を前へ上げる角度 [rad]
+	float armSwing = -0.3f;       // 垂らした腕の振り [rad]
+	float shakeIntensity = 0.35f; // 画面の揺れの強さ
+	float shakeDuration = 0.5f;   // 画面の揺れの長さ [秒]
+	BossExposedDef exposed{ BossExposedPart::kCore, 2.0f, 1.3f }; // ダウンの間ずっと出す弱点（胴の正面）
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v("duration", duration);
+		v("sinkDepth", sinkDepth);
+		v("sinkSeconds", sinkSeconds);
+		v("riseSeconds", riseSeconds);
+		v("armRaise", armRaise);
+		v("armSwing", armSwing);
+		v("shakeIntensity", shakeIntensity);
+		v("shakeDuration", shakeDuration);
+		VisitBossExposed(v, exposed);
+	}
+};
+
+/// <summary>
+/// 相殺の合図（30_BossInteraction.md §3.1.6）。相殺できる攻撃が、予兆から判定が消えるまでの間、毎フレーム書く。
+/// 受付の始まりを決めるのは BossCounter（攻撃は、いつから危ないかだけを伝える）
+/// </summary>
+struct BossCounterCue {
+	bool active = false;                           // 相殺できる攻撃の最中か（成立した後は false）
+	float secondsToThreat = 0.0f;                  // 予兆が終わるまでの時間 [秒]（終わった後は 0 以下。受付の始まりを決める）
+	float secondsToHit = 0.0f;                     // 攻撃の判定が出るまでの時間 [秒]（出た後は 0 以下。輪が重なる時）
+	ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f }; // アシストの輪を出す所（ワールド）
+};
+
+/// <summary>予兆が伝える返し方（30_BossInteraction.md §2.9 (a)）。色とオーラの形は BossTelegraph が返し方ごとに持つ</summary>
+enum class BossResponse {
+	kCounter = 0, // 相殺できる（白・上へ噴く鋭い炎）
+	kDodge,       // 避ける（赤・外へ広がる煙）
+	kReflect,     // 打ち返せる（緑・外から集まる球）
+	kCount,
+};
+
+/// <summary>JSON の返し方の名前（BossResponse の並び順）</summary>
+inline constexpr const char* kBossResponseNames[] = { "Counter", "Dodge", "Reflect" };
+static_assert(std::size(kBossResponseNames) == static_cast<std::size_t>(BossResponse::kCount), "kBossResponseNames が BossResponse と合っていない");
+
+/// <summary>予兆で光らせる場所</summary>
+enum class BossTelegraphGlow {
+	kArm = 0, // 攻撃に使う腕
+	kFists,   // 両方の拳
+	kFeet,    // 足元
+	kCore,    // 胴
+	kChest,   // 胸の前（光るのは胴、オーラは抱えた腕の間）
+	kCount,
+};
+
+/// <summary>JSON の光らせる場所の名前（BossTelegraphGlow の並び順）</summary>
+inline constexpr const char* kBossTelegraphGlowNames[] = { "Arm", "Fists", "Feet", "Core", "Chest" };
+static_assert(std::size(kBossTelegraphGlowNames) == static_cast<std::size_t>(BossTelegraphGlow::kCount), "kBossTelegraphGlowNames が BossTelegraphGlow と合っていない");
+
+/// <summary>攻撃ごとの予兆の設定（BossAttack.json の attacks[].cue）</summary>
+struct BossTelegraphDef {
+	BossResponse response = BossResponse::kDodge;      // 返し方（色とオーラの形）
+	BossTelegraphGlow glow = BossTelegraphGlow::kCore; // 光らせる場所
+	std::string sound = "se_boss_telegraph";           // 予兆の始めに鳴らす音の名前（空なら鳴らさない）
+
+	/// <summary>キーと変数の一覧（JsonTuning::Load に通す）</summary>
+	/// <param name="v">JsonTuning::Reader か Writer</param>
+	template <class Visitor>
+	void Visit(Visitor& v) {
+		v.Enum("response", response, kBossResponseNames);
+		v.Enum("glow", glow, kBossTelegraphGlowNames);
+		v("sound", sound);
+	}
+};
+
+/// <summary>予兆の合図。攻撃が予兆の間だけ毎フレーム書き、BossTelegraph が光とオーラにする</summary>
+struct BossTelegraphCue {
+	bool active = false;    // 予兆の最中か
+	float elapsed = 0.0f;   // 予兆の経過時間 [秒]
+	float duration = 0.0f;  // 予兆の全体の長さ [秒]
+	bool useRightArm = true; // 使う腕（光らせる場所が kArm の時だけ見る）
+	BossTelegraphDef def{}; // 今の攻撃の予兆の設定
+};
+
 /// <summary>ボスの攻撃 1 種類ぶんのデータ（BossAttack.json の attacks[] の 1 要素）</summary>
 struct BossAttackDef {
 	std::string name;           // 攻撃の名前（BossIdleState の生成表のキー）
@@ -260,6 +353,7 @@ struct BossAttackDef {
 	float farWeight  = 0.0f;    // 近接レンジ外の抽選の重み
 	float telegraph  = 1.0f;    // 予兆の長さ [秒]（発狂中は rageTelegraphScale を掛ける）
 	int   bullets[2] = { 0, 0 }; // 弾数（通常 / 発狂）。弾を撃たない攻撃は使わない
+	BossTelegraphDef cue;       // 予兆の見せ方（返し方・光らせる場所・音）
 	std::string armLostTo;      // 腕が両方壊れた時に、この攻撃の重みを渡す先の攻撃の名前（空なら渡さない）
 };
 
@@ -280,7 +374,7 @@ struct BossTuning {
 	std::vector<float> gravityOrbHpRatios = { 0.7f, 0.35f };
 	// ランダムに選ぶ攻撃の表（上から順。抽選から漏れた時は最後の攻撃）
 	std::vector<BossAttackDef> attacks;
-	// 行動ごとの調整値（actions 欄。キーは攻撃の名前と Approach / JumpOver / Roar / Stagger）
+	// 行動ごとの調整値（actions 欄。キーは攻撃の名前と Approach / JumpOver / Roar / Stagger / Down）
 	BossMeleeParams    melee;
 	BossSlamParams     slam;
 	BossRadialParams   radial;
@@ -292,6 +386,7 @@ struct BossTuning {
 	BossJumpOverParams jumpOver;
 	BossRoarParams     roar;
 	BossStaggerParams  stagger;
+	BossDownParams     down;
 };
 
 /// <summary>
@@ -320,6 +415,8 @@ struct BossBrain {
 
 	// 選び方の調整値（BossAttack.json）
 	BossTuning tuning;
+	// 今の攻撃の予兆の設定（攻撃を選んだ時に書く）
+	BossTelegraphDef telegraphDef;
 	// Debug の行動の指示（enabled が false なら何もしない）
 	BossDebugControl debug;
 };
@@ -335,7 +432,7 @@ struct BossStateContext {
 	GameScene*      scene  = nullptr;
 	bool billboardToPlayer = true; // out: プレイヤー方向を向くか（ビルボード制御）
 
-	// out: ボス本体に重ねる色（rgb）と重み（a、0 で元の色）。予兆の点滅に使う。毎フレーム 0 から始まる
+	// out: ボス本体に重ねる色（rgb）と重み（a、0 で元の色）。咆哮・ひるみ・GravityOrb の点滅に使う。毎フレーム 0 から始まる
 	ArcanaEngine::Vector4 tint{ 0.0f, 0.0f, 0.0f, 0.0f };
 
 	// アリーナ（突進/跳躍の着地点をこの円内へ収める）。radius <= 0 なら制限なし
@@ -347,15 +444,31 @@ struct BossStateContext {
 
 	// out: このフレームに出す隙の弱点。硬直の段の攻撃だけが書く。毎フレーム kNone から始まる（30 番 §2.1）
 	BossExposedDef exposed{};
+
+	// out: このフレームの相殺の合図。相殺できる攻撃（薙ぎ・叩きつけ・突進）だけが書く。毎フレーム active = false から始まる
+	BossCounterCue counter{};
+
+	// out: このフレームの予兆の合図。予兆の段の攻撃だけが書く（WriteBossTelegraph）。毎フレーム active = false から始まる
+	BossTelegraphCue telegraph{};
 };
 
-// 予兆の点滅色：弾幕系（撃つ攻撃）は黄
-inline constexpr ArcanaEngine::Vector3 kBossBarrageTelegraphTint{ 1.0f, 0.9f, 0.2f };
-// 予兆の点滅色：近接系（体で来る攻撃）は白
-inline constexpr ArcanaEngine::Vector3 kBossMeleeTelegraphTint{ 1.0f, 1.0f, 1.0f };
+/// <summary>予兆の合図を書く。見せ方（返し方・光らせる場所）は、今の攻撃の設定（BossBrain::telegraphDef）を使う</summary>
+/// <param name="ctx">書き込み先のコンテキスト</param>
+/// <param name="elapsed">予兆の経過時間 [秒]</param>
+/// <param name="duration">予兆の全体の長さ [秒]</param>
+/// <param name="useRightArm">使う腕（右なら true。腕を 1 本だけ使う攻撃が渡す）</param>
+inline void WriteBossTelegraph(BossStateContext& ctx, float elapsed, float duration, bool useRightArm = true) {
+	ctx.telegraph.active = true;
+	ctx.telegraph.elapsed = elapsed;
+	ctx.telegraph.duration = duration;
+	ctx.telegraph.useRightArm = useRightArm;
+	if (ctx.brain) {
+		ctx.telegraph.def = ctx.brain->telegraphDef;
+	}
+}
 
 /// <summary>
-/// 予兆の点滅色を ctx.tint へ書く。溜めの終わりに近づくほど濃く・速く点滅させ、「もうすぐ来る」を伝える
+/// 必殺技 GravityOrb の溜めの点滅色を ctx.tint へ書く（体全体。ふつうの攻撃の予兆は WriteBossTelegraph）。溜めの終わりに近づくほど濃く・速く点滅させ、「もうすぐ来る」を伝える
 /// </summary>
 /// <param name="ctx">書き込み先のコンテキスト（tint を上書きする）</param>
 /// <param name="color">点滅させる色（rgb）</param>
@@ -441,6 +554,27 @@ public:
 	/// nullptr を返すとひるまずにこの状態のまま続ける
 	/// </returns>
 	virtual std::unique_ptr<IBossState> OnPartBroken(float staggerSeconds, BossStateContext& ctx);
+
+	/// <summary>
+	/// スタンが満タンの間、BossStateMachine が Update より先に呼ぶ。移る先の状態を返す。
+	/// 既定はダウン（BossDown）を返す＝今の行動は打ち切る
+	/// </summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	/// <returns>次の状態。今は受けられない（演出の途中など）なら nullptr（次のフレームにまた呼ばれる）</returns>
+	virtual std::unique_ptr<IBossState> OnStunFull(BossStateContext& ctx);
+
+	/// <summary>
+	/// 相殺が成立した時に、その場で呼ばれる（自機の近接の当たり判定の中。実体の破棄はここではせず、次の Update で行う）。
+	/// 攻撃は自分の判定だけを消し、動きと硬直の長さは変えない。既定は何もしない
+	/// </summary>
+	virtual void OnCountered() {}
+
+	/// <summary>ダウンの残り時間の割合</summary>
+	/// <returns>0〜1。ダウンでない状態は負の値</returns>
+	virtual float GetDownRemainRatio() const { return -1.0f; }
+
+	/// <summary>ダウンを早めに終える要求（致命の一撃の後）。ダウンでない状態は何もしない</summary>
+	virtual void OnDownEndRequested() {}
 };
 
 /// <summary>
@@ -559,8 +693,8 @@ inline ArcanaEngine::Vector3 ResolveBossHitAnchor(const BossStateContext& ctx, c
 }
 
 /// <summary>
-/// 予兆（黄の点滅）→ 斉射を間隔を空けて N 回 → 硬直、と進む弾幕攻撃の土台。
-/// 派生は 1 斉射の撃ち方（FireVolley）と、回数・間隔・硬直の長さを決める。
+/// 予兆（構え）→ 斉射を間隔を空けて N 回 → 硬直、と進む弾幕攻撃の土台。
+/// 派生は 1 斉射の撃ち方（FireVolley）と構え（ApplyPose）、回数・間隔・硬直の長さを決める。
 /// </summary>
 class BossVolleyAttack : public BossActionState {
 public:
@@ -581,12 +715,14 @@ public:
 		timer_ += dt;
 
 		if (phase_ == Phase::kTelegraph) {
-			SetBossTelegraphTint(ctx, kBossBarrageTelegraphTint, timer_, telegraphTime_);
+			WriteBossTelegraph(ctx, timer_, telegraphTime_);
+			ApplyPose(ctx);
 			if (timer_ >= telegraphTime_) {
 				phase_ = Phase::kFiring;
 				timer_ = GetVolleyInterval(); // 1 斉射目を即発射
 			}
 		} else if (phase_ == Phase::kFiring) {
+			ApplyPose(ctx);
 			if (timer_ >= GetVolleyInterval()) {
 				timer_ = 0.0f;
 				FireVolley(ctx);
@@ -610,6 +746,9 @@ protected:
 	/// <param name="telegraphTime">予兆の長さ [秒]</param>
 	explicit BossVolleyAttack(float telegraphTime) : telegraphTime_(telegraphTime) {}
 
+	/// <summary>予兆から撃ち終わるまでの腕の構えを指示する（毎フレーム呼ばれる）</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	virtual void ApplyPose(BossStateContext& ctx) = 0;
 	/// <summary>1 斉射を撃つ</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	virtual void FireVolley(BossStateContext& ctx) = 0;

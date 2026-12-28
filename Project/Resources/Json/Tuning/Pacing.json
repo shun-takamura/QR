@@ -1,6 +1,7 @@
 {
-  "_comment": "道中の緩急（33_PacingDirector.md）。recordIntervalSec＝緊張度を記録する間隔 [秒]。density＝Wave の密度の曲線（DensitySettings：smoothSec ならす幅 [秒]・defaultLifeSec 退避なしのエントリの長さ [秒]・defaultWeight 表に無い敵の重さ・fullScale この密度でグラフの上・weights 敵の種類ごとの重さ）。freeEnemy＝スプライン無しの敵（prefab と OffscreenApproachParams。位置はカメラのローカル 右/上/前 [m]）。tension＝緊張度（activeWeightSet 使う組・weightSets の killHeavy 撃破重め / damageHeavy 被弾重め は TensionWeights・settings は TensionSettings）",
+  "_comment": "道中の緩急（33_PacingDirector.md）。recordIntervalSec＝緊張度を記録する間隔 [秒]。visibleRecordCount＝最初に重ねて表示する記録の件数（新しい方から）。density＝Wave の密度の曲線（DensitySettings：smoothSec ならす幅 [秒]・defaultLifeSec 退避なしのエントリの長さ [秒]・defaultWeight 表に無い敵の重さ・fullScale この密度でグラフの上・weights 敵の種類ごとの重さ）。freeEnemy＝スプライン無しの敵（prefab と OffscreenApproachParams。位置はカメラのローカル 右/上/前 [m]）。tension＝緊張度（activeWeightSet 使う組・weightSets の killHeavy 撃破重め / damageHeavy 被弾重め は TensionWeights・settings は TensionSettings）。director＝Director（33 番 S5・S7。DirectorSettings：enabled ON/OFF・spawnIntervalSec Build Up の出す間隔・sustainIntervalRate Sustain の間隔の倍率・maxAlive 同時に出す上限・reachMargin 目標に届いたとみなす余裕・sustainSec・fadeRatio Fade の終わり＝目標×これ・fadeMaxSec・relaxSec・peakLeadSec 次の山のこの秒前で Build Up・minNearDepth 止まる所の奥行きの下限 [m]・enemies 敵の表 name/prefab/weight/mirrorRandom/jitter/approach）",
   "recordIntervalSec": 0.10000000149011612,
+  "visibleRecordCount": 3,
   "density": {
     "smoothSec": 4,
     "defaultLifeSec": 10,
@@ -48,7 +49,7 @@
     "approachSpeed": 30,
     "slowDistance": 6,
     "holdSec": 4,
-    "swayAmplitude": 0.60000002384185791,
+    "swayAmplitude": 0.6000000238418579,
     "swayHz": 0.5,
     "shootIntervalSec": 2.5
   },
@@ -58,9 +59,9 @@
       "killHeavy": {
         "damage": 1,
         "lowHpPerSec": 0.10000000149011612,
-        "kill": 0.059999998658895493,
+        "kill": 0.05999999865889549,
         "justDodge": 0.029999999329447746,
-        "enemyOnScreenPerSec": 0.0099999997764825821,
+        "enemyOnScreenPerSec": 0.009999999776482582,
         "bulletOnScreenPerSec": 0.004999999888241291
       },
       "damageHeavy": {
@@ -69,11 +70,11 @@
         "kill": 0.014999999664723873,
         "justDodge": 0.05000000074505806,
         "enemyOnScreenPerSec": 0.019999999552965164,
-        "bulletOnScreenPerSec": 0.0099999997764825821
+        "bulletOnScreenPerSec": 0.009999999776482582
       }
     },
     "settings": {
-      "decayPerSec": 0.079999998211860657,
+      "decayPerSec": 0.07999999821186066,
       "decayDelaySec": 2,
       "engageEnemyCount": 2,
       "engageBulletCount": 3,
@@ -83,5 +84,78 @@
       "killFarDistance": 80,
       "killFarRate": 0.30000001192092896
     }
+  },
+  "director": {
+    "enabled": true,
+    "spawnIntervalSec": 1.2,
+    "sustainIntervalRate": 1.5,
+    "maxAlive": 6,
+    "reachMargin": 0.02,
+    "sustainSec": 4,
+    "fadeRatio": 0.5,
+    "fadeMaxSec": 12,
+    "relaxSec": 5,
+    "peakLeadSec": 8,
+    "minNearDepth": 14,
+    "enemies": [
+      {
+        "name": "ドローン（寄って撃つ）",
+        "prefab": "drone",
+        "weight": 1,
+        "mirrorRandom": true,
+        "jitter": [
+          4,
+          2,
+          2
+        ],
+        "approach": {
+          "startOffset": [
+            -28,
+            6,
+            40
+          ],
+          "nearOffset": [
+            -4,
+            0,
+            16
+          ],
+          "approachSpeed": 30,
+          "slowDistance": 6,
+          "holdSec": 4,
+          "swayAmplitude": 0.6,
+          "swayHz": 0.5,
+          "shootIntervalSec": 2.5
+        }
+      },
+      {
+        "name": "ホバー（奥で止まって撃つ）",
+        "prefab": "HoverEnemy",
+        "weight": 0.5,
+        "mirrorRandom": true,
+        "jitter": [
+          5,
+          3,
+          4
+        ],
+        "approach": {
+          "startOffset": [
+            -34,
+            12,
+            60
+          ],
+          "nearOffset": [
+            -9,
+            4,
+            30
+          ],
+          "approachSpeed": 25,
+          "slowDistance": 8,
+          "holdSec": 6,
+          "swayAmplitude": 0.8,
+          "swayHz": 0.35,
+          "shootIntervalSec": 2.0
+        }
+      }
+    ]
   }
 }

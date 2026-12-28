@@ -39,6 +39,15 @@ public:
 	/// <summary>部位が壊れた：次の Update で今の状態に知らせ、ひるむ</summary>
 	/// <param name="seconds">ひるむ時間 [秒]</param>
 	void RequestStagger(float seconds) { staggerRequest_ = seconds; }
+	/// <summary>スタンが満タン：次の Update で今の状態に知らせ、ダウンさせる。受けられない状態の間は、受けるまで待つ</summary>
+	void RequestDown() { downRequest_ = true; }
+	/// <summary>ダウンを早めに終えて起き上がらせる（ダウンでなければ何もしない）</summary>
+	void RequestDownEnd() { current_->OnDownEndRequested(); }
+	/// <summary>ダウンの残り時間の割合</summary>
+	/// <returns>0〜1。ダウンでなければ負の値</returns>
+	float GetDownRemainRatio() const { return current_->GetDownRemainRatio(); }
+	/// <summary>相殺が成立した：今の攻撃の判定を消す（動きと硬直は変えない）</summary>
+	void NotifyCountered() { current_->OnCountered(); }
 
 private:
 	/// <summary>状態を切り替える（今の状態の OnExit → 次の状態へ差し替え → 次の状態の OnEnter）</summary>
@@ -49,4 +58,5 @@ private:
 	std::unique_ptr<IBossState> current_;
 	BossBrain brain_;
 	float staggerRequest_ = -1.0f; // >= 0 で次の Update にひるむ
+	bool  downRequest_ = false;    // true の間、今の状態が受けるまでダウンを頼む
 };

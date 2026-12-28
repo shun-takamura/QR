@@ -1,0 +1,22 @@
+{
+  "_comment": "相殺（30_BossInteraction.md §3.1.6）。leadSeconds＝予兆が終わる何秒前から受け付けるか（終わりは攻撃が当たるまで）、hitStopSeconds＝成立した時に止める秒（実時間）、effect / sound＝成立した時のエフェクト名と音の名前（空なら無し）、flinch＝ボスの小さなのけぞり（見た目だけ。rad・秒）、ring＝アシストの輪（visible=false で消える。approachSeconds＝攻撃の判定が出る何秒前から縮み始めるか（判定が出る瞬間に重なる）、thicknessPx＝線の太さ、px は UI の仮想解像度）",
+  "leadSeconds": 0.15,
+  "hitStopSeconds": 0.16,
+  "effect": "GuardSpark",
+  "sound": "se_player_shield_attack",
+  "flinch": {
+    "lean": 0.22,
+    "armRaise": 0.7,
+    "seconds": 0.45
+  },
+  "ring": {
+    "visible": true,
+    "approachSeconds": 0.6,
+    "sizePx": 150,
+    "thicknessPx": 3,
+    "startScale": 2.4,
+    "targetColor": [1, 1, 1, 0.55],
+    "closingColor": [1, 0.75, 0.25, 0.9],
+    "openColor": [0.35, 1, 0.95, 1]
+  }
+}

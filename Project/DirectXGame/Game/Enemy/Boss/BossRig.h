@@ -8,6 +8,7 @@
 
 namespace ArcanaEngine {
 class IImGuiEditable;
+class ModelInstance;
 } // namespace ArcanaEngine
 
 class BossWeakPoints;
@@ -140,7 +141,13 @@ public:
 	/// <param name="raise">構え [ラジアン]（0 = 真下に垂らす、π/2 = 前へ水平、π = 真上）</param>
 	/// <param name="swing">振り [ラジアン]（+ で体の内側へ薙ぐ）</param>
 	/// <param name="smoothTime">目標の構えへ寄る時間 [秒]</param>
-	void SetArmTarget(Side side, float raise, float swing, float smoothTime = 0.06f);
+	/// <param name="reach">肩から拳までの伸ばし具合（1 = ふだんの長さ。小さいほど肘を曲げて抱え込む）</param>
+	void SetArmTarget(Side side, float raise, float swing, float smoothTime = 0.06f, float reach = 1.0f);
+	/// <summary>このフレームの腕を、拳が狙った点を指すようにまっすぐ向ける</summary>
+	/// <param name="side">左右どちらの腕か</param>
+	/// <param name="target">狙う点（ワールド）</param>
+	/// <param name="smoothTime">目標の構えへ寄る時間 [秒]</param>
+	void AimArmAt(Side side, const ArcanaEngine::Vector3& target, float smoothTime);
 	/// <summary>腕が残っているか</summary>
 	/// <param name="side">左右どちらの腕か</param>
 	/// <returns>腕があって壊れていなければ true</returns>
@@ -152,10 +159,26 @@ public:
 	/// <param name="side">左右どちらの腕か</param>
 	/// <returns>拳の中心（ワールド）。腕が無い・壊れていれば本体の中心</returns>
 	ArcanaEngine::Vector3 GetFistPos(Side side) const;
+	/// <summary>足先のワールド位置を求める</summary>
+	/// <param name="side">左右どちらの脚か</param>
+	/// <returns>足先（ワールド）。脚が無ければ本体の中心</returns>
+	ArcanaEngine::Vector3 GetFootPos(Side side) const;
+	/// <summary>部位を光らせる（モデルの発光に書く。ClearGlow まで光ったまま）。無い部位は何もしない</summary>
+	/// <param name="part">部位</param>
+	/// <param name="emissive">足す光（rgb）</param>
+	void SetPartGlow(BossPart part, const ArcanaEngine::Vector3& emissive);
+	/// <summary>SetPartGlow で光らせた部位を全部元へ戻す</summary>
+	void ClearGlow();
 	/// <summary>胴の座標系（右・上・前）で表した点をワールドへ移す（胴の向きは本体の向きへなめらかに寄せた物）</summary>
 	/// <param name="local">胴の中心からのローカル位置 [m]</param>
 	/// <returns>ワールド位置</returns>
 	ArcanaEngine::Vector3 ToWorldPoint(const ArcanaEngine::Vector3& local) const;
+
+	/// <summary>小さくのけぞる（相殺された時。見た目だけ：胴を後ろへ傾け、腕を跳ね上げてから戻す。30 番 §3.1.6）</summary>
+	/// <param name="lean">後ろへ傾ける角度 [rad]</param>
+	/// <param name="armRaise">腕を跳ね上げる角度 [rad]</param>
+	/// <param name="seconds">戻り切るまでの長さ [秒]</param>
+	void PlayFlinch(float lean, float armRaise, float seconds);
 
 	// ----- 隙の弱点（30 番 §2.1・§2.2）-----
 	/// <summary>このフレームに出す隙の弱点を渡す（今の行動の硬直の間だけ kNone 以外）。Update より前に呼ぶ</summary>
@@ -256,6 +279,7 @@ private:
 		bool  broken = false;
 		float raise = 0.3f, swing = 0.0f;           // 今の構え
 		float targetRaise = 0.3f, targetSwing = 0.0f;
+		float reach = 1.0f, targetReach = 1.0f;     // 肩から拳までの伸ばし具合
 		float smoothTime = 0.15f;
 		bool  targetSet = false;
 		bool  poseInit = false;          // 肘の位置を一度決めたか（最初は遅らせず置く）
@@ -386,6 +410,21 @@ private:
 	std::vector<Debris> debris_;
 	struct Broken { Side side; ArcanaEngine::Vector3 pos; };
 	std::vector<Broken> brokenQueue_;
+	std::vector<ArcanaEngine::ModelInstance*> glowingModels_; // 今光らせているモデル（実体を消す前に ClearGlow で空にする）
+
+	/// <summary>のけぞりを進め、胴の傾きを本体へ足し直す（前のフレームに足した分は先に引く）</summary>
+	/// <param name="dt">経過時間 [秒]</param>
+	void UpdateFlinch(float dt);
+	/// <summary>足してある胴の傾きを本体から引く（誰かが向きを書き直していれば何もしない）</summary>
+	void RemoveFlinchLean();
+	// のけぞり（PlayFlinch）
+	float flinchLean_ = 0.0f;      // 傾ける角度 [rad]
+	float flinchArmRaise_ = 0.0f;  // 腕を跳ね上げる角度 [rad]
+	float flinchSeconds_ = 0.0f;   // 長さ [秒]
+	float flinchTimer_ = 0.0f;     // 残り [秒]（0 でのけぞっていない）
+	float flinchAmount_ = 0.0f;    // 今の強さ（1 → 0）
+	float appliedLean_ = 0.0f;     // 本体の pitch に足してある量 [rad]
+	float appliedPitch_ = 0.0f;    // 足した後の本体の pitch [rad]
 
 	// 胴の向き・歩き
 	ArcanaEngine::Vector3 bodyPos_{};

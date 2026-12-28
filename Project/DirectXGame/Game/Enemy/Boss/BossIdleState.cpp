@@ -176,6 +176,7 @@ std::unique_ptr<IBossState> BossIdleState::SelectAttack(BossStateContext& ctx, b
 	BossBrain& brain = *ctx.brain;
 	const std::vector<BossAttackDef>& attacks = brain.tuning.attacks;
 	if (attacks.empty()) {
+		brain.telegraphDef = BossTelegraphDef{};
 		return std::make_unique<BossAttackRanged>(BossAttackRanged::kDefaultTelegraphTime, brain.tuning.ranged);
 	}
 
@@ -238,7 +239,10 @@ std::unique_ptr<IBossState> BossIdleState::SelectAttack(BossStateContext& ctx, b
 	const BossAttackDef& def = attacks[kind];
 	const float telegraph = def.telegraph * (rage ? brain.tuning.rageTelegraphScale : 1.0f);
 	const int bullets = def.bullets[rage ? 1 : 0];
-	SoundManager::GetInstance()->Play2DSound("se_boss_telegraph");
+	brain.telegraphDef = def.cue;
+	if (!def.cue.sound.empty()) {
+		SoundManager::GetInstance()->Play2DSound(def.cue.sound);
+	}
 	if (AttackMaker make = FindAttackMaker(def.name)) {
 		return make(telegraph, bullets, brain.tuning);
 	}

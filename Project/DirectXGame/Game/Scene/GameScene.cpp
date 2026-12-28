@@ -1682,6 +1682,16 @@ void GameScene::UpdateBullets(float worldDeltaTime, float playerBulletDeltaTime)
 				to = Lerp(from, to, s);
 			}
 		}
+		// 撃てる爆弾・バリア（31 番 §7）：派生シーンが線分で当たりを見て、止まる弾はそこで消す
+		if (Gameplay::Of(b.primitive).GetTag() == EntityTag::kPlayerBullet) {
+			const float stop = OnPlayerBulletSweep(from, to, Gameplay::Of(b.primitive).GetCollider().radius,
+				b.hitDamage, b.penetrate, b.useSpanAxis);
+			if (stop >= 0.0f) {
+				to = Lerp(from, to, stop);
+				b.hasHit = true;
+				b.remainingLifetime = -1.0f;
+			}
+		}
 		*t = to;
 
 		// 進行方向に弾とエフェクトの向きを合わせる（ホーミングで方向が変わるため毎フレーム更新）。

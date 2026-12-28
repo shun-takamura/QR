@@ -8,6 +8,8 @@ namespace ArcanaEngine {
 class IImGuiEditable;
 } // namespace ArcanaEngine
 
+class EnemyBallPart;
+class EnemyBarrierPart;
 class IEnemyRigHost;
 
 /// <summary>
@@ -18,6 +20,8 @@ class IEnemyRigHost;
 ///   - 飛ぶ体は最初に当たった敵の所で止まって爆発する（何にも当たらなければ飛び終わった所で爆発）。爆発は範囲ダメージで、
 ///     連鎖の段が進むほどダメージ（chainDamageRate）と半径（explosionRadiusGrowth）が大きくなる
 ///   - 当たった敵が小さい雑魚なら HP に関係なく倒れて次の体になる（連鎖。maxChain 段まで）。爆発の範囲で倒れただけの敵は飛ばない
+///   - 近接で打ち返した爆弾も同じ飛ぶ体にする（LaunchProp）。爆弾の爆発だけは、範囲の小さい雑魚も HP に関係なく飛ばす
+///   - バリア（EnemyBarrierPart）には面で止まって爆発する。爆発はバリアの向こうの敵には届かない
 /// 調整値は Resources/Json/Tuning/LaunchedEnemy.json
 /// </summary>
 class LaunchedEnemyPart {
@@ -30,9 +34,29 @@ public:
 		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f }; // 飛び終わった所
 	};
 
+	/// <summary>敵ではない物（打ち返した爆弾）を飛ばす時の指定</summary>
+	struct PropLaunch {
+		std::string prefab;                              // 見た目
+		ArcanaEngine::Vector3 pos{ 0.0f, 0.0f, 0.0f };    // 飛び始める所（ワールド）
+		ArcanaEngine::Vector3 rotate{ 0.0f, 0.0f, 0.0f }; // 飛び始めの回転 [ラジアン]
+		float scale = 1.0f;                              // 見た目の大きさ
+		float hitRadius = 1.0f;                          // 当たりの半径 [m]
+		float power = 1.0f;                              // 飛ばす強さ（speed × これが速さ）
+		int damage = 0;                                  // 体のダメージ（爆発は × explosionDamageRate）
+		std::string endEffect;                           // 爆発した所に出すエフェクト
+	};
+
 	/// <summary>シーンへの窓口を受け取り、調整値を読む</summary>
 	/// <param name="host">シーンへの窓口</param>
 	void Initialize(IEnemyRigHost* host);
+	/// <summary>爆発で誘爆させる爆弾の部品と、体と爆発を遮るバリアの部品をつなぐ</summary>
+	/// <param name="ball">打ち返せる弾の部品</param>
+	/// <param name="barrier">バリアの敵の部品</param>
+	void SetPartners(EnemyBallPart* ball, EnemyBarrierPart* barrier);
+	/// <summary>打ち返した爆弾などを、吹っ飛ばした雑魚と同じ向きの決め方・寄せ・爆発・連鎖で飛ばす</summary>
+	/// <param name="prop">飛ばす物</param>
+	/// <returns>飛ばしたら true</returns>
+	bool LaunchProp(const PropLaunch& prop);
 	/// <summary>技の向きと移動入力の向きを受け取る（飛ぶ向き）。シーンが Update の前に呼ぶ</summary>
 	/// <param name="forward">技の向き（ワールドの単位ベクトル）</param>
 	/// <param name="moveDir">移動入力の向き（ワールド。長さ 0〜1。入力が無ければ 0）</param>
@@ -94,6 +118,8 @@ private:
 		float power = 1.0f;
 		int damage = 0;
 		int chainDepth = 0;
+		float scale = 0.0f;                              // 見た目の大きさ（0 以下ならプレハブのまま）
+		bool blastLaunches = false;                      // 爆発の範囲の小さい雑魚も飛ばす（爆弾）
 	};
 	/// <summary>飛んでいる体 1 つ</summary>
 	struct Body {
@@ -108,6 +134,7 @@ private:
 		float traveled = 0.0f;                           // 飛んだ距離 [m]
 		int damage = 0;
 		int chainDepth = 0;
+		bool blastLaunches = false;                      // 爆発の範囲の小さい雑魚も飛ばす（爆弾）
 		std::unordered_set<ArcanaEngine::IImGuiEditable*> hitRoots; // もう当てた相手（ダメージの持ち主）
 		Result result;
 		bool dead = false;
@@ -141,7 +168,25 @@ private:
 	/// <param name="from">線分の始点</param>
 	/// <param name="to">線分の終点</param>
 	void HitAlongSegment(Body& b, const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to);
-	/// <summary>体の爆発：半径の中の敵に範囲ダメージ（倒れても飛ばさない）</summary>
+	/// <summary>技の向き＋移動入力から飛ぶ向きを求める（寄せは体を出す時に決める）</summary>
+	/// <returns>単位ベクトル</returns>
+	ArcanaEngine::Vector3 LaunchDirection() const;
+	/// <summary>小さい雑魚に当てるダメージ（連鎖で飛ばせるなら、HP に関係なく倒せる大きさにする）</summary>
+	/// <param name="root">ダメージの持ち主</param>
+	/// <param name="target">当たった判定の持ち主</param>
+	/// <param name="damage">元のダメージ</param>
+	/// <param name="chain">連鎖で飛ばせるか</param>
+	/// <returns>入れるダメージ</returns>
+	static int ChainKillDamage(ArcanaEngine::IImGuiEditable* root, ArcanaEngine::IImGuiEditable* target, int damage, bool chain);
+	/// <summary>体に巻き込まれて倒れた小さい雑魚を、次の段の体として予約する</summary>
+	/// <param name="b">巻き込んだ体</param>
+	/// <param name="killed">倒れた雑魚</param>
+	/// <param name="dir">飛ぶ向き（単位ベクトル）</param>
+	void PushChain(const Body& b, ArcanaEngine::IImGuiEditable* killed, const ArcanaEngine::Vector3& dir);
+	/// <summary>
+	/// 体の爆発：半径の中の敵に範囲ダメージ、爆弾の誘爆、バリアへのダメージ。
+	/// 倒れた敵は飛ばさないが、爆弾の体（blastLaunches）だけは小さい雑魚を HP に関係なく飛ばす
+	/// </summary>
 	/// <param name="b">体</param>
 	void Explode(Body& b);
 	/// <summary>飛び終わった体を消す（爆発・死亡エフェクト・爆発音を出し、結果を積む）</summary>
@@ -153,6 +198,8 @@ private:
 	bool IsAliveTarget(ArcanaEngine::IImGuiEditable* e) const;
 
 	IEnemyRigHost* host_ = nullptr;
+	EnemyBallPart* ball_ = nullptr;       // 爆発で誘爆させる爆弾
+	EnemyBarrierPart* barrier_ = nullptr; // 体と爆発を遮るバリア
 
 	// ----- 調整値 -----
 	std::vector<std::string> smallPrefabs_{ "drone", "HoverEnemy" }; // 飛ばせる雑魚のプレハブ名

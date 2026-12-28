@@ -51,6 +51,8 @@
 #include "ControllerInput.h"
 #include "UI/Reticle.h"
 #include "UI/BossLockOnMarker.h"
+#include "UI/BossStunBar.h"
+#include "UI/BossCounterRing.h"
 #include "Enemy/EnemyController.h"
 #include "Enemy/EnemyCommandFactory.h"
 #include "Enemy/Boss/BossStateMachine.h"
@@ -763,6 +765,10 @@ void StagePlayScene::TriggerJustDodge(IImGuiEditable* attacker)
 	GetGameSession()->GetScoreManager()->AddScore(justDodgeScore_);
 	// 道中の緊張度（33 番）
 	pacing_.OnJustDodge();
+	// ボスのスタン（30 番 §3.1.5）
+	if (phase_ == Phase::kBoss && bossStage_) {
+		bossStage_->AddBossStun(BossStunAction::kJustDodge);
+	}
 	// 機動系の飛行ユニット：ジャスト回避で必殺技ゲージを足す（20 番 §3.3）
 	if (flightUnit_) {
 		specialGauge_ = (std::min)(specialGaugeMax_, specialGauge_ + flightUnit_->GetJustDodgeGaugeBonus());
@@ -852,7 +858,18 @@ void StagePlayScene::UpdatePacing() {
 		frame.dt = GetScaledDeltaTime();
 		frame.stageSec = railStage_->GetStageSeconds();
 		frame.purity = GetGameSession()->GetEtherState()->GetDifficulty();
+		frame.peakScale = GetGameSession()->GetDifficultyProfile()->GetPeakHeightScale();
 		frame.tension = GatherPacingInput();
+		// Director の敵＝Wave に無い敵（SpawnFreeEnemy で出した敵。エントリ番号が負）
+		ForEachEnemyController([&frame](const EnemyController& ctrl) {
+			IImGuiEditable* e = ctrl.GetEntity();
+			if (e && ctrl.GetWaveEntryIndex() < 0 && !Gameplay::Of(e).GetHP().IsDead()) {
+				++frame.directorAlive;
+			}
+		});
+		frame.spawnFreeEnemy = [this](const std::string& prefab, const OffscreenApproachParams& params) {
+			return railStage_->SpawnFreeEnemy(prefab, params) != nullptr;
+		};
 	}
 	pacing_.Update(frame);
 }
@@ -2098,6 +2115,34 @@ void StagePlayScene::OnPlayerBulletHit(PrimitiveInstance* bullet, IImGuiEditable
 	}
 }
 
+float StagePlayScene::OnPlayerBulletSweep(const Vector3& from, const Vector3& to, float radius, int damage, bool penetrate, bool blade)
+{
+	if (!enemyBall_ || !enemyBarrier_) {
+		return -1.0f;
+	}
+	float barrierRatio = 0.0f;
+	const bool touchesBarrier = enemyBarrier_->FindBlock(from, to, radius, &barrierRatio);
+	// 貫通射撃だけがバリアを通る（飛ぶ斬撃は貫通弾だが近接なので止まる）
+	const bool stopsAtBarrier = touchesBarrier && (!penetrate || blade);
+	if (blade) {
+		// 飛ぶ斬撃は爆弾を素通りする（打ち返した近接の後に出るので、当てると残りの爆弾まで壊してしまう）
+	} else if (penetrate) {
+		enemyBall_->ShootAllOnSegment(from, stopsAtBarrier ? Lerp(from, to, barrierRatio) : to, radius, damage);
+	} else {
+		// 普通の弾は手前の 1 つに当たって消える
+		float bombRatio = 0.0f;
+		const EnemyBallPart::BallId bomb = enemyBall_->FindShootableOnSegment(from, to, radius, bombRatio);
+		if (bomb != EnemyBallPart::kInvalidBall && (!touchesBarrier || bombRatio <= barrierRatio)) {
+			enemyBall_->Shoot(bomb, damage);
+			return bombRatio;
+		}
+	}
+	if (touchesBarrier) {
+		enemyBarrier_->HitOnSegment(from, to, radius, damage, blade ? EnemyBarrierPart::HitKind::kMelee : EnemyBarrierPart::HitKind::kShot);
+	}
+	return stopsAtBarrier ? barrierRatio : -1.0f;
+}
+
 bool StagePlayScene::ShouldPlayDeathSound(IImGuiEditable* dead) const
 {
 	return !(launchedEnemy_ && launchedEnemy_->IsLaunchSource(dead));
@@ -2697,6 +2742,9 @@ bool StagePlayScene::DrawTuningStageSections() {
 	}
 	if (bossStage_) { // ボス戦（アリーナ/移動/カメラ）調整
 		bossStage_->OnImGuiTuning(changed);
+	}
+	if (ImGui::CollapsingHeader("Boss Finisher (致命の一撃)")) {
+		bossFinisher_.OnImGui();
 	}
 	if (bossLockOnMarker_ && ImGui::CollapsingHeader("Boss Lock-on Marker")) {
 		bossLockOnMarker_->OnImGui(changed);
@@ -3418,6 +3466,9 @@ bool StagePlayScene::DrawTuningPresentationSections() {
 	if (ImGui::CollapsingHeader("Launched Enemy (31)") && launchedEnemy_) {
 		launchedEnemy_->OnImGui();
 	}
+	if (ImGui::CollapsingHeader("Enemy Barrier (31)") && enemyBarrier_) {
+		enemyBarrier_->OnImGui();
+	}
 	if (ImGui::CollapsingHeader("Main Weapon (20 1)")) {
 		ImGui::Checkbox("Preview Blade (show without melee)##MainWeapon", &weaponBladePreview_);
 		if (GetGameSession()->GetLoadoutState()->OnImGuiMainWeapon()) {
@@ -3564,6 +3615,7 @@ void StagePlayScene::ResetRunRecords() {
 	GetGameSession()->GetStageClearRecord()->ResetForNewRun();
 	clearSeq_.Reset();
 	bossIntro_.Reset();
+	bossFinisher_.Reset();
 }
 
 void StagePlayScene::CreateStageParts() {
@@ -3591,6 +3643,11 @@ void StagePlayScene::CreateStageParts() {
 	// 吹っ飛ばし（31 番 §3）。調整値は Resources/Json/Tuning/LaunchedEnemy.json
 	launchedEnemy_ = std::make_unique<LaunchedEnemyPart>();
 	launchedEnemy_->Initialize(this);
+	// バリアの敵（31 番 §7）。調整値は Resources/Json/Tuning/EnemyBarrier.json
+	enemyBarrier_ = std::make_unique<EnemyBarrierPart>();
+	enemyBarrier_->Initialize(this, enemyBall_.get());
+	enemyBall_->SetPartners(launchedEnemy_.get(), enemyBarrier_.get());
+	launchedEnemy_->SetPartners(enemyBall_.get(), enemyBarrier_.get());
 	// 近接コンボ（24 番）。技の表は Resources/Json/Tuning/MeleeCombo.json
 	meleeCombo_.Initialize(this);
 	// 道中の緩急（33 番）。調整値は Resources/Json/Tuning/Pacing.json、山と解放の印は Resources/Json/Pacing/stage1_pacing.json
@@ -4041,6 +4098,26 @@ void StagePlayScene::CreateBossHpBarUI() {
 	bossLockOnMarker_ = std::make_unique<BossLockOnMarker>();
 	bossLockOnMarker_->Initialize(GetSpriteManager());
 	bossLockOnMarker_->LoadTuning(LoadStagePlayTuningSection("bossLockOnMarker"));
+
+	bossStunBar_ = std::make_unique<BossStunBar>();
+	bossStunBar_->Initialize(GetSpriteManager());
+	bossCounterRing_ = std::make_unique<BossCounterRing>();
+	bossCounterRing_->Initialize(GetSpriteManager());
+	bossFinisher_.Initialize(GetSpriteManager());
+}
+
+void StagePlayScene::UpdateBossStunUI(float dt) {
+	if (phase_ != Phase::kBoss || !bossStage_ || !bossStunBar_ || !bossCounterRing_) {
+		return;
+	}
+	const BossStunGauge& stun = bossStage_->GetStunGauge();
+	const float downRatio = bossStage_->GetDownRemainRatio();
+	const bool down = downRatio >= 0.0f;
+	const float left = (static_cast<float>(WindowsApplication::kUIWidth) - bossHpBarWidth_) * 0.5f;
+	bossStunBar_->Update(dt, down ? downRatio : stun.GetRatio(), down, { left, bossHpBarPosY_ + bossHpBarHeight_ },
+		bossHpBarWidth_, stun.GetBarParams());
+	const BossCounter& counter = bossStage_->GetCounter();
+	bossCounterRing_->Update(counter.GetCue().active, counter.IsOpen(), counter.GetCue().secondsToHit, counter.GetCue().pos, camera_.get(), counter.GetRingParams());
 }
 
 void StagePlayScene::UpdateBossLockOnMarker(float dt) {
@@ -4050,6 +4127,15 @@ void StagePlayScene::UpdateBossLockOnMarker(float dt) {
 	const bool show = phase_ == Phase::kBoss && bossStage_ && !clearSeq_.IsActive() && !IsPlayerDying();
 	IImGuiEditable* boss = show ? bossStage_->GetBossEntity() : nullptr;
 	const Vector3* bossPos = boss ? boss->GetEditableTranslate() : nullptr;
+	// 部位ロック中はロックした部位に出す（レティクルは遅れて付いてくる方。30 番 §3.1.2）
+	Vector3 partPos{ 0.0f, 0.0f, 0.0f };
+	if (bossPos && bossStage_->IsPartLockActive()) {
+		partPos = bossStage_->GetLockedPartAimPoint();
+		bossPos = &partPos;
+	}
+	if (bossStage_ && bossStage_->ConsumePartRetarget()) {
+		bossLockOnMarker_->RestartEngage();
+	}
 	bossLockOnMarker_->Update(dt, bossPos && bossStage_->IsLockOn(), bossPos, camera_.get());
 }
 
@@ -4403,7 +4489,7 @@ InputActionMap* StagePlayScene::FilterInputForCutscenes(InputActionMap* actions)
 	static InputActionMap sNoInput;
 	// 着陸（谷の出口 → 闘技場）と、ボスの登場ムービー・撃破 → STAGE CLEAR の間も同じ
 	if (IsCloudTopIntroActive() || IsPlayerDying() || phase_ == Phase::kLanding
-		|| (phase_ == Phase::kBoss && (clearSeq_.IsActive() || bossIntro_.IsActive()))) {
+		|| (phase_ == Phase::kBoss && (clearSeq_.IsActive() || bossIntro_.IsActive() || bossFinisher_.IsActive()))) {
 		return &sNoInput;
 	}
 	return actions;
@@ -4465,6 +4551,7 @@ void StagePlayScene::UpdatePlayerActionsAndEnemies(InputActionMap* actions) {
 	UpdateAimTarget();
 	// カメラが決まった後で写す（1 フレーム遅れて付いてこないように）。ボス戦の外でも回して、離れた時に黙って消しておく
 	UpdateBossLockOnMarker(GetScaledDeltaTime(TimeGroup::kUI));
+	UpdateBossStunUI(GetScaledDeltaTime(TimeGroup::kUI));
 	// ジャスト回避の UI（ひし形・残り時間の輪・電気の線）。同じくカメラが決まった後で写す
 	UpdateJustDodgeMenu(actions, GetScaledDeltaTime(TimeGroup::kUI));
 
@@ -4710,6 +4797,7 @@ void StagePlayScene::OnStagePhaseChanged() {
 		}
 		clearSeq_.Reset();
 		bossIntro_.Reset();
+		AbortBossFinisher();
 		ApplyPlayerPose();
 	}
 	prevPhase_ = phase_;
@@ -4725,6 +4813,7 @@ void StagePlayScene::UpdateBossBattle() {
 	// 登場ムービーの間も同じく何もしない（最初の行動は終わってから選ぶ）
 	bossStage_->SetBossStandDown(IsPlayerDying() || bossIntro_.IsActive());
 	bossStage_->Update(GetScaledDeltaTime(TimeGroup::kWorld));
+	UpdateBossFinisher();
 	// ボスの弾は闘技場から出たら消す（遠くまで残ると Storm Lock の雷がそちらへ吸われていた。2026-11-30 ユーザー）
 	{
 		std::vector<const IImGuiEditable*> outside;
@@ -4769,6 +4858,7 @@ void StagePlayScene::UpdateBossBattle() {
 	// ボス撃破検出：スコア加点・撃破数カウント → 撃破の段取り（ヒットストップ → … → STAGE CLEAR → リザルト）。
 	// 残った敵の弾は消す（クリアの間は被弾もしない）
 	if (bossStage_->ConsumeBossDefeated()) {
+		AbortBossFinisher();   // 致命の一撃で倒した時は、ここから撃破の段取りがカメラと時間を持つ
 		GetGameSession()->GetStageClearRecord()->MarkCleared();   // クリアタイムを止める（23 番 §2）
 		GetGameSession()->GetScoreManager()->AddScore(bossStage_->GetLastBossScoreValue());
 		GetGameSession()->GetScoreManager()->AddKill();
@@ -4795,6 +4885,77 @@ void StagePlayScene::UpdateBossBattle() {
 			}
 		}
 	}
+}
+
+bool StagePlayScene::CanBeginBossFinisher() const {
+	if (phase_ != Phase::kBoss || !bossStage_ || !player_ || bossFinisher_.IsActive() || !bossStage_->CanTakeFinisher()) {
+		return false;
+	}
+	// 時間やカメラを持つほかの演出の途中・回避中・盾の構え・溜めの間は始めない
+	if (IsPlayerDying() || clearSeq_.IsActive() || bossIntro_.IsActive() || specialActive_ || justDodgeActive_ || jdSelecting_
+		|| justDodgeCounterActive_ || jdMeleeCameraActive_ || dodgeActive_ || shieldGuarding_ || meleeCombo_.IsCharging()) {
+		return false;
+	}
+	const Vector3* bossPos = bossStage_->GetBossEntity()->GetEditableTranslate();
+	return bossPos && bossFinisher_.IsInReach(player_->GetTranslate(), *bossPos);
+}
+
+void StagePlayScene::TryBeginBossFinisher(const InputActionMap* actions) {
+	if (!actions || !actions->IsTriggered(static_cast<int>(Action::kMeleeStrong))
+		|| actions->IsPressed(static_cast<int>(Action::kMeleeWeak)) || !CanBeginBossFinisher()) {
+		return;
+	}
+	// 出している技は打ち切る。Reset は Y+B の強化も消すので、強化中は打ち切らずに残りを後で続ける
+	if (meleeCombo_.IsLocked() && meleeCombo_.GetBuffLevel() == 0) {
+		meleeCombo_.Reset();
+	}
+	bossStage_->MarkFinisherUsed();
+	bossStage_->StopGroundVelocity();
+	bossFinisher_.Begin(player_->GetTranslate(), *bossStage_->GetBossEntity()->GetEditableTranslate());
+	playerAnim_.PlayMelee(bossFinisher_.GetClip(), bossFinisher_.GetClipSpeed(), bossFinisher_.GetClipFade(), false);
+	if (camera_) {
+		camera_->StopShake(); // 世界が止まると揺れが固まるため
+	}
+	SetTimeScale(TimeGroup::kWorld, bossFinisher_.GetWorldTimeScale());
+	RefreshPlayerHpInvincibility();
+}
+
+void StagePlayScene::UpdateBossFinisher() {
+	if (!bossFinisher_.IsActive()) {
+		return;
+	}
+	// 段取りの途中でボスが別の理由で倒れたら止める（撃破の段取りへ渡す）
+	if (!bossStage_->GetBossEntity() || !player_) {
+		AbortBossFinisher();
+		return;
+	}
+	bossFinisher_.Update(GetScaledDeltaTime(TimeGroup::kUI));
+	player_->SetTranslate(bossFinisher_.GetPlayerPos());
+	bossFacingYaw_ = bossFinisher_.GetPlayerYaw();
+	bossFacingInit_ = true;
+	if (bossFinisher_.ConsumeHit()) {
+		const float damage = static_cast<float>(ScaledPlayerAttack()) * bossFinisher_.GetDamageScale();
+		bossStage_->ApplyFinisherDamage(static_cast<int>(std::lround(damage)));
+		bossFinisher_.PlayHitEffect();
+	}
+	if (bossFinisher_.ConsumeRelease() && bossFinisher_.EndsDown()) {
+		bossStage_->EndBossDown();
+	}
+	SetTimeScale(TimeGroup::kWorld, bossFinisher_.GetWorldTimeScale());
+	if (bossFinisher_.ConsumeFinished()) {
+		playerAnim_.EndMelee();
+		RefreshPlayerHpInvincibility();
+	}
+}
+
+void StagePlayScene::AbortBossFinisher() {
+	if (!bossFinisher_.IsActive()) {
+		return;
+	}
+	bossFinisher_.Reset();
+	SetTimeScale(TimeGroup::kWorld, 1.0f);
+	playerAnim_.EndMelee();
+	RefreshPlayerHpInvincibility();
 }
 
 // ボスの登場ムービー（実時間）。咆哮の音を鳴らす。入力・カメラ・HUD・ボスの AI を止めるのは IsActive を見ている所
@@ -4835,7 +4996,8 @@ void StagePlayScene::UpdatePlayerMovement(InputActionMap* actions) {
 
 	Vector2 moveDelta = ReadMoveInput();
 	// 必殺技発動中・雲の上の回り込み・死亡演出の間は入力ロック（移動・慣性をゼロ化）
-	if (specialActive_ || IsCloudTopIntroActive() || IsPlayerDying() || (phase_ == Phase::kBoss && bossIntro_.IsActive())) {
+	if (specialActive_ || IsCloudTopIntroActive() || IsPlayerDying()
+		|| (phase_ == Phase::kBoss && (bossIntro_.IsActive() || bossFinisher_.IsActive()))) {
 		moveDelta = { 0.0f, 0.0f };
 		playerVelocity_ = { 0.0f, 0.0f };
 	}
@@ -4943,7 +5105,7 @@ void StagePlayScene::UpdateBossPlayerMovement(InputActionMap* actions, Vector2 m
 	const bool meleeFacingLocked = meleeCombo_.IsLocked() && !meleeFree;
 	// 撃ってから moveStateDelay_ 秒以内と精密射撃の間は、弾の飛ぶ向き（カメラの向き）を向く（2026-11-28 ユーザー：
 	// カメラ側を向いたまま撃つと弾だけ前へ出ていた）。近接の技で向きを固定している間はそちらが先
-	const bool aimFacing = !meleeFacingLocked && (precisionHeld_ || timeSinceShot_ < moveStateDelay_);
+	const bool aimFacing = !meleeFacingLocked && !bossFinisher_.IsActive() && (precisionHeld_ || timeSinceShot_ < moveStateDelay_);
 	UpdateBossPlayerFacing(meleeFacingLocked ? Vector2{ 0.0f, 0.0f } : moveDelta, bWorldPos, dt, aimFacing);
 
 	// 分身プレビュー等の本体追従（ジャスト回避演出用）。
@@ -5095,6 +5257,7 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 		camStickY = stick.y * stick.magnitude;
 	}
 	float camMouseDx = 0.0f, camMouseDy = 0.0f;
+	int   camMouseWheel = 0;
 	bool  mouseActive = false;
 #ifdef _DEBUG
 	if (auto* vp = ImGuiManager::GetInstance()->GetViewportWindow(); vp && vp->IsHovered()) {
@@ -5107,6 +5270,7 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 		if (auto* m = GetInput()->GetMouse()) {
 			camMouseDx = static_cast<float>(m->GetDeltaX());
 			camMouseDy = static_cast<float>(m->GetDeltaY());
+			camMouseWheel = static_cast<int>(m->GetDeltaWheel());
 		}
 	}
 
@@ -5118,12 +5282,14 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 	// 死亡演出の間はカメラを動かさない（右スティック・マウス・ボタンは actions を通らないのでここで切る。19 番 G3）。
 	// Shatterline の発動中も固定する（右スティック・マウスはレティクルで線を選ぶのに使う。UpdateReticle）。
 	// ただし狙っている間だけは、上で読んだ左スティックでカメラを回せる
-	if (IsPlayerDying() || clearSeq_.IsActive() || bossIntro_.IsActive() || (IsShatterlineActive() && !shatterlineAiming)) {
+	if (IsPlayerDying() || clearSeq_.IsActive() || bossIntro_.IsActive() || bossFinisher_.IsActive() || (IsShatterlineActive() && !shatterlineAiming)) {
 		camStickX = camStickY = camMouseDx = camMouseDy = 0.0f;
+		camMouseWheel = 0;
 		camBtn = false;
 	}
 	if (shatterlineAiming) {
 		camMouseDx = camMouseDy = 0.0f;
+		camMouseWheel = 0;
 		camBtn = false;
 	}
 	const float uiDt = GetScaledDeltaTime(TimeGroup::kUI);
@@ -5143,7 +5309,9 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 	}
 
 	if (!GetUseDebugCamera()) {
-		bossStage_->UpdateCamera(dt, camStickX, camStickY, camMouseDx, camMouseDy); // ベースカメラ
+		// 部位ロック中の右スティック・マウスは部位の切り替えと狙いの調整へ（Shatterline の間は今までどおりカメラ。30 番 §3.1.2）
+		const bool routeLookToPartLock = !IsShatterlineActive();
+		bossStage_->UpdateCamera(dt, camStickX, camStickY, camMouseDx, camMouseDy, routeLookToPartLock, camMouseWheel); // ベースカメラ
 		ApplyPrecisionCamera(playerPos);  // 以降は各 state が立っている時だけ上書き
 		ApplyJustDodgeCamera(playerPos);
 		ApplyJustDodgeMeleeCamera(playerPos);
@@ -5153,6 +5321,10 @@ void StagePlayScene::UpdateBossCamera(InputActionMap* actions, const Vector3& pl
 		if (IsPlayerDying()) {
 			playerDeath_->ApplyCamera(*camera_);
 			camera_->Update();
+		}
+		// 致命の一撃：横から寄る → 操作カメラへ戻る
+		if (bossFinisher_.IsActive()) {
+			bossFinisher_.ApplyCamera(*camera_);
 		}
 		// 撃破の段取り：その場 → ボスの斜め前へ寄る → 崩壊で少し引く（いちばん最後に上書きする）
 		if (clearSeq_.IsActive()) {
@@ -5587,7 +5759,7 @@ void StagePlayScene::UpdatePlayerAttachments() {
 			}
 			weaponBlade_->SetAppearance(look);
 			weaponBlade_->SetWorld(Multiply(local, world));
-			weaponBlade_->SetActive(weaponBladePreview_ || meleeCombo_.IsEngaged());
+			weaponBlade_->SetActive(weaponBladePreview_ || meleeCombo_.IsEngaged() || bossFinisher_.IsActive());
 			const float playerDt = GetScaledDeltaTime(TimeGroup::kPlayer);
 			weaponBlade_->Update(playerDt);
 			// 刃の軌跡：刃と同じ色で、刃が出ている間だけ根元と刃先を記録する（振った時だけ濃く出る）
@@ -5680,6 +5852,11 @@ void StagePlayScene::UpdateReticle() {
 	if (reticle_ && ((phase_ == Phase::kBoss && !IsShatterlineActive()) || IsCloudTopIntroActive())) {
 		// 雲の上の回り込みの間も中央（操作を受け付けない。終わったら中央から動かせる）
 		reticle_->ResetToCenter();
+		// ボス戦の部位ロック中は、ロックした部位へ遅れて寄る位置に置く（カメラは胴を追うだけ。30 番 §3.1.2・§3.1.3）
+		if (phase_ == Phase::kBoss && bossStage_ && bossStage_->IsPartLockActive()) {
+			bossStage_->UpdatePartLock(GetScaledDeltaTime(TimeGroup::kPlayer));
+			reticle_->SetPosition(bossStage_->GetPartLockReticlePos());
+		}
 		reticle_->Update(false, Vector2{ 0.0f, 0.0f }, false, nullptr, GetScaledDeltaTime(TimeGroup::kPlayer));
 	} else
 	// レティクル：Viewport 内でマウスが動いたときだけワープ（ImGui 操作と衝突させない）
@@ -5881,10 +6058,19 @@ void StagePlayScene::ResolveFiringTarget(const AimScan& scan, const Vector3& cam
 	// ボス戦は照準吸着なし＝発射方向は常にカメラ前方（中央 reticle の ray）。
 	// ScanAimEnemy がボス中心へ desiredTarget を寄せても、射撃は手動狙いのままにする。
 	if (phase_ == Phase::kBoss) {
+		// 部位ロック中は、レティクルの ray 上でロックした部位と同じ深さの点を狙う
+		// （自機とカメラの位置の差で、腕の横を抜けないように。狙いの遅れでレティクルがずれていれば外れる）
+		float depth = aimPlaneDistance_;
+		if (bossStage_ && bossStage_->IsPartLockActive()) {
+			const float partDepth = Dot(Subtract(bossStage_->GetLockedPartAimPoint(), camPos), rayDir);
+			if (partDepth > kNearZero) {
+				depth = partDepth;
+			}
+		}
 		firingTarget_ = {
-			camPos.x + rayDir.x * aimPlaneDistance_,
-			camPos.y + rayDir.y * aimPlaneDistance_,
-			camPos.z + rayDir.z * aimPlaneDistance_,
+			camPos.x + rayDir.x * depth,
+			camPos.y + rayDir.y * depth,
+			camPos.z + rayDir.z * depth,
 		};
 	}
 }
@@ -5918,7 +6104,7 @@ void StagePlayScene::UpdatePlayerFacing(const Vector3& desiredTarget) {
 	}
 	const Vector3 toAim = Subtract(aimTgt, bodyPos);
 	const float horiz = std::sqrt(toAim.x * toAim.x + toAim.z * toAim.z);
-	if (GetSceneTimeScale() == 0.0f && !jdMeleeCameraActive_) {
+	if (GetSceneTimeScale() == 0.0f && !jdMeleeCameraActive_ && !bossFinisher_.IsActive()) {
 		// シーン停止中（エディタ Pause）はレティクル追従を止めて固定アングルで構える。
 		// ジャスト回避の近接派生も World を 0 にするので除く（固定の向きになり、ボスに背を向けていた）。
 		// 武器ソケット等の確認・編集をしやすくする。位置（クリップ追従）はそのまま。
@@ -6302,11 +6488,13 @@ int StagePlayScene::ConsumeGunCharge() {
 
 // 近接・弾・飛行ユニット・被弾・必殺技（射撃より後。弾はこのフレームに撃った物も進める）
 void StagePlayScene::UpdateCombatAndSpecial(InputActionMap* actions, float worldDt, bool gameFrozen) {
+	// 致命の一撃（ダウン中のボスの近くで Y）。始まったら終わるまで近接は進めない（同じ Y でコンボを出さない）
+	TryBeginBossFinisher(actions);
 	// ----- 近接攻撃（B/Y の 4 段コンボ / Y+B の溜め。MeleeComboPart）-----
 	// 分身カウンターの近接派生中は World=0 のため上の gameFrozen ブロックに入れない。
 	// MeleeComboPart は発生・スキ・溜めのタイマーと判定の出待ちを進めるので、
 	// 派生中も Player dt で必ず呼ぶ必要がある。
-	if (!gameFrozen || jdMeleeCameraActive_) {
+	if ((!gameFrozen || jdMeleeCameraActive_) && !bossFinisher_.IsActive()) {
 		const float dtP = GetScaledDeltaTime(TimeGroup::kPlayer);
 		// 分身カウンターの選択中・派生中は通常の近接入力を受け付けない（派生が確定したフレームの二重発動を防ぐ）。
 		// 盾を構えている間も近接は出せない
@@ -6337,7 +6525,10 @@ void StagePlayScene::UpdateCombatAndSpecial(InputActionMap* actions, float world
 		}
 	}
 	// 飛行ユニット（RB の技・クールタイム。実時間で進む）
-	UpdateFlightUnit(actions);
+	// 致命の一撃の間は止めておく（機動系のスローが世界の時間を書き換えないように。終わったら続きから）
+	if (!bossFinisher_.IsActive()) {
+		UpdateFlightUnit(actions);
+	}
 
 	// 必殺技発動中は World が止まっていても必殺技自身の進行と UI 更新は走らせる
 	if (!gameFrozen || specialActive_) {
@@ -7149,7 +7340,7 @@ void StagePlayScene::UpdatePlayerDamageAndUI(float deltaTime) {
 	inv.just    = justDodgeActive_;                                    // ジャスト回避中：無敵・点滅なし
 	inv.dodge   = dodgeActive_ && dodgeTimer_ <= dodgeIFrameDuration_; // 回避無敵：水色点滅
 	inv.damage  = playerInvincibilityTimer_ > 0.0f;                    // 被弾無敵：赤/白点滅
-	inv.special = specialActive_ && specialInvincible_;                // 必殺技発動中（後隙除く）：完全無敵
+	inv.special = (specialActive_ && specialInvincible_) || bossFinisher_.IsActive(); // 必殺技発動中（後隙除く）・致命の一撃の間：完全無敵
 	ApplyInvincibilityBlink(inv);
 
 	// ----- 敵攻撃との接触判定（敵弾＋突進）-----
@@ -7438,6 +7629,10 @@ bool StagePlayScene::TryGuardIncomingHit(const IncomingHit& hit) {
 		return false;
 	}
 	ConsumeIncomingHit(hit);
+	// ジャストガード：盾を構えてすぐに防いだら、ボスのスタンが溜まる（30 番 §3.1.5）
+	if (phase_ == Phase::kBoss && bossStage_ && shieldGuarding_ && shieldGuardTime_ <= bossStage_->GetStunGauge().GetJustGuardWindow()) {
+		bossStage_->AddBossStun(BossStunAction::kJustGuard);
+	}
 	// ボス戦の地上は攻撃元から離れる向きへ少し下がる（レールの間は位置をレールが決めるので下がらない）
 	float pushDistance = 0.0f;
 	float pushTime = 0.0f;
@@ -7661,11 +7856,19 @@ void StagePlayScene::OnPlayerMeleeHit(IImGuiEditable* target, const std::string&
 	if (!player_ || !target) {
 		return;
 	}
+	bool countered = false; // ボスの攻撃を相殺したか
 	// 相殺できる技の当たりを知らせる（30 番の相殺が GetCounterHits で読む）と、強い技のとどめなら倒した雑魚を飛ばす（31 番 §3）
 	{
 		IImGuiEditable* root = Gameplay::DamageRootOf(target);
 		const Vector3* tp = target->GetEditableTranslate();
 		meleeCombo_.NotifyHit(root, tp ? *tp : Vector3{ 0.0f, 0.0f, 0.0f });
+		// 相殺（30 番 §3.1.6）：ボスの攻撃の判定が消え、自機は技の終わりまでひるまない
+		if (phase_ == Phase::kBoss && bossStage_ && root == bossStage_->GetBossEntity() && meleeCombo_.IsCounterActive()) {
+			countered = bossStage_->TryCounter(tp ? *tp : player_->GetTranslate(), meleeCombo_.IsChargeMove());
+			if (countered) {
+				meleeCombo_.GrantSuperArmor();
+			}
+		}
 		const float blowAway = meleeCombo_.GetCurrentBlowAway();
 		if (launchedEnemy_) {
 			launchedEnemy_->NotifyMeleeHit(root, blowAway);
@@ -7687,6 +7890,9 @@ void StagePlayScene::OnPlayerMeleeHit(IImGuiEditable* target, const std::string&
 		: meleeCombo_.GetCurrentHitStop();
 	if (justDodgeCounterActive_ && hitIndex <= 1) {
 		hitStop = (std::max)(hitStop, meleeCombo_.GetHitStopSeconds(MeleeHitStopTier::kLong));
+	}
+	if (countered) {
+		hitStop = (std::max)(hitStop, bossStage_->GetCounter().GetHitStopSeconds());
 	}
 	if (hitStop > 0.0f) {
 		RequestHitStop(TimeGroup::kPlayer, hitStop, meleeHitStopPlayerScale_);
@@ -7893,7 +8099,7 @@ void StagePlayScene::DrawUI() {
 	// スプライト
 	// HUD を描かない間：撃破の段取り（映画のような画面。最初のフレームはこのまま撮ってリザルトの背景にする）・
 	// 自機の死亡演出・雲の上でレールのカメラへつながるまで（始まる前）
-	const bool hideHud = clearSeq_.IsHudHidden() || bossIntro_.IsHudHidden() || IsPlayerDying() || IsCloudTopIntroActive();
+	const bool hideHud = clearSeq_.IsHudHidden() || bossIntro_.IsHudHidden() || bossFinisher_.IsActive() || IsPlayerDying() || IsCloudTopIntroActive();
 	GetSpriteManager()->DrawSetting();
 	if (!hideHud) {
 		DrawDynamicSprites();
@@ -7907,10 +8113,21 @@ void StagePlayScene::DrawUI() {
 		if (bossLockOnMarker_ && phase_ == Phase::kBoss) {
 			bossLockOnMarker_->Draw();
 		}
+		if (bossCounterRing_ && phase_ == Phase::kBoss) {
+			bossCounterRing_->Draw();
+		}
 		// ジャスト回避のひし形・輪・電気の線（文字と閃光は下のスコア表示と同じ Flush でまとめて描く）
 		jdMenu_.DrawSprites();
 
 		DrawBossHpBarUI();
+		if (bossStunBar_ && bossHpBarVisible_ && phase_ == Phase::kBoss) {
+			bossStunBar_->Draw();
+		}
+		// ダウン中のボスに届く時の、近接攻撃（強）のボタンのアイコン（ボタン名は下のスコア表示と同じ Flush でまとめて描く）
+		if (const InputActionMap* actions = GetInput()->GetActionMap(); actions && CanBeginBossFinisher()) {
+			bossFinisher_.DrawPrompt(actions->GetActionPrompt(static_cast<int>(Action::kMeleeStrong)),
+				static_cast<float>(GetDxCore()->GetUIWidth()), static_cast<float>(GetDxCore()->GetUIHeight()));
+		}
 	}
 
 	// 撃破の段取りの白いフラッシュと STAGE CLEAR（文字は下のスコア表示と同じ Flush でまとめて描く）
@@ -8290,8 +8507,10 @@ void StagePlayScene::UpdateShieldGuard(InputActionMap* actions) {
 	// 構えられるのは STG とボス戦の操作中だけ。回避・近接・必殺技・ジャスト回避・死亡の間は構えない（押していても解く）
 	const bool playable = (phase_ == Phase::kRail || phase_ == Phase::kBoss);
 	const bool busy = IsActionLocked() || dodgeActive_ || justDodgeActive_ || gameOverTriggered_;
+	const bool wasGuarding = shieldGuarding_;
 	shieldGuarding_ = actions && player_ && playable && !busy
 		&& actions->IsPressed(static_cast<int>(Action::kShieldGuard));
+	shieldGuardTime_ = (shieldGuarding_ && wasGuarding) ? shieldGuardTime_ + GetScaledDeltaTime(TimeGroup::kPlayer) : 0.0f;
 }
 
 void StagePlayScene::CollectOnScreenEnemies(std::vector<IImGuiEditable*>& out) {
@@ -8416,6 +8635,12 @@ void StagePlayScene::CollectBeamHits(const Vector3& from, const Vector3& to, flo
 	// CreateBall の球にはビームが効かない：重なった所に効かない火花だけ出す（球は消えない）
 	if (enemyBall_) {
 		enemyBall_->SparkOnSegment(from, to, radius);
+		// 撃てる爆弾はビームでも壊せる
+		enemyBall_->ShootAllOnSegment(from, to, radius, ScaledPlayerAttack());
+	}
+	// ビーム（貫通射撃）はバリアを通るが、少しだけ削る
+	if (enemyBarrier_) {
+		enemyBarrier_->HitByBeam(from, to, radius);
 	}
 }
 
@@ -8426,9 +8651,21 @@ void StagePlayScene::UpdateEnemyRigs(float dt) {
 	if (enemyBeam_) {
 		enemyBeam_->Update(dt);
 	}
+	if (enemyBarrier_) {
+		// 近接がバリアに当たった時のダメージの元
+		enemyBarrier_->SetMeleeDamage(static_cast<int>(std::lround(static_cast<float>(ScaledPlayerAttack()) * meleeCombo_.GetCurrentDamageScale())));
+		enemyBarrier_->Update(dt);
+	}
 	if (enemyBall_) {
 		// kPlayerFacing の打ち返しは、いま出している技の向きへ飛ぶ
 		enemyBall_->SetPlayerFacing(meleeBasisForward_);
+		// 川の区間では、下へ飛び出した爆弾を水面より下へ潜らせない
+		enemyBall_->SetFloorY((phase_ == Phase::kRail && railStage_) ? railStage_->GetPlayerFloorY() : -FLT_MAX);
+		// 外側へ飛び出した爆弾を画面の外へ出さない（投影行列の対角は 1 / tan(画角の半分)）
+		if (camera_) {
+			const Matrix4x4& projection = camera_->GetProjectionMatrix();
+			enemyBall_->SetViewExtent(1.0f / projection.m[0][0], 1.0f / projection.m[1][1]);
+		}
 		enemyBall_->Update(dt);
 	}
 	if (launchedEnemy_) {
@@ -8460,6 +8697,9 @@ void StagePlayScene::ClearEnemyRigs() {
 	}
 	if (launchedEnemy_) {
 		launchedEnemy_->Clear();
+	}
+	if (enemyBarrier_) {
+		enemyBarrier_->Clear();
 	}
 	if (enemyRig_) {
 		enemyRig_->Clear();
@@ -8656,7 +8896,7 @@ void StagePlayScene::RefreshPlayerHpInvincibility() {
 	const bool dodgeInv   = dodgeActive_ && dodgeTimer_ <= dodgeIFrameDuration_;
 	const bool dmgInv     = playerInvincibilityTimer_ > 0.0f;
 	const bool specialInv = specialActive_ && specialInvincible_;  // 後隙(Recover)では false ＝被弾可能
-	const bool invincible = justInv || dodgeInv || dmgInv || specialInv;
+	const bool invincible = justInv || dodgeInv || dmgInv || specialInv || bossFinisher_.IsActive();
 
 	Gameplay::Of(player_).GetHP().enabled = !invincible;
 }

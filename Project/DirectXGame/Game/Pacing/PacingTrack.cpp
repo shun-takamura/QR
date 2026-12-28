@@ -190,4 +190,42 @@ std::vector<float> BuildTargetCurve(const PacingMarkers& markers, float totalSec
 	return out;
 }
 
+float SampleTarget(const PacingMarkers& markers, float sec, float peakScale) {
+	return SampleAnchors(CollectAnchors(markers, peakScale), sec);
+}
+
+const PacingRelease* FindRelease(const PacingMarkers& markers, float sec) {
+	for (const PacingRelease& r : markers.releases) {
+		if (sec >= r.sec && sec < r.untilSec) {
+			return &r;
+		}
+	}
+	return nullptr;
+}
+
+const PacingZone* FindZone(const PacingMarkers& markers, float sec) {
+	for (const PacingZone& z : markers.zones) {
+		if (sec >= z.sec && sec < z.untilSec) {
+			return &z;
+		}
+	}
+	return nullptr;
+}
+
+float FindNextPeakSec(const PacingMarkers& markers, float sec) {
+	float best = -1.0f;
+	auto consider = [&best, sec](float peakSec) {
+		if (peakSec > sec && (best < 0.0f || peakSec < best)) {
+			best = peakSec;
+		}
+	};
+	if (markers.hasHook) {
+		consider(markers.hook.sec);
+	}
+	for (const PacingPeak& p : markers.peaks) {
+		consider(p.sec);
+	}
+	return best;
+}
+
 } // namespace PacingTrack

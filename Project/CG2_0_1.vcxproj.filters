@@ -16,6 +16,9 @@
     <Filter Include="DirectXGame\Game\Scene\EnemyBall">
       <UniqueIdentifier>{f1402ac4-1375-4287-9c7d-14e7178a0a08}</UniqueIdentifier>
     </Filter>
+    <Filter Include="DirectXGame\Game\Scene\EnemyBarrier">
+      <UniqueIdentifier>{3f0b3232-785a-4810-8b45-5879de4cc8dd}</UniqueIdentifier>
+    </Filter>
     <Filter Include="DirectXGame\Game\Scene\LaunchedEnemy">
       <UniqueIdentifier>{14048eda-987a-4fb4-a22b-0229225b54f7}</UniqueIdentifier>
     </Filter>
@@ -168,6 +171,9 @@
     <ClCompile Include="DirectXGame\Game\Pacing\PacingWindow.cpp">
       <Filter>DirectXGame\Game\Pacing</Filter>
     </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Pacing\PacingDirector.cpp">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClCompile>
     <ClCompile Include="DirectXGame\Game\Spline\SplineCurveActor.cpp">
       <Filter>DirectXGame\Game\Spline</Filter>
     </ClCompile>
@@ -184,6 +190,12 @@
       <Filter>DirectXGame\Game\UI</Filter>
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\UI\BossLockOnMarker.cpp">
+      <Filter>DirectXGame\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\UI\BossStunBar.cpp">
+      <Filter>DirectXGame\Game\UI</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\UI\BossCounterRing.cpp">
       <Filter>DirectXGame\Game\UI</Filter>
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\UI\ControlGuide.cpp">
@@ -444,10 +456,28 @@
     <ClCompile Include="DirectXGame\Game\Scene\LaunchedEnemy\LaunchedEnemyPart.cpp">
       <Filter>DirectXGame\Game\Scene\LaunchedEnemy</Filter>
     </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Scene\EnemyBarrier\EnemyBarrierPart.cpp">
+      <Filter>DirectXGame\Game\Scene\EnemyBarrier</Filter>
+    </ClCompile>
     <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossRig.cpp">
       <Filter>DirectXGame\Game\Enemy\Boss</Filter>
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossWeakPoints.cpp">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossPartLock.cpp">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossStunGauge.cpp">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossCounter.cpp">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossTelegraph.cpp">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectXGame\Game\Enemy\Boss\BossFinisher.cpp">
       <Filter>DirectXGame\Game\Enemy\Boss</Filter>
     </ClCompile>
     <ClCompile Include="DirectXGame\Game\Scene\GameScene.cpp">
@@ -563,6 +593,9 @@
     <ClInclude Include="DirectXGame\Game\Pacing\PacingWindow.h">
       <Filter>DirectXGame\Game\Pacing</Filter>
     </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Pacing\PacingDirector.h">
+      <Filter>DirectXGame\Game\Pacing</Filter>
+    </ClInclude>
     <ClInclude Include="DirectXGame\Game\Spline\SplineCurveActor.h">
       <Filter>DirectXGame\Game\Spline</Filter>
     </ClInclude>
@@ -579,6 +612,12 @@
       <Filter>DirectXGame\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\UI\BossLockOnMarker.h">
+      <Filter>DirectXGame\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\UI\BossStunBar.h">
+      <Filter>DirectXGame\Game\UI</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\UI\BossCounterRing.h">
       <Filter>DirectXGame\Game\UI</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\UI\ControlGuide.h">
@@ -929,10 +968,28 @@
     <ClInclude Include="DirectXGame\Game\Scene\LaunchedEnemy\LaunchedEnemyPart.h">
       <Filter>DirectXGame\Game\Scene\LaunchedEnemy</Filter>
     </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Scene\EnemyBarrier\EnemyBarrierPart.h">
+      <Filter>DirectXGame\Game\Scene\EnemyBarrier</Filter>
+    </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossRig.h">
       <Filter>DirectXGame\Game\Enemy\Boss</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossWeakPoints.h">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossPartLock.h">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossStunGauge.h">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossCounter.h">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossTelegraph.h">
+      <Filter>DirectXGame\Game\Enemy\Boss</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossFinisher.h">
       <Filter>DirectXGame\Game\Enemy\Boss</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\BossBrainCommand.h">
@@ -942,6 +999,9 @@
       <Filter>DirectXGame\Game\Enemy\Boss\Action</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\Action\BossRageRoar.h">
+      <Filter>DirectXGame\Game\Enemy\Boss\Action</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectXGame\Game\Enemy\Boss\Action\BossDown.h">
       <Filter>DirectXGame\Game\Enemy\Boss\Action</Filter>
     </ClInclude>
     <ClInclude Include="DirectXGame\Game\Enemy\Boss\Action\BossStagger.h">

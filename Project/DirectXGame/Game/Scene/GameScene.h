@@ -449,6 +449,21 @@ protected:
 	/// <param name="target">当たった相手</param>
 	virtual void OnPlayerBulletHit([[maybe_unused]] ArcanaEngine::PrimitiveInstance* bullet,
 		[[maybe_unused]] ArcanaEngine::IImGuiEditable* target) {}
+	/// <summary>
+	/// 自機の弾がこのフレームに進む線分を渡す（撃てる爆弾・バリアの当たり。31 番 §7）。敵に当たって止まる弾は、止まる所までの線分になる。
+	/// 弾は 1 フレームに 10m 以上進み、外殻の重なり判定では抜けるので、線分で見る。既定は何にも当たらない
+	/// </summary>
+	/// <param name="from">線分の始点（ワールド）</param>
+	/// <param name="to">線分の終点（ワールド）</param>
+	/// <param name="radius">弾の当たりの半径 [m]</param>
+	/// <param name="damage">弾のダメージ</param>
+	/// <param name="penetrate">貫通する弾か</param>
+	/// <param name="blade">近接から出た飛ぶ斬撃か</param>
+	/// <returns>弾が止まって消える所の割合 0〜1。止まらなければ負</returns>
+	virtual float OnPlayerBulletSweep([[maybe_unused]] const ArcanaEngine::Vector3& from, [[maybe_unused]] const ArcanaEngine::Vector3& to,
+		[[maybe_unused]] float radius, [[maybe_unused]] int damage, [[maybe_unused]] bool penetrate, [[maybe_unused]] bool blade) {
+		return -1.0f;
+	}
 	/// <summary>倒れた敵を消す時に爆発音を鳴らすか（吹っ飛ばした敵は飛ぶ体の爆発で鳴らすので鳴らさない。31 番 §3）</summary>
 	/// <param name="dead">消す敵</param>
 	/// <returns>鳴らすなら true</returns>

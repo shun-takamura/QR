@@ -1,6 +1,7 @@
 #pragma once
 #include "Vector3.h"
 #include "Scene/Beam/IPlayerBeamHost.h" // PlayerBeamHit
+#include <cfloat>
 #include <cstdint>
 #include <string>
 #include <unordered_set>
@@ -10,8 +11,10 @@ namespace ArcanaEngine {
 class IImGuiEditable;
 } // namespace ArcanaEngine
 
+class EnemyBarrierPart;
 class IEnemyRigHost;
 class EnemyRigPart;
+class LaunchedEnemyPart;
 
 /// <summary>
 /// 打ち返せる弾（CreateBall の球・爆弾。27_EnemyModels.md §6、31_RailAction.md §2）。
@@ -19,6 +22,8 @@ class EnemyRigPart;
 ///   Reflected : 自機の近接が当たると打ち返され、速く飛ぶ（向きは ReflectAim）。敵に当たると大きなダメージ
 /// 爆弾は fuseSec が尽きると爆発する（打ち返した後も時間は進む）。爆風は範囲の敵とほかの爆弾にも効く（誘爆）。
 /// 打ち返す前の爆発は自機にだけ効き、打ち返した後（とそれが誘爆させた）爆発は敵にだけ効く。
+/// shootable の爆弾は自機の射撃でも壊せる（その場で爆発して敵にだけ効く。打ち返しと違って雑魚は飛ばさない）。
+/// orbitSec のある爆弾は、撃った敵のまわりを画面の奥行きの軸で回ってから自機へ飛ぶ（バリアの敵。31 番 §7）
 /// 自機への当たりは StagePlayScene の被弾処理が FindPlayerHit で見る（ジャスト回避・ガード・バリアの対象）。
 /// 処理された球（ConsumeHit）は砕けて消える（爆弾は爆発する）。寿命が尽きた・カメラから遠く離れた球も消える
 /// </summary>
@@ -39,6 +44,7 @@ public:
 	enum class ReflectAim {
 		kOwner,         // 撃った敵へ曲がる（今の CreateBall）
 		kPlayerFacing,  // 自機の攻撃の向きへ飛び、aimAssistDeg 以内の敵へ少し寄せる
+		kLaunch,        // 吹っ飛ばした雑魚と同じく飛ぶ（LaunchedEnemyPart に渡す。当たった所で爆発し、爆風の雑魚も飛ばす）
 	};
 	/// <summary>打ち返した弾が最初に当たった物</summary>
 	enum class ReflectTarget { kNone, kBoss, kEnemy, kBomb };
@@ -56,6 +62,16 @@ public:
 		float scale = 1.0f;                                // 見た目と当たりの大きさ
 		float homingTurnRate = kUseTuning;                 // 打ち返す前に自機へ曲がる速さ [rad/秒]（kUseTuning で調整値）
 		bool followCamera = true;                          // カメラ（レールの前進）と一緒に動かす（ボス戦は false）。調整値の followCamera も true のときだけ効く
+		bool shootable = false;                            // 自機の射撃で壊せる（爆弾だけ見る。その場で爆発して敵に効く）
+		float blastRadius = kUseTuning;                    // 自機の攻撃になった爆風の半径 [m]（kUseTuning で調整値）
+		int blastDamage = -1;                              // 自機の攻撃になった爆風が敵に入れるダメージ（負なら調整値）
+		float orbitSec = 0.0f;                             // 飛ぶ前に撃った敵のまわりを回る時間 [秒]（0 ならすぐ飛ぶ）
+		float orbitRadius = 0.0f;                          // 回る円の半径 [m]
+		float orbitAngle = 0.0f;                           // 回り始めの角度（画面の右が 0、上へ増える）[ラジアン]
+		float orbitSpeed = 0.0f;                           // 回る速さ [rad/秒]
+		float curveTurnRate = 0.0f;                        // 回り終わったら外側へ飛び出し、自機の方を向くまでこの速さで曲がる [rad/秒]（0 なら自機へまっすぐ）
+		int shotHp = 0;                                    // 射撃への耐久（受けたダメージの合計がこれに届くと爆発する。0 なら 1 発）
+		bool chainable = true;                             // ほかの弾の爆風で誘爆する（false でも吹っ飛んだ体の爆発では誘爆する）
 	};
 
 	/// <summary>打ち返した弾 1 つの結果（GetReflectHits。30 番のボスのダウン・33 番の緊張度が読む）</summary>
@@ -70,6 +86,7 @@ public:
 		int enemiesHit = 0;                                // ダメージを入れた雑魚の数（直撃＋爆風。ボスは数えない）
 		int enemiesKilled = 0;                             // そのうち倒した数
 		bool chained = false;                              // 打ち返した爆風で誘爆した爆弾（自分は打ち返されていない）
+		bool launched = false;                             // kLaunch で飛ぶ体に渡した（倒した数は LaunchedEnemyPart::GetResults が数える）
 	};
 
 	/// <summary>自機に当たった球（爆風も含む）</summary>
@@ -84,6 +101,10 @@ public:
 	/// <param name="host">シーンへの窓口</param>
 	/// <param name="rig">敵の部品（抱えた球の位置）</param>
 	void Initialize(IEnemyRigHost* host, const EnemyRigPart* rig);
+	/// <summary>打ち返した爆弾を飛ばす部品と、爆風を遮るバリアの部品をつなぐ（無ければ kLaunch は kPlayerFacing と同じ動き）</summary>
+	/// <param name="launched">吹っ飛ばしの部品</param>
+	/// <param name="barrier">バリアの敵の部品</param>
+	void SetPartners(LaunchedEnemyPart* launched, EnemyBarrierPart* barrier);
 	/// <summary>敵が抱えている球を投げる（抱えた球は小さくなり、EnemyRigPart が時間で抱え直す）。Launch を既定値で呼ぶ</summary>
 	/// <param name="owner">投げる敵</param>
 	/// <returns>投げたら true</returns>
@@ -95,11 +116,46 @@ public:
 	/// <summary>自機の攻撃の向きを受け取る（kPlayerFacing の打ち返しの向き）。シーンが Update の前に呼ぶ</summary>
 	/// <param name="forward">攻撃の向き（ワールド）</param>
 	void SetPlayerFacing(const ArcanaEngine::Vector3& forward);
+	/// <summary>水面の高さを受け取る（敵のまわりを回ってから飛ぶ爆弾は、これより下へ潜らない）。シーンが Update の前に呼ぶ</summary>
+	/// <param name="y">高さ（ワールド Y）。制限なしなら -FLT_MAX</param>
+	void SetFloorY(float y) { floorY_ = y; }
+	/// <summary>画面に映る広さを受け取る（外側へ飛び出した爆弾を画面の外へ出さない）。シーンが Update の前に呼ぶ</summary>
+	/// <param name="tanHalfX">横の画角の半分の tan（0 なら抑えない）</param>
+	/// <param name="tanHalfY">縦の画角の半分の tan（0 なら抑えない）</param>
+	void SetViewExtent(float tanHalfX, float tanHalfY) {
+		viewTanHalfX_ = tanHalfX;
+		viewTanHalfY_ = tanHalfY;
+	}
 	/// <summary>球を進め、近接で打ち返す・打ち返した球を敵に当てる・爆弾を爆発させる・寿命で消す</summary>
 	/// <param name="dt">経過時間 [秒]（World）</param>
 	void Update(float dt);
 	/// <summary>全部消す（シーンの終わり・やり直し）</summary>
 	void Clear();
+	/// <summary>この番号の弾がまだ残っているか</summary>
+	/// <param name="id">Launch が返した番号</param>
+	/// <returns>残っていれば true</returns>
+	bool IsBallAlive(BallId id) const;
+	/// <summary>線分に重なっている、射撃で壊せる爆弾のうちいちばん手前を探す（自機の弾の当たり）</summary>
+	/// <param name="from">線分の始点（ワールド）</param>
+	/// <param name="to">線分の終点（ワールド）</param>
+	/// <param name="radius">線分の太さ（半径）[m]</param>
+	/// <param name="outRatio">当たる所の割合 0〜1</param>
+	/// <returns>見つけた爆弾の番号。無ければ kInvalidBall</returns>
+	BallId FindShootableOnSegment(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float radius, float& outRatio) const;
+	/// <summary>爆弾に射撃のダメージを入れる（耐久が尽きたら次の Update で、自機の攻撃として爆発する）</summary>
+	/// <param name="id">爆弾の番号</param>
+	/// <param name="damage">射撃のダメージ</param>
+	void Shoot(BallId id, int damage);
+	/// <summary>線分に重なっている、射撃で壊せる爆弾の全部にダメージを入れる（貫通する弾・ビーム。同じ爆弾には一定の間隔でしか入れない）</summary>
+	/// <param name="from">線分の始点（ワールド）</param>
+	/// <param name="to">線分の終点（ワールド）</param>
+	/// <param name="radius">線分の太さ（半径）[m]</param>
+	/// <param name="damage">射撃のダメージ</param>
+	void ShootAllOnSegment(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to, float radius, int damage);
+	/// <summary>自機の攻撃の爆発に入った爆弾を誘爆させる（吹っ飛んだ体の爆発。chainDelay 後に自機の攻撃として爆発する）</summary>
+	/// <param name="pos">爆心</param>
+	/// <param name="radius">爆発の半径 [m]</param>
+	void DetonateInRadius(const ArcanaEngine::Vector3& pos, float radius);
 	/// <summary>この実体が球か（シーンの保存から外す）</summary>
 	/// <param name="e">調べる実体</param>
 	/// <returns>球なら true</returns>
@@ -180,6 +236,20 @@ private:
 		bool bossHit = false;
 		int enemiesHit = 0;
 		int enemiesKilled = 0;
+		bool shootable = false;            // 自機の射撃で壊せる
+		bool shot = false;                 // 射撃で壊した（その誘爆も。打ち返しより弱い爆風になる）
+		bool launched = false;             // kLaunch で飛ぶ体に渡した
+		float blastRadius = kUseTuning;    // 自機の攻撃になった爆風の半径 [m]
+		int blastDamage = -1;              // 自機の攻撃になった爆風のダメージ
+		float orbitTimer = 0.0f;           // 撃った敵のまわりを回る残り [秒]
+		float orbitRadius = 0.0f;
+		float orbitAngle = 0.0f;           // 今の角度 [ラジアン]
+		float orbitSpeed = 0.0f;           // [rad/秒]
+		float curveTurnRate = 0.0f;        // 外側へ飛び出した後、自機の方へ曲がる速さ [rad/秒]
+		bool curving = false;              // 外側へ飛び出して曲がっている途中
+		int shotHp = 0;                    // 射撃への残りの耐久
+		float pierceTimer = 0.0f;          // 貫通する弾・ビームのダメージを次に入れるまで [秒]
+		bool chainable = true;             // ほかの弾の爆風で誘爆する
 		bool dead = false;
 	};
 
@@ -210,6 +280,41 @@ private:
 	/// <summary>投げた敵に「球が残っていない」と伝え、抱え直しを始めさせる</summary>
 	/// <param name="b">消える球</param>
 	void ReleaseOwner(Ball& b);
+	/// <summary>撃った敵のまわりを 1 フレーム回す。時間が来たら自機へ飛ばし始める</summary>
+	/// <param name="b">回っている球（撃った敵が生きていること）</param>
+	/// <param name="dt">経過時間 [秒]</param>
+	void UpdateOrbit(Ball& b, float dt);
+	/// <summary>カメラの右と上の向き（画面の奥行きの軸で回す円の面）を求める</summary>
+	/// <param name="outRight">右（単位ベクトル）</param>
+	/// <param name="outUp">上（単位ベクトル）</param>
+	void GetCameraPlane(ArcanaEngine::Vector3& outRight, ArcanaEngine::Vector3& outUp) const;
+	/// <summary>画面の端に近い時、外へ進む分の速度を弱める（端で 0。自機へ向かう分は残るので、端に沿って曲がる）</summary>
+	/// <param name="b">曲がっている途中の爆弾</param>
+	void DampTowardViewEdge(Ball& b) const;
+	/// <summary>射撃で壊せる爆弾が線分に重なっているか</summary>
+	/// <param name="b">球</param>
+	/// <param name="from">線分の始点</param>
+	/// <param name="d">線分の始点から終点（長さがあること）</param>
+	/// <param name="radius">線分の太さ（半径）[m]</param>
+	/// <param name="outRatio">いちばん近い所の割合 0〜1</param>
+	/// <returns>重なっていれば true</returns>
+	bool OverlapsShot(const Ball& b, const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& d, float radius, float& outRatio) const;
+	/// <summary>射撃のダメージを入れる。耐久が残れば火花だけ、尽きたら次の Update で爆発させる</summary>
+	/// <param name="b">射撃で壊せる爆弾</param>
+	/// <param name="damage">射撃のダメージ</param>
+	void DamageByShot(Ball& b, int damage);
+	/// <summary>爆風の半径（打ち返す前・打ち返した・射撃で壊した、で変わる）</summary>
+	/// <param name="b">爆弾</param>
+	/// <returns>半径 [m]</returns>
+	float BlastRadiusOf(const Ball& b) const;
+	/// <summary>自機の攻撃になった爆風が敵に入れるダメージ</summary>
+	/// <param name="b">爆弾</param>
+	/// <returns>ダメージ</returns>
+	int BlastDamageOf(const Ball& b) const;
+	/// <summary>kLaunch の爆弾を飛ぶ体にして LaunchedEnemyPart へ渡す</summary>
+	/// <param name="b">打ち返した爆弾</param>
+	/// <returns>渡したら true（弾は消してよい）</returns>
+	bool HandOverToLaunched(const Ball& b);
 	/// <summary>近接の判定が球に重なっているか</summary>
 	/// <param name="b">球</param>
 	/// <returns>重なっていれば true</returns>
@@ -243,6 +348,8 @@ private:
 
 	IEnemyRigHost* host_ = nullptr;
 	const EnemyRigPart* rig_ = nullptr;
+	LaunchedEnemyPart* launched_ = nullptr; // kLaunch で打ち返した爆弾を渡す
+	EnemyBarrierPart* barrier_ = nullptr;   // 爆風・打ち返した弾を遮るバリア
 	std::vector<Ball> balls_;
 	std::vector<Blast> blasts_;
 	std::vector<ReflectHit> reflectHits_;
@@ -253,6 +360,9 @@ private:
 	bool hasPrevCamPos_ = false;
 	ArcanaEngine::Vector3 playerFacing_ = { 0.0f, 0.0f, 1.0f }; // 自機の攻撃の向き（SetPlayerFacing）
 	bool hasPlayerFacing_ = false;
+	float floorY_ = -FLT_MAX; // 回ってから飛ぶ爆弾の高さの下限（SetFloorY）
+	float viewTanHalfX_ = 0.0f; // 画角の半分の tan（SetViewExtent）
+	float viewTanHalfY_ = 0.0f;
 
 	// ----- 調整値（Tuning/EnemyBall.json）-----
 	std::string ballPrefab_ = "createball_ball";
@@ -277,7 +387,7 @@ private:
 	float aimAssistRange_ = 80.0f;   // これより遠い敵へは寄せない [m]
 	float assistTurnRate_ = 3.0f;    // 寄せる敵へ曲がる速さ [rad/秒]（kOwner の reflectTurnRate より弱く）
 	// 爆弾
-	std::string bombPrefab_ = "createball_ball"; // 爆弾の見た目（専用のプレハブは 31 番 S3 で作る）
+	std::string bombPrefab_ = "createball_ball"; // 爆弾の見た目（指定の無い時。ボス戦もこれ）
 	float bombFuseSec_ = 4.0f;       // テストの爆弾の爆発までの時間 [秒]（撃つ側が fuseSec を決める）
 	float explosionRadius_ = 4.0f;   // 爆風の半径 [m]
 	int explosionDamage_ = 300;      // 打ち返した爆風が敵に入れるダメージ
@@ -285,10 +395,19 @@ private:
 	std::string explodeEffect_ = "Explosion_00"; // 爆発のエフェクト
 	std::string explodeSound_ = "se_explode";    // 爆発の音（空なら鳴らさない）
 	float chainDelay_ = 0.1f;        // 爆風に入った爆弾が誘爆するまで [秒]（連なって見える）
+	// CreateBall が投げる物（Throw）
+	std::string throwBombPrefab_ = "enemy_bomb"; // 投げる爆弾の見た目（打ち返せる・撃てる合図の赤橙）
+	bool throwBomb_ = true;          // 爆弾を投げる（false なら前の球。撃った敵へ曲がって打ち返る）
+	bool throwLaunch_ = true;        // 投げた爆弾の打ち返しを kLaunch にする（false なら撃った敵へ曲がる kOwner）
+	float launchPower_ = 1.5f;       // kLaunch の飛ぶ強さ（LaunchedEnemy.json の speed × これが速さ）
+	int launchDamage_ = 120;         // kLaunch の体のダメージ（当たった敵と爆風。連鎖の元にもなる）
+	int shotDamage_ = 40;            // 射撃で壊した爆風のダメージ（打ち返しより弱く）
+	float shotRadius_ = 3.0f;        // 射撃で壊した爆風の半径 [m]
 
 #ifdef _DEBUG
 	// ----- テストの爆弾（ImGui だけ。保存しない）-----
 	int testReflectAim_ = static_cast<int>(ReflectAim::kPlayerFacing);
+	bool testShootable_ = false;    // テストの爆弾を射撃で壊せるようにする
 	int testBombCount_ = 1;
 	int testRingCount_ = 6;         // 円形に置く数
 	float testRingRadius_ = 4.0f;   // 円の半径 [m]

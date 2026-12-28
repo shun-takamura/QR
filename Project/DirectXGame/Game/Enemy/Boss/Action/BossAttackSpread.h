@@ -1,9 +1,10 @@
 #pragma once
 #include "Enemy/Boss/IBossState.h"
+#include "Enemy/Boss/BossRig.h"
 #include "Scene/GameScene.h"
 
 /// <summary>
-/// 扇状弾：予兆→プレイヤー方向へ扇形に N 発、を角度を半ピッチずつずらして数回連射→硬直。
+/// 扇状弾：予兆（両腕を真横に広げる）→プレイヤー方向へ扇形に N 発、を角度を半ピッチずつずらして数回連射→硬直。
 /// 各斉射の直前に照準を取り直すので、横移動し続けないと隙間に入れない。
 /// </summary>
 class BossAttackSpread : public BossVolleyAttack {
@@ -16,6 +17,24 @@ public:
 		: BossVolleyAttack(telegraphTime), bulletCount_(bulletCount), params_(params) {}
 
 private:
+	// 構え：腕の高さ [rad]（水平）
+	static constexpr float kPoseRaise = 1.57f;
+	// 構え：腕の振り [rad]（外へ開いて真横まで）
+	static constexpr float kPoseSwing = -1.28f;
+	// 構えへ寄る時間 [秒]
+	static constexpr float kPoseSmoothTime = 0.12f;
+
+	/// <summary>両腕を真横に広げる（撃ち終わるまで保つ）</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	void ApplyPose(BossStateContext& ctx) override {
+		if (!ctx.rig) {
+			return;
+		}
+		for (const BossRig::Side side : { BossRig::Side::kLeft, BossRig::Side::kRight }) {
+			ctx.rig->SetArmTarget(side, kPoseRaise, kPoseSwing, kPoseSmoothTime);
+		}
+	}
+
 	/// <summary>斉射の間隔</summary>
 	/// <returns>[秒]</returns>
 	float GetVolleyInterval() const override { return params_.volleyInterval; }

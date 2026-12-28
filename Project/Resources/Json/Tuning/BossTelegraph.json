@@ -1,0 +1,48 @@
+{
+  "_comment": "ボスの攻撃の予兆の見せ方（30_BossInteraction.md §2.9 (a)）。styles＝返し方ごとの見た目（Counter 相殺・白 / Dodge 避ける・赤 / Reflect 打ち返す・緑。glowColor と glowStrength は部位に足す光、effect はオーラのエフェクト名。オーラの色と形はエフェクトの JSON）。blinkStartHz / blinkEndHz＝溜めの始め / 終わりの点滅の速さ [回/秒]、glowStart / glowEnd＝光の濃さ（0〜1）、auraIntervalStart / auraIntervalEnd＝光らせる所 1 つあたりのオーラを出す間隔 [秒]、coreOffset / chestOffset＝胴・胸の前のオーラを出す所（胴の中心から右・上・前）[m]。どの攻撃がどの返し方・どの部位・どの音かは BossAttack.json の attacks[].cue",
+  "blinkStartHz": 5.0,
+  "blinkEndHz": 14.0,
+  "glowStart": 0.35,
+  "glowEnd": 1.0,
+  "auraIntervalStart": 0.16,
+  "auraIntervalEnd": 0.06,
+  "coreOffset": [
+    0.0,
+    0.3,
+    1.4
+  ],
+  "chestOffset": [
+    0.0,
+    -0.4,
+    1.9
+  ],
+  "styles": {
+    "Counter": {
+      "glowColor": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "glowStrength": 0.8,
+      "effect": "BossTelegraph_Flame"
+    },
+    "Dodge": {
+      "glowColor": [
+        1.0,
+        0.06,
+        0.04
+      ],
+      "glowStrength": 1.0,
+      "effect": "BossTelegraph_Smoke"
+    },
+    "Reflect": {
+      "glowColor": [
+        0.1,
+        1.0,
+        0.3
+      ],
+      "glowStrength": 0.8,
+      "effect": "BossTelegraph_Orb"
+    }
+  }
+}

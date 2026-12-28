@@ -103,15 +103,19 @@ bool TensionRecorder::Finish() {
 	}
 	LogBuffer::GetInstance()->Add("Pacing: 記録を書いた " + path, LogBuffer::Level::kInfo);
 	loaded_.insert(loaded_.begin(), current_);
+	// 書くたびに線が増えて見づらくならないよう、新しい方から決めた件数だけ表示にする
+	ShowNewestOnly();
 	return true;
 }
 
 void TensionRecorder::ReloadRecords() {
-	// 表示を切り替えた記録は、読み直しても切り替えたままにする
-	std::vector<std::string> hidden;
+	// 表示を切り替えた記録は、読み直しても切り替えたままにする（初めて読む記録は後で決める）
+	std::vector<std::string> shown;
+	std::vector<std::string> known;
 	for (const TensionRecord& r : loaded_) {
-		if (!r.visible) {
-			hidden.push_back(r.fileName);
+		known.push_back(r.fileName);
+		if (r.visible) {
+			shown.push_back(r.fileName);
 		}
 	}
 	loaded_.clear();
@@ -128,12 +132,31 @@ void TensionRecorder::ReloadRecords() {
 			continue;
 		}
 		record.fileName = entry.path().filename().string();
-		record.visible = std::find(hidden.begin(), hidden.end(), record.fileName) == hidden.end();
+		record.visible = std::find(shown.begin(), shown.end(), record.fileName) != shown.end();
 		loaded_.push_back(std::move(record));
 	}
 	// ファイル名に日時が入っているので、名前の逆順＝新しい順
 	std::sort(loaded_.begin(), loaded_.end(),
 		[](const TensionRecord& a, const TensionRecord& b) { return a.fileName > b.fileName; });
+	// 初めて読む記録は、新しい方から決めた件数に入る物だけ表示にする
+	for (size_t i = 0; i < loaded_.size(); ++i) {
+		TensionRecord& r = loaded_[i];
+		if (std::find(known.begin(), known.end(), r.fileName) == known.end()) {
+			r.visible = i < static_cast<size_t>(visibleCount_);
+		}
+	}
+}
+
+void TensionRecorder::ShowNewestOnly() {
+	for (size_t i = 0; i < loaded_.size(); ++i) {
+		loaded_[i].visible = i < static_cast<size_t>(visibleCount_);
+	}
+}
+
+void TensionRecorder::HideAll() {
+	for (TensionRecord& r : loaded_) {
+		r.visible = false;
+	}
 }
 
 const char* TensionRecorder::GetRecordFolder() {

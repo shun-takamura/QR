@@ -20,7 +20,7 @@ public:
 	BossBrainCommand(const ArcanaEngine::Vector3& arenaCenter = { 0.0f, 0.0f, 0.0f }, float arenaRadius = 0.0f, BossRig* rig = nullptr)
 		: arenaCenter_(arenaCenter), arenaRadius_(arenaRadius), rig_(rig) {}
 
-	/// <summary>雑魚敵用のコンテキストをボス用に詰め替えて BossStateMachine を 1 フレーム進め、向きと予兆の色を戻す</summary>
+	/// <summary>雑魚敵用のコンテキストをボス用に詰め替えて BossStateMachine を 1 フレーム進め、向き・点滅の色・弱点や予兆の合図を受け取る</summary>
 	/// <param name="dt">経過時間 [秒]</param>
 	/// <param name="entity">ボス本体の実体</param>
 	/// <param name="ctx">雑魚敵と共通のコンテキスト（billboardToPlayer を書き戻す）</param>
@@ -39,6 +39,8 @@ public:
 		ctx.billboardToPlayer = bctx.billboardToPlayer;
 		ApplyTint(entity, bctx.tint);
 		exposed_ = bctx.exposed;
+		counterCue_ = bctx.counter;
+		telegraphCue_ = bctx.telegraph;
 	}
 
 	/// <summary>コマンドが終わったか（撃破されるまでループするので終わらない）</summary>
@@ -60,9 +62,30 @@ public:
 	/// <summary>最後の Update で今の行動が出した隙の弱点（硬直の間だけ。それ以外は kNone）</summary>
 	/// <returns>弱点の場所と倍率</returns>
 	const BossExposedDef& GetExposed() const { return exposed_; }
+	/// <summary>最後の Update で今の攻撃が出した相殺の合図（相殺できる攻撃の最中だけ active）</summary>
+	/// <returns>合図</returns>
+	const BossCounterCue& GetCounterCue() const { return counterCue_; }
+	/// <summary>最後の Update で今の攻撃が出した予兆の合図（予兆の最中だけ active）</summary>
+	/// <returns>合図</returns>
+	const BossTelegraphCue& GetTelegraphCue() const { return telegraphCue_; }
+	/// <summary>相殺が成立した：今の攻撃の判定を消す（BossStateMachine::NotifyCountered）</summary>
+	void NotifyCountered() {
+		stateMachine_.NotifyCountered();
+		counterCue_ = BossCounterCue{};
+	}
+	/// <summary>スタンが満タン：ダウンさせる（BossStateMachine::RequestDown）</summary>
+	void RequestDown() { stateMachine_.RequestDown(); }
+	/// <summary>ダウンを早めに終えて起き上がらせる（BossStateMachine::RequestDownEnd）</summary>
+	void RequestDownEnd() { stateMachine_.RequestDownEnd(); }
+	/// <summary>ダウン中か</summary>
+	/// <returns>ダウン中なら true</returns>
+	bool IsDown() const { return stateMachine_.GetDownRemainRatio() >= 0.0f; }
+	/// <summary>ダウンの残り時間の割合</summary>
+	/// <returns>0〜1。ダウンでなければ負の値</returns>
+	float GetDownRemainRatio() const { return stateMachine_.GetDownRemainRatio(); }
 
 private:
-	/// <summary>予兆の点滅色をボス本体（モデルか Primitive）へ反映する。元の色は初回に控えて、重み 0 で元へ戻す</summary>
+	/// <summary>点滅の色（咆哮・ひるみ・GravityOrb）をボス本体（モデルか Primitive）へ反映する。元の色は初回に控えて、重み 0 で元へ戻す</summary>
 	/// <param name="entity">ボス本体（Object3DInstance でも PrimitiveInstance でもなければ何もしない）</param>
 	/// <param name="tint">重ねる色（rgb）と重み（a、0〜1）</param>
 	void ApplyTint(ArcanaEngine::IImGuiEditable* entity, const ArcanaEngine::Vector4& tint) {
@@ -94,5 +117,7 @@ private:
 	ArcanaEngine::Vector4 baseColor_{ 1.0f, 1.0f, 1.0f, 1.0f };
 	bool    baseColorCaptured_ = false;
 	BossExposedDef exposed_{}; // 最後の Update で出した隙の弱点
+	BossCounterCue counterCue_{}; // 最後の Update で出した相殺の合図
+	BossTelegraphCue telegraphCue_{}; // 最後の Update で出した予兆の合図
 	BossStateMachine stateMachine_;
 };

@@ -4,6 +4,8 @@
 struct PacingMarkers;
 struct PacingSectionMark;
 struct TensionRecord;
+struct DirectorPhaseMark;
+enum class DirectorPhase;
 
 /// <summary>Pacing ウィンドウのタイムラインに描く物（どれも読むだけ。null なら描かない）</summary>
 struct PacingTimelineView {
@@ -16,6 +18,8 @@ struct PacingTimelineView {
 	const PacingMarkers* markers = nullptr;               // 山と解放の印
 	const TensionRecord* live = nullptr;                  // 今のプレイの記録（S4）
 	const std::vector<TensionRecord>* records = nullptr;  // 読んだ記録（visible の物だけ描く）
+	const std::vector<float>* spawnSecs = nullptr;        // Director が敵を出した秒（S5・S7）
+	const std::vector<DirectorPhaseMark>* phaseLog = nullptr; // Director の段階が変わった秒（下の帯）
 };
 
 #ifdef _DEBUG
@@ -37,5 +41,10 @@ namespace PacingWindow {
 	/// <summary>読んだ記録の一覧（表示の切り替え・使った重みの組・純度・日時）</summary>
 	/// <param name="records">記録の一覧</param>
 	void DrawRecordList(std::vector<TensionRecord>& records);
+
+	/// <summary>Director の段階の色（タイムラインの帯と段階の文字で同じ色にする）</summary>
+	/// <param name="phase">段階</param>
+	/// <returns>色（ImU32）</returns>
+	unsigned int PhaseColor(DirectorPhase phase);
 }
 #endif

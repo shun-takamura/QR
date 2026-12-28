@@ -232,6 +232,15 @@ public:
 	/// <summary>相殺できる技の判定がいま出ているか（技の判定が出てからスキが明けるまで。30 番の相殺の受付が読む）</summary>
 	/// <returns>出ていれば true</returns>
 	bool IsCounterActive() const { return moveActive_ && !pending_ && currentMove_.counter; }
+	/// <summary>いま出している技が溜め攻撃（Y+B）か（30 番の相殺が、溜まるスタンの種類を分けるのに使う）</summary>
+	/// <returns>溜め攻撃なら true</returns>
+	bool IsChargeMove() const { return moveActive_ && moveIsCharge_; }
+	/// <summary>いま出している技の終わりまでスーパーアーマーを付ける（30 番の相殺が成立した時）。技が無ければ何もしない</summary>
+	void GrantSuperArmor() {
+		if (moveActive_) {
+			moveSuperArmor_ = true;
+		}
+	}
 	/// <summary>いま出している技の、とどめで雑魚を飛ばす強さ</summary>
 	/// <returns>強さ（技が無い・飛ばさない技は 0）</returns>
 	float GetCurrentBlowAway() const { return moveActive_ ? currentMove_.blowAway : 0.0f; }
@@ -419,7 +428,8 @@ private:
 	std::array<float, static_cast<size_t>(MeleeHitStopTier::kCount)> hitStopSeconds_{ 0.0f, 0.06f, 0.1f, 0.16f };
 	float burstRehitInterval_ = 0.0f; // 今の大技の回転斬りの間隔（溜めに入った時に決める）
 	float moveRehitInterval_  = 0.0f; // いま出している技の 2 回目以降の判定に付ける間隔（0＝1 回だけ。大技の回転斬りだけ使う）
-	bool  moveSuperArmor_     = false; // いま出している技がスーパーアーマー付きか（大技だけ）
+	bool  moveSuperArmor_     = false; // いま出している技がスーパーアーマー付きか（大技と、相殺が成立した技）
+	bool  moveIsCharge_       = false; // いま出している技が溜め攻撃（Y+B）か
 
 	// ----- 強化（単独の溜め） -----
 	std::array<MeleeBuffLevel, MeleeChargeSet::kLevelCount> buffLevels_{}; // 段階 1〜3（調整値）

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Camera.h"
+#include "WindowsApplication.h"
 #include "IImGuiEditable.h"
 #include "Components/Gameplay.h"
 #include "Enemy/EnemyController.h"
@@ -143,9 +144,12 @@ void BossStagePart::Enter() {
 
 	groundVelocity_ = { 0.0f, 0.0f };
 	bossSpawned_    = true;
+	stun_.Reset();
+	finisherUsed_ = false;
 
 	// カメラ初期姿勢：プレイヤーからボス方向を向いて開始（フリーモード）。
 	camMode_   = BossCamMode::kFree;
+	partLock_.End();
 	snapTimer_ = -1.0f;
 	float y, p;
 	if (ComputeBossYawPitch(y, p)) { camYaw_ = y; camPitch_ = p; }
@@ -314,6 +318,9 @@ void BossStagePart::Update(float worldDt) {
 	if (!defeatedBoss_) {
 		host_->UpdateEnemyControllers(worldDt, host_->GetPlayer(), 0.0f);
 	}
+	stun_.Update(worldDt);
+	SyncStunAndDown();
+	counter_.SetCue(brain_ ? brain_->GetCounterCue() : BossCounterCue{});
 
 	// 手足：本体の動きに付け直し、部位のダメージを本体へ回す。腕が壊れたらひるませて素材を落とす。
 	// 今の行動が硬直の間に出した隙の弱点も渡す（30 番 §2.1。倒れたボスには出さない）
@@ -322,12 +329,7 @@ void BossStagePart::Update(float worldDt) {
 	IImGuiEditable* player = host_->GetPlayer();
 	rig_.SetPlayerPosition(player ? player->GetEditableTranslate() : nullptr);
 	rig_.Update(worldDt);
-	// 隙の弱点に当てたら必殺技ゲージを溜める（30 番 §3.1.4。スタンは S6）
-	for (const BossPartHit& hit : rig_.GetPartHits()) {
-		if (hit.weak) {
-			host_->AddSpecialGauge(rig_.GetWeakPointGaugeGain(hit.kind));
-		}
-	}
+	ApplyPartHitRewards();
 	BossRig::Side brokenSide;
 	Vector3 brokenPos;
 	while (rig_.PopBrokenArm(brokenSide, brokenPos)) {
@@ -340,9 +342,80 @@ void BossStagePart::Update(float worldDt) {
 
 	// 部位から回したダメージで本体が倒れることがある。掃除（実体の破棄）の前にもう一度見る
 	CheckBossDefeated();
+	// 予兆の光とオーラ：手足を置き直した後に出す。倒れていれば消す（光ったまま固まらないように）
+	telegraph_.Update(worldDt, brain_ ? brain_->GetTelegraphCue() : BossTelegraphCue{}, rig_);
 	// 倒れたボスを残している間は掃除しない（HP 0 の本体が破棄されてしまう）。崩す時に CollapseDefeatedBoss が掃除する
 	if (!defeatedBoss_) {
 		host_->SweepDeadEntities();
+	}
+}
+
+void BossStagePart::SyncStunAndDown() {
+	if (!brain_) {
+		return;
+	}
+	const bool down = brain_->IsDown();
+	if (down && !stun_.IsInDown()) {
+		stun_.BeginDown();
+		finisherUsed_ = false;
+	} else if (!down && stun_.IsInDown()) {
+		stun_.EndDown();
+	}
+	// 必殺技の最中など、受けられない間は満タンのまま頼み続ける
+	if (stun_.IsFull()) {
+		brain_->RequestDown();
+	}
+}
+
+void BossStagePart::ApplyPartHitRewards() {
+	for (const BossPartHit& hit : rig_.GetPartHits()) {
+		// 隙の弱点に当てたら必殺技ゲージを溜める（30 番 §3.1.4）
+		if (hit.weak) {
+			host_->AddSpecialGauge(rig_.GetWeakPointGaugeGain(hit.kind));
+		}
+		// スタンは弱点と、いつもあるスタン部位の足元だけ（30 番 §3.1.5）。必殺技・ビームなどは溜めない
+		const bool stunPart = hit.weak || (hit.part == BossPart::kFeet && stun_.IsFeetAlwaysStun());
+		if (stunPart && hit.kind != BossHitKind::kOther) {
+			AddBossStun(hit.kind == BossHitKind::kMelee ? BossStunAction::kWeakMelee : BossStunAction::kWeakShot,
+				rig_.GetPartStunScale(hit.part));
+		}
+	}
+}
+
+void BossStagePart::AddBossStun(BossStunAction action, float partScale) {
+	if (boss_) {
+		stun_.Add(action, partScale);
+	}
+}
+
+bool BossStagePart::TryCounter(const Vector3& pos, bool chargeMove) {
+	if (!boss_ || !brain_ || !counter_.IsOpen()) {
+		return false;
+	}
+	brain_->NotifyCountered();
+	counter_.Succeed(pos);
+	rig_.PlayFlinch(counter_.GetFlinchLean(), counter_.GetFlinchArmRaise(), counter_.GetFlinchSeconds());
+	AddBossStun(chargeMove ? BossStunAction::kCounterCharge : BossStunAction::kCounterStrong);
+	return true;
+}
+
+float BossStagePart::GetDownRemainRatio() const {
+	return brain_ ? brain_->GetDownRemainRatio() : -1.0f;
+}
+
+bool BossStagePart::CanTakeFinisher() const {
+	return boss_ && brain_ && brain_->IsDown() && stun_.IsInDown() && !finisherUsed_;
+}
+
+void BossStagePart::ApplyFinisherDamage(int damage) {
+	if (boss_) {
+		Gameplay::Of(boss_).GetHP().TakeDamage(damage);
+	}
+}
+
+void BossStagePart::EndBossDown() {
+	if (brain_) {
+		brain_->RequestDownEnd();
 	}
 }
 
@@ -423,7 +496,7 @@ void BossStagePart::UpdatePlayerGroundMovement(IImGuiEditable* player, float dt,
 
 	// 扇状の移動：ボスにエイムが合っている間は、奥＝ボスへ近づく・右＝ボスの周りを右へ回る、の基底にする。
 	// 吹き飛び・ガードの後退の間は今までどおりの直線（当たった勢いはまっすぐ見せる）
-	const Vector3* bossPos = (boss_ && orbitMoveEnabled_) ? boss_->GetEditableTranslate() : nullptr;
+	const Vector3* bossPos = (boss_ && partLock_.IsOrbitMoveEnabled()) ? boss_->GetEditableTranslate() : nullptr;
 	bool orbit = false;
 	if (bossPos && knockbackTimer_ <= 0.0f && guardPushDuration_ <= 0.0f && IsAimingAtBoss()) {
 		const float bx = bossPos->x - tp->x;
@@ -532,10 +605,12 @@ void BossStagePart::IntegrateOrbitMove(Vector3& pos, const Vector3& bossPos, flo
 	const float newTanZ = -newOutX;
 	groundVelocity_ = { vOut * newOutX + vTan * newTanX, vOut * newOutZ + vTan * newTanZ };
 
-	// 外向きの yaw（atan2(x, z)）は dAngle だけ増えた＝自機からボスへの向きも dAngle 回った。カメラも同じだけ回す
-	camYaw_ += dAngle;
-	snapFromYaw_ += dAngle;
-	snapToYaw_ += dAngle;
+	// 外向きの yaw（atan2(x, z)）は dAngle だけ増えた＝自機からボスへの向きも dAngle 回った。
+	// カメラはその一部だけ回す（案 F。全部追うと狙いが合ったままで、回りながら撃つのが安全すぎる。30 番 §3.1.3）
+	const float camTurn = dAngle * partLock_.GetOrbitCameraFollowRatio();
+	camYaw_ += camTurn;
+	snapFromYaw_ += camTurn;
+	snapToYaw_ += camTurn;
 }
 
 bool BossStagePart::IsAimingAtBoss() const {
@@ -661,6 +736,35 @@ void BossStagePart::RequestTargetSnap() {
 
 void BossStagePart::ToggleCamMode() {
 	camMode_ = (camMode_ == BossCamMode::kFree) ? BossCamMode::kLockOn : BossCamMode::kFree;
+	// 部位ロックは胴から始める。フリーの間のレティクルは画面の中央なので、中央から胴へ寄っていく
+	if (camMode_ == BossCamMode::kLockOn) {
+		partLock_.Begin({ static_cast<float>(WindowsApplication::kUIWidth) * 0.5f, static_cast<float>(WindowsApplication::kUIHeight) * 0.5f });
+	} else {
+		partLock_.End();
+	}
+}
+
+bool BossStagePart::IsPartLockActive() const {
+	return camMode_ == BossCamMode::kLockOn && boss_ != nullptr && partLock_.IsEnabled() && partLock_.IsActive();
+}
+
+void BossStagePart::UpdatePartLock(float dt) {
+	if (!IsPartLockActive() || !camera_) {
+		return;
+	}
+	// 部位が体に隠れているかは、ボスの体の当たりの球で見る
+	BossPartLockOccluder occluder;
+	if (const Vector3* bp = boss_->GetEditableTranslate()) {
+		const Collider& col = Gameplay::Of(boss_).GetCollider();
+		if (col.enabled) {
+			occluder.center = Add(*bp, col.offset);
+			occluder.radius = col.radius;
+		}
+	}
+	// 案 F：自機が速く動くほどレティクルが遅れる（最大の速さで 1）
+	const float speed = std::sqrt(groundVelocity_.x * groundVelocity_.x + groundVelocity_.y * groundVelocity_.y);
+	const float speedRatio = (playerMoveSpeed_ > kTinyEpsilon) ? speed / playerMoveSpeed_ : 0.0f;
+	partLock_.Update(dt, rig_, *camera_, occluder, speedRatio);
 }
 
 void BossStagePart::SyncYawPitchFromCamera() {
@@ -672,9 +776,23 @@ void BossStagePart::SyncYawPitchFromCamera() {
 	camYaw_   = rot.y;
 }
 
-void BossStagePart::UpdateCamera(float dt, float stickX, float stickY, float mouseDx, float mouseDy) {
+void BossStagePart::UpdateCamera(float dt, float stickX, float stickY, float mouseDx, float mouseDy,
+	bool routeLookToPartLock, int mouseWheel) {
 	if (!camera_ || !host_) {
 		return;
+	}
+
+	// 部位ロック中は、右スティック・マウスを部位の切り替えと狙いの調整に使う。
+	// カメラはボスの中心へゆるく寄るだけ（部位には向かない＝腕に吸い付いてカメラが揺れない。30 番 §3.1.2）
+	if (routeLookToPartLock && IsPartLockActive()) {
+		BossPartLockInput input;
+		input.stick = { stickX, stickY };
+		input.mouse = { mouseDx, mouseDy };
+		input.wheel = mouseWheel;
+		partLock_.SetInput(input);
+		stickX = stickY = mouseDx = mouseDy = 0.0f;
+	} else {
+		partLock_.SetInput(BossPartLockInput{});
 	}
 
 	// 生入力→回転量（感度・反転を内部で適用）。スティックは dt スケール、マウスは相対カウント。
@@ -783,6 +901,7 @@ bool BossStagePart::ConsumeBossDefeated() {
 
 void BossStagePart::Reset() {
 	// 手足（tag None の拳・破片も含む）と落とし物は先に消す（ClearBossRuntimeState は Boss タグ等しか消さない）
+	telegraph_.Reset();
 	rig_.Clear();
 	lootDrops_.Clear();
 	if (host_) {
@@ -792,9 +911,13 @@ void BossStagePart::Reset() {
 	landingTouchedDown_ = false;
 	landingTouchdownEvent_ = false;
 	defeatedBoss_ = nullptr;
+	partLock_.End();
 	boss_        = nullptr;
 	brain_       = nullptr;
 	bossSpawned_ = false;
+	stun_.Reset();
+	counter_.SetCue(BossCounterCue{});
+	finisherUsed_ = false;
 	groundVelocity_ = { 0.0f, 0.0f };
 	knockbackTimer_ = 0.0f;
 	guardPushDuration_ = 0.0f;
@@ -873,11 +996,14 @@ void BossStagePart::OnImGuiTuning(bool& changed) {
 		if (ImGui::IsItemDeactivatedAfterEdit()) {
 			changed = true;
 		}
-		ImGui::Checkbox("Orbit Move (扇状の移動)", &orbitMoveEnabled_);
-		ImGui::SameLine();
-		ImGui::TextDisabled(IsAimingAtBoss() ? "[aiming]" : "[-]");
+		ImGui::Text("Orbit Move: %s  %s", partLock_.IsOrbitMoveEnabled() ? "ON" : "OFF", IsAimingAtBoss() ? "[aiming]" : "[-]");
+		ImGui::TextDisabled("扇状の移動の ON/OFF とカメラが回る割合は下の Part Lock");
 		ImGui::DragFloat("Orbit Min Radius", &orbitMinRadius_, 0.1f, 0.0f, 20.0f, "%.1f");
 		ImGui::DragFloat("Aim On Boss Radius", &aimOnBossRadius_, 0.1f, 0.0f, 20.0f, "%.1f");
+		partLock_.OnImGui();
+		stun_.OnImGui();
+		counter_.OnImGui();
+		telegraph_.OnImGui();
 
 		ImGui::SeparatorText("Parts (手足・部位破壊)");
 		ImGui::DragFloat("Part Stagger (s)", &partStaggerSeconds_, 0.05f, 0.0f, 10.0f, "%.2f");

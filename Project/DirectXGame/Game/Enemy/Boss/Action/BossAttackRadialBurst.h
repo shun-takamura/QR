@@ -1,10 +1,11 @@
 #pragma once
 #include "Enemy/Boss/IBossState.h"
+#include "Enemy/Boss/BossRig.h"
 #include "MathUtility.h"
 #include "Scene/GameScene.h"
 
 /// <summary>
-/// 全方位リング：予兆→360°に N 発を一斉発射→半ピッチずらしてもう1周→硬直。
+/// 全方位リング：予兆（両腕を胸の前で抱える）→360°に N 発を一斉発射→半ピッチずらしてもう1周→硬直。
 /// リングの基準角はプレイヤー方向に合わせ、1周目の弾が必ずプレイヤーへ向かうようにする。
 /// </summary>
 class BossAttackRadialBurst : public BossVolleyAttack {
@@ -17,6 +18,26 @@ public:
 		: BossVolleyAttack(telegraphTime), bulletCount_(bulletCount), params_(params) {}
 
 private:
+	// 構え：腕の高さ [rad]（水平より少し下）
+	static constexpr float kPoseRaise = 1.35f;
+	// 構え：腕の振り [rad]（内へ閉じる）
+	static constexpr float kPoseSwing = 0.85f;
+	// 構え：腕の伸ばし具合（肘を曲げて抱え込む）
+	static constexpr float kPoseReach = 0.65f;
+	// 構えへ寄る時間 [秒]
+	static constexpr float kPoseSmoothTime = 0.14f;
+
+	/// <summary>両腕を胸の前で抱え込む（撃ち終わるまで保つ）</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	void ApplyPose(BossStateContext& ctx) override {
+		if (!ctx.rig) {
+			return;
+		}
+		for (const BossRig::Side side : { BossRig::Side::kLeft, BossRig::Side::kRight }) {
+			ctx.rig->SetArmTarget(side, kPoseRaise, kPoseSwing, kPoseSmoothTime, kPoseReach);
+		}
+	}
+
 	/// <summary>斉射の間隔</summary>
 	/// <returns>[秒]</returns>
 	float GetVolleyInterval() const override { return params_.ringInterval; }
