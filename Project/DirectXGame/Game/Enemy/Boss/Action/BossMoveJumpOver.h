@@ -83,6 +83,17 @@ public:
 		}
 	}
 
+	/// <summary>途中で打ち切られても（ダウン・ひるみ）、空中の高さを残さない</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	void OnExit(BossStateContext& ctx) override {
+		if (!valid_ || finished_) {
+			return;
+		}
+		if (ArcanaEngine::Vector3* bp = ctx.boss ? ctx.boss->GetEditableTranslate() : nullptr) {
+			bp->y = baselineY_;
+		}
+	}
+
 	/// <summary>飛び越えが終わったか</summary>
 	/// <returns>着地した・着地点を決められなかった時に true</returns>
 	bool IsFinished() const override { return finished_; }

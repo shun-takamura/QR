@@ -1,6 +1,6 @@
 # 33. 道中の密度と緩急（緊張度の曲線と Director）
 
-2026-12-15 作成。[29 番](29_ImprovementRoadmap.md)の優先順位 4。**2026-12-18 S1〜S4・S6 をコードまで（ビルド・実機は未確認。§8.1）。S5・S7（Director）はまだ。**
+2026-12-15 作成。[29 番](29_ImprovementRoadmap.md)の優先順位 4。**2026-12-18 S1〜S4・S6 をコードまで、2026-12-20 ビルド・実機 OK（§8.1）。S6 の位置と細かい挙動の調整は S7 で行う。2026-12-20 S5・S7（Director）をコードまで（ビルド未確認、§8.1）。**
 
 先生の指摘：道中がスカスカ。雑魚としっかり戦うのか、なぎ倒して進むのか。→ 方向は**なぎ倒して進む（無双寄り）**。ただし常に敵が多いと解放の時間がないので、**緊張と解放の波**をつける。
 
@@ -117,9 +117,18 @@
 - [x] 緊張度の入力の重み → **撃破重めと被弾重めの両方を作って比べる（2026-12-16 決定）**。重みの組を 2 つ（`killHeavy`・`damageHeavy`）を `Tuning/Pacing.json` に持ち、ImGui で切り替える。記録には使った組の名前を残し、曲線で並べて比べる。
   - 撃破重め：うまく倒しきると休憩が来る。倒すほど次の波が早い（無双のテンポ）。
   - 被弾重め：やられると休ませる（L4D 型）。うまい人ほど敵が出続ける。
-- [ ] このステージの山と解放の位置（§5 の例でよいか）
-- [ ] 解放の区間に「楽に倒せる群れ」を出すか、敵ゼロにするか（区間ごと）
-- [ ] 段階 3（Director）まで作るか、段階 2 で実測を見てから決めるか
+- [x] このステージの山と解放の位置（§5 の例でよいか）→ **2026-12-20 下の決定に合わせて `stage1_pacing.json` を直した（2026-12-22 ユーザー確認済み）**
+  - 山：つかみ 6 秒 0.4／**雲の中の追撃 60 秒 0.6**（48 秒の山はやめた）／113 秒 0.8／172 秒 1.0
+  - 敵の量の区間（`zones`）：**51〜60 秒「雲の中の追撃」量 1.5 倍**
+  - 解放（`releases`）：**62〜72 秒「雲を抜けて水面を見下ろす」量 0**（51〜72 秒から変更）／117〜123 秒「滝から谷へ」量 0
+  - 時刻の根拠は 11 番（降下 51〜69 秒・雲の中 51〜62 秒・Wave を置かない 66〜72 秒）
+- [x] 解放の区間 → **2026-12-20 ユーザー決定**
+  - **雲抜け（雲の中の降下）は解放ではなくストレスの山場**：周りが雲で閉塞感があるため。カメラが振り返って後ろを見ながら、追ってくる敵を倒す。そのフェーズが終わったらまた下を向き、そのあたりで雲を抜けきる。
+  - **解放は雲を抜けた所から**：水面を垂直に見下ろす所から、カメラが水平になるまでは敵を少なく、またはゼロにする。
+  - 谷への落下など、ほかの解放の区間も同じ考え方（印の JSON で区間ごとに敵の量を決める）。
+  - 振り返るカメラ（レールのカメラの向きのキー）が今のレールに無い場合は、作る担当を統括チャットに知らせる（この設計書は敵の出し方を持つ）。
+  - **→ 統括チャットへの依頼（2026-12-20、S5・S7 のチャット）**：振り返るカメラは**今のレールに無い**。`RailStagePart` に向きのキー（`camera.rotKeys`：t・オイラー角・緩急カーブ）の仕組みはあるが、`Tuning/StagePlay.json` の `rotKeys` は空で、今はスプラインの向き＋見下ろし角（`lowPitch`）で動いている。雲の中（51〜60 秒ごろ）に「後ろを振り返る → 下を向き直して 62 秒ごろ雲を抜けきる」向きを付ける担当を決めてほしい（`rotKeys` は 1 つでも入れると全体がキーの向きになるので、区間だけ足せる形にするかも含めて）。Director の敵はカメラのローカル座標で出る（`OffscreenApproachCommand`）ので、カメラが振り返れば「後ろから追ってくる敵」はそのまま画面に入る。敵の側の作業は要らない。
+- [x] 段階 3（Director）→ **今作る（2026-12-20 ユーザー決定）**。出す敵は画面の外から寄ってくる雑魚（S6）とドローン・ホバーから始める
 
 ## 8. 実装ステップ
 
@@ -138,11 +147,13 @@
 
 | 段 | 状態 | 中身 |
 |---|---|---|
-| S1 | コードまで・ビルド未確認 | Debug の ImGui ウィンドウ「Pacing」。横軸 0〜`Seek Max`（StagePlay の `seekMaxSec_`）秒。Wave の密度の曲線（エントリごとに出現〜退避の間「数 × 重さ」を足して `smoothSec` でならす。退避の無いエントリは `defaultLifeSec`。運び屋の子は数えず運び屋の重さで見込む）・区間の境界（`StagePlay.json` の `sections` を読むだけ）・今の秒の縦線・クリックで Seek・マウスの秒のツールチップ。描き方は `CurveEditorWidget` と同じく ImDrawList に直接描く。重さの表・ならす幅はウィンドウで変えると `Tuning/Pacing.json` に保存 |
-| S2 | コードまで・ビルド未確認 | `Resources/Json/Pacing/stage1_pacing.json`（§5 の形＋`hasHook`・`baseLevel`・`releaseLevel`）。目標の曲線は印を秒の順に線でつなぐ（始め＝baseLevel、つかみ・山＝高さ、解放の区間＝releaseLevel で平ら）。山の高さに `DifficultyProfile::GetPeakHeightScale()` を掛ける。ウィンドウの「山と解放の印」で足す・消す・秒と高さを変え、「印を保存」で書く |
-| S3 | コードまで・ビルド未確認 | `TensionMeter`。被弾（HP が前のフレームより減った量 ÷ 最大 HP。`OnPlayerTakeDamage` は直さず、接触ダメージなど全部の経路を拾う）・瀕死（HP 割合 ≤ `lowHpRatio` の間 毎秒）・撃破（近い 1 倍〜遠い `killFarRate` 倍）・ジャスト回避・画面内の敵と敵弾（1 体／1 発につき毎秒）。最後に「出来事」で上がってから `decayDelaySec` 過ぎて、交戦中（画面内の敵 ≥ `engageEnemyCount` か敵弾 ≥ `engageBulletCount`）でなければ `decayPerSec` で下がる。0〜1 で止める。重みの組 `killHeavy`・`damageHeavy` を `Tuning/Pacing.json` の `tension.weightSets` に持ち、ウィンドウのコンボで切り替える（`activeWeightSet` に保存）。谷の障害物は敵に数えない。測るのはレールの間で死亡演出中でない時だけ |
-| S4 | コードまで・ビルド未確認 | `TensionRecorder`。0.1 秒（`recordIntervalSec`）ごとに記録し、プレイの区切り（レールの終わり・死亡演出の始まり・シーンを抜ける・重みの組を変えた・ボタン）で `Logs/Pacing/stage1_日時_組.json` に書く（`weightSet`・`purity`・`dateTime`・`startSec`・`seeked`・`samples`）。**置き場はユーザー決定で `Logs/Pacing/`（Git に載せない）**。Seek したら飛んだ先より後を消して `seeked` を立てる。ウィンドウで読んだ記録を色分けして重ね、一覧のチェックで表示を切り替える。今のプレイは白の太線 |
-| S6 | コードまで・ビルド未確認 | `Enemy/Commands/OffscreenApproachCommand.h`（新しいファイル。今あるコマンドは直していない）。位置をカメラのローカルで持ち、`startOffset`（画面の外）→ `nearOffset`（近接が届く距離）へ寄り、`holdSec` の間揺れながら予兆（`AttackNotice`）→ 撃つ、の後 `RetreatCommand`。出す口は `RailStagePart::SpawnFreeEnemy`（Director の S7 もこれを使う）。値は `Tuning/Pacing.json` の `freeEnemy`。ウィンドウの「スプライン無しの敵」の「左から出す／右から出す」で試せる（レールの間だけ）。`EnemyCommandFactory`・`EnemyBehavior.json` には足していない（Wave からは使わない） |
+| S1 | ビルド・実機 OK（2026-12-20） | Debug の ImGui ウィンドウ「Pacing」。横軸 0〜`Seek Max`（StagePlay の `seekMaxSec_`）秒。Wave の密度の曲線（エントリごとに出現〜退避の間「数 × 重さ」を足して `smoothSec` でならす。退避の無いエントリは `defaultLifeSec`。運び屋の子は数えず運び屋の重さで見込む）・区間の境界（`StagePlay.json` の `sections` を読むだけ）・今の秒の縦線・クリックで Seek・マウスの秒のツールチップ。描き方は `CurveEditorWidget` と同じく ImDrawList に直接描く。重さの表・ならす幅はウィンドウで変えると `Tuning/Pacing.json` に保存 |
+| S2 | ビルド・実機 OK（2026-12-20） | `Resources/Json/Pacing/stage1_pacing.json`（§5 の形＋`hasHook`・`baseLevel`・`releaseLevel`）。目標の曲線は印を秒の順に線でつなぐ（始め＝baseLevel、つかみ・山＝高さ、解放の区間＝releaseLevel で平ら）。山の高さに `DifficultyProfile::GetPeakHeightScale()` を掛ける。ウィンドウの「山と解放の印」で足す・消す・秒と高さを変え、「印を保存」で書く |
+| S3 | ビルド・実機 OK（2026-12-20） | `TensionMeter`。被弾（HP が前のフレームより減った量 ÷ 最大 HP。`OnPlayerTakeDamage` は直さず、接触ダメージなど全部の経路を拾う）・瀕死（HP 割合 ≤ `lowHpRatio` の間 毎秒）・撃破（近い 1 倍〜遠い `killFarRate` 倍）・ジャスト回避・画面内の敵と敵弾（1 体／1 発につき毎秒）。最後に「出来事」で上がってから `decayDelaySec` 過ぎて、交戦中（画面内の敵 ≥ `engageEnemyCount` か敵弾 ≥ `engageBulletCount`）でなければ `decayPerSec` で下がる。0〜1 で止める。重みの組 `killHeavy`・`damageHeavy` を `Tuning/Pacing.json` の `tension.weightSets` に持ち、ウィンドウのコンボで切り替える（`activeWeightSet` に保存）。谷の障害物は敵に数えない。測るのはレールの間で死亡演出中でない時だけ |
+| S4 | ビルド・実機 OK（2026-12-20） | `TensionRecorder`。0.1 秒（`recordIntervalSec`）ごとに記録し、プレイの区切り（レールの終わり・死亡演出の始まり・シーンを抜ける・重みの組を変えた・ボタン）で `Logs/Pacing/stage1_日時_組.json` に書く（`weightSet`・`purity`・`dateTime`・`startSec`・`seeked`・`samples`）。**置き場はユーザー決定で `Logs/Pacing/`（Git に載せない）**。Seek したら飛んだ先より後を消して `seeked` を立てる。ウィンドウで読んだ記録を色分けして重ね、一覧のチェックで表示を切り替える。今のプレイは白の太線 |
+| S5 | コードまで（2026-12-20、ビルド未確認） | `Game/Pacing/PacingDirector`（新しいファイル）。段階 Build Up → Sustain Peak → Peak Fade → Relax。目標＝印の線（`PacingTrack::SampleTarget`、山の高さに `GetPeakHeightScale()`）。Build Up：緊張度が「目標 − `reachMargin`」を越えるまで `spawnIntervalSec` ごとに 1 体（上限 `maxAlive`）→ Sustain Peak：`sustainSec` の間、間隔 × `sustainIntervalRate` で出し続ける → Peak Fade：出さず、緊張度が「目標 × `fadeRatio`」まで下がるか `fadeMaxSec` で → Relax：出さず `relaxSec`、または次の山まで `peakLeadSec` を切ったら Build Up。**解放の区間は必ず Relax**（`releases[].enemyRate` が 0 より大きい時だけ楽な群れをその割合で出す）。解放以外は `zones[].enemyRate` で出す間隔と上限を倍率で変える。数えるのは Wave に無い敵（エントリ番号が負）だけで、Wave の敵は数えない・変えない。Seek で Build Up からやり直し。Pacing ウィンドウ「Director（S5・S7）」：ON/OFF（`director.enabled`、OFF の間は出さず段階も進めない）・段階（色）・目標と緊張度・出した数／生きている数／上限・区間の名前と量の倍率・段階の値。タイムラインの一番下に段階の帯、そのすぐ上に出した秒の印（「Director」のチェックで表示）。印の編集に `zones` と解放の `enemyRate` を足した |
+| S7 | コードまで（2026-12-20、ビルド未確認） | 敵の表は `Tuning/Pacing.json` の `director.enemies`（`name`・`prefab`・`weight` くじの割合・`mirrorRandom` 左右どちらからも・`jitter` 出す所と止まる所のばらつき ±m・`approach`＝`OffscreenApproachParams`）。最初の 2 種：**ドローン**（`drone`、出す所 (−28, 6, 40) → 止まる所 (−4, 0, 16)、4 秒留まって 2.5 秒ごとに撃つ）・**ホバー**（`HoverEnemy`、割合 0.5、(−34, 12, 60) → (−9, 4, 30)、6 秒留まって 2 秒ごと）。止まる所・出す所の奥行きは `minNearDepth`（14m）より手前にしない（自機はカメラの z=12）。出す口は `RailStagePart::SpawnFreeEnemy` のまま（射撃の間隔に純度の倍率が掛かる）。**ドロップは無し**（今のまま。無双寄りで数が多く、落とすと素材が増えすぎるため。必要になったら決め直す）。S6 のテストの `freeEnemy` の値は残した（Director とは別） |
+| S6 | ビルド・実機 OK（2026-12-20）。位置と細かい挙動（`freeEnemy` の値）は仮で、S7 で出す場所と一緒に詰める | `Enemy/Commands/OffscreenApproachCommand.h`（新しいファイル。今あるコマンドは直していない）。位置をカメラのローカルで持ち、`startOffset`（画面の外）→ `nearOffset`（近接が届く距離）へ寄り、`holdSec` の間揺れながら予兆（`AttackNotice`）→ 撃つ、の後 `RetreatCommand`。出す口は `RailStagePart::SpawnFreeEnemy`（Director の S7 もこれを使う）。値は `Tuning/Pacing.json` の `freeEnemy`。ウィンドウの「スプライン無しの敵」の「左から出す／右から出す」で試せる（レールの間だけ）。`EnemyCommandFactory`・`EnemyBehavior.json` には足していない（Wave からは使わない） |
 
 **新しいファイル**：`Game/Pacing/`（`PacingPart`・`PacingTrack`・`TensionMeter`・`TensionRecorder`・`PacingWindow`。`PacingWindow.cpp` の中身は `_DEBUG` だけ）、`Game/Enemy/Commands/OffscreenApproachCommand.h`、`Resources/Json/Tuning/Pacing.json`、`Resources/Json/Pacing/stage1_pacing.json`。`CG2_0_1.vcxproj`・`.filters` に行とフィルタ `DirectXGame\Game\Pacing` を足した。
 
@@ -150,8 +161,26 @@
 - `StagePlayScene.h`：`#include "Pacing/PacingPart.h"`、メンバ `pacing_`、`SweepDeadEntities()`（消す前に `NotifyPacingKills()`）、新しい private 関数 `NotifyPacingKills`・`GatherPacingInput`・`UpdatePacing` の宣言、public の `OnImGuiPacing`（「Pacing」ウィンドウの中身）。
 - `StagePlayScene.cpp`：`Initialize`（`pacing_.Initialize()`）、`Finalize`（`pacing_.FinishRun()`）、`TriggerJustDodge`（`pacing_.OnJustDodge()`）、`Update`（Wave の更新の直後に `UpdatePacing()`）、`Seek`（`pacing_.OnSeek`）、`OnImGuiPacing`（「Pacing」ウィンドウの中身）、新しい関数 4 つ（`TriggerJustDodge` の直後に置いた）。`#include "Frustum.h"`。
 - `Game.cpp`：`RegisterGameEditorWindows` に `AddCallbackWindow("Pacing", …)`。最初は StagePlay Tuning の中から `Begin` していたが、Tuning が裏のタブや折りたたみの間は描かれずチカチカしたので独立させた（2026-12-18）。
+- 記録の表示（2026-12-20）：記録がたまるとグラフが見づらく、一覧が上の方で他の項目を押し下げたので、`Pacing.json` の `visibleRecordCount`（既定 3）件だけ新しい方から表示（書くたびに古い物は隠す・`TensionRecorder::ShowNewestOnly`/`HideAll`）。一覧は一番下の閉じた見出し「記録（S4）」の中の高さ固定のスクロール枠（`PacingPart::DrawRecordSection`）。線の色は表示中の記録だけで順に振る。
 - `RailStagePart`（33 番の持ち物）：`GetWave`・`IsObstacleWaveEntry`・`SpawnFreeEnemy` を足した。`UpdateWaveAndEnemies` の撃破の記録で、Wave に無い敵（エントリ番号 -1＝`SpawnFreeEnemy` で出した敵）も加点・撃破数に数える。
 - `WaveDef.*`・`stage1.json`・`EnemyCommandFactory` は直していない。
+
+**S5・S7 で触った物（2026-12-20）**
+- 新しいファイル：`Game/Pacing/PacingDirector.h`・`.cpp`。`CG2_0_1.vcxproj` に `<ClCompile Include="DirectXGame\Game\Pacing\PacingDirector.cpp" />`・`<ClInclude Include="DirectXGame\Game\Pacing\PacingDirector.h" />`、`.filters` に同じ 2 つ（フィルタ `DirectXGame\Game\Pacing`）を足した。
+- `PacingTrack`：`PacingRelease::enemyRate`・新しい `PacingZone`・`PacingMarkers::zones`、関数 `SampleTarget`・`FindRelease`・`FindZone`・`FindNextPeakSec`。
+- `PacingPart`：`PacingTuning::director`（`director` 欄）、`PacingFrame` に `peakScale`・`directorAlive`・`spawnFreeEnemy`、メンバ `director_`、`GetDirectorPhase`。`Update`（記録を始める時に `director_.Reset`、緊張度の後に `director_.Update`）・`OnSeek`・`OnImGui`（「Director」のチェック・見出し）、新しい `DrawDirectorSection`・`DrawDirectorEnemyTable`。
+- `PacingWindow`：`PacingTimelineView` に `spawnSecs`・`phaseLog`、`DrawTimeline`（凡例・段階の帯・出した印・`zones` の塗り）、`DrawMarkerEditor`（解放の `enemyRate`・`zones` の編集）、新しい `PhaseColor`。
+- `StagePlayScene.cpp`：`UpdatePacing` だけ（`peakScale`・Wave に無い敵の生きている数・`SpawnFreeEnemy` を呼ぶ関数を渡す）。`.h` は直していない。
+- JSON：`Tuning/Pacing.json` に `director` 欄、`Pacing/stage1_pacing.json` を §7 の決定に合わせて直した（`zones` を足した）。
+- `RailStagePart`・`OffscreenApproachCommand.h`・`WaveDef.*` は直していない。
+
+**確かめること（S5・S7、実機）**
+- ビルドが通るか（/W4・警告をエラー）。
+- Pacing ウィンドウの段階の帯が Build Up → Sustain → Fade → Relax と回り、山の前で敵が増え、62〜72 秒・117〜123 秒は出ないか。
+- 純度を I と IX で比べて、山の位置は同じで、出る数（山の高さ）だけ変わるか。
+- ドローン・ホバーの出す所と止まる所が画面の外から入って見やすいか。速い所（降下・谷）で追いつくか。
+- `spawnIntervalSec`・`maxAlive`・`fadeRatio` などは仮の値。緊張度の重みの組（撃破重め・被弾重め）で回り方がどう変わるかも見る。
+- Wave に無い敵を数えるので、S6 のテストで出した敵も上限に数える。
 
 **確かめること（実機）**
 - 「Pacing」ウィンドウは StagePlay の調整の画面（`OnImGuiTuning`）から開く。調整の画面を閉じていると出ない。

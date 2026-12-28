@@ -1,5 +1,7 @@
 #include "EnemyBallPart.h"
 
+#include "Scene/EnemyBarrier/EnemyBarrierPart.h"
+#include "Scene/LaunchedEnemy/LaunchedEnemyPart.h"
 #include "Enemy/Rig/IEnemyRigHost.h"
 #include "Enemy/Rig/EnemyRigPart.h"
 #include "IImGuiEditable.h"
@@ -52,6 +54,13 @@ namespace {
 	constexpr float kMaxAssistTubeAngle = 1.2f;
 	// 並べた列の真ん中（数の半分）を求める比
 	constexpr float kHalf = 0.5f;
+	// 貫通する弾・ビームが同じ爆弾にダメージを入れる間隔 [秒]（弾が 2 フレーム続けて重なっても 1 回にする）
+	constexpr float kPierceInterval = 0.05f;
+	// 進む向きと自機の方向の cos がこれを超えたら、曲がり終わったとみなす
+	constexpr float kCurveDoneCos = 0.999f;
+	// 曲がる爆弾を収める画面の広さの割合（1 で画面の端）と、端の手前で速度を弱め始める幅 [m]
+	constexpr float kViewEdgeRate = 0.85f;
+	constexpr float kViewEdgeBand = 2.5f;
 	// 止まる円形の爆弾のテスト：円の中心は自機からカメラの前へこの距離 [m]・一度に置ける数
 	constexpr float kTestRingDistance = 10.0f;
 	constexpr int kTestRingCountMax = 12;
@@ -80,6 +89,11 @@ void EnemyBallPart::Initialize(IEnemyRigHost* host, const EnemyRigPart* rig) {
 	LoadTuning();
 }
 
+void EnemyBallPart::SetPartners(LaunchedEnemyPart* launched, EnemyBarrierPart* barrier) {
+	launched_ = launched;
+	barrier_ = barrier;
+}
+
 bool EnemyBallPart::Throw(IImGuiEditable* owner) {
 	if (!host_ || !rig_ || !owner) {
 		return false;
@@ -99,6 +113,15 @@ bool EnemyBallPart::Throw(IImGuiEditable* owner) {
 	desc.scale = scale;
 	const Vector3 dir = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), pos), { 0.0f, 0.0f, -1.0f }, kNearZeroLength);
 	desc.velocity = Scale(dir, speed_);
+	if (throwBomb_) {
+		// 時間では爆発しない爆弾（自機に触れる・撃たれる・打ち返されると爆発する）
+		desc.kind = BallKind::kBomb;
+		desc.prefab = throwBombPrefab_;
+		desc.shootable = true;
+		if (throwLaunch_) {
+			desc.reflectAim = ReflectAim::kLaunch;
+		}
+	}
 	if (Launch(desc) == kInvalidBall) {
 		return false;
 	}
@@ -136,6 +159,16 @@ EnemyBallPart::BallId EnemyBallPart::Launch(const BallLaunchDesc& desc) {
 	b.followCamera = desc.followCamera;
 	b.scale = desc.scale;
 	b.life = life_;
+	b.shootable = desc.shootable && desc.kind == BallKind::kBomb;
+	b.blastRadius = desc.blastRadius;
+	b.blastDamage = desc.blastDamage;
+	b.orbitTimer = desc.owner ? desc.orbitSec : 0.0f;
+	b.orbitRadius = desc.orbitRadius;
+	b.orbitAngle = desc.orbitAngle;
+	b.orbitSpeed = desc.orbitSpeed;
+	b.curveTurnRate = desc.curveTurnRate;
+	b.shotHp = desc.shotHp;
+	b.chainable = desc.chainable;
 	if (desc.kind == BallKind::kBomb && desc.fuseSec >= 0.0f) {
 		b.hasFuse = true;
 		b.fuse = desc.fuseSec;
@@ -144,7 +177,8 @@ EnemyBallPart::BallId EnemyBallPart::Launch(const BallLaunchDesc& desc) {
 	// 当たり判定（外殻 EnemyGuard：自機の弾を弾く）は見た目の大きさに合わせる（判定は実体の拡大を見ない）
 	{
 		Collider& col = Gameplay::Of(e).GetCollider();
-		col.enabled = true;
+		// 射撃で壊せる爆弾は、弾の通った線分で当たりを見る（FindShootableOnSegment）ので弾かない
+		col.enabled = !b.shootable;
 		col.shape = ColliderShape::kSphere;
 		col.radius = radius_ * b.scale;
 	}
@@ -268,6 +302,8 @@ void EnemyBallPart::Reflect(Ball& b, const Vector3& cur) {
 		b.assistTarget = FindAssistTarget(b, dir);
 	}
 	b.velocity = Scale(dir, reflectSpeed_);
+	// 飛ぶ体に渡せたら弾は下の最後で消す
+	b.launched = b.reflectAim == ReflectAim::kLaunch && HandOverToLaunched(b);
 	if (!reflectEffect_.empty()) {
 		EffectManager::GetInstance()->Play(reflectEffect_, b.pos);
 	}
@@ -275,6 +311,193 @@ void EnemyBallPart::Reflect(Ball& b, const Vector3& cur) {
 	const float pick = RandomGenerator::GetInstance()->NextVisualFloat(0.0f, static_cast<float>(kReflectSounds.size()));
 	const size_t index = (std::min)(static_cast<size_t>(pick), kReflectSounds.size() - 1);
 	SoundManager::GetInstance()->Play2DSound(kReflectSounds[index]);
+	if (b.launched) {
+		Break(b, std::string());
+	}
+}
+
+bool EnemyBallPart::HandOverToLaunched(const Ball& b) {
+	if (!launched_) {
+		return false;
+	}
+	LaunchedEnemyPart::PropLaunch prop;
+	prop.prefab = bombPrefab_;
+	if (b.entity && !Gameplay::Of(b.entity).GetPrefabName().empty()) {
+		prop.prefab = Gameplay::Of(b.entity).GetPrefabName();
+	}
+	prop.pos = b.pos;
+	prop.rotate = b.spin;
+	prop.scale = b.scale;
+	prop.hitRadius = radius_ * b.scale;
+	prop.power = launchPower_;
+	prop.damage = launchDamage_;
+	prop.endEffect = explodeEffect_;
+	return launched_->LaunchProp(prop);
+}
+
+void EnemyBallPart::GetCameraPlane(Vector3& outRight, Vector3& outUp) const {
+	const Vector3 forward = host_->GetRigCameraForward();
+	outRight = SafeNormalize(Cross(kWorldUp, forward), { 1.0f, 0.0f, 0.0f }, kNearZeroLength);
+	outUp = Cross(forward, outRight);
+}
+
+void EnemyBallPart::DampTowardViewEdge(Ball& b) const {
+	const Vector3 fromCamera = Subtract(b.pos, host_->GetRigCameraPos());
+	const float depth = Dot(fromCamera, host_->GetRigCameraForward());
+	if (depth <= 0.0f) {
+		return;
+	}
+	Vector3 right{ 1.0f, 0.0f, 0.0f };
+	Vector3 up = kWorldUp;
+	GetCameraPlane(right, up);
+	auto damp = [&](const Vector3& axis, float tanHalf) {
+		const float offset = Dot(fromCamera, axis);
+		const float speed = Dot(b.velocity, axis);
+		// 画面の中央へ戻る動きは弱めない
+		if (tanHalf <= 0.0f || offset * speed <= 0.0f) {
+			return;
+		}
+		const float room = depth * tanHalf * kViewEdgeRate - radius_ * b.scale - std::fabs(offset);
+		const float rate = std::clamp(room / kViewEdgeBand, 0.0f, 1.0f);
+		b.velocity = Subtract(b.velocity, Scale(axis, speed * (1.0f - rate)));
+	};
+	damp(right, viewTanHalfX_);
+	damp(up, viewTanHalfY_);
+}
+
+void EnemyBallPart::UpdateOrbit(Ball& b, float dt) {
+	const Vector3* center = b.owner ? b.owner->GetEditableTranslate() : nullptr;
+	if (!center) {
+		b.orbitTimer = 0.0f;
+		return;
+	}
+	// 画面の奥行きの軸で回す（カメラの右・上の面の円）
+	Vector3 right{ 1.0f, 0.0f, 0.0f };
+	Vector3 up = kWorldUp;
+	GetCameraPlane(right, up);
+	b.orbitTimer -= dt;
+	b.orbitAngle += b.orbitSpeed * dt;
+	const Vector3 outward = Add(Scale(right, std::cos(b.orbitAngle)), Scale(up, std::sin(b.orbitAngle)));
+	b.pos = Add(*center, Scale(outward, b.orbitRadius));
+	// 回り終わったら、その場から外側へ飛び出して自機の方へ曲がる
+	if (b.orbitTimer <= 0.0f && b.curveTurnRate > 0.0f) {
+		b.curving = true;
+		b.velocity = Scale(outward, b.speed);
+		return;
+	}
+	// 曲がらない爆弾は、その場から自機へまっすぐ飛び始める
+	const Vector3 cur = SafeNormalize(b.velocity, { 0.0f, 0.0f, -1.0f }, kNearZeroLength);
+	b.velocity = Scale(SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), b.pos), cur, kNearZeroLength), b.speed);
+}
+
+float EnemyBallPart::BlastRadiusOf(const Ball& b) const {
+	if (b.playerOwned && b.blastRadius >= 0.0f) {
+		return b.blastRadius;
+	}
+	return b.shot ? shotRadius_ : explosionRadius_ * b.scale;
+}
+
+int EnemyBallPart::BlastDamageOf(const Ball& b) const {
+	if (b.blastDamage >= 0) {
+		return b.blastDamage;
+	}
+	return b.shot ? shotDamage_ : explosionDamage_;
+}
+
+bool EnemyBallPart::IsBallAlive(BallId id) const {
+	return std::any_of(balls_.begin(), balls_.end(), [id](const Ball& b) { return b.id == id && !b.dead; });
+}
+
+EnemyBallPart::BallId EnemyBallPart::FindShootableOnSegment(const Vector3& from, const Vector3& to, float radius, float& outRatio) const {
+	const Vector3 d = Subtract(to, from);
+	const float lenSq = Dot(d, d);
+	if (lenSq < kNearZeroLength) {
+		return kInvalidBall;
+	}
+	BallId best = kInvalidBall;
+	for (const Ball& b : balls_) {
+		float s = 0.0f;
+		if (!OverlapsShot(b, from, d, radius, s) || (best != kInvalidBall && s >= outRatio)) {
+			continue;
+		}
+		best = b.id;
+		outRatio = s;
+	}
+	return best;
+}
+
+bool EnemyBallPart::OverlapsShot(const Ball& b, const Vector3& from, const Vector3& d, float radius, float& outRatio) const {
+	if (b.dead || b.shot || !b.shootable || b.state != State::kThrown) {
+		return false;
+	}
+	const float s = std::clamp(Dot(Subtract(b.pos, from), d) / Dot(d, d), 0.0f, 1.0f);
+	const Vector3 off = Subtract(b.pos, Add(from, Scale(d, s)));
+	const float r = radius_ * b.scale + radius;
+	if (Dot(off, off) > r * r) {
+		return false;
+	}
+	outRatio = s;
+	return true;
+}
+
+void EnemyBallPart::DamageByShot(Ball& b, int damage) {
+	b.shotHp -= damage;
+	if (b.shotHp > 0) {
+		// まだ壊れない：効いていることを火花で見せる
+		if (!guardEffect_.empty() && b.guardSparkTimer <= 0.0f) {
+			EffectManager::GetInstance()->Play(guardEffect_, b.pos);
+			b.guardSparkTimer = guardSparkInterval_;
+		}
+		return;
+	}
+	// 弾の処理の中から呼ばれるので、爆発は次の Update で起こす
+	b.shot = true;
+	b.playerOwned = true;
+	b.hasFuse = true;
+	b.fuse = 0.0f;
+}
+
+void EnemyBallPart::Shoot(BallId id, int damage) {
+	for (Ball& b : balls_) {
+		if (b.id == id && !b.dead && !b.shot && b.shootable && b.state == State::kThrown) {
+			DamageByShot(b, damage);
+		}
+	}
+}
+
+void EnemyBallPart::ShootAllOnSegment(const Vector3& from, const Vector3& to, float radius, int damage) {
+	const Vector3 d = Subtract(to, from);
+	if (Dot(d, d) < kNearZeroLength) {
+		return;
+	}
+	for (Ball& b : balls_) {
+		float ratio = 0.0f;
+		if (b.pierceTimer > 0.0f || !OverlapsShot(b, from, d, radius, ratio)) {
+			continue;
+		}
+		b.pierceTimer = kPierceInterval;
+		DamageByShot(b, damage);
+	}
+}
+
+void EnemyBallPart::DetonateInRadius(const Vector3& pos, float radius) {
+	for (Ball& b : balls_) {
+		if (b.dead || b.kind != BallKind::kBomb) {
+			continue;
+		}
+		const Vector3 off = Subtract(b.pos, pos);
+		const float r = radius + radius_ * b.scale;
+		// バリアの向こうの爆弾には届かない
+		if (Dot(off, off) > r * r || (barrier_ && barrier_->FindBlock(pos, b.pos, 0.0f, nullptr))) {
+			continue;
+		}
+		if (!b.hasFuse || b.fuse > chainDelay_) {
+			b.hasFuse = true;
+			b.fuse = chainDelay_;
+		}
+		b.playerOwned = true;
+		b.chained = b.chained || b.state != State::kReflected;
+	}
 }
 
 EnemyBallPart::Ball* EnemyBallPart::FindThrownBombOnSegment(const Vector3& from, const Vector3& to, float radius, BallId self) {
@@ -334,22 +557,42 @@ void EnemyBallPart::Update(float dt) {
 		}
 		b.life -= dt;
 		b.guardSparkTimer -= dt;
+		b.pierceTimer -= dt;
 		if (b.hasFuse) {
 			b.fuse -= dt;
 		}
 		const Vector3 prev = b.pos;
 
-		if (b.state == State::kThrown) {
+		const bool orbiting = b.state == State::kThrown && b.orbitTimer > 0.0f;
+		if (orbiting) {
+			// 回している敵が倒れたら、飛ばさずに砕ける
+			if (!b.owner || Gameplay::Of(b.owner).GetHP().IsDead()) {
+				Break(b, breakEffect_);
+				continue;
+			}
+			UpdateOrbit(b, dt);
+			if (!b.shot && TouchesPlayerMelee(b)) {
+				Reflect(b, SafeNormalize(b.velocity, { 0.0f, 0.0f, -1.0f }, kNearZeroLength));
+			}
+		} else if (b.state == State::kThrown) {
 			if (b.followCamera) {
 				b.pos = Add(b.pos, camStep);
 			}
 			// ゆっくり自機へ曲がる（重力なし・速さは一定）
 			const Vector3 cur = SafeNormalize(b.velocity, { 0.0f, 0.0f, -1.0f }, kNearZeroLength);
 			const Vector3 want = SafeNormalize(Subtract(host_->GetRigPlayerAimPoint(), b.pos), cur, kNearZeroLength);
-			const float turnRate = (b.homingTurnRate < 0.0f) ? turnRate_ : b.homingTurnRate;
+			// 外側へ飛び出した爆弾は、自機の方を向くまで大きく 1 回曲がる。その後は弱く追う
+			if (b.curving && Dot(cur, want) >= kCurveDoneCos) {
+				b.curving = false;
+			}
+			const float homingRate = (b.homingTurnRate < 0.0f) ? turnRate_ : b.homingTurnRate;
+			const float turnRate = b.curving ? b.curveTurnRate : homingRate;
 			b.velocity = Scale(TurnToward(cur, want, turnRate * dt), b.speed);
+			if (b.curving) {
+				DampTowardViewEdge(b);
+			}
 			// 近接が当たったら打ち返す
-			if (TouchesPlayerMelee(b)) {
+			if (!b.shot && TouchesPlayerMelee(b)) {
 				Reflect(b, cur);
 			}
 		} else {
@@ -367,11 +610,33 @@ void EnemyBallPart::Update(float dt) {
 			b.velocity = Scale(dir, reflectSpeed_);
 		}
 
-		b.pos = Add(b.pos, Scale(b.velocity, dt));
+		if (b.dead) {
+			// 打ち返して飛ぶ体に渡した
+			continue;
+		}
+		if (!orbiting) {
+			b.pos = Add(b.pos, Scale(b.velocity, dt));
+		}
+		// 敵のまわりを回ってから飛ぶ爆弾は、水面より下へ潜らない
+		if (b.state == State::kThrown && b.orbitRadius > 0.0f) {
+			b.pos.y = (std::max)(b.pos.y, floorY_ + radius_ * b.scale);
+		}
 
 		// 打ち返した球：通った線分に重なった最初の敵へ当てる。無ければ打ち返す前の爆弾へ当てる
 		if (b.state == State::kReflected) {
 			const float hitRadius = radius_ * b.scale;
+			// バリアは面で止める（爆弾はそこで爆発する）
+			float blockRatio = 0.0f;
+			if (barrier_ && barrier_->FindBlock(prev, b.pos, hitRadius, &blockRatio)) {
+				b.pos = Lerp(prev, b.pos, blockRatio);
+				if (b.kind == BallKind::kBomb) {
+					Explode(b, ReflectTarget::kNone, nullptr, false);
+				} else {
+					barrier_->HitByBlast(b.pos, hitRadius, reflectDamage_);
+					Break(b, hitEnemyEffect_);
+				}
+				continue;
+			}
 			hits.clear();
 			host_->CollectRigEnemiesOnSegment(prev, b.pos, hitRadius, hits);
 			if (!hits.empty()) {
@@ -483,7 +748,7 @@ void EnemyBallPart::Explode(Ball& b, ReflectTarget directTarget, IImGuiEditable*
 		b.target = directTarget;
 		b.targetEntity = directEntity;
 	}
-	const float blastRadius = explosionRadius_ * b.scale;
+	const float blastRadius = BlastRadiusOf(b);
 	if (b.playerOwned) {
 		// 自機の攻撃：範囲の敵（ボスも）へ、持ち主ごとに 1 回ずつ
 		blastHits_.clear();
@@ -495,8 +760,13 @@ void EnemyBallPart::Explode(Ball& b, ReflectTarget directTarget, IImGuiEditable*
 			if (std::find(damaged.begin(), damaged.end(), root) != damaged.end()) {
 				continue;
 			}
+			// バリアの向こうの敵には届かない
+			const Vector3* rootPos = root ? root->GetEditableTranslate() : nullptr;
+			if (barrier_ && rootPos && barrier_->FindBlock(b.pos, *rootPos, 0.0f, nullptr)) {
+				continue;
+			}
 			damaged.push_back(root);
-			host_->DamageRigEnemy(h, explosionDamage_, std::string());
+			host_->DamageRigEnemy(h, BlastDamageOf(b), std::string());
 			RecordDamage(b, h);
 		}
 	} else if (hurtsPlayer) {
@@ -511,12 +781,16 @@ void EnemyBallPart::Explode(Ball& b, ReflectTarget directTarget, IImGuiEditable*
 	}
 	// 誘爆：範囲のほかの爆弾は chainDelay_ 後に爆発する（自機の爆風なら自機の攻撃になる）
 	for (Ball& other : balls_) {
-		if (&other == &b || other.dead || other.kind != BallKind::kBomb) {
+		if (&other == &b || other.dead || !other.chainable || other.kind != BallKind::kBomb) {
 			continue;
 		}
 		const Vector3 off = Subtract(other.pos, b.pos);
 		const float r = blastRadius + radius_ * other.scale;
 		if (Dot(off, off) > r * r) {
+			continue;
+		}
+		// 自機の爆風はバリアの向こうの爆弾にも届かない
+		if (b.playerOwned && barrier_ && barrier_->FindBlock(b.pos, other.pos, 0.0f, nullptr)) {
 			continue;
 		}
 		if (!other.hasFuse || other.fuse > chainDelay_) {
@@ -525,10 +799,16 @@ void EnemyBallPart::Explode(Ball& b, ReflectTarget directTarget, IImGuiEditable*
 		}
 		if (b.playerOwned) {
 			other.playerOwned = true;
+			// 射撃で壊した爆弾の誘爆は、射撃の爆風のまま
+			other.shot = other.shot || (b.shot && other.shootable);
 		}
 		if (other.state != State::kReflected) {
 			other.chained = true;
 		}
+	}
+	// 爆風を遮る判定が済んでからバリアを削る（この爆発で割れても、向こうへは届かない）
+	if (b.playerOwned && barrier_) {
+		barrier_->HitByBlast(b.pos, blastRadius, BlastDamageOf(b));
 	}
 	Break(b, std::string());
 }
@@ -553,6 +833,7 @@ void EnemyBallPart::Break(Ball& b, const std::string& effect) {
 		r.enemiesHit = b.enemiesHit;
 		r.enemiesKilled = b.enemiesKilled;
 		r.chained = b.chained && b.state != State::kReflected;
+		r.launched = b.launched;
 		reflectHits_.push_back(r);
 #ifdef _DEBUG
 		lastReflectHit_ = r;
@@ -594,7 +875,8 @@ bool EnemyBallPart::FindPlayerHit(const Vector3& capsuleCenter, const Vector3* c
 		return false;
 	}
 	for (const Ball& b : balls_) {
-		if (b.dead || b.state != State::kThrown) {
+		// 射撃で壊した爆弾は自機に当たらない（すぐ自機の攻撃として爆発する）
+		if (b.dead || b.shot || b.state != State::kThrown) {
 			continue;
 		}
 		if (!CollisionGeometry::TestSphereCapsule(b.pos, radius_ * b.scale, capsuleCenter, capsuleAxes, capsuleHeight, capsuleRadius)) {
@@ -648,7 +930,7 @@ void EnemyBallPart::SparkOnSegment(const Vector3& from, const Vector3& to, float
 		return;
 	}
 	for (Ball& b : balls_) {
-		if (b.dead || b.state != State::kThrown || b.guardSparkTimer > 0.0f) {
+		if (b.dead || b.shootable || b.state != State::kThrown || b.guardSparkTimer > 0.0f) {
 			continue;
 		}
 		// 球の中心から線分までの最も近い点
@@ -730,6 +1012,13 @@ bool EnemyBallPart::LoadTuning() {
 	explodeEffect_ = n["explodeEffect"].AsString(explodeEffect_);
 	explodeSound_ = n["explodeSound"].AsString(explodeSound_);
 	ReadFloat(n, "chainDelay", chainDelay_);
+	throwBombPrefab_ = n["throwBombPrefab"].AsString(throwBombPrefab_);
+	throwBomb_ = n["throwBomb"].AsBool(throwBomb_);
+	throwLaunch_ = n["throwLaunch"].AsBool(throwLaunch_);
+	ReadFloat(n, "launchPower", launchPower_);
+	ReadInt(n, "launchDamage", launchDamage_);
+	ReadInt(n, "shotDamage", shotDamage_);
+	ReadFloat(n, "shotRadius", shotRadius_);
 	return true;
 }
 
@@ -764,6 +1053,13 @@ void EnemyBallPart::SaveTuning() const {
 	n["explodeEffect"] = JsonValue(explodeEffect_);
 	n["explodeSound"] = JsonValue(explodeSound_);
 	n["chainDelay"] = JsonValue(static_cast<double>(chainDelay_));
+	n["throwBombPrefab"] = JsonValue(throwBombPrefab_);
+	n["throwBomb"] = JsonValue(throwBomb_);
+	n["throwLaunch"] = JsonValue(throwLaunch_);
+	n["launchPower"] = JsonValue(static_cast<double>(launchPower_));
+	n["launchDamage"] = JsonValue(launchDamage_);
+	n["shotDamage"] = JsonValue(shotDamage_);
+	n["shotRadius"] = JsonValue(static_cast<double>(shotRadius_));
 	JsonTuning::SaveFile(kTuningPath, n);
 }
 
@@ -786,6 +1082,7 @@ void EnemyBallPart::LaunchTestBombs() {
 		desc.kind = BallKind::kBomb;
 		desc.fuseSec = bombFuseSec_;
 		desc.reflectAim = static_cast<ReflectAim>(testReflectAim_);
+		desc.shootable = testShootable_;
 		Launch(desc);
 	}
 }
@@ -809,6 +1106,7 @@ void EnemyBallPart::LaunchTestRing() {
 		desc.kind = BallKind::kBomb;
 		desc.fuseSec = bombFuseSec_;
 		desc.reflectAim = static_cast<ReflectAim>(testReflectAim_);
+		desc.shootable = testShootable_;
 		Launch(desc);
 	}
 }
@@ -846,8 +1144,17 @@ void EnemyBallPart::OnImGui() {
 	ImGuiInput::InputString<kNameBufferSize>("Explode Effect", explodeEffect_);
 	ImGuiInput::InputString<kNameBufferSize>("Explode Sound", explodeSound_);
 	ImGui::DragFloat("Chain Delay", &chainDelay_, 0.01f, 0.0f, 2.0f, "%.2f s");
+	ImGui::SeparatorText("CreateBall Throw (31)");
+	ImGui::Checkbox("Throw Bomb (OFF で前の球)", &throwBomb_);
+	ImGuiInput::InputString<kNameBufferSize>("Throw Bomb Prefab", throwBombPrefab_);
+	ImGui::Checkbox("Throw Launch (打ち返しで飛ぶ体にする)", &throwLaunch_);
+	ImGui::DragFloat("Launch Power", &launchPower_, 0.01f, 0.0f, 10.0f, "%.2f x");
+	ImGui::DragInt("Launch Damage", &launchDamage_, 1.0f, 0, 9999);
+	ImGui::DragInt("Shot Damage", &shotDamage_, 1.0f, 0, 9999);
+	ImGui::DragFloat("Shot Radius", &shotRadius_, 0.1f, 0.0f, 50.0f, "%.1f m");
 	ImGui::SeparatorText("Test Bomb");
-	ImGui::Combo("Reflect Aim", &testReflectAim_, "kOwner\0kPlayerFacing\0");
+	ImGui::Combo("Reflect Aim", &testReflectAim_, "kOwner\0kPlayerFacing\0kLaunch\0");
+	ImGui::Checkbox("Shootable (射撃で壊せる)", &testShootable_);
 	ImGui::SliderInt("Count", &testBombCount_, 1, kTestBombCountMax);
 	if (ImGui::Button("Launch Test Bomb")) {
 		LaunchTestBombs();

@@ -66,6 +66,14 @@ void BossLockOnMarker::Reset() {
 	spin_ = 0.0f;
 }
 
+void BossLockOnMarker::RestartEngage() {
+	if (!wasLockOn_) {
+		return;
+	}
+	engageTime_ = 0.0f;
+	releaseTime_ = -1.0f;
+}
+
 bool BossLockOnMarker::ProjectToScreen(const Vector3& world, const Camera* camera, Vector2& outPx, float& outClipW) {
 	const Matrix4x4& vp = camera->GetViewProjectionMatrix();
 	const float cx = world.x * vp.m[0][0] + world.y * vp.m[1][0] + world.z * vp.m[2][0] + vp.m[3][0];

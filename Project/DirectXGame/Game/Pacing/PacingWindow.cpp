@@ -3,6 +3,7 @@
 #ifdef _DEBUG
 #include "PacingTrack.h"
 #include "TensionRecorder.h"
+#include "PacingDirector.h"
 #include "ImGuiInputString.h"
 #include "imgui.h"
 
@@ -37,6 +38,24 @@ namespace {
 	// 解放の区間の塗り・文字
 	constexpr ImU32 kReleaseFillColor = IM_COL32(60, 160, 90, 70);
 	constexpr ImU32 kReleaseTextColor = IM_COL32(140, 230, 160, 255);
+	// 敵の量の区間（zone）の塗り・文字
+	constexpr ImU32 kZoneFillColor = IM_COL32(200, 90, 60, 60);
+	constexpr ImU32 kZoneTextColor = IM_COL32(255, 160, 130, 255);
+	// Director の段階の色（DirectorPhase の順）
+	constexpr ImU32 kPhaseColors[] = {
+		IM_COL32(255, 170, 60, 255),   // Build Up
+		IM_COL32(255, 80, 80, 255),    // Sustain Peak
+		IM_COL32(200, 120, 255, 255),  // Peak Fade
+		IM_COL32(90, 200, 120, 255),   // Relax
+	};
+	static_assert(std::size(kPhaseColors) == static_cast<size_t>(DirectorPhase::kCount), "kPhaseColors と DirectorPhase の数をそろえる");
+	// Director の段階の帯の高さ [px]（枠の一番下）
+	constexpr float kPhaseBandHeight = 6.0f;
+	// Director が敵を出した印の長さ [px]（帯のすぐ上）と色
+	constexpr float kSpawnTickHeight = 8.0f;
+	constexpr ImU32 kSpawnTickColor = IM_COL32(255, 230, 120, 230);
+	// 敵の量の欄の上限
+	constexpr float kMaxEnemyRate = 5.0f;
 	// 区間の境界の線・文字
 	constexpr ImU32 kSectionLineColor = IM_COL32(230, 200, 80, 200);
 	constexpr ImU32 kSectionTextColor = IM_COL32(240, 220, 120, 255);
@@ -56,6 +75,10 @@ namespace {
 		IM_COL32(170, 255, 120, 220), IM_COL32(255, 230, 90, 220), IM_COL32(200, 140, 255, 220),
 		IM_COL32(120, 255, 230, 220), IM_COL32(255, 140, 140, 220), IM_COL32(150, 180, 255, 220),
 	};
+	// 隠している記録の色見本
+	constexpr ImU32 kHiddenRecordColor = IM_COL32(90, 90, 90, 160);
+	// 記録の一覧の枠の高さ [行]（件数が増えても下の項目を押し下げないようスクロールさせる）
+	constexpr float kRecordListRows = 6.0f;
 	// 線の太さ [px]
 	constexpr float kCurveThickness = 2.0f;
 	constexpr float kLiveThickness = 2.5f;
@@ -90,6 +113,13 @@ namespace {
 		/// <returns>秒</returns>
 		float Sec(float x) const { return std::clamp((x - p0.x) / (p1.x - p0.x), 0.0f, 1.0f) * totalSec; }
 	};
+
+	/// <summary>表示している記録の何番目かから線の色を決める（記録が増えても表示中の線の色が変わりにくいように）</summary>
+	/// <param name="shownIndex">表示している記録の中での順番（新しい方から 0）</param>
+	/// <returns>色</returns>
+	ImU32 RecordColor(size_t shownIndex) {
+		return kRecordColors[shownIndex % std::size(kRecordColors)];
+	}
 
 	/// <summary>値の並びを曲線として描く（多ければ間引く）</summary>
 	/// <param name="dl">描く先</param>
@@ -148,6 +178,10 @@ namespace {
 				dl->AddRectFilled({ c.X(r.sec), c.p0.y }, { c.X(r.untilSec), c.p1.y }, kReleaseFillColor);
 				dl->AddText({ c.X(r.sec) + kTextPadding, c.p0.y + kSectionTextStep * 2.0f }, kReleaseTextColor, r.label.c_str());
 			}
+			for (const PacingZone& z : view.markers->zones) {
+				dl->AddRectFilled({ c.X(z.sec), c.p0.y }, { c.X(z.untilSec), c.p1.y }, kZoneFillColor);
+				dl->AddText({ c.X(z.sec) + kTextPadding, c.p0.y + kSectionTextStep * 3.0f }, kZoneTextColor, z.label.c_str());
+			}
 		}
 		if (view.sections) {
 			for (size_t i = 0; i < view.sections->size(); ++i) {
@@ -186,15 +220,38 @@ namespace {
 			DrawSeries(dl, c, *view.target, 0.0f, view.stepSec, kTargetColor, kCurveThickness);
 		}
 		if (view.records) {
-			for (size_t i = 0; i < view.records->size(); ++i) {
-				const TensionRecord& r = (*view.records)[i];
+			size_t shownIndex = 0;
+			for (const TensionRecord& r : *view.records) {
 				if (r.visible) {
-					DrawSeries(dl, c, r.samples, r.startSec, r.intervalSec, kRecordColors[i % std::size(kRecordColors)], kRecordThickness);
+					DrawSeries(dl, c, r.samples, r.startSec, r.intervalSec, RecordColor(shownIndex), kRecordThickness);
+					++shownIndex;
 				}
 			}
 		}
 		if (view.live) {
 			DrawSeries(dl, c, view.live->samples, view.live->startSec, view.live->intervalSec, kLiveColor, kLiveThickness);
+		}
+	}
+
+	/// <summary>Director の段階の帯（枠の一番下）と、敵を出した印を描く</summary>
+	/// <param name="dl">描く先</param>
+	/// <param name="c">枠</param>
+	/// <param name="view">描く物</param>
+	void DrawDirector(ImDrawList* dl, const Canvas& c, const PacingTimelineView& view) {
+		const float bandTop = c.p1.y - kPhaseBandHeight;
+		if (view.phaseLog) {
+			const std::vector<DirectorPhaseMark>& log = *view.phaseLog;
+			for (size_t i = 0; i < log.size(); ++i) {
+				// 最後の段階は今の秒まで
+				const float endSec = (i + 1 < log.size()) ? log[i + 1].sec : (std::max)(log[i].sec, view.nowSec);
+				dl->AddRectFilled({ c.X(log[i].sec), bandTop }, { c.X(endSec), c.p1.y }, PacingWindow::PhaseColor(log[i].phase));
+			}
+		}
+		if (view.spawnSecs) {
+			for (float sec : *view.spawnSecs) {
+				const float x = c.X(sec);
+				dl->AddLine({ x, bandTop - kSpawnTickHeight }, { x, bandTop }, kSpawnTickColor);
+			}
 		}
 	}
 
@@ -249,6 +306,15 @@ float DrawTimeline(const PacingTimelineView& view) {
 	ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kPeakColor), "山");
 	ImGui::SameLine();
 	ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kSectionTextColor), "区間");
+	ImGui::SameLine();
+	ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(kZoneTextColor), "敵の量");
+	if (view.phaseLog) {
+		for (size_t i = 0; i < static_cast<size_t>(DirectorPhase::kCount); ++i) {
+			const DirectorPhase phase = static_cast<DirectorPhase>(i);
+			ImGui::SameLine();
+			ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(PacingWindow::PhaseColor(phase)), "%s", PacingDirector::GetPhaseName(phase));
+		}
+	}
 
 	const ImVec2 size = { ImGui::GetContentRegionAvail().x, kCanvasHeight };
 	if (size.x <= 0.0f) {
@@ -263,6 +329,7 @@ float DrawTimeline(const PacingTimelineView& view) {
 	DrawBackground(dl, c);
 	DrawMarks(dl, c, view);
 	DrawCurves(dl, c, view);
+	DrawDirector(dl, c, view);
 
 	const float nowX = c.X(view.nowSec);
 	dl->AddLine({ nowX, c.p0.y }, { nowX, c.p1.y }, kNowLineColor, kCurveThickness);
@@ -312,6 +379,9 @@ bool DrawMarkerEditor(PacingMarkers& markers) {
 		if (ImGui::SmallButton("消す")) {
 			removeRelease = static_cast<int>(i);
 		}
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * kPairFieldWidthRate);
+		ImGui::DragFloat("敵の量（0＝出さない）", &r.enemyRate, 0.01f, 0.0f, kMaxEnemyRate, "%.2f");
+		edited();
 		ImGui::PopID();
 	}
 	if (removeRelease >= 0) {
@@ -321,6 +391,36 @@ bool DrawMarkerEditor(PacingMarkers& markers) {
 	if (ImGui::SmallButton("解放を足す")) {
 		const float sec = markers.releases.empty() ? 0.0f : markers.releases.back().untilSec;
 		markers.releases.push_back({ sec, sec + kGridSec, "解放" });
+		changed = true;
+	}
+
+	ImGui::SeparatorText("敵の量の区間（解放以外。Director の出す量の倍率）");
+	int removeZone = -1;
+	for (size_t i = 0; i < markers.zones.size(); ++i) {
+		PacingZone& z = markers.zones[i];
+		ImGui::PushID(static_cast<int>(i) + static_cast<int>(markers.releases.size() + markers.peaks.size()) + 2);
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * kPairFieldWidthRate);
+		ImGui::DragFloat2("始め / 終わり [秒]", &z.sec, 0.1f, 0.0f, 600.0f, "%.1f");
+		edited();
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * kLabelFieldWidthRate);
+		changed |= ArcanaEngine::ImGuiInput::InputString<kLabelBufferSize>("名前", z.label);
+		ImGui::SameLine();
+		if (ImGui::SmallButton("消す")) {
+			removeZone = static_cast<int>(i);
+		}
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x * kPairFieldWidthRate);
+		ImGui::DragFloat("量の倍率", &z.enemyRate, 0.01f, 0.0f, kMaxEnemyRate, "%.2f");
+		edited();
+		ImGui::PopID();
+	}
+	if (removeZone >= 0) {
+		markers.zones.erase(markers.zones.begin() + removeZone);
+		changed = true;
+	}
+	if (ImGui::SmallButton("区間を足す")) {
+		const float sec = markers.zones.empty() ? 0.0f : markers.zones.back().untilSec;
+		markers.zones.push_back({ sec, sec + kGridSec, "区間", 1.0f });
 		changed = true;
 	}
 
@@ -355,10 +455,21 @@ void DrawRecordList(std::vector<TensionRecord>& records) {
 		ImGui::TextDisabled("記録がまだ無い（%s）", TensionRecorder::GetRecordFolder());
 		return;
 	}
+	const float listHeight = ImGui::GetFrameHeightWithSpacing() * kRecordListRows;
+	if (!ImGui::BeginChild("##records", ImVec2(0.0f, listHeight), true)) {
+		ImGui::EndChild();
+		return;
+	}
+	// 色はグラフと同じく、表示している記録だけで順に振る
+	size_t shownIndex = 0;
 	for (size_t i = 0; i < records.size(); ++i) {
 		TensionRecord& r = records[i];
 		ImGui::PushID(static_cast<int>(i));
-		ImGui::ColorButton("##color", ImGui::ColorConvertU32ToFloat4(kRecordColors[i % std::size(kRecordColors)]),
+		const ImU32 color = r.visible ? RecordColor(shownIndex) : kHiddenRecordColor;
+		if (r.visible) {
+			++shownIndex;
+		}
+		ImGui::ColorButton("##color", ImGui::ColorConvertU32ToFloat4(color),
 			ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoPicker);
 		ImGui::SameLine();
 		ImGui::Checkbox("##visible", &r.visible);
@@ -369,6 +480,12 @@ void DrawRecordList(std::vector<TensionRecord>& records) {
 		}
 		ImGui::PopID();
 	}
+	ImGui::EndChild();
+}
+
+unsigned int PhaseColor(DirectorPhase phase) {
+	const size_t i = static_cast<size_t>(phase);
+	return (i < std::size(kPhaseColors)) ? kPhaseColors[i] : kCanvasBorderColor;
 }
 
 } // namespace PacingWindow

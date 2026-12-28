@@ -1,0 +1,36 @@
+{
+  "_comment": "致命の一撃（30_BossInteraction.md §3.1.7）。時間は実時間 [秒]。reach＝始められる距離 [m]、damageScale＝自機の攻撃力に掛ける倍率、endDown＝終わったらボスを起き上がらせるか、strikeDistance＝斬る時の自機とボスの中心の距離 [m]、approachSeconds＝詰める、hitTime＝当たる時刻（始めから）、holdSeconds＝当たってから戻し始めるまで、returnSeconds＝カメラと世界の時間を戻す長さ。clip・hitEffect・hitSound は仮の素材。camera の angleDeg はボスから見た自機の向きから横へ回す角度、prompt は届く時に出すボタンのアイコン（visible=false で出さない。yRate＝画面の高さに対する位置、px は UI の仮想解像度）",
+  "reach": 8,
+  "damageScale": 10.7,
+  "endDown": true,
+  "strikeDistance": 4.5,
+  "approachSeconds": 0.25,
+  "hitTime": 0.6,
+  "holdSeconds": 0.55,
+  "returnSeconds": 0.4,
+  "clip": "Resources/Models/Player/PlayerModel/PlayerModel_MeleeY4.anim",
+  "clipSpeed": 1,
+  "clipFade": 0.08,
+  "hitEffect": "MeleeHit_Heavy",
+  "hitSound": "se_special",
+  "hitHeight": 1.5,
+  "camera": {
+    "angleDeg": 65,
+    "distance": 7,
+    "height": 1.6,
+    "lookHeight": 2,
+    "shakeAmplitude": 0.25,
+    "shakeSeconds": 0.35
+  },
+  "prompt": {
+    "visible": true,
+    "yRate": 0.7,
+    "sizePx": 80,
+    "borderPx": 6,
+    "textScale": 1.6,
+    "borderColor": [0.03, 0.04, 0.08, 0.95],
+    "plateColor": [0.9, 0.93, 1, 1],
+    "textColor": [1, 1, 1, 1],
+    "textOutlineColor": [0.03, 0.04, 0.08, 1]
+  }
+}

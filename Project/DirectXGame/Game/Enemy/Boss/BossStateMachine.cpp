@@ -27,6 +27,7 @@ namespace {
 		for (size_t i = 0; bullets.IsArray() && i < bullets.Size() && i < kBulletLevelCount; ++i) {
 			def.bullets[i] = static_cast<int>(bullets[i].AsInt(def.bullets[i]));
 		}
+		JsonTuning::Load(node["cue"], def.cue);
 		def.armLostTo = node["armLostTo"].AsString(std::string());
 		return def;
 	}
@@ -85,6 +86,7 @@ BossTuning BossStateMachine::LoadTuning() {
 	JsonTuning::Load(actions["JumpOver"], tuning.jumpOver);
 	JsonTuning::Load(actions["Roar"], tuning.roar);
 	JsonTuning::Load(actions["Stagger"], tuning.stagger);
+	JsonTuning::Load(actions["Down"], tuning.down);
 	return tuning;
 }
 
@@ -98,6 +100,15 @@ void BossStateMachine::Update(float dt, BossStateContext& ctx) {
 	}
 	if (brain_.jumpCooldown > 0.0f) {
 		brain_.jumpCooldown -= dt;
+	}
+
+	// スタンの満タンも外からの出来事。受けられない状態（必殺技の最中など）の間は要求を残す。
+	// 部位破壊と同じフレームなら、ダウンを先にする（ダウンはひるみで打ち切られない）
+	if (downRequest_) {
+		if (auto next = current_->OnStunFull(ctx)) {
+			downRequest_ = false;
+			ChangeState(std::move(next), ctx);
+		}
 	}
 
 	// 部位破壊は外からの出来事。今の状態に知らせ、移る先（既定はひるみ）を状態に決めさせる

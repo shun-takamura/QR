@@ -36,6 +36,8 @@ public:
 	void Draw();
 	/// <summary>表示を消して始めの状態に戻す（音は鳴らさない）</summary>
 	void Reset();
+	/// <summary>狙う部位を切り替えた：ロックオン中なら、縮んで現れる動きをもう一度出す（音は鳴らさない。30 番 §3.1.2）</summary>
+	void RestartEngage();
 	/// <summary>調整 UI（Debug のみ中身あり）</summary>
 	/// <param name="changed">値を確定したら true にする（StagePlay.json の自動保存の合図）</param>
 	void OnImGui(bool& changed);
@@ -46,6 +48,14 @@ public:
 	/// <summary>調整値を JSON の欄へ書く</summary>
 	/// <param name="json">書き込み先の欄</param>
 	void SaveTuning(ArcanaEngine::JsonValue& json) const;
+
+	/// <summary>ワールドの位置を UI の画面座標へ写す（相殺の輪も使う）</summary>
+	/// <param name="world">写す位置</param>
+	/// <param name="camera">カメラ</param>
+	/// <param name="outPx">画面座標の書き込み先 [px]</param>
+	/// <param name="outClipW">クリップ空間の w（カメラからの奥行き）の書き込み先</param>
+	/// <returns>カメラの前にあれば true</returns>
+	static bool ProjectToScreen(const ArcanaEngine::Vector3& world, const ArcanaEngine::Camera* camera, ArcanaEngine::Vector2& outPx, float& outClipW);
 
 private:
 	/// <summary>調整値のキーと変数の一覧（JsonTuning::Reader / Writer の両方に通す）</summary>
@@ -82,13 +92,6 @@ private:
 	ArcanaEngine::Vector4 coreColor_         = { 1.0f, 0.85f, 0.2f, 1.0f };   // 中心の輪：黄色
 	ArcanaEngine::Vector4 pipColor_          = { 1.0f, 1.0f, 1.0f, 1.0f };    // 中心の点：白
 
-	/// <summary>ワールドの位置を UI の画面座標へ写す</summary>
-	/// <param name="world">写す位置</param>
-	/// <param name="camera">カメラ</param>
-	/// <param name="outPx">画面座標の書き込み先 [px]</param>
-	/// <param name="outClipW">クリップ空間の w（カメラからの奥行き）の書き込み先</param>
-	/// <returns>カメラの前にあれば true</returns>
-	static bool ProjectToScreen(const ArcanaEngine::Vector3& world, const ArcanaEngine::Camera* camera, ArcanaEngine::Vector2& outPx, float& outClipW);
 	/// <summary>今の出る・消える動きから、大きさの倍率と不透明度を求める</summary>
 	/// <param name="outScale">大きさの倍率の書き込み先</param>
 	/// <param name="outAlpha">不透明度の書き込み先</param>

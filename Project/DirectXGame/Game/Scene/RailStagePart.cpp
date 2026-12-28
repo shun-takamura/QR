@@ -1113,7 +1113,7 @@ void RailStagePart::DrawSelectedWaveEntry(float nowSec, float totalSec, bool& ch
 
 	ImGuiInput::InputString<kNameBufferSize>("Prefab", we.prefab);
 
-	const char* kEnemyTypes[] = { "Drone", "Carrier", "Rusher", "Turret", "CreateBall" };
+	const char* kEnemyTypes[] = { "Drone", "Carrier", "Rusher", "Turret", "CreateBall", "Barrier" };
 	int etIdx = 0;
 	for (int i = 0; i < IM_ARRAYSIZE(kEnemyTypes); ++i) {
 		if (we.enemyType == kEnemyTypes[i]) {

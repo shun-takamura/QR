@@ -1,0 +1,84 @@
+{
+  "name": "BossTelegraph_Smoke",
+  "totalDuration": 0.8,
+  "loop": false,
+  "primitives": [],
+  "particles": [
+    {
+      "displayName": "Body",
+      "gpuParticleGroupName": "BossTelegraph_Smoke_Body",
+      "texturePath": "Resources/Textures/Effect/smoke_00.dds",
+      "startTime": 0.0,
+      "burstCount": 6,
+      "billboardMode": "Full",
+      "blendMode": 1,
+      "colorMode": 1,
+      "startColor": [
+        0.7,
+        0.03,
+        0.02,
+        0.6
+      ],
+      "endColor": [
+        0.2,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "scaleMin": [
+        0.9,
+        0.9
+      ],
+      "scaleMax": [
+        1.6,
+        1.6
+      ],
+      "startScale": 0.6,
+      "endScale": 2.0,
+      "emitRadius": 0.5,
+      "particleLifeTime": 0.7,
+      "velocityMode": 2,
+      "velocitySpeed": 3.2,
+      "velocityJitter": 0.6
+    },
+    {
+      "displayName": "Glow",
+      "gpuParticleGroupName": "BossTelegraph_Smoke_Glow",
+      "texturePath": "Resources/Textures/Effect/smoke_00.dds",
+      "startTime": 0.0,
+      "burstCount": 3,
+      "billboardMode": "Full",
+      "blendMode": 2,
+      "colorMode": 1,
+      "startColor": [
+        1.0,
+        0.08,
+        0.04,
+        0.45
+      ],
+      "endColor": [
+        0.8,
+        0.02,
+        0.0,
+        0.0
+      ],
+      "scaleMin": [
+        0.7,
+        0.7
+      ],
+      "scaleMax": [
+        1.2,
+        1.2
+      ],
+      "startScale": 0.6,
+      "endScale": 2.0,
+      "emitRadius": 0.5,
+      "particleLifeTime": 0.5,
+      "velocityMode": 2,
+      "velocitySpeed": 3.8,
+      "velocityJitter": 0.6
+    }
+  ],
+  "lights": [],
+  "sounds": []
+}

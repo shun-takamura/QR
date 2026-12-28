@@ -2,6 +2,8 @@
 #include "Vector3.h"
 #include "Frustum.h"
 
+#include <string>
+
 namespace ArcanaEngine {
 class IImGuiEditable;
 } // namespace ArcanaEngine

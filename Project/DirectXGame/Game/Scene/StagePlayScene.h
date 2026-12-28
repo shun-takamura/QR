@@ -12,6 +12,7 @@
 #include "BossStagePart.h"
 #include "BossClearSequence.h"
 #include "BossIntroPart.h"
+#include "Enemy/Boss/BossFinisher.h"
 #include "StageStart/StageStartPart.h"
 #include "StageStart/MechThrusters.h"
 #include "PlayerDeath/PlayerDeathPart.h"
@@ -19,6 +20,7 @@
 #include "Beam/PlayerBeamPart.h"
 #include "EnemyBeam/EnemyBeamPart.h"
 #include "EnemyBall/EnemyBallPart.h"
+#include "EnemyBarrier/EnemyBarrierPart.h"
 #include "LaunchedEnemy/LaunchedEnemyPart.h"
 #include "Enemy/Rig/EnemyRigPart.h"
 #include "Enemy/Rig/IEnemyRigHost.h"
@@ -65,6 +67,8 @@ class Reticle;
 class RailStagePart;
 class BossStagePart;
 class BossLockOnMarker;
+class BossStunBar;
+class BossCounterRing;
 class BossArenaWater;
 class RiverWater;
 class CloudTopIntro;
@@ -673,6 +677,8 @@ private:
 	std::unique_ptr<EnemyBallPart> enemyBall_;
 	// 強い近接のとどめで倒した雑魚を飛ばす（31_RailAction.md §3）
 	std::unique_ptr<LaunchedEnemyPart> launchedEnemy_;
+	// バリアの敵（31_RailAction.md §7 S4）
+	std::unique_ptr<EnemyBarrierPart> enemyBarrier_;
 
 	// 自機のビーム（チャージ射撃・ファンネル大）。撃っている間はレティクルへ付いていき、線分の上の敵へ間隔ごとにダメージ
 	std::unique_ptr<PlayerBeamPart> playerBeam_;
@@ -756,6 +762,18 @@ private:
 	std::unique_ptr<BossStagePart> bossStage_;
 	// ボス撃破からリザルトまでの段取り（ヒットストップ→スロー→寄るカメラ→崩壊→STAGE CLEAR。23_StageClear.md §4 B）
 	BossClearSequence clearSeq_;
+	// ----- 致命の一撃（30 番 §3.1.7）。段取りとカメラは BossFinisher、ここは配線だけ -----
+	BossFinisher bossFinisher_;
+	/// <summary>致命の一撃を始められるか（ダウン中のボスに届き、自機がほかの演出・溜め・回避の途中でない）</summary>
+	/// <returns>始められるなら true</returns>
+	bool CanBeginBossFinisher() const;
+	/// <summary>Y が押されたら致命の一撃を始める（B も押していれば溜めを優先）。近接の更新より前に呼ぶ</summary>
+	/// <param name="actions">入力</param>
+	void TryBeginBossFinisher(const ArcanaEngine::InputActionMap* actions);
+	/// <summary>致命の一撃を進める（自機の位置と向き・ダメージ・世界の時間・ボスの起き上がり）</summary>
+	void UpdateBossFinisher();
+	/// <summary>致命の一撃を途中で止め、世界の時間を戻す（ボス戦を抜ける・自機やボスが倒れた時）</summary>
+	void AbortBossFinisher();
 	BossIntroPart bossIntro_;   // ボス戦の始まりの登場ムービー（普段の流れもリトライも Phase::kBoss に入った時に始める）
 	/// <summary>撃破の瞬間の 1 枚が撮れたら、名前を付けて登録し直してリザルトへ渡す（StageClearRecord::SetCapture）</summary>
 	void UpdateStageClearCapture();
@@ -990,6 +1008,7 @@ private:
 	ArcanaEngine::Vector2 playerAnimGroundMove_{ 0.0f, 0.0f };   // 地上の移動（自機の向きから見た向き。走りの向きを選ぶ）
 	bool precisionHeld_ = false;                  // 精密射撃のボタンを押しているか
 	bool  shieldGuarding_ = false;                // 盾を構えているか（UpdateShieldGuard が毎フレーム決める）
+	float shieldGuardTime_ = 0.0f;                // 盾を構えてからの時間 [秒]（ジャストガードの判定。構えていない間は 0）
 	float shieldGuardAngleDeg_ = 60.0f;           // 盾の構えで守る正面の角度（片側）[度]（StagePlay.json shieldGuard）
 	float shieldGuardMoveSpeedScale_ = 0.5f;      // 盾を構えている間の移動速度の倍率（StagePlay.json shieldGuard）
 	/// <summary>自機のアニメのモード（ボス戦・着陸で足場に着いた後は地上、それ以外は STG）</summary>
@@ -1132,6 +1151,16 @@ private:
 	/// <param name="bullet">弾の見た目のプリミティブ</param>
 	/// <param name="target">当たった相手</param>
 	void OnPlayerBulletHit(ArcanaEngine::PrimitiveInstance* bullet, ArcanaEngine::IImGuiEditable* target) override;
+	/// <summary>自機の弾の線分を、撃てる爆弾とバリアに当てる（31 番 §7）。バリアを通るのは飛ぶ斬撃でない貫通弾だけ</summary>
+	/// <param name="from">線分の始点（ワールド）</param>
+	/// <param name="to">線分の終点（ワールド）</param>
+	/// <param name="radius">弾の当たりの半径 [m]</param>
+	/// <param name="damage">弾のダメージ</param>
+	/// <param name="penetrate">貫通する弾か</param>
+	/// <param name="blade">近接から出た飛ぶ斬撃か</param>
+	/// <returns>弾が止まって消える所の割合 0〜1。止まらなければ負</returns>
+	float OnPlayerBulletSweep(const ArcanaEngine::Vector3& from, const ArcanaEngine::Vector3& to,
+		float radius, int damage, bool penetrate, bool blade) override;
 	/// <summary>吹っ飛ばした元の敵は消える時に爆発音を鳴らさない（飛ぶ体の爆発で鳴らす。31 番 §3）</summary>
 	/// <param name="dead">消す敵</param>
 	/// <returns>鳴らすなら true</returns>
@@ -1604,6 +1633,12 @@ private:
 	/// <summary>ロックオンの照準マーカーへ、ロックオンの状態とボスの位置を渡す（ボス戦の外・撃破の段取り・死亡演出の間は消す）</summary>
 	/// <param name="dt">経過時間 [秒]</param>
 	void UpdateBossLockOnMarker(float dt);
+	// ボスのスタンゲージのバー（HP バーの下）と、相殺のアシストの輪（30 番 §3.1.5・§3.1.6）
+	std::unique_ptr<BossStunBar> bossStunBar_;
+	std::unique_ptr<BossCounterRing> bossCounterRing_;
+	/// <summary>スタンゲージのバーと相殺の輪へ、ボスの今の状態を渡す（カメラが決まった後に呼ぶ）</summary>
+	/// <param name="dt">経過時間 [秒]（UI の時間）</param>
+	void UpdateBossStunUI(float dt);
 
 	// ----- プレイヤー被弾・無敵関連 -----
 	float playerInvincibilityTimer_ = -2.0f;    // 被弾無敵残り時間（<=0 で通常）

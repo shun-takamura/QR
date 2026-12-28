@@ -10,6 +10,8 @@
 #include "Effect/EffectManager.h"
 #include "SoundManager.h"
 #include "Object3DInstance.h"
+#include "ModelInstance.h"
+#include "Easing.h"
 #include "MathUtility.h"
 #include "Json/JsonValue.h"
 #include "Json/JsonVector.h"
@@ -312,6 +314,7 @@ void BossRig::Spawn(IImGuiEditable* body) {
 }
 
 void BossRig::Clear() {
+	ClearGlow();
 	if (host_) {
 		for (Arm& a : arms_) {
 			for (IImGuiEditable* piece : { a.upper, a.fore }) {
@@ -344,6 +347,45 @@ void BossRig::Clear() {
 	std::fill(std::begin(touch_), std::end(touch_), static_cast<uint8_t>(0));
 	body_ = nullptr;
 	hasPrevBody_ = false;
+	flinchTimer_ = 0.0f;
+	flinchAmount_ = 0.0f;
+	appliedLean_ = 0.0f;
+}
+
+void BossRig::PlayFlinch(float lean, float armRaise, float seconds) {
+	flinchLean_ = lean;
+	flinchArmRaise_ = armRaise;
+	flinchSeconds_ = seconds;
+	flinchTimer_ = seconds;
+}
+
+void BossRig::RemoveFlinchLean() {
+	if (appliedLean_ == 0.0f || !body_) {
+		return;
+	}
+	// 振り向く間は本体の向きが毎フレーム書き直される。その時は足した分も消えているので引かない
+	if (const Vector3* r = body_->GetEditableRotate(); r && r->x == appliedPitch_) {
+		body_->SetRotate({ r->x - appliedLean_, r->y, r->z });
+	}
+	appliedLean_ = 0.0f;
+}
+
+void BossRig::UpdateFlinch(float dt) {
+	RemoveFlinchLean();
+	flinchAmount_ = 0.0f;
+	if (flinchTimer_ <= 0.0f || flinchSeconds_ <= 0.0f) {
+		return;
+	}
+	// すぐに傾き切り、ゆっくり戻る（ヒットストップの間は傾いたまま止まる）
+	flinchAmount_ = Easing::SmoothStep01(flinchTimer_ / flinchSeconds_);
+	flinchTimer_ = (std::max)(0.0f, flinchTimer_ - dt);
+	if (const Vector3* r = body_->GetEditableRotate()) {
+		// pitch は下向きが正なので、後ろへ反らす向きは負
+		const Vector3 base = *r;
+		appliedLean_ = -flinchLean_ * flinchAmount_;
+		body_->SetRotate({ base.x + appliedLean_, base.y, base.z });
+		appliedPitch_ = base.x + appliedLean_;
+	}
 }
 
 Vector3 BossRig::ToWorldDir(const Vector3& local) const {
@@ -444,12 +486,27 @@ void BossRig::ApplyPiecePose(IImGuiEditable* e, const PiecePose& pose, bool with
 	g.SetColliderPose(Subtract(center, Scale(pose.up, pose.colliderShift)), axes);
 }
 
-void BossRig::SetArmTarget(Side side, float raise, float swing, float smoothTime) {
+void BossRig::SetArmTarget(Side side, float raise, float swing, float smoothTime, float reach) {
 	Arm& a = arms_[static_cast<int>(side)];
 	a.targetRaise = raise;
 	a.targetSwing = swing;
+	a.targetReach = reach;
 	a.smoothTime = smoothTime;
 	a.targetSet = true;
+}
+
+void BossRig::AimArmAt(Side side, const Vector3& target, float smoothTime) {
+	const Vector3 toTarget = SafeNormalize(Subtract(target, ToWorldPoint(ShoulderLocal(side))), ToWorldDir({ 0.0f, 0.0f, 1.0f }));
+	// ワールドの向きを胴の座標系へ戻す（ToWorldDir の逆）
+	const float s = std::sin(bodyYaw_), c = std::cos(bodyYaw_);
+	const Vector3 local{ toTarget.x * c - toTarget.z * s, toTarget.y, toTarget.x * s + toTarget.z * c };
+	// ArmDirLocal を逆に解く：高さから構え（raise）、水平の向きの差から振り（swing）を求める
+	const float sign = SideSign(side);
+	const float splayLength = std::sqrt(1.0f + armSplay_ * armSplay_);
+	const float raise = std::acos(std::clamp(-local.y * splayLength, -1.0f, 1.0f));
+	const float splayYaw = std::atan2(sign * armSplay_, std::sin(raise));
+	const float swing = -sign * WrapAngle(std::atan2(local.x, local.z) - splayYaw);
+	SetArmTarget(side, raise, swing, smoothTime);
 }
 
 bool BossRig::IsArmAlive(Side side) const {
@@ -463,6 +520,45 @@ Vector3 BossRig::GetFistPos(Side side) const {
 		return bodyPos_;
 	}
 	return a.fistPos;
+}
+
+Vector3 BossRig::GetFootPos(Side side) const {
+	const Leg& l = legs_[static_cast<int>(side)];
+	if (!l.leg) {
+		return bodyPos_;
+	}
+	return Subtract(l.pose.joint, Scale(l.pose.up, l.pose.length));
+}
+
+void BossRig::SetPartGlow(BossPart part, const Vector3& emissive) {
+	auto glow = [&](IImGuiEditable* piece) {
+		auto* obj = dynamic_cast<Object3DInstance*>(piece);
+		ModelInstance* model = obj ? obj->GetModelInstance() : nullptr;
+		if (!model) {
+			return;
+		}
+		model->SetEmissiveByMaterialName("", emissive);
+		glowingModels_.push_back(model);
+	};
+	for (int i = 0; i < kSideCount; ++i) {
+		if (part == ArmPart(i)) {
+			glow(arms_[i].upper);
+			glow(arms_[i].fore);
+		}
+		if (part == BossPart::kFeet) {
+			glow(legs_[i].leg);
+		}
+	}
+	if (part == BossPart::kCore) {
+		glow(body_);
+	}
+}
+
+void BossRig::ClearGlow() {
+	for (ModelInstance* model : glowingModels_) {
+		model->ClearEmissive();
+	}
+	glowingModels_.clear();
 }
 
 void BossRig::SetExposed(const BossExposedDef& exposed) {
@@ -683,7 +779,7 @@ void BossRig::SolveArm(Side side, float dt) {
 	const float s = SideSign(side);
 	const Vector3 sh = ToWorldPoint(ShoulderLocal(side));
 	const Vector3 dl = ArmDirLocal(side, a.raise, a.swing);
-	const Vector3 target = Add(sh, ToWorldDir(Scale(dl, fistOffset_)));
+	const Vector3 target = Add(sh, ToWorldDir(Scale(dl, fistOffset_ * a.reach)));
 
 	// 2 関節 IK：肩→目標の線と、肘を出す向き（pole）の作る面で、上腕と前腕（拳まで）の長さを満たす肘を求める
 	const float l1 = upperArmLength_;
@@ -738,6 +834,7 @@ void BossRig::Update(float dt) {
 		const float k = dt > 0.0f ? ExpBlend(dt, kBodyYawSmoothTime) : 1.0f;
 		bodyYaw_ += WrapAngle(r->y - bodyYaw_) * k;
 	}
+	UpdateFlinch(dt);
 	ApplyBodyCollider();
 	if (hasPrevBody_ && dt > kMinWalkDeltaTime) {
 		const float dx = bodyPos_.x - prevBodyPos_.x;
@@ -785,14 +882,20 @@ void BossRig::Update(float dt) {
 		if (!a.targetSet) {
 			a.targetRaise = idleRaise_ + idleSwayAmp_ * std::sin(time_ * kIdleSwaySpeed + static_cast<float>(i) * kIdleSwaySidePhase);
 			a.targetSwing = 0.0f;
+			a.targetReach = 1.0f;
 			a.smoothTime = kIdleArmSmoothTime;
 		}
 		const float k = ExpBlend(dt, a.smoothTime);
 		a.raise += (a.targetRaise - a.raise) * k;
 		a.swing += (a.targetSwing - a.swing) * k;
+		a.reach += (a.targetReach - a.reach) * k;
 		a.targetSet = false;
 
+		// のけぞりは構えに一時だけ足す（構えの値そのものは変えない）
+		const float baseRaise = a.raise;
+		a.raise += flinchArmRaise_ * flinchAmount_;
 		SolveArm(static_cast<Side>(i), dt);
+		a.raise = baseRaise;
 		ApplyPiecePose(a.upper, a.upperPose, true);
 		ApplyPiecePose(a.fore, a.forePose, true);
 	}
@@ -878,6 +981,8 @@ void BossRig::BreakArm(Side side) {
 	}
 	const Vector3 fist = GetFistPos(side); // broken を立てる前に取る（立てると胴の中心が返る）
 	a.broken = true;
+	// 破片も同じモデルを使うので、光ったまま落ちないように消す
+	ClearGlow();
 	const Vector3 elbow = a.poseInit ? a.elbow : fist;
 
 	if (auto* em = EffectManager::GetInstance()) {
@@ -907,6 +1012,7 @@ void BossRig::BreakArm(Side side) {
 }
 
 void BossRig::BreakAll() {
+	ClearGlow();
 	for (int i = 0; i < kSideCount; ++i) {
 		if (arms_[i].upper && !arms_[i].broken) {
 			BreakArm(static_cast<Side>(i));

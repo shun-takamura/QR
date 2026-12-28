@@ -597,6 +597,7 @@ void MeleeComboPart::BeginMove(const MeleeMove& move) {
 	nextHit_ = 0;
 	moveRehitInterval_ = 0.0f;
 	moveSuperArmor_ = false;
+	moveIsCharge_ = false;
 	currentMove_ = move;
 	currentPrefab_ = prefab;
 
@@ -817,9 +818,11 @@ void MeleeComboPart::ReleaseCharge() {
 		BeginMove(set.levels[static_cast<size_t>(level - 1)].move);
 		moveRehitInterval_ = burstRehitInterval_;
 		moveSuperArmor_ = true;
+		moveIsCharge_ = true;
 		return;
 	}
 	BeginMove(set.levels[static_cast<size_t>(level - 1)].move);
+	moveIsCharge_ = true;
 }
 
 void MeleeComboPart::ReleaseBuff(int level) {

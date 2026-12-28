@@ -1,0 +1,65 @@
+{
+  "kind": "Object3D",
+  "model": {
+    "dir": "Resources/Models/Enemy/CreateBall/Export",
+    "file": "CreateBallBody.mesh",
+    "animated": false
+  },
+  "look": {
+    "environmentCoefficient": 0.5,
+    "overrideMaterial": true,
+    "metallic": 0.125,
+    "roughness": 0.35,
+    "colorScale": [
+      0.35,
+      0.8,
+      1.0
+    ]
+  },
+  "tag": "Enemy",
+  "defaults": {
+    "scale": [
+      2.6,
+      2.6,
+      2.6
+    ],
+    "rotate": [
+      0,
+      0,
+      0
+    ]
+  },
+  "collider": {
+    "shape": "Sphere",
+    "offset": [
+      0,
+      0,
+      0
+    ],
+    "radius": 1.3,
+    "halfExtents": [
+      1.3,
+      1.3,
+      1.3
+    ],
+    "capsuleRadius": 1.3,
+    "capsuleHeight": 1.0
+  },
+  "hp": {
+    "maxHP": 600
+  },
+  "scoreValue": 50,
+  "effects": {
+    "hurt": "Hit_Small",
+    "death": "Death_Drone",
+    "notice": "notice",
+    "spawn": "TeleportGlitch"
+  },
+  "movement": {
+    "type": "ScreenHover",
+    "moveSpeed": 10,
+    "hoverApproachSpeed": 30,
+    "hoverHoldDuration": 25.0,
+    "teleport": true
+  }
+}

@@ -42,8 +42,9 @@ public:
 		if (!bp) { phase_ = Phase::kDone; return; }
 
 		if (phase_ == Phase::kCrouch) {
-			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, crouchTime_);
+			WriteBossTelegraph(ctx, timer_, crouchTime_);
 			SetArms(ctx, kCrouchRaise, kCrouchSwing, kCrouchSmoothTime); // 両腕を振り上げる
+			WriteCounterCue(ctx, *bp, crouchTime_ - timer_, crouchTime_ + params_.jumpDuration - timer_);
 			float t = (crouchTime_ > kMinDuration) ? (timer_ / crouchTime_) : 1.0f;
 			if (t > 1.0f) {
 				t = 1.0f;
@@ -70,9 +71,14 @@ public:
 			// 沈んだ位置から跳び、元の高さに着地する放物線
 			const float base = (baselineY_ - params_.crouchDepth) + params_.crouchDepth * t;
 			bp->y = base + params_.jumpHeight * std::sin(ArcanaEngine::kPi * t);
+			WriteCounterCue(ctx, *bp, -timer_, params_.jumpDuration - timer_);
 			if (t >= 1.0f) {
 				bp->y = baselineY_;
-				FireShockwave(ctx, *bp);
+				// 相殺されていたら衝撃波を出さない（着地と硬直はそのまま）
+				if (!countered_) {
+					FireShockwave(ctx, *bp);
+				}
+				ctx.counter = {};
 				phase_ = Phase::kRecover;
 				timer_ = 0.0f;
 			}
@@ -96,6 +102,9 @@ public:
 			}
 		}
 	}
+
+	/// <summary>相殺された：着地の衝撃波を出さない（動きと硬直はそのまま）</summary>
+	void OnCountered() override { countered_ = true; }
 
 	/// <summary>叩きつけが終わったか</summary>
 	/// <returns>硬直まで終わったら true（ボスが無い・跳べなかった時も true）</returns>
@@ -130,6 +139,17 @@ private:
 	static constexpr float kLandSmoothTime = 0.04f;
 	// これより短い時間は最初から終わりとみなす [秒]
 	static constexpr float kMinDuration = 1e-4f;
+
+	/// <summary>相殺の合図を書く（もう相殺されていれば書かない）</summary>
+	/// <param name="ctx">書き込み先のコンテキスト</param>
+	/// <param name="pos">輪を出す所（ボスの体の中心）</param>
+	/// <param name="secondsToThreat">跳ぶまでの時間 [秒]（跳んだ後は 0 以下）</param>
+	/// <param name="secondsToHit">着地して衝撃波が出るまでの時間 [秒]</param>
+	void WriteCounterCue(BossStateContext& ctx, const ArcanaEngine::Vector3& pos, float secondsToThreat, float secondsToHit) const {
+		if (!countered_) {
+			ctx.counter = { true, secondsToThreat, secondsToHit, pos };
+		}
+	}
 
 	/// <summary>着地点（自機の手前、アリーナ内）と衝撃波の高さを確定する</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
@@ -189,6 +209,7 @@ private:
 	float crouchTime_ = 0.5f;
 	BossSlamParams params_; // 調整値（BossAttack.json の actions.Slam）
 
+	bool  countered_ = false; // 相殺されたか（衝撃波を出さない）
 	float baselineY_ = 0.0f;
 	float shockwaveY_ = 0.0f;
 	ArcanaEngine::Vector3 startPos_{ 0.0f, 0.0f, 0.0f };

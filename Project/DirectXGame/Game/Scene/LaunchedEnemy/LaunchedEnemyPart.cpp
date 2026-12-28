@@ -1,6 +1,8 @@
 #include "LaunchedEnemyPart.h"
 
 #include "Enemy/Rig/IEnemyRigHost.h"
+#include "Scene/EnemyBall/EnemyBallPart.h"
+#include "Scene/EnemyBarrier/EnemyBarrierPart.h"
 #include "Scene/Beam/IPlayerBeamHost.h" // PlayerBeamHit
 #include "IImGuiEditable.h"
 #include "Components/Gameplay.h"
@@ -63,6 +65,34 @@ void LaunchedEnemyPart::Initialize(IEnemyRigHost* host) {
 	LoadTuning();
 }
 
+void LaunchedEnemyPart::SetPartners(EnemyBallPart* ball, EnemyBarrierPart* barrier) {
+	ball_ = ball;
+	barrier_ = barrier;
+}
+
+Vector3 LaunchedEnemyPart::LaunchDirection() const {
+	return SafeNormalize(Add(attackForward_, Scale(attackMoveDir_, inputBias_)), attackForward_, kNearZeroLength);
+}
+
+bool LaunchedEnemyPart::LaunchProp(const PropLaunch& prop) {
+	if (!host_ || prop.prefab.empty() || prop.power <= 0.0f) {
+		return false;
+	}
+	Request req;
+	req.prefab = prop.prefab;
+	req.pos = prop.pos;
+	req.rotate = prop.rotate;
+	req.dir = LaunchDirection();
+	req.deathEffect = prop.endEffect;
+	req.hitRadius = prop.hitRadius;
+	req.power = prop.power;
+	req.damage = prop.damage;
+	req.scale = prop.scale;
+	req.blastLaunches = true;
+	requests_.push_back(std::move(req));
+	return true;
+}
+
 void LaunchedEnemyPart::SetAttackDirection(const Vector3& forward, const Vector3& moveDir) {
 	attackForward_ = SafeNormalize(forward, attackForward_, kNearZeroLength);
 	attackMoveDir_ = moveDir;
@@ -73,10 +103,8 @@ bool LaunchedEnemyPart::RequestLaunch(IImGuiEditable* killed, float power, int d
 		++diag_.rejectNoPower;
 		return false;
 	}
-	// 飛ぶ向き＝技の向き＋移動入力（寄せは身代わりを出す時に決める）
-	const Vector3 dir = SafeNormalize(Add(attackForward_, Scale(attackMoveDir_, inputBias_)), attackForward_, kNearZeroLength);
 	const int bodyDamage = static_cast<int>(std::lround(static_cast<float>(damage) * damageRate_));
-	return PushRequest(killed, dir, power, bodyDamage, 0);
+	return PushRequest(killed, LaunchDirection(), power, bodyDamage, 0);
 }
 
 void LaunchedEnemyPart::NotifyMeleeHit(IImGuiEditable* target, float blowAway) {
@@ -155,6 +183,9 @@ void LaunchedEnemyPart::Spawn(const Request& req) {
 	Gameplay::Of(e).GetCollider().enabled = false;
 	Gameplay::Of(e).GetHP().enabled = false;
 	e->SetRotate(req.rotate);
+	if (req.scale > 0.0f) {
+		e->SetScale({ req.scale, req.scale, req.scale });
+	}
 	entities_.insert(e);
 
 	Body b;
@@ -167,6 +198,7 @@ void LaunchedEnemyPart::Spawn(const Request& req) {
 	b.life = life_;
 	b.damage = req.damage;
 	b.chainDepth = req.chainDepth;
+	b.blastLaunches = req.blastLaunches;
 	b.result.chainDepth = req.chainDepth;
 	b.assistTarget = FindAssistTarget(req.pos, req.dir);
 	bodies_.push_back(std::move(b));
@@ -319,6 +351,17 @@ void LaunchedEnemyPart::HitAlongSegment(Body& b, const Vector3& from, const Vect
 			firstDistSq = distSq;
 		}
 	}
+	// 敵より手前にバリアの面があれば、そこで止まって爆発する
+	float blockRatio = 0.0f;
+	if (barrier_ && barrier_->FindBlock(from, to, b.hitRadius, &blockRatio)) {
+		const Vector3 blockPos = Lerp(from, to, blockRatio);
+		const Vector3 d = Subtract(blockPos, from);
+		if (!first || Dot(d, d) <= firstDistSq) {
+			b.pos = blockPos;
+			Finish(b);
+			return;
+		}
+	}
 	if (!first) {
 		return;
 	}
@@ -327,11 +370,7 @@ void LaunchedEnemyPart::HitAlongSegment(Body& b, const Vector3& from, const Vect
 
 	// 小さい雑魚は HP に関係なく倒して次の体にする（段の上限まで）。それ以外はダメージだけ
 	const bool chain = b.chainDepth < maxChain_ && IsSmallEnemy(root);
-	int damage = b.damage;
-	if (chain) {
-		damage = (std::max)({ damage, Gameplay::Of(root).GetHP().currentHP, Gameplay::Of(first->target).GetHP().currentHP });
-	}
-	host_->DamageRigEnemy(*first, damage, hitEffect_);
+	host_->DamageRigEnemy(*first, ChainKillDamage(root, first->target, b.damage, chain), hitEffect_);
 	const bool dead = Gameplay::Of(root).GetHP().IsDead();
 	if (Gameplay::Of(root).GetTag() != EntityTag::kBoss) {
 		++b.result.enemiesHit;
@@ -340,14 +379,24 @@ void LaunchedEnemyPart::HitAlongSegment(Body& b, const Vector3& from, const Vect
 		}
 	}
 	if (chain && dead) {
-		const Vector3 dir = SafeNormalize(b.velocity, attackForward_, kNearZeroLength);
-		const float power = (speed_ > kNearZeroLength) ? Length(b.velocity) / speed_ * chainPowerRate_ : chainPowerRate_;
-		const int chainDamage = static_cast<int>(std::lround(static_cast<float>(b.damage) * chainDamageRate_));
-		PushRequest(root, dir, power, chainDamage, b.chainDepth + 1);
+		PushChain(b, root, SafeNormalize(b.velocity, attackForward_, kNearZeroLength));
 	}
 	// 当たった所で止まって爆発する
 	b.pos = first->point;
 	Finish(b);
+}
+
+int LaunchedEnemyPart::ChainKillDamage(IImGuiEditable* root, IImGuiEditable* target, int damage, bool chain) {
+	if (!chain) {
+		return damage;
+	}
+	return (std::max)({ damage, Gameplay::Of(root).GetHP().currentHP, Gameplay::Of(target).GetHP().currentHP });
+}
+
+void LaunchedEnemyPart::PushChain(const Body& b, IImGuiEditable* killed, const Vector3& dir) {
+	const float power = (speed_ > kNearZeroLength) ? Length(b.velocity) / speed_ * chainPowerRate_ : chainPowerRate_;
+	const int chainDamage = static_cast<int>(std::lround(static_cast<float>(b.damage) * chainDamageRate_));
+	PushRequest(killed, dir, power, chainDamage, b.chainDepth + 1);
 }
 
 void LaunchedEnemyPart::Explode(Body& b) {
@@ -366,14 +415,34 @@ void LaunchedEnemyPart::Explode(Body& b) {
 		if (!root || !damaged.insert(root).second || Gameplay::Of(root).GetHP().IsDead()) {
 			continue;
 		}
-		host_->DamageRigEnemy(hit, damage, std::string());
+		// バリアの向こうの敵には届かない
+		const Vector3* rootPos = root->GetEditableTranslate();
+		if (barrier_ && rootPos && barrier_->FindBlock(b.pos, *rootPos, 0.0f, nullptr)) {
+			continue;
+		}
+		// 爆弾の爆発は、小さい雑魚を HP に関係なく倒して飛ばす
+		const bool chain = b.blastLaunches && b.chainDepth < maxChain_ && IsSmallEnemy(root);
+		host_->DamageRigEnemy(hit, ChainKillDamage(root, hit.target, damage, chain), std::string());
 		if (Gameplay::Of(root).GetTag() == EntityTag::kBoss) {
 			continue;
 		}
 		++b.result.enemiesHit;
 		if (Gameplay::Of(root).GetHP().IsDead()) {
 			++b.result.enemiesKilled;
+			if (chain) {
+				// 爆心から外へ、体の進む向きを混ぜて飛ばす
+				const Vector3 forward = SafeNormalize(b.velocity, attackForward_, kNearZeroLength);
+				const Vector3 outward = rootPos ? SafeNormalize(Subtract(*rootPos, b.pos), forward, kNearZeroLength) : forward;
+				PushChain(b, root, SafeNormalize(Add(forward, outward), forward, kNearZeroLength));
+			}
 		}
+	}
+	// 範囲の爆弾を誘爆させ、届いたバリアを削る（バリアは敵を遮る判定の後に削る）
+	if (ball_) {
+		ball_->DetonateInRadius(b.pos, radius);
+	}
+	if (barrier_) {
+		barrier_->HitByBlast(b.pos, radius, damage);
 	}
 }
 

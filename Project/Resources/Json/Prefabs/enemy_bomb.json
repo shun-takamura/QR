@@ -1,0 +1,44 @@
+{
+  "kind": "Object3D",
+  "model": {
+    "dir": "Resources/Models/Enemy/CreateBall/Export",
+    "file": "CreateBallBall.mesh",
+    "animated": false
+  },
+  "look": {
+    "environmentCoefficient": 0.5,
+    "overrideMaterial": true,
+    "metallic": 0.25,
+    "roughness": 0.35,
+    "colorScale": [
+      1.0,
+      0.35,
+      0.15
+    ]
+  },
+  "tag": "EnemyGuard",
+  "collider": {
+    "shape": "Sphere",
+    "offset": [
+      0,
+      0,
+      0
+    ],
+    "radius": 0.6
+  },
+  "effects": {
+    "guard": "GuardSpark"
+  },
+  "defaults": {
+    "scale": [
+      1.0,
+      1.0,
+      1.0
+    ],
+    "rotate": [
+      0,
+      0,
+      0
+    ]
+  }
+}

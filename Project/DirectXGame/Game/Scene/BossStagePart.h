@@ -5,6 +5,10 @@
 #include "Vector2.h"
 #include "Vector3.h"
 #include "Enemy/Boss/BossRig.h"
+#include "Enemy/Boss/BossPartLock.h"
+#include "Enemy/Boss/BossCounter.h"
+#include "Enemy/Boss/BossStunGauge.h"
+#include "Enemy/Boss/BossTelegraph.h"
 #include "Loot/LootDrops.h"
 
 namespace ArcanaEngine {
@@ -125,7 +129,43 @@ public:
 	/// <param name="stickY">右スティックの縦（-1..1）</param>
 	/// <param name="mouseDx">マウスの横の相対カウント</param>
 	/// <param name="mouseDy">マウスの縦の相対カウント</param>
-	void UpdateCamera(float dt, float stickX, float stickY, float mouseDx, float mouseDy);
+	/// <param name="routeLookToPartLock">true なら、部位ロック中は右スティック・マウス・ホイールをカメラではなく部位ロックへ回す（Shatterline の間は false）</param>
+	/// <param name="mouseWheel">マウスホイールの回転量（部位ロックの順送り）</param>
+	void UpdateCamera(float dt, float stickX, float stickY, float mouseDx, float mouseDy,
+		bool routeLookToPartLock = false, int mouseWheel = 0);
+	// ----- 部位ロック・狙いの遅れ（30 番 §3.1.2・§3.1.3、S4・S5）-----
+	/// <summary>部位ロック中か（ロックオンのモードで、ボスがいて、部位ロックを使う設定）</summary>
+	/// <returns>部位ロック中なら true</returns>
+	bool IsPartLockActive() const;
+	/// <summary>部位の選択・ずらし・レティクルの遅れを進める。カメラが決まった後（レティクルを置く前）に呼ぶ</summary>
+	/// <param name="dt">経過時間 [秒]（自機の時間）</param>
+	void UpdatePartLock(float dt);
+	/// <summary>部位ロックのレティクルの画面の位置</summary>
+	/// <returns>UI の仮想解像度の画面座標 [px]</returns>
+	const ArcanaEngine::Vector2& GetPartLockReticlePos() const { return partLock_.GetReticlePos(); }
+	/// <summary>ロックしている部位</summary>
+	/// <returns>部位</returns>
+	BossPart GetLockedPart() const { return partLock_.GetPart(); }
+	/// <summary>ロックしている部位の狙う点（マーカーを出す所・弾の奥行きをそろえる所）</summary>
+	/// <returns>ワールド位置</returns>
+	ArcanaEngine::Vector3 GetLockedPartAimPoint() const { return rig_.GetPartAimPoint(partLock_.GetPart()); }
+	/// <summary>部位を切り替えた知らせ（マーカーの出る動きをやり直す）</summary>
+	/// <returns>切り替えた後の最初の 1 回だけ true</returns>
+	bool ConsumePartRetarget() { return partLock_.ConsumeRetarget(); }
+	/// <summary>
+	/// 画面の向きを指定して隣の部位へ切り替える（十字キーなどへ移す設定の口。29 番 §4.8）
+	/// </summary>
+	/// <param name="screenDir">画面の向き（x=右, y=下）</param>
+	void RequestPartSwitch(const ArcanaEngine::Vector2& screenDir) { partLock_.RequestSwitch(screenDir); }
+	/// <summary>狙いの遅れに掛ける倍率（精密射撃で 3 割にする口。§3.1.4・S10）</summary>
+	/// <param name="scale">倍率（0 で遅れなし）</param>
+	void SetPartLockLagScale(float scale) { partLock_.SetLagScale(scale); }
+	/// <summary>扇状の移動をするか（設定の口）</summary>
+	/// <returns>するなら true</returns>
+	bool IsOrbitMoveEnabled() const { return partLock_.IsOrbitMoveEnabled(); }
+	/// <summary>扇状の移動の ON/OFF（今後作る設定画面から呼ぶ。OFF ならまっすぐ動き、カメラも回らない）</summary>
+	/// <param name="enabled">するなら true</param>
+	void SetOrbitMoveEnabled(bool enabled) { partLock_.SetOrbitMoveEnabled(enabled); }
 	/// <summary>ターゲットカメラ：一瞬ボス方向へスナップ（短押し）。ボスが無ければ無視</summary>
 	void RequestTargetSnap();
 	/// <summary>カメラモード切替（Free ⇔ LockOn。長押し）</summary>
@@ -191,6 +231,38 @@ public:
 	/// </summary>
 	/// <returns>ボス本体（撃破で nullptr）</returns>
 	ArcanaEngine::IImGuiEditable* GetBossEntity() const { return boss_; }
+	// ----- スタン・相殺・ダウン（30 番 §3.1.5〜§3.1.7）-----
+	/// <summary>スタンを溜める（外からの口。ジャスト回避・ジャストガード・打ち返した爆弾など）。ボスがいなければ何もしない</summary>
+	/// <param name="action">行動の種類</param>
+	/// <param name="partScale">部位のスタンの倍率</param>
+	void AddBossStun(BossStunAction action, float partScale = 1.0f);
+	/// <summary>スタンゲージ（割合・バーの見た目・ジャストガードの受付・足した知らせ）</summary>
+	/// <returns>ゲージ</returns>
+	const BossStunGauge& GetStunGauge() const { return stun_; }
+	/// <summary>相殺の受付（合図・輪の見た目・ヒットストップの長さ）</summary>
+	/// <returns>受付</returns>
+	const BossCounter& GetCounter() const { return counter_; }
+	/// <summary>
+	/// 相殺できる技がボスに当たった。受付中なら成立：攻撃の判定を消し、スタンを溜め、ボスを小さくのけぞらせ、火花と音を出す
+	/// </summary>
+	/// <param name="pos">当たった所</param>
+	/// <param name="chargeMove">溜め攻撃なら true（溜まるスタンの種類が変わる）</param>
+	/// <returns>成立したら true</returns>
+	bool TryCounter(const ArcanaEngine::Vector3& pos, bool chargeMove);
+	/// <summary>ダウンの残り時間の割合</summary>
+	/// <returns>0〜1。ダウンでなければ負の値</returns>
+	float GetDownRemainRatio() const;
+	/// <summary>致命の一撃を受けられるか（ダウン中で、このダウンではまだ受けていない）</summary>
+	/// <returns>受けられるなら true</returns>
+	bool CanTakeFinisher() const;
+	/// <summary>致命の一撃が始まった（同じダウンで 2 回は受けない）</summary>
+	void MarkFinisherUsed() { finisherUsed_ = true; }
+	/// <summary>致命の一撃のダメージを本体へ入れる</summary>
+	/// <param name="damage">ダメージ</param>
+	void ApplyFinisherDamage(int damage);
+	/// <summary>ダウンを早めに終えて起き上がらせる</summary>
+	void EndBossDown();
+
 	/// <summary>カメラがロックオンのモードか</summary>
 	/// <returns>LockOn なら true</returns>
 	bool IsLockOn() const { return camMode_ == BossCamMode::kLockOn; }
@@ -271,14 +343,14 @@ private:
 	float   guardPushTimer_     = 0.0f;    // ガードの後退の経過時間 [s]（guardPushDuration_ に達したら終わり）
 	float   guardPushDuration_  = 0.0f;    // 今回の後退の全長 [s]（0 なら後退していない）
 	ArcanaEngine::Vector2 guardPushOffset_    = { 0.0f, 0.0f }; // 今回の後退の移動量（ワールドXZ）[m]
-	// 扇状の移動（エイムが合っている間、横の入力でボスとの距離を保ったまま回り込む）
-	bool    orbitMoveEnabled_ = true;      // false で今までの直線の移動だけ
+	// 扇状の移動（エイムが合っている間、横の入力でボスとの距離を保ったまま回り込む）。
+	// ON/OFF とカメラが回る割合は部位ロック（BossPartLock.json）が持つ
 	float   orbitMinRadius_   = 1.5f;      // ボスにこれより近い時は回り込まない（向きが決まらない）[m]
 	float   aimOnBossRadius_  = 3.5f;      // フリーの時、視線がボスの中心からこの距離以内なら「乗っている」[m]
 
 	/// <summary>
 	/// 扇状の移動の 1 フレーム分：地上速度を「ボスから離れる向き」と「ボスの周り」に分けて、距離は前者、角度は後者で進める。
-	/// 回った角度だけ速度の向きとカメラの yaw も回す（エイムがずれない）
+	/// 回った角度だけ速度の向きを回し、カメラの yaw はその一部（案 F の割合）だけ回す
 	/// </summary>
 	/// <param name="pos">自機の位置（書き換える）</param>
 	/// <param name="bossPos">ボスの中心</param>
@@ -343,6 +415,15 @@ private:
 	GameSession* GetGameSession() const override;
 
 	BossRig   rig_;
+	BossPartLock partLock_;             // 部位ロックと狙いの遅れ（30 番 S4・S5）。カメラは触らずレティクルの位置だけ決める
+	BossStunGauge stun_;                // スタンゲージ（30 番 S6）
+	BossCounter counter_;               // 相殺の受付（30 番 S7）
+	BossTelegraph telegraph_;           // 攻撃の予兆の光とオーラ（30 番 S17）
+	bool      finisherUsed_ = false;    // このダウンで致命の一撃を受けたか（30 番 S8）
+	/// <summary>ダウンの始まり・終わりをゲージへ伝え、満タンならダウンを頼む（ボスの AI を進めた後に呼ぶ）</summary>
+	void SyncStunAndDown();
+	/// <summary>弱点・足元への当たりから、必殺技ゲージとスタンを溜める（BossRig::Update の後に呼ぶ）</summary>
+	void ApplyPartHitRewards();
 	LootDrops lootDrops_;               // 壊れた腕が落とす素材（落ち方・拾い方はシューティングと同じ）
 	float     partStaggerSeconds_ = 2.0f; // 腕が壊れたときのひるみ [s]
 #ifdef _DEBUG

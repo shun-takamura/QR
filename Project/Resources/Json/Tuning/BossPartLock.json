@@ -1,0 +1,22 @@
+{
+  "_comment": "ボス戦の部位ロック（30_BossInteraction.md §3.1.2）と狙いの遅れ（案 F、§3.1.3）。px は UI の仮想解像度、秒は時定数。orbit* は扇状の移動の設定",
+  "enabled": true,
+  "flickThreshold": 0.75,
+  "stickRestThreshold": 0.3,
+  "flickMaxSec": 0.2,
+  "switchConeDeg": 60,
+  "adjustDeadzone": 0.2,
+  "adjustSpeedPx": 600,
+  "offsetMaxPx": 250,
+  "offsetReturnSec": 0.6,
+  "mousePxPerCount": 1,
+  "mouseSwitchPx": 80,
+  "wheelCycle": true,
+  "screenMarginPx": 40,
+  "occluderRadiusScale": 0.8,
+  "hiddenGraceSec": 0.25,
+  "lagStillSec": 0.03,
+  "lagMovingSec": 0.35,
+  "orbitMoveEnabled": true,
+  "orbitCameraFollowRatio": 0.7
+}

@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -49,8 +50,18 @@ public:
 	/// <returns>記録</returns>
 	const TensionRecord& GetCurrent() const { return current_; }
 
-	/// <summary>Logs/Pacing/ の記録を読み直す（新しい順）</summary>
+	/// <summary>Logs/Pacing/ の記録を読み直す（新しい順）。表示を切り替えた記録はそのまま、初めて読む記録は新しい方から表示する件数まで表示にする</summary>
 	void ReloadRecords();
+
+	/// <summary>最初に表示する記録の件数を決める（新しい記録を書いた時も、これより古い記録は隠す）</summary>
+	/// <param name="count">件数（0 なら新しい記録も隠す）</param>
+	void SetVisibleCount(int count) { visibleCount_ = (std::max)(0, count); }
+
+	/// <summary>新しい方から表示する件数だけ表示にし、残りを隠す</summary>
+	void ShowNewestOnly();
+
+	/// <summary>読んだ記録を全部隠す</summary>
+	void HideAll();
 
 	/// <summary>読んだ記録の一覧（ウィンドウで表示を切り替えるので書き換え可）</summary>
 	/// <returns>記録の一覧</returns>
@@ -76,4 +87,5 @@ private:
 	TensionRecord current_;
 	bool recording_ = false;
 	std::vector<TensionRecord> loaded_;
+	int visibleCount_ = 0;
 };

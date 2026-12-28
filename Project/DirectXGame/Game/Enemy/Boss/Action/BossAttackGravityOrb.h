@@ -88,6 +88,16 @@ public:
 		return nullptr;
 	}
 
+	/// <summary>技の間はダウンしない（終わるまで待たせる）。後の硬直の間はいつも通りダウンする</summary>
+	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
+	/// <returns>技の間は nullptr。硬直の間は既定のダウン</returns>
+	std::unique_ptr<IBossState> OnStunFull(BossStateContext& ctx) override {
+		if (recovering_) {
+			return BossActionState::OnStunFull(ctx);
+		}
+		return nullptr;
+	}
+
 	/// <summary>技が終わったか</summary>
 	/// <returns>終わったら true</returns>
 	bool IsFinished() const override { return finished_; }

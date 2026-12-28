@@ -27,6 +27,15 @@ namespace {
 	// 緊張度の数字の色（交戦中・交戦していない）
 	constexpr ImVec4 kEngagedColor{ 1.0f, 0.55f, 0.4f, 1.0f };
 	constexpr ImVec4 kCalmColor{ 0.6f, 0.85f, 1.0f, 1.0f };
+	// 件数の欄の幅 [文字の大きさの倍数]
+	constexpr float kCountFieldWidthEm = 6.0f;
+	// Director の敵の表の 1 行に足す時の初めの値
+	constexpr const char* kNewDirectorEnemy = "drone";
+	// 調整の欄の上限（秒・倍率・距離）
+	constexpr float kMaxTuneSec = 60.0f;
+	constexpr float kMaxTuneRate = 10.0f;
+	constexpr float kMaxTuneDistance = 300.0f;
+	constexpr int kMaxTuneAlive = 50;
 #endif
 }
 
@@ -34,6 +43,7 @@ void PacingPart::Initialize() {
 	LoadTuning();
 	PacingTrack::LoadMarkers(kMarkersPath, markers_);
 	sections_ = PacingTrack::LoadSections(kStagePlayPath);
+	recorder_.SetVisibleCount(tuning_.visibleRecordCount);
 	recorder_.ReloadRecords();
 	meter_.Reset();
 	active_ = false;
@@ -55,11 +65,22 @@ void PacingPart::Update(const PacingFrame& frame) {
 	}
 	if (!recorder_.IsRecording()) {
 		meter_.Reset();
+		director_.Reset(frame.stageSec);
 		recordingSet_ = meter_.GetActiveSet();
 		recorder_.Begin(frame.stageSec, meter_.GetActiveSetName(), frame.purity, tuning_.recordIntervalSec);
 	}
 	meter_.Update(frame.dt, frame.tension);
 	recorder_.Update(frame.stageSec, meter_.GetValue());
+
+	// Director：緊張度を進めた後に、目標と比べて敵を出す・止める
+	DirectorFrame directorFrame;
+	directorFrame.dt = frame.dt;
+	directorFrame.stageSec = frame.stageSec;
+	directorFrame.tension = meter_.GetValue();
+	directorFrame.peakScale = frame.peakScale;
+	directorFrame.aliveCount = frame.directorAlive;
+	directorFrame.spawn = frame.spawnFreeEnemy;
+	director_.Update(directorFrame, markers_, tuning_.director);
 	lastStageSec_ = frame.stageSec;
 }
 
@@ -80,6 +101,7 @@ void PacingPart::OnJustDodge() {
 void PacingPart::OnSeek(float stageSec) {
 	meter_.Reset();
 	recorder_.OnSeek(stageSec);
+	director_.OnSeek(stageSec);
 	lastStageSec_ = stageSec;
 }
 
@@ -97,6 +119,7 @@ void PacingPart::LoadTuning() {
 	const JsonValue& root = loaded;
 	JsonTuning::Load(root, tuning_);
 	meter_.LoadTuning(root["tension"]);
+	recorder_.SetVisibleCount(tuning_.visibleRecordCount);
 }
 
 void PacingPart::SaveTuning() const {
@@ -121,6 +144,8 @@ void PacingPart::OnImGui([[maybe_unused]] const PacingImGuiHost& host) {
 	ImGui::Checkbox("目標", &showTarget_);
 	ImGui::SameLine();
 	ImGui::Checkbox("記録", &showRecords_);
+	ImGui::SameLine();
+	ImGui::Checkbox("Director", &showDirector_);
 
 	PacingTimelineView view;
 	view.totalSec = host.totalSec;
@@ -132,17 +157,19 @@ void PacingPart::OnImGui([[maybe_unused]] const PacingImGuiHost& host) {
 	view.markers = &markers_;
 	view.live = recorder_.IsRecording() ? &recorder_.GetCurrent() : nullptr;
 	view.records = showRecords_ ? &recorder_.GetLoaded() : nullptr;
+	view.spawnSecs = showDirector_ ? &director_.GetSpawnSecs() : nullptr;
+	view.phaseLog = showDirector_ ? &director_.GetPhaseLog() : nullptr;
 	const float clickedSec = PacingWindow::DrawTimeline(view);
 	if (clickedSec >= 0.0f && host.seek) {
 		host.seek(clickedSec);
 	}
 
 	bool changed = false;
+	if (ImGui::CollapsingHeader("Director（S5・S7）", ImGuiTreeNodeFlags_DefaultOpen)) {
+		changed |= DrawDirectorSection();
+	}
 	if (ImGui::CollapsingHeader("緊張度（S3）", ImGuiTreeNodeFlags_DefaultOpen)) {
 		changed |= meter_.OnImGui();
-	}
-	if (ImGui::CollapsingHeader("記録（S4）", ImGuiTreeNodeFlags_DefaultOpen)) {
-		PacingWindow::DrawRecordList(recorder_.GetLoaded());
 	}
 	if (ImGui::CollapsingHeader("山と解放の印（S2）")) {
 		DrawMarkerSection();
@@ -152,6 +179,10 @@ void PacingPart::OnImGui([[maybe_unused]] const PacingImGuiHost& host) {
 	}
 	if (ImGui::CollapsingHeader("スプライン無しの敵（S6）")) {
 		changed |= DrawFreeEnemySection(host);
+	}
+	// 記録の一覧は件数が増えるので一番下に置き、最初は閉じておく
+	if (ImGui::CollapsingHeader("記録（S4）")) {
+		changed |= DrawRecordSection();
 	}
 	if (changed) {
 		SaveTuning();
@@ -190,6 +221,25 @@ void PacingPart::DrawStatusRow() {
 	if (ImGui::Button("Pacing.json を読み直す")) {
 		LoadTuning();
 	}
+}
+
+bool PacingPart::DrawRecordSection() {
+	bool changed = false;
+	ImGui::SetNextItemWidth(ImGui::GetFontSize() * kCountFieldWidthEm);
+	if (ImGui::InputInt("最初に表示する件数", &tuning_.visibleRecordCount)) {
+		tuning_.visibleRecordCount = (std::max)(0, tuning_.visibleRecordCount);
+		recorder_.SetVisibleCount(tuning_.visibleRecordCount);
+		changed = true;
+	}
+	if (ImGui::Button("新しい方から件数だけ表示")) {
+		recorder_.ShowNewestOnly();
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("全部隠す")) {
+		recorder_.HideAll();
+	}
+	PacingWindow::DrawRecordList(recorder_.GetLoaded());
+	return changed;
 }
 
 bool PacingPart::DrawDensitySettings() {
@@ -281,5 +331,97 @@ void PacingPart::DrawMarkerSection() {
 	if (ImGui::Button("印を読み直す")) {
 		PacingTrack::LoadMarkers(kMarkersPath, markers_);
 	}
+}
+bool PacingPart::DrawDirectorSection() {
+	bool changed = false;
+	DirectorSettings& d = tuning_.director;
+	changed |= ImGui::Checkbox("Director を動かす", &d.enabled);
+	ImGui::SameLine();
+	ImGui::TextDisabled("（OFF の間は敵を出さず、段階も進めない。目標は表示する）");
+
+	const DirectorPhase phase = director_.GetPhase();
+	ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(PacingWindow::PhaseColor(phase)), "段階 %s（%.1f 秒）",
+		PacingDirector::GetPhaseName(phase), director_.GetPhaseElapsed());
+	ImGui::SameLine();
+	ImGui::Text("目標 %.2f / 緊張度 %.2f", director_.GetTarget(), meter_.GetValue());
+	ImGui::Text("出した数 %d　生きている数 %d / 上限 %d　量の倍率 %.2f%s%s", director_.GetSpawnedCount(), director_.GetAliveCount(),
+		d.maxAlive, director_.GetEnemyRate(), director_.GetAreaLabel().empty() ? "" : "　区間: ", director_.GetAreaLabel().c_str());
+
+	auto drag = [&changed](const char* label, float& v, float speed, float maxValue) {
+		ImGui::DragFloat(label, &v, speed, 0.0f, maxValue, "%.2f");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+	};
+	if (ImGui::TreeNode("段階の値")) {
+		drag("出す間隔 [秒]（Build Up）", d.spawnIntervalSec, 0.05f, kMaxTuneSec);
+		drag("Sustain の間隔の倍率", d.sustainIntervalRate, 0.05f, kMaxTuneRate);
+		ImGui::DragInt("同時に出す上限", &d.maxAlive, 0.1f, 0, kMaxTuneAlive);
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+		drag("届いたとみなす余裕", d.reachMargin, 0.005f, 1.0f);
+		drag("Sustain の長さ [秒]", d.sustainSec, 0.1f, kMaxTuneSec);
+		drag("Fade の終わり（目標 × これ）", d.fadeRatio, 0.01f, 1.0f);
+		drag("Fade の長さの上限 [秒]", d.fadeMaxSec, 0.1f, kMaxTuneSec);
+		drag("Relax の長さ [秒]", d.relaxSec, 0.1f, kMaxTuneSec);
+		drag("次の山のこの秒前で Build Up", d.peakLeadSec, 0.1f, kMaxTuneSec);
+		drag("止まる所の奥行きの下限 [m]", d.minNearDepth, 0.1f, kMaxTuneDistance);
+		ImGui::TreePop();
+	}
+	if (ImGui::TreeNode("敵の表")) {
+		changed |= DrawDirectorEnemyTable();
+		ImGui::TreePop();
+	}
+	return changed;
+}
+
+bool PacingPart::DrawDirectorEnemyTable() {
+	bool changed = false;
+	std::vector<DirectorEnemyEntry>& enemies = tuning_.director.enemies;
+	auto drag = [&changed](const char* label, float& v, float speed, float maxValue) {
+		ImGui::DragFloat(label, &v, speed, 0.0f, maxValue, "%.2f");
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+	};
+	auto drag3 = [&changed](const char* label, Vector3& v) {
+		ImGui::DragFloat3(label, &v.x, 0.1f);
+		changed |= ImGui::IsItemDeactivatedAfterEdit();
+	};
+	int remove = -1;
+	for (size_t i = 0; i < enemies.size(); ++i) {
+		DirectorEnemyEntry& e = enemies[i];
+		ImGui::PushID(static_cast<int>(i));
+		const bool open = ImGui::TreeNode("##entry", "%s（%s・割合 %.2f）", e.name.c_str(), e.prefab.c_str(), e.weight);
+		ImGui::SameLine();
+		if (ImGui::SmallButton("消す")) {
+			remove = static_cast<int>(i);
+		}
+		if (open) {
+			changed |= ImGuiInput::InputString<kNameBufferSize>("名前", e.name);
+			changed |= ImGuiInput::InputString<kNameBufferSize>("プレハブ", e.prefab);
+			drag("選ばれる割合", e.weight, 0.05f, kMaxTuneRate);
+			changed |= ImGui::Checkbox("左右どちらからも出す", &e.mirrorRandom);
+			drag3("ばらつき（±）[m]", e.jitter);
+			OffscreenApproachParams& p = e.approach;
+			drag3("出す所（画面の外）", p.startOffset);
+			drag3("寄って止まる所", p.nearOffset);
+			drag("寄る速さ [m/秒]", p.approachSpeed, 0.5f, kMaxTuneDistance);
+			drag("減速を始める距離 [m]", p.slowDistance, 0.1f, kMaxTuneDistance);
+			drag("留まる時間 [秒]", p.holdSec, 0.1f, kMaxTuneSec);
+			drag("揺れの幅 [m]", p.swayAmplitude, 0.05f, kMaxTuneRate);
+			drag("揺れの速さ [回/秒]", p.swayHz, 0.05f, kMaxTuneRate);
+			drag("射撃の間隔 [秒]（0 で撃たない）", p.shootIntervalSec, 0.05f, kMaxTuneSec);
+			ImGui::TreePop();
+		}
+		ImGui::PopID();
+	}
+	if (remove >= 0) {
+		enemies.erase(enemies.begin() + remove);
+		changed = true;
+	}
+	if (ImGui::SmallButton("敵を足す")) {
+		DirectorEnemyEntry entry;
+		entry.name = kNewDirectorEnemy;
+		entry.prefab = kNewDirectorEnemy;
+		enemies.push_back(entry);
+		changed = true;
+	}
+	return changed;
 }
 #endif

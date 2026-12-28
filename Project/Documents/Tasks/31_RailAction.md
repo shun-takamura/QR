@@ -186,6 +186,8 @@ BallId Launch(const BallLaunchDesc& desc);
 
 ## 4. 新しい雑魚
 
+> **2026-12-22：下の 2 種の案は使わない。** 作ったのは「CreateBall の爆弾化」（enemyType `CreateBall` / プレハブ `createball`、爆弾は `enemy_bomb`）と「バリアの敵」（enemyType `Barrier` / プレハブ `barrier_enemy`、板は `barrier_shell`）。中身は §7 の S3〜S5 の状態。
+
 | 名前（案） | 動き | 返し方 |
 |---|---|---|
 | 爆弾を撃つ雑魚（BombThrower） | CreateBall と同じ体で、球の代わりに爆弾を投げる（作業 0 の `kBomb`） | 打ち返して群れに当てる。間に合わなければ撃ち落とす |
@@ -216,7 +218,10 @@ BallId Launch(const BallLaunchDesc& desc);
 - [ ] 連鎖の上限：**仮決め（2026-12-18）＝3 段**。実機で見て直す（`LaunchedEnemy.json` の `maxChain`）
 - [x] 連鎖の形 → **当たったら爆発・HP に関係なく連鎖・段ごとに強くなる（2026-12-19 決定、数字は仮）**：飛ぶ体は最初に当たった敵の所で止まって爆発し、範囲ダメージを出す。当たった敵がドローン・ホバーなら HP に関係なく倒れて次の体になる。段が進むほど体のダメージ・爆発のダメージ・爆発の半径が大きくなる。飛ぶのはドローンとホバーだけ（Rusher・CreateBall は外した）。Carrier は飛ばないが、出したドローンを連鎖で巻き込むと爆発で大きく削れる（「連鎖を使うと Carrier を楽に倒せる」）。爆発の範囲で倒れただけの敵は飛ばない。
 - [ ] チャージ射撃のビームで薙ぎ払えるようにする（長く・判定を細く狙わせるか）→ [Backlog.md §4](Backlog.md) へ（2026-12-19、ユーザーが後で調整）
-- [ ] 新しい雑魚の 2 種でよいか
+- [x] 新しい雑魚 → **2026-12-20 ユーザー決定**（§4 の 2 種の案は置き換え）
+  - **CreateBall を改良して、爆弾を投げる敵にする**（BombThrower を新しく作らない）。近接で打ち返した球は、今の「CreateBall 本体へ曲がって飛ぶ」をやめて、**吹っ飛ばした雑魚と同じく飛んでいき、その先の敵に当たる**（`LaunchedEnemyPart` の連鎖・爆発に乗せる形が案）。
+  - **バリアの敵**（新しい敵。モデルはまだ無い）：広めのバリアでそこそこの範囲の敵を守りながら、爆弾をいくつか作って一気に飛ばしてくる。バリアは**打ち返した爆弾・連鎖した敵の爆発で割りやすい**、**チャージの貫通で本体を直接狙って倒せる**。モデルができるまでは仮の見た目で作る。
+  - 爆弾を抱えた雑魚（BombCarrier）は作らない（必要になったら Backlog へ）。
 - [ ] 道中の敵ごとのロック → [Backlog.md §4](Backlog.md) へ移した（2026-12-19）
 
 ## 7. 実装ステップ
@@ -226,13 +231,52 @@ BallId Launch(const BallLaunchDesc& desc);
 | 作業 0 | §2 の `EnemyBallPart` の拡張。`GameScene::GetEnemyBallPart()` | ― |
 | S1 | 吹っ飛ばし：倒した雑魚を飛ぶ体にして飛ばす（連鎖なし） | ― |
 | S2 | 飛ぶ体の当たり・ダメージ・連鎖 | S1 |
-| S3 | 爆弾を撃つ雑魚（BombThrower） | 作業 0 |
-| S4 | 爆弾を抱えた雑魚（BombCarrier） | 作業 0、S1 |
-| S5 | 道中の打ち返しを `kPlayerFacing` にする（狙う要素） | 作業 0 |
+| S3 | CreateBall を爆弾を投げる敵にする（射撃でも壊せる） | 作業 0 |
+| S4 | バリアの敵（`Barrier`。湾曲したバリアと、まわりを回る爆弾） | 作業 0、S1、S3 |
+| S5 | 打ち返した爆弾を、吹っ飛ばした雑魚と同じ動きに乗せる（`ReflectAim::kLaunch`。爆風で雑魚も飛んで連鎖） | 作業 0、S1、S2 |
 | S6 | テスト用の Wave（`Resources/Json/Waves/test_rail_action.json`）で確認 | S1〜S5 |
 | S7 | **30 番からの依頼**：近接の技に「相殺できる」印を付け、当たった時に分かるようにする（Y 系と溜め攻撃。`MeleeCombo.json` の技ごとに持つ形が案。30 番 §3.1.6）。30 番 S7 の前に要る | ― |
 | S8 | 精密射撃で見える雑魚の弱点（§4.1：Rusher のコア・Carrier の弱点） | 30 番 S10 |
 | S9 | **30 番からの依頼**：`Scene/EnemyBeam/EnemyBeamPart`（Turret のビーム）に「撃っている間も自機を追う」設定（向きを変える速さの上限。JSON で調整）を足し、ボスからも撃てる口を作る。今の Turret の動き（撃っている間は向き固定）は設定の既定値で残す（30 番 §2.8） | ― |
+
+### S3・S4・S5 の状態（2026-12-23：ビルド・実機 OK。爆弾の飛び方・耐久の直しも含む）
+
+**S3 CreateBall の爆弾**
+- `throwBomb`（true）で爆弾を投げる。時間では爆発せず、自機に触れると爆発（25 ダメージ）。false にすると前の球に戻る。見た目は `throwBombPrefab`（`enemy_bomb`＝赤橙）。`bombPrefab` は変えていないので、ボス戦の爆弾は見た目も動きも今まで通り。
+- 射撃・ビームで撃つとその場で爆発する（`shotDamage` 40・`shotRadius` 3m、自機には当たらない・雑魚は飛ばさない）。`BallLaunchDesc::shootable` の爆弾だけで、既定は false。
+
+**S5 打ち返し**
+- `ReflectAim::kLaunch`：打ち返した爆弾を `LaunchedEnemyPart::LaunchProp` に渡す。向き・寄せ・爆発は吹っ飛ばした雑魚と同じ（強さ `launchPower` 1.5、ダメージ `launchDamage` 120）。
+- 打ち返した爆弾の爆風だけは、範囲の `smallPrefabs` の雑魚を HP に関係なく倒して飛ばす（`maxChain` 段まで）。飛んだ雑魚の爆風は今まで通り飛ばさない。爆風は残っている爆弾も誘爆させる。自機には当たらない。
+- 知らせ：打ち返した時に `ReflectHit`（`launched = true`、倒した数は 0）が出て、倒した数は `LaunchedEnemyPart::GetResults()` に入る（33 番は二重に数えない）。
+
+**S4 バリアの敵**
+- 形：敵の 4m 前に、横 14m × 縦 5m の横長の面。真ん中が自機側へせり出し、端が敵の方へ曲がる（`curveRadius` 12m の球の一部）。見た目は半透明の板 5 × 3 枚（仮）で、耐久が減ると赤くなる。割れたら戻らない。
+- 自機側から通るのは貫通射撃だけ。普通の弾・飛ぶ斬撃・打ち返した爆弾・吹っ飛んだ雑魚は面で止まる。爆風は面の向こうの敵・爆弾に届かない（バリアを割った爆発も同じ）。敵の弾・爆弾は通る。
+- バリアへのダメージ（耐久 300）：射撃 × 0.2、ビーム 0.1 秒ごとに 3、近接・飛ぶ斬撃 × 2.0、爆発 × 4.5（打ち返した爆弾 1 発で割れる）。
+- 爆弾：出て 2 秒後に 5 個作り、敵を中心に半径 4m で画面の奥行きの軸で 3 秒回し、その後 0.6 秒おきに 1 個ずつ飛ばす。全部なくなってから 3 秒後に次。上下に来た爆弾はバリアの外に出るので撃てて、爆発が敵に届く（150。敵の HP は 600）。
+  - **飛び方（2026-12-23 に一斉発射から変更）**：上→右→下→左→上の順に、敵から外側へ飛び出し、大きく 1 回曲がって自機へ向く（`bombCurveTurnRate`）。その後は弱く追う（`bombTurnRate`）。一斉だと固まって来て、1 個の爆発で残りが誘爆し、打ち返した爆弾がバリアまで届かなかった。
+  - 曲がっている間は画面の端の手前で外へ進む分を弱め、画面の外へ出さない（`SetViewExtent`・`DampTowardViewEdge`。道中の縦の画角は約 26 度で、34m 先は中心から上下 7.8m しか映らない）。**回っている間は抑えないので、敵を高く置きすぎない**（34m 先なら `camera_offset` の上は 2m くらいまで）。
+  - 射撃への耐久は 40（通常弾 3 発）。CreateBall の爆弾は 1 発のまま（`BallLaunchDesc::shotHp` の既定 0）。
+  - ほかの弾の爆風では誘爆しない（`chainable = false`）。吹っ飛んだ体・打ち返した爆弾の爆発では誘爆する。
+  - 川の区間では水面より下へ潜らない（`SetFloorY`。高さは `RailStagePart::GetPlayerFloorY`）。
+- 飛ぶ斬撃は爆弾を素通りする（CreateBall の爆弾も）。打ち返した近接の後に出て、残りの爆弾まで壊していたため。
+- Wave の `shoot_interval_sec` は 0 にする（0 でないと停止型の弾も撃つ）。
+- 弾は 1 フレームに約 11m 進み、板の重なり判定では抜けるので、面との当たりは線分で計算している。`GameScene::OnPlayerBulletSweep`（新しい仮想関数、既定は何もしない）が、弾がこのフレームに進む線分を派生シーンへ渡す。
+
+**新しいファイル**：`Game/Scene/EnemyBarrier/EnemyBarrierPart.h/.cpp`、`Tuning/EnemyBarrier.json`、`Prefabs/barrier_enemy.json`・`barrier_shell.json`・`enemy_bomb.json`。`CG2_0_1.vcxproj` に `ClCompile`/`ClInclude` を 1 行ずつ、`.filters` にフィルタ `DirectXGame\Game\Scene\EnemyBarrier` と 2 ファイルを足した。
+
+**触った関数**
+- `EnemyBallPart`：`Throw`・`Launch`・`Reflect`・`Update`・`Explode`・`Break`・`FindPlayerHit`・`SparkOnSegment`・`LoadTuning`・`SaveTuning`・`OnImGui`・`LaunchTestBombs`・`LaunchTestRing`。新規：`SetPartners`・`HandOverToLaunched`・`UpdateOrbit`・`BlastRadiusOf`・`BlastDamageOf`・`IsBallAlive`・`FindShootableOnSegment`・`Shoot`・`ShootAllOnSegment`・`DetonateInRadius`・`OverlapsShot`・`DamageByShot`・`SetFloorY`・`SetViewExtent`・`GetCameraPlane`・`DampTowardViewEdge`
+- `LaunchedEnemyPart`：`RequestLaunch`・`Spawn`・`HitAlongSegment`・`Explode`。新規：`SetPartners`・`LaunchProp`・`LaunchDirection`・`ChainKillDamage`・`PushChain`
+- `GameScene`：`OnPlayerBulletSweep`（新規の仮想関数）、`UpdateBullets`（それを呼ぶ）
+- `StagePlayScene`：`OnPlayerBulletSweep`（override）、`Initialize`・`CollectBeamHits`・`UpdateEnemyRigs`・`ClearEnemyRigs`・ImGui「Enemy Barrier (31)」
+- `RailStagePart.cpp`：`kEnemyTypes` に `"Barrier"` を足しただけ
+
+**実機で見ること**（`test_rail_action.json`）
+- 84 秒 CreateBall と 85 秒 HoverEnemy 3 体：打ち返した爆弾が群れへ飛び、爆風で飛んだ雑魚が連鎖するか。撃って壊した時は飛ばないか。
+- 100 秒 バリアの敵・101 秒 奥に 2 体・106 秒 手前に 2 体：普通の弾が止まるか、チャージのビームが本体に当たるか、上下の爆弾を撃つと本体が大きく削れるか、手前の雑魚を飛ばすとバリアが割れるか、爆弾が 1 個ずつ曲がって来て打ち返すとバリアまで届くか、半透明の板の重なりが変に見えないか。
+- ボス戦の爆弾の打ち返しが変わっていないか。
 
 ### S9 の状態（2026-12-18：コードまで・ビルド未確認）
 
@@ -257,7 +301,7 @@ EnemyBeamPart::BeamId id = scene->GetEnemyBeamPart()->Start(bossEntity, opt);
 - ビーム部品はレールのカメラに依存しない（自機の当たり判定の中心だけを狙う）ので、カメラが前進しないボス戦でもそのまま使える。
 - 撃つ所は `muzzle`（元の位置から向きへ出す距離）。ボスは大きいので `originProvider` で口の位置を渡し、必要なら `muzzle` を調整。
 
-### S7 の状態（2026-12-18：コードまで・ビルド未確認）
+### S7 の状態（2026-12-18 作成・2026-12-19 ビルド OK。印は見た目に出ないので、相殺の確認は 30 番 S7 で）
 
 近接の技に「相殺できる」印を付け、30 番の相殺が読む口を作った。相殺そのもの（受付・ハイパーアーマー・ボスが弾かれる）は 30 番 S7。
 
@@ -310,7 +354,7 @@ EnemyBeamPart::BeamId id = scene->GetEnemyBeamPart()->Start(bossEntity, opt);
   - `GameScene`：`SpawnPlayerBullet` が弾のプリミティブを返す。自機の弾の当たりに `AdjustPlayerBulletDamage`（ダメージの直前）・`OnPlayerBulletHit`（直後）の仮想関数を足した（既定は何もしない）
   - `StagePlayScene`：`BladeWaveRuntime`・`bladeWaves_`、`FireBladeWave(attackPower, blowAway)`、`UpdateBladeWaves`・`BladeWaveTraveled`・`EndBladeWaveStrong`（新規）、`AdjustPlayerBulletDamage`・`OnPlayerBulletHit`（override）、`StopAllPlayerBeams`。`StagePlay.json` の `melee.bladeWave` に `strongDistance`・`strongDamageScale`・`falloffMinScale`・`strongSizeScale`・`strongEffect`。ImGui「Blade Wave」の Strong (31)
 
-### S6 の状態（2026-12-18：作成済み・実機未確認）
+### S6 の状態（2026-12-18 作成・2026-12-19 実機で使用済み。吹っ飛ばし・連鎖の確認に使った）
 
 - `Resources/Json/Waves/test_rail_action.json`（新規）：HoverEnemy を自機の近くの奥（`camera_offset` z 15〜34。自機は z=12）に止めて、近接・吹っ飛ばし・連鎖を試す Wave。
   - 3 秒：正面に 1 体（Y4・溜めのとどめで飛ぶか）
@@ -318,7 +362,8 @@ EnemyBeamPart::BeamId id = scene->GetEnemyBeamPart()->Start(bossEntity, opt);
   - 28 秒：手前にかたまって 4 体（近接で複数に当たる・連鎖）
   - 41 秒：正面の 1 体と、斜め奥に 2 体（寄せ `assistDeg` が効くか）
   - 70・72 秒：Rusher（本番と同じ `EnemyPath_Low_Rusher`）
-  - 爆弾の雑魚（S3・S4）ができたら足す。
+  - 84〜85 秒：CreateBall と HoverEnemy 3 体（2026-12-22 追加。S3・S5）
+  - 100〜106 秒：バリアの敵と、奥・手前に HoverEnemy 2 体ずつ（2026-12-22 追加。S4）
 - **読み込む Wave の切り替え（Debug のみ）**：Wave Editor に「Wave File」のコンボ（`Resources/Json/Waves/` の JSON を選ぶと読み直す）を足した。起動時は今まで通り `stage1.json`。Save Wave は選んでいるファイルへ保存する。
 - 触った関数：`RailStagePart::DrawWaveFileSelector`（新規。`RailStagePart.h` に宣言）、`RailStagePart::DrawWaveEditorUI`（Save Wave の行の後で呼ぶ）。
 
@@ -331,6 +376,7 @@ EnemyBeamPart::BeamId id = scene->GetEnemyBeamPart()->Start(bossEntity, opt);
 - `Game/Scene/EnemyBall/**`（作業 0）
 - `Game/Scene/Melee/**`（とどめの知らせを出す所と、S7 の「相殺できる」印だけ。コンボの中身は変えない）
 - `Game/Scene/EnemyBeam/**`（2026-12-18 に持ち主になった。S9）
+- `Game/Scene/EnemyBarrier/**`、`Tuning/EnemyBarrier.json`（2026-12-22。S4）
 - 吹っ飛ばしの新しい部品（場所は作る前に確認）
 - `Game/Enemy/Commands/` の新しいコマンド（爆弾を撃つ・抱えて寄る）
 - 新しいプレハブ、`Tuning/EnemyBall.json`、テスト用の Wave
@@ -342,4 +388,5 @@ EnemyBeamPart::BeamId id = scene->GetEnemyBeamPart()->Start(bossEntity, opt);
 - 道中で、斬った雑魚が飛んでほかの敵に当たり、まとめて倒れるか。
 - 爆弾を打ち返して群れに当てたとき、気持ちよく倒せるか。
 - 打ち返しの向きを自分で決めている感じがあるか（自動すぎないか）。
+- S3〜S5 の細かい確認は §7「S3・S4・S5 の状態」。
 - CreateBall の今までの動きが壊れていないか。

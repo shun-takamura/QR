@@ -6,6 +6,7 @@
 #include "SoundManager.h"
 #include "RandomGenerator.h"
 #include "Scene/GameScene.h"
+#include "Components/Gameplay.h"
 #include "IImGuiEditable.h"
 #include "Enemy/Boss/BossRig.h"
 
@@ -57,13 +58,17 @@ public:
 		timer_ += dt;
 
 		if (phase_ == Phase::kTelegraph) {
-			SetBossTelegraphTint(ctx, kBossMeleeTelegraphTint, timer_, telegraphTime_);
+			WriteBossTelegraph(ctx, timer_, telegraphTime_, side_ == BossRig::Side::kRight);
 			// 予兆（判定なし）：腕を外へ振りかぶる
 			if (useArm_ && ctx.rig) {
 				ctx.rig->SetArmTarget(side_, kWindRaise, kWindSwing, kWindSmoothTime);
 			}
+			WriteCounterCue(ctx, telegraphTime_ - timer_);
 			if (timer_ >= telegraphTime_) {
-				SpawnHitVolume(ctx);
+				// 予兆の終わり際に相殺されていたら、判定を出さずに空振りする
+				if (!countered_) {
+					SpawnHitVolume(ctx);
+				}
 				// 音を選ぶのは見た目用の乱数（ボスの抽選に使うゲーム用の乱数の並びをずらさない）
 				const float pick = ArcanaEngine::RandomGenerator::GetInstance()->NextVisualFloat(0.0f, static_cast<float>(kSwingSounds.size()));
 				const size_t index = (std::min)(static_cast<size_t>(pick), kSwingSounds.size() - 1);
@@ -77,7 +82,11 @@ public:
 				const float t = (params_.activeDuration > kMinDuration) ? (std::min)(timer_ / params_.activeDuration, 1.0f) : 1.0f;
 				ctx.rig->SetArmTarget(side_, kSweepRaise, kWindSwing + (kSweepEndSwing - kWindSwing) * t, kSweepSmoothTime);
 			}
+			if (countered_) {
+				DestroyHitVolume(ctx);
+			}
 			UpdateHitVolume(ctx);
+			WriteCounterCue(ctx, -timer_);
 			if (timer_ >= params_.activeDuration) {
 				DestroyHitVolume(ctx);
 				phase_ = Phase::kRecover;
@@ -99,11 +108,28 @@ public:
 		DestroyHitVolume(ctx); // 途中中断でも判定を残さない
 	}
 
+	/// <summary>相殺された：判定をその場で止める（動きと硬直はそのまま。実体は次の Tick で消す）</summary>
+	void OnCountered() override {
+		countered_ = true;
+		if (hitVolume_) {
+			Gameplay::Of(hitVolume_).GetCollider().enabled = false;
+		}
+	}
+
 	/// <summary>近接攻撃が終わったか</summary>
 	/// <returns>硬直まで終わったら true</returns>
 	bool IsFinished() const override { return phase_ == Phase::kDone; }
 
 private:
+	/// <summary>相殺の合図を書く（もう相殺されていれば書かない）</summary>
+	/// <param name="ctx">書き込み先のコンテキスト</param>
+	/// <param name="secondsToThreat">判定が出るまでの時間 [秒]（出た後は 0 以下）</param>
+	void WriteCounterCue(BossStateContext& ctx, float secondsToThreat) const {
+		if (!countered_) {
+			ctx.counter = { true, secondsToThreat, secondsToThreat, HitPos(ctx) };
+		}
+	}
+
 	/// <summary>"BossMeleeHit" の判定を拳（無ければ胴の前）に出し、自機の方へ向ける</summary>
 	/// <param name="ctx">ボス・自機・シーンと共有データ</param>
 	void SpawnHitVolume(BossStateContext& ctx) {
@@ -175,6 +201,7 @@ private:
 	BossMeleeParams params_; // 調整値（BossAttack.json の actions.Melee）
 
 	ArcanaEngine::IImGuiEditable* hitVolume_ = nullptr;
+	bool countered_ = false; // 相殺されたか（この攻撃の判定は出さない）
 
 	// 腕の薙ぎ払い（BossRig の raise / swing）
 	static constexpr float kArmSweepTime  = 0.35f; // 薙ぐ時間（判定の出ている時間）
